@@ -8,11 +8,11 @@ This file provides guidance to agents when working with code in this repository.
 
 **`01_SOURCE_FILE\` and `02_LIBRARY\` folders are for the original python pipeline** — not used in live-AS400 sessions. Source is retrieved directly via `read_member` from BIBASSRC on the live IBM i connection.
 
-**`01_SOURCE_FILE\_SUBPROGRAMS\`** is a new shared folder (created Session 15) holding 78 sub-program source files. Most are 3-line placeholder stubs — only 4 have full source content saved (SGM504, SGM505, SGM549, SGM612). All others must be retrieved live via `read_member`.
+**`01_SOURCE_FILE\_SUBPROGRAMS\`** is a shared folder (created Session 15) holding 78 sub-program source files. Only 4 have full source content saved (SGM504, SGM505, SGM549, SGM612). All others are 3-line placeholder stubs — retrieve live via `read_member`.
 
-**`YAMAHA_MODULE_REFERENCE.md` is in the workspace root** (not in `00_PROMPTS\`). This is the canonical list of all 52 modules and their primary programs — read this to identify what has been done and what comes next.
+**`YAMAHA_MODULE_REFERENCE.md` is in `00_PROMPTS\`** (not the workspace root). This is the canonical list of all 52 modules and their primary programs.
 
-**`GENERATION_HANDOVER.md`** is the second most authoritative state file (after `prompts_to_remember.txt`). It tracks source batches (1-5 all COMPLETE — 39 modules staged), known gaps, and next steps. The "last updated" header still says "end of Batch 4" — ignore that; Batch 5 is confirmed complete per session notes.
+**`GENERATION_HANDOVER.md`** is the second most authoritative state file (after `prompts_to_remember.txt`). It tracks source batches (1-5 all COMPLETE — 39 modules staged), known gaps, and next steps.
 
 **`prompts_to_remember.txt`** is the live session context file. It contains the actual completed module list, confirmed bugs, and next actions. It is more authoritative than AGENTS.md for current state.
 
@@ -28,6 +28,4 @@ This file provides guidance to agents when working with code in this repository.
 
 **Auth is not always SGM580.** The IU family (SGM672CL, SGM674CL, SGM679CL, SST920CL, SST923CL, SST926CL, SST929CL, SST930CL) use `GETUSR` with `USRGRP=EDU` or `USRGRP=SCH`. Always read the CLP — do not assume auth program.
 
-**Known documentation gaps (as of Session 15):**
-- Module 05b (SGM535): `SGM535-Business-Rules-Wiki.md` is MISSING (only `.docx` exists)
-- Module 02 (SPM577): ALL deliverables missing — no output folder in this workspace
+**Table header cells must be styled per-cell.** Setting `fill`/`bold`/`color` on a row element (`/body/tbl[N]/tr[1]`) causes an error. Style each `tc[M]` individually with `{"fill":"4472C4","bold":true,"color":"FFFFFF","size":"9pt"}`.
