@@ -1,0 +1,412 @@
+    F**++++++++++++++++++++++++++++++++++++++++++**++++++++++++++****
+    F*  Created By   : Tay Lai Hoon Janice                          **
+    H** Created On   : 01/06/2001                                   **
+    H** Created By   : Janice Tay                                   **
+    H** Yamaha Req   : Discount Details Maintenance                 **
+    F**++++++++++++++++++++++++++++++++++++++++++**++++++++++++++****
+    H* Date    Name    Description                                 **
+    H* 090910  TAYLH   Allow from level is 0                       **
+    F**++++++++++++++++++++++++++++++++++++++++++**++++++++++++++****
+     FSGM571FMCF  E                    WORKSTN
+     FMENUCTL IF  E                    DISK                           UC
+     FHRDUSR  IF  E           K        DISK
+     FEDUUSR  IF  E           K        DISK
+     FSGMDSH  IF  E           K        DISK
+     FSGMDSD  UF  E           K        DISK                      A
+     F*=====================================================================
+     E                    ERR     1  20 60               ERROR MESSAGES
+     F*=====================================================================
+     I           SDS
+     I*           PROGRAM DATA STRUCTURE
+     I                                     *PROGRAM QPROG                 Screen
+     I                                     *PARMS   QPARMS                Number
+     I                                      244 253 QJOBN                 System
+     I                                      254 263 QUSER                 System
+     I*=====================================================================
+      *
+     C           *ENTRY    PLIST
+     C                     PARM           INNUMA  50       User #
+     C                     PARM           INNUMB  20       Disc Code
+    C*
+     C                     MOVEA'000'     *IN,66
+     C           INNUMA    CHAINEDUUSR               97
+     C  N97                SETON                     68    EDU
+     C           INNUMA    CHAINHRDUSR               97
+     C  N97                SETON                     67    HRD
+     C   67 68             SETON                     66    HRD & EDU
+    C*
+    C** menu control file
+    C*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+      *
+     C           KEYS1     KLIST
+     C                     KFLD           WDSCDE
+     C                     KFLD           WDSLVF
+      *
+     C*
+    C* Get the screen system date with the century inclusive
+     C                     CALL 'DATE10'
+     C                     PARM           SCDATE  80       With Century
+    C*
+     C                     TIME           TTIME   60
+    C*
+     C                     Z-ADDINNUMB    WDSCDE
+     C*
+     C           WDSCDE    IFNE *ZEROS
+     C           WDSCDE    CHAINSGMDSH               99
+     C  N99                MOVELSDSDSC    WDSDSC
+     C                     ENDIF
+     C                     Z-ADD*ZEROS    WDSLVF
+    C*
+    C           SCR01     TAG
+     C                     EXFMTSCRN1
+     C                     MOVEA'00'      *IN,21
+     C                     MOVEL*BLANKS   ERROR
+     C                     SETON                     51
+    C*
+    C*  Cmd 01 = Return
+     C   KA                GOTO END                        CMD 01 - EXIT
+      *
+    C*
+    C*  Cmd 02 = Search Discount Code
+     C   KB                DO
+     C                     Z-ADD*ZEROS    XDSCDE
+     C                     MOVEL*BLANK    ZUSRTY
+     C   67                MOVEL'H'       ZUSRTY
+     C   68                MOVEL'E'       ZUSRTY
+     C   66                MOVEL'A'       ZUSRTY
+     C                     CALL 'SGM572'
+     C                     PARM           XDSCDE  20
+     C                     PARM           ZUSRTY  1
+     C           XDSCDE    CABEQ*ZEROS    SCR01
+     C                     Z-ADDXDSCDE    WDSCDE
+     C                     GOTO SCR01
+     C                     END
+    C*
+    C*  Cmd 03 = Search Discount Details
+     C   KC                DO
+     C                     Z-ADD*ZEROS    XDSCDE
+     C                     Z-ADDWDSCDE    XDSCDE
+     C                     Z-ADD*ZEROS    XDSLVF
+     C                     MOVEL*BLANK    OUTCD1
+     C                     CALL 'SGM573'
+     C                     PARM           XDSCDE  20
+     C                     PARM           XDSLVF  20
+     C                     PARM           OUTCD1  1
+     C           XDSCDE    CABEQ*ZEROS    SCR01
+     C                     Z-ADDXDSCDE    WDSCDE
+     C                     Z-ADDXDSLVF    WDSLVF
+     C           WDSCDE    CHAINSGMDSH               97
+     C  N97                DO
+     C                     MOVELSDSDSC    WDSDSC
+     C                     MOVELSDSHRT    WDSHRT
+     C                     MOVELSDSSTY    WDSSTY
+     C                     MOVELSDSUSR    WDSUSR
+     C*
+     C                     MOVELSDSSTY    WDSSTY
+     C                     MOVEL'SDSSTY'  TBLNAM
+     C                     MOVEL*BLANKS   TBLVAL
+     C                     MOVELWDSSTY    TBLVAL
+     C                     CALL 'TBLF04'
+     C                     PARM           TBLNAM  6
+     C                     PARM           TBLVAL  6
+     C                     PARM           TBLDSC 35
+     C                     PARM           TBLYN   1
+     C           TBLYN     IFNE 'N'
+     C                     MOVELTBLDSC    WDSSTT
+     C                     ENDIF
+     C*
+     C                     MOVELSDSUSR    WDSUSR
+     C                     MOVEL'SDSUSR'  TBLNAM
+     C                     MOVEL*BLANKS   TBLVAL
+     C                     MOVELWDSUSR    TBLVAL
+     C                     CALL 'TBLF04'
+     C                     PARM           TBLNAM
+     C                     PARM           TBLVAL
+     C                     PARM           TBLDSC 35
+     C                     PARM           TBLYN   1
+     C           TBLYN     IFNE 'N'
+     C                     MOVELTBLDSC    WDSUST
+     C                     ENDIF
+     C                     ENDDO                           Do 97
+     C                     GOTO GETREC
+     C                     ENDDO
+    C*
+    C*  Cmd 05 = Print File
+     C   KE                DO                              CMD 05
+     C                     CALL 'SGM574CL'
+     C                     GOTO SCR01
+     C                     ENDDO
+    C*
+    C*  Rollup/RollDown Processing -----------------------
+     C   88                DO
+     C                     SETOF                     55
+     C                     READ SGMDSD              N    55
+     C   55                Z-ADD*ZEROS    WDSCDE
+     C   55                Z-ADD*ZEROS    WDSLVF
+     C   55      KEYS1     SETLLSGMDSD
+     C   55                READ SGMDSD              N    55
+     C  N55                Z-ADDSDSCDE    WDSCDE
+     C  N55                Z-ADDSDSLVF    WDSLVF
+     C                     GOTO SCR01
+     C                     ENDDO
+     C*
+     C   89                DO
+     C                     SETOF                     55
+     C                     READPSGMDSD              N    55
+     C   55                Z-ADD*HIVAL    WDSCDE
+     C   55                Z-ADD*HIVAL    WDSLVF
+     C   55      KEYS1     SETGTSGMDSD
+     C   55                READPSGMDSD              N    55
+     C  N55                Z-ADDSDSCDE    WDSCDE
+     C  N55                Z-ADDSDSLVF    WDSLVF
+     C                     GOTO SCR01
+     C                     ENDDO
+      *----------------------------------------------------
+    C*
+    C*    Validate the Discount Code
+     C                     MOVEL*BLANK    WDSDSC
+     C           WDSCDE    IFEQ *ZEROS
+     C                     MOVELERR,1     ERROR
+     C                     SETON                     21
+     C                     GOTO SCR01
+     C                     ELSE
+     C           WDSCDE    CHAINSGMDSH               97
+     C  N97                DO
+     C                     MOVELSDSDSC    WDSDSC
+     C                     MOVELSDSHRT    WDSHRT
+     C                     MOVELSDSSTY    WDSSTY
+     C                     MOVELSDSUSR    WDSUSR
+     C*
+     C                     MOVELSDSSTY    WDSSTY
+     C                     MOVEL'SDSSTY'  TBLNAM
+     C                     MOVEL*BLANKS   TBLVAL
+     C                     MOVELWDSSTY    TBLVAL
+     C                     CALL 'TBLF04'
+     C                     PARM           TBLNAM  6
+     C                     PARM           TBLVAL  6
+     C                     PARM           TBLDSC 35
+     C                     PARM           TBLYN   1
+     C           TBLYN     IFNE 'N'
+     C                     MOVELTBLDSC    WDSSTT
+     C                     ENDIF
+     C*
+     C                     MOVELSDSUSR    WDSUSR
+     C                     MOVEL'SDSUSR'  TBLNAM
+     C                     MOVEL*BLANKS   TBLVAL
+     C                     MOVELWDSUSR    TBLVAL
+     C                     CALL 'TBLF04'
+     C                     PARM           TBLNAM
+     C                     PARM           TBLVAL
+     C                     PARM           TBLDSC 35
+     C                     PARM           TBLYN   1
+     C           TBLYN     IFNE 'N'
+     C                     MOVELTBLDSC    WDSUST
+     C                     ENDIF
+     C                     ENDDO
+     C   97                DO
+     C                     MOVELERR,2     ERROR
+     C                     SETON                     21
+     C                     GOTO SCR01
+     C                     ENDDO
+     C                     ENDIF
+    C*
+    C*    Validate the Level From
+     C           WDSLVF    IFEQ *ZEROS
+09090C****                 MOVELERR,3     ERROR
+  |  C*                    SETON                     22
+09090C****                 GOTO SCR01
+     C                     ELSE
+     C           KEYS1     CHAINSGMDSD              N96
+     C  N96                SETOF                     51
+     C                     ENDIF
+    C* For new rec,
+    C* validate the Level From NOT in other rec level range
+     C   51                DO
+     C           WDSCDE    SETLLSGMDSD
+     C           WDSCDE    READESGMDSD              N    56
+     C           *IN56     DOWEQ'0'
+     C           WDSLVF    IFGE SDSLVF
+     C           WDSLVF    ANDLESDSLVT
+     C                     MOVELERR,9     ERROR
+     C                     SETON                     22
+     C                     GOTO SCR01
+     C                     ENDIF
+     C           WDSCDE    READESGMDSD              N    56
+     C                     ENDDO
+     C                     ENDDO                           Do 51
+    C*
+    C*  If Not Cmd 07
+     C  NKG                GOTO SCR01
+     C*
+    C           GETREC    TAG
+     C                     EXSR INITS2                     Init Scr 2
+    C           RETRY     TAG
+     C           KEYS1     CHAINSGMDSD               9998
+     C   98                DO
+     C                     MOVE *BLANKS   PGMNAM
+     C                     MOVE *BLANKS   FILNAM
+     C                     MOVEL'SGM571'  PGMNAM
+     C                     MOVEL'SGMDSD'  FILNAM
+     C                     MOVE 'Y'       CMD01
+     C                     MOVELERR,4     WRNMSG
+     C                     CALL 'DEV500'
+     C                     PARM           CMDKEY  1
+     C                     PARM           PGMNAM 10
+     C                     PARM           FILNAM 10
+     C                     PARM           CMD01   1
+     C                     PARM           WRNMSG 60
+     C           CMDKEY    IFEQ '1'
+     C                     GOTO SCR01
+     C                     ELSE
+     C                     GOTO RETRY
+     C                     ENDIF                           END IF CMDKY
+     C                     ENDDO                           END DO 98
+    C*
+    C*  If rec was found, then
+     C  N99                DO                              EXIST
+     C                     SETOF                     51
+     C                     Z-ADDSDSLVT    WDSLVT
+     C                     Z-ADDSDSRAT    WDSRAT
+     C                     ENDDO
+    C*
+    C*  If rec not found, then create new rec
+     C   99 51             DO                              EXIST
+     C                     Z-ADDWDSCDE    SDSCDE
+     C                     Z-ADDWDSLVF    SDSLVF
+     C                     WRITERSGMDSD
+     C           KEYS1     CHAINSGMDSD               99
+     C                     ENDDO
+      *
+     C* = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+     C*
+    C           SCR02     TAG
+     C                     EXFMTSCRN2
+     C                     MOVEA'00000000'*IN,22
+     C                     MOVEL*BLANKS   ERROR
+    C*
+    C*  Cmd 01 = Return
+     C   KA                DO
+     C   51                DO
+     C           KEYS1     CHAINSGMDSD               99
+     C     N99             DELETSGMDSD
+     C                     Z-ADD*ZEROS    WDSCDE
+     C                     Z-ADD*ZEROS    WDSLVF
+     C                     ENDDO                           do 51
+     C                     UNLCKSGMDSD
+     C                     GOTO SCR01
+     C                     ENDDO
+    C*
+    C*  Cmd 24 = Delete Discount Details rec
+     C   KY                DO
+     C           KEYS1     CHAINSGMDSD               99
+     C     N99             DELETSGMDSD
+     C                     GOTO SCR01
+     C                     ENDDO                            Do KY
+    C*
+    C*    Validate Discount Level To
+     C           WDSLVT    IFEQ *ZEROS
+     C                     MOVELERR,5     ERROR
+     C                     SETON                     23
+     C                     GOTO SCR02
+     C                     ELSE
+     C           WDSLVT    IFLT WDSLVF                     LvlTo<LvlFrm
+     C                     MOVELERR,6     ERROR
+     C                     SETON                     23
+     C                     GOTO SCR02
+     C                     ENDIF
+     C           WDSCDE    SETLLSGMDSD
+     C           WDSCDE    READESGMDSD              N    56
+     C           *IN56     DOWEQ'0'
+     C           WDSLVF    IFNE SDSLVF
+     C           WDSLVT    ANDGESDSLVF
+     C           WDSLVT    ANDLESDSLVT
+     C                     MOVELERR,10    ERROR
+     C                     SETON                     23
+     C                     GOTO SCR02
+     C                     ENDIF
+     C           WDSCDE    READESGMDSD              N    56
+     C                     ENDDO
+     C                     ENDIF
+    C*
+    C*    Validate Discount Rate
+     C           WDSRAT    IFEQ *ZEROS
+     C                     MOVELERR,7     ERROR
+     C                     SETON                     24
+     C                     GOTO SCR02
+     C                     ELSE
+     C           WDSRAT    IFLE 0                          LvlTo<LvlFrm
+     C           WDSRAT    ORGT 100                        LvlTo<LvlFrm
+     C                     MOVELERR,8     ERROR
+     C                     SETON                     24
+     C                     GOTO SCR02
+     C                     ENDIF
+     C                     ENDIF
+    C*
+    C*
+    C*  If Not Cmd 07
+     C  NKG                GOTO SCR02
+    C           RETRY1    TAG
+     C           KEYS1     CHAINSGMDSD               9998
+     C   98                DO
+     C                     MOVE *BLANKS   PGMNAM
+     C                     MOVE *BLANKS   FILNAM
+     C                     MOVEL'SGM571'  PGMNAM
+     C                     MOVEL'SGMDSD'  FILNAM
+     C                     MOVE 'Y'       CMD01
+     C                     MOVELERR,4     WRNMSG
+     C                     CALL 'DEV500'
+     C                     PARM           CMDKEY  1
+     C                     PARM           PGMNAM 10
+     C                     PARM           FILNAM 10
+     C                     PARM           CMD01   1
+     C                     PARM           WRNMSG 60
+     C           CMDKEY    IFEQ '1'
+     C                     GOTO SCR02
+     C                     ELSE
+     C                     GOTO RETRY1
+     C                     ENDIF                           END IF CMDKY
+     C                     ENDDO                           END DO 98
+     C  N99                DO
+     C                     Z-ADDWDSLVT    SDSLVT
+     C                     Z-ADDWDSRAT    SDSRAT
+     C                     UPDATRSGMDSD
+     C                     ENDDO
+     C   99                DO
+     C                     MOVELERR,11    ERROR
+     C                     SETON                     21
+     C                     GOTO SCR01
+     C                     ENDDO                           END DO 98
+     C*
+     C*For ADD, repeat prompt for additional rec until return to SCR01
+     C   51                DO
+     C                     Z-ADD*ZEROS    WDSLVF
+     C                     ENDDO
+     C                     GOTO SCR01
+     C*
+    C           END       TAG
+     C                     SETON                     LR
+     C**===============================================================
+     C           INITS2    BEGSR
+     C* Initialise Scr 2 variables
+     C**===============================================================
+     C                     Z-ADD0         WDSLVT
+     C                     Z-ADD0         WDSRAT
+     C                     Z-ADD0         SDSLVT
+     C                     Z-ADD0         SDSRAT
+     C                     ENDSR
+     C**===============================================================
+**   ERROR MESSAGES TABLE........60 LENGTH..................
+     Discount code must be entered.                             01
+     Discount code is not valid.                                02
+     Discount level from must be entered.                       03
+Determine who is using discount cde before pressing Cmd 05.     04
+     Discount level to must be entered.                         05
+     Discount Level to must be >= level from.                   06
+     Discount rate must be entered.                             07
+     Discount rate must be >0 and <= 100.                       08
+     Level from will overlap with other record.                 09
+     Level to is overlapping with other record.                 10
+     Discount record does not exist. Pls check.                 11

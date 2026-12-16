@@ -1,0 +1,193 @@
+    H*****************************************************************
+     H** Program Name : ECM684                                       **
+    H** Created On   : 17/06/2011                                   **
+    H** Created By   : LIM SWEE ANN                                 **
+    H** Description  : TO FILTER OUT DUPLICATE SFT AND SPT          **
+    H*****************************************************************
+    H** Created On   : 17/12/2021                                   **
+    H** Created By   : LIM SWEE ANN                                 **
+    H** Description  : USED DIFFERENT WORK FILE                     **
+    H**                CHANGE FROM WRKWCD TO WRKMCD                 **
+    H*****************************************************************
+     F*WRKWCD  UF  E           K        DISK
+     FWRKMCD  UF  E           K        DISK
+     FSYSEMP  IF  E           K        DISK
+     FGLCNTL  IF  E           K        DISK
+    C*****************************************************************
+    C*
+     C                     Z-ADD0         COMPNO  30       company #
+     C                     READ GLCNTL                   99
+     C  N99                Z-ADDGLCMP#    COMPNO           company #
+    C*
+     C                     Z-ADD0         SFTCNT  20
+     C                     Z-ADD0         SPTCNT  20
+     C                     MOVEL'N'       SFTACT  1
+     C                     MOVEL'N'       SPTACT  1
+     C                     Z-ADD0         RESIGN
+     C                     Z-ADD0         CMPDAT  70
+    C*
+    C* DOING SFT
+    C*
+     C           *LOVAL    SETLLWRKMCD
+     C           NXTSEG    TAG
+     C                     READ WRKMCD              N    55
+     C  N55                DO
+    C*
+     C           WCDTYP    IFEQ 'SFT'
+     C                     ADD  1         SFTCNT
+     C           WCDSTS    IFEQ '1'
+     C                     MOVEL'Y'       SFTACT
+     C                     ELSE
+     C                     EXSR CHKDAT
+     C                     ENDIF
+     C                     ENDIF
+    C*
+     C                     GOTO NXTSEG
+     C                     ENDDO
+    C*
+     C           SFTCNT    IFGT 1
+     C                     EXSR DTLSE1
+     C                     ENDIF
+    C*
+    C* DOING SPT
+    C*
+     C           *LOVAL    SETLLWRKMCD
+     C           NXTPEG    TAG
+     C                     READ WRKMCD              N    55
+     C  N55                DO
+    C*
+     C           WCDTYP    IFEQ 'SPT'
+     C                     ADD  1         SPTCNT
+     C           WCDSTS    IFEQ '1'
+     C                     MOVEL'Y'       SPTACT
+     C                     ELSE
+     C                     EXSR CHKDAT
+     C                     ENDIF
+     C                     ENDIF
+    C*
+     C                     GOTO NXTPEG
+     C                     ENDDO
+    C*
+     C           SPTCNT    IFGT 1
+     C                     EXSR DTLSE2
+     C                     ENDIF
+    C*
+    C           END       TAG
+     C                     SETON                     LR
+    C*
+      *================================================================
+     C           DTLSE1    BEGSR
+    C*
+     C           SFTACT    IFEQ 'Y'
+    C*
+     C           *LOVAL    SETLLWRKMCD
+     C           NXTSE1    TAG
+     C                     READ WRKMCD                   55
+     C  N55                DO
+    C*
+     C           WCDTYP    IFEQ 'SFT'
+     C           WCDSTS    ANDEQ'0'
+     C                     DELETRWRKMCD
+     C                     ENDIF
+    C*
+     C                     GOTO NXTSE1
+     C                     ENDDO
+    C*
+     C                     ENDIF
+    C*
+    C*
+     C           SFTACT    IFEQ 'N'
+    C*
+     C           *LOVAL    SETLLWRKMCD
+     C           NXTSE2    TAG
+     C                     READ WRKMCD                   55
+     C  N55                DO
+    C*
+     C           WCDTYP    IFEQ 'SFT'
+     C           WCDSTS    ANDEQ'0'
+     C           WCDREF    ANDNETMPREF
+     C                     DELETRWRKMCD
+     C                     ENDIF
+    C*
+     C                     GOTO NXTSE2
+     C                     ENDDO
+    C*
+     C                     ENDIF
+    C*
+     C                     ENDSR
+    C*
+      *================================================================
+     C           DTLSE2    BEGSR
+    C*
+     C           SPTACT    IFEQ 'Y'
+    C*
+     C           *LOVAL    SETLLWRKMCD
+     C           NXTSE3    TAG
+     C                     READ WRKMCD                   55
+     C  N55                DO
+    C*
+     C           WCDTYP    IFEQ 'SPT'
+     C           WCDSTS    ANDEQ'0'
+     C                     DELETRWRKMCD
+     C                     ENDIF
+    C*
+     C                     GOTO NXTSE3
+     C                     ENDDO
+    C*
+     C                     ENDIF
+    C*
+    C*
+     C           SPTACT    IFEQ 'N'
+    C*
+     C           *LOVAL    SETLLWRKMCD
+     C           NXTSE4    TAG
+     C                     READ WRKMCD                   55
+     C  N55                DO
+    C*
+     C           WCDTYP    IFEQ 'SPT'
+     C           WCDSTS    ANDEQ'0'
+     C           WCDREF    ANDNETMPREF
+     C                     DELETRWRKMCD
+     C                     ENDIF
+    C*
+     C                     GOTO NXTSE4
+     C                     ENDDO
+    C*
+     C                     ENDIF
+    C*
+     C                     ENDSR
+    C*
+      *================================================================
+     C           CHKDAT    BEGSR
+    C*
+    C* THIS ROUTINE IS TO KEEP THE LATEST EMPLOYEE#
+    C* WITH THE LATEST RESIGN DATE
+    C*
+     C           KEYEMP    KLIST
+     C                     KFLD           COMPNO           company #
+     C                     KFLD           EMPYNO           employee #
+    C*
+     C                     MOVE WCDREF    TMPNO   90
+     C                     Z-ADDTMPNO     EMPYNO  50
+     C           KEYEMP    CHAINSYSEMP               85
+     C  N85                DO
+    C*
+    C** resigned date
+    C*
+     C           EMPTCT    MULT 1000000   RESIGN  70       resign date
+     C                     ADD  EMPTDT    RESIGN           resign date
+    C*
+     C           CMPDAT    IFEQ 0
+     C                     Z-ADDRESIGN    CMPDAT
+     C                     MOVE WCDREF    TMPREF  9
+     C                     ENDIF
+    C*
+     C           RESIGN    IFGT CMPDAT
+     C                     Z-ADDRESIGN    CMPDAT
+     C                     MOVE WCDREF    TMPREF  9
+     C                     ENDIF
+    C*
+     C                     ENDDO
+    C*
+     C                     ENDSR
+    C*****************************************************************

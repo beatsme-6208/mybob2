@@ -1,0 +1,488 @@
+    H****************************************************************
+     H* Program Name : SPM504
+     H* Written By   : TEECH
+    H* MODIFIED ON  :  9 OCT 2000                                   *
+    H* NOTE         : Miscellaneous Charge Table Maintenance        *
+    H*--------------------------------------------------------------*
+    H* Modified By  : TeeCH                                         *
+    H* Modified Date: 25 Sept 2008                                  *
+    H* Description  : Added new field in file:SGMMSH, Feild:SMMSTS  *
+    H* SSR:AFD        and Header record to be maintain by AFD and   *
+    H* Date:24/9/2008 detail record maintain by EDU.                *
+    H*--------------------------------------------------------------*
+    H* Modified By  : TeeCH                                         *
+    H* Modified Date: 29 Sept 2008                                  *
+    H* Description  : Remove Concert Ticket Organiser input (reques *
+    H*                ted by AFD,Serene),Check if user to inactive  *
+    H*                Header record, Detail record must be inactive *
+    H*                first by EDU, for those still active records. *
+    H*--------------------------------------------------------------*
+    H* Modified By  : TeeCH                                         *
+    H* Modified Date: 30 Sept 2008                                  *
+    H* Description  : To compare SGMMSD end date with system date.  *
+    H*                for active SGMMSD record.                     *
+    H*--------------------------------------------------------------*
+    H* Modified By  : TeeCH                                         *
+    H* Modified Date: 11 Nov 2008                                   *
+    H* Description  : To allow no GST charge Code. SSR by AFD       *
+    H*--------------------------------------------------------------*
+    H* Modified By  : TeeCH                                         *
+    H* Modified Date: 02 Jan 2013                                   *
+    H* Description  :1. Move checking of ACTIVE record to before    *
+    H*                  Confirm Adding                              *
+    H*              :2Change Reading from CHAIN to SETLL to ensure  *
+    H*                reading of all records in SCHGLR              *
+    H*--------------------------------------------------------------*
+    H* Date    Name    Description                                  *
+    H* 070915  TAYLH   Chg Cmd 03 spelling                          *
+    H****************************************************************
+     FSPM504FMCF  E                    WORKSTN
+     FMENUCTL IF  E                    DISK
+     FSGMMSH  UF  E           K        DISK                      A
+     FSGMMSD  IF  E           K        DISK
+     F*BLFLD  IF  E           K        DISK
+     FSCHGLR  IF  E           K        DISK
+     FSCHUSR  IF  E           K        DISK
+     FOPTIONS IF  E           K        DISK
+    F*******************************************************
+     E                    ERR     1  15 60               ERROR MESSAGE
+    E*******************************************************
+     I           SDS
+     I*           PROGRAM DATA STRUCTURE
+     I                                     *PROGRAM QPROG                 Screen
+     I                                     *PARMS   QPARMS                Number
+     I                                      244 253 QJOBN                 System
+     I                                      254 263 QUSER                 System
+    I** Misc Number
+     I            DS
+     I                                        1  60 CHRMSG
+     I                                       15  22 ERRCHR
+     I*=====================================================================
+     C           *ENTRY    PLIST
+     C                     PARM           INNUMB  50
+     C***
+     C                     Z-ADD*ZERO     MISNUM
+     C*
+     C                     SETOF                     33
+     C           1         CHAINMENUCTL              99
+     C***
+    C* Get the screen system date with the century inclusive
+     C***
+     C                     CALL 'DATE10'
+     C                     PARM           SCDATE           With Century
+     C                     TIME           TTIME   60
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM SCDATE    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C                     PARM           XTDATE  80
+     C*
+     C                     Z-ADDXTDATE    CURDTE  80
+     C*
+     C           8207      CHAINOPTIONS              99
+     C  N99                Z-ADDCTLQNV    MLOWER  60
+     C   99                Z-ADDCTLQNV    MLOWER
+     C*
+     C           8208      CHAINOPTIONS              99
+     C  N99                Z-ADDCTLQNV    MUPPER  60
+     C   99                Z-ADDCTLQNV    MUPPER
+    C*
+     C           START     TAG
+     C                     EXFMTSCRN1
+     C                     MOVEA'0000000' *IN,21
+     C                     MOVEL*BLANKS   ERROR
+     C*
+     C   KA                MOVEL*BLANK    ADDFLG
+     C   KA                GOTO END                        CMD 01
+     C*
+      *CMD 03 = Miscellaneous Charge Code
+     C*
+     C   KC                DO
+     C                     CALL 'SPM505'
+     C                     PARM MISNUM    MISNUM
+     C                     SETOF                     33
+     C           MISNUM    IFEQ 0
+     C                     MOVEL*BLANK    DESC
+     C                     GOTO START
+     C                     ELSE
+     C                     GOTO RTRREC
+     C                     ENDIF
+     C                     ENDDO
+     C*
+    C*  Print Listing
+      *CMD 05 = Print Listing
+     C*
+     C   KE                DO
+     C                     CALL 'SPM508'
+     C                     GOTO START
+     C                     ENDDO
+    C*
+      *CMD 09 = Add Charge Code
+    C*
+     C   KI                DO
+     C                     MOVEL'A'       ADDFLG  1
+     C                     SETON                     33
+     C                     Z-ADD*ZERO     MISNUM
+     C                     MOVEL*BLANK    DESC
+     C                     MOVEL*BLANK    GSTFLG
+     C                     Z-ADD*ZERO     GLNUM
+     C                     MOVEL*BLANK    GLDSC
+     C*                    Z-ADD*ZERO     ORGNUM
+     C                     Z-ADD*ZERO     CREID
+     C                     Z-ADD*ZERO     CRETIM
+     C                     Z-ADD*ZERO     CREDTE
+     C                     Z-ADD*ZERO     UPDID
+     C                     Z-ADD*ZERO     UPDTIM
+     C                     Z-ADD*ZERO     UPDDTE
+     C                     MOVEL*BLANK    CRENAM
+     C                     MOVEL*BLANK    UPDNAM
+     C                     MOVEL'A'       RECSTS
+     C                     GOTO TAG02
+     C                     ENDDO
+     C*
+     C   88                DO
+     C                     SETOF                     55
+     C                     READ SGMMSH                   55
+     C   55                Z-ADD*ZERO     MISNUM
+     C   55      MISNUM    SETLLSGMMSH
+     C   55                READ SGMMSH                   55
+     C                     Z-ADDSMMNUM    MISNUM
+     C                     MOVELSMMDSC    DESC
+     C                     GOTO START
+     C                     ENDDO
+     C*
+     C   89                DO
+     C                     SETOF                     55
+     C                     READPSGMMSH                   55
+     C   55                MOVEL*HIVAL    MISNUM
+     C   55      MISNUM    SETGTSGMMSH
+     C   55                READPSGMMSH                   55
+     C                     Z-ADDSMMNUM    MISNUM
+     C                     MOVELSMMDSC    DESC
+     C                     GOTO START
+     C                     ENDDO
+     C*
+     C*  Cmd 07 - Accept Records (prg branch to list out all the
+     C*  adjustment that keyed in)
+     C*
+     C  NKG                GOTO START
+     C*
+     C           RTRREC    TAG
+     C                     EXSR ASSVAL
+     C*
+     C   10                DO
+     C                     MOVELERR,5     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDDO
+     C*
+     C           GLNUM     CHAINSCHGLR               99
+     C  N99                MOVELSGLDSC    GLDSC
+     C   99                MOVEL*BLANKS   GLDSC
+     C*
+     C           TAG02     TAG
+     C                     EXFMTSCRN2
+     C                     MOVEA'0000000' *IN,21
+     C                     MOVEL*BLANKS   ERROR
+     C*
+     C   KA                DO
+     C                     SETOF                     33
+     C                     MOVEL*BLANK    ADDFLG
+     C                     GOTO START                      CMD 01
+     C                     ENDDO
+     C*=====================================
+     C*CMD 02 = MAINTAIN DETAIL CHARGE CODE
+     C*=====================================
+     C   KB                DO
+     C           ADDFLG    IFEQ 'A'
+     C                     MOVELERR,8     ERROR
+     C                     GOTO TAG02
+     C                     ENDIF
+     C           MISNUM    CHAINSGMMSD               54
+     C                     SETOF                     33
+     C                     MOVELMISNUM    INCDEX
+     C                     CALL 'SPM506'
+     C                     PARM INCDEX    INCDEX  60
+     C                     MOVELINCDEX    MISNUM
+     C                     SETOF                     33
+     C                     GOTO TAG02
+     C                     ENDDO
+     C*=====================================
+      *CMD 03 = VIEW DETAIL CHARGE CODE
+     C*=====================================
+     C   KC                DO
+     C           MISNUM    CHAINSGMMSD               54
+     C  N54                DO
+     C                     SETOF                     33
+     C                     CALL 'SPM507'
+     C                     PARM MISNUM    MISNUM
+     C                     PARM           SMMDSC
+     C*                    SETOF                     33
+     C                     GOTO TAG02
+     C                     ENDDO
+     C   54                DO
+     C                     MOVELERR,6     ERROR
+     C                     GOTO TAG02
+     C                     ENDDO
+     C                     ENDDO
+     C*=====================================
+      *CMD 04 = Search GL Interface Number
+     C*=====================================
+     C   KD                DO
+     C                     CALL 'SCH503'
+     C                     PARM           GLNUM
+     C                     PARM           XGLBCH  20        Wave#
+     C                     ENDDO
+     C*
+     C           GLNUM     CHAINSCHGLR               99
+     C  N99                MOVELSGLDSC    GLDSC
+     C   99                MOVEL*BLANKS   GLDSC
+     C*
+     C           MISNUM    IFEQ *ZERO
+     C                     MOVELERR,1     ERROR
+     C                     SETON                     21
+     C                     GOTO TAG02
+     C                     ENDIF
+     C*
+     C           DESC      IFEQ *BLANK
+     C                     MOVELERR,2     ERROR
+     C                     SETON                     22
+     C                     GOTO TAG02
+     C                     ENDIF
+     C*
+     C           GSTFLG    IFEQ *BLANK
+     C                     MOVELERR,3     ERROR
+     C                     SETON                     23
+     C                     GOTO TAG02
+     C                     ELSE
+     C           GSTFLG    IFNE 'Y'
+     C           GSTFLG    ANDNE'A'
+     C           GSTFLG    ANDNE'N'
+     C                     MOVELERR,3     ERROR
+     C                     SETON                     23
+     C                     GOTO TAG02
+     C                     ENDIF
+     C                     ENDIF
+     C*
+     C           GLNUM     IFEQ *ZERO
+     C                     MOVELERR,4     ERROR
+     C                     SETON                     24
+     C                     GOTO TAG02
+     C                     ENDIF
+     C*
+     C*To retrieve GL # on Wave# 3 only
+     C*
+     C                     MOVEL*BLANK    GOTREC  1
+     C*          GLNUM     CHAINSCHGLR               99
+     C           GLNUM     SETLLSCHGLR
+     C           NXTGL     TAG
+     C           GLNUM     READESCHGLR                   99
+     C  N99                DO
+     C                     MOVELSGLDSC    GLDSC
+     C*
+     C           SGLBCH    IFEQ 4
+     C                     MOVEL'Y'       GOTREC
+     C                     GOTO ENDGL
+     C                     ENDIF
+     C                     GOTO NXTGL
+     C                     ENDDO
+     C*
+     C           GOTREC    IFEQ *BLANK
+     C                     MOVEL*BLANKS   GLDSC
+     C                     MOVELERR,13    ERROR
+     C                     SETON                     24
+     C                     GOTO TAG02
+     C                     ENDIF
+     C*                    ENDDO
+     C*
+     C   99                DO
+     C                     MOVEL*BLANKS   GLDSC
+     C                     MOVELERR,10    ERROR
+     C                     SETON                     24
+     C                     GOTO TAG02
+     C                     ENDDO
+     C*
+     C           ENDGL     TAG
+     C*
+     C*Update record status
+     C*
+     C           RECSTS    IFNE 'A'
+     C           RECSTS    ANDNE'I'
+     C                     MOVELERR,14    ERROR
+     C                     SETON                     25
+     C                     GOTO TAG02
+     C                     ENDIF
+     C*
+     C*Once record being Inactive, will check Detail Records, If there
+     C*is any record still active, prompt message. Not allow to update.
+     C*Detail records need to be inactive first.
+     C*
+     C           RECSTS    IFEQ 'I'
+     C                     MOVEL*BLANK    ACTREC  1
+     C           MISNUM    SETLLSGMMSD
+     C           NXTDTL    TAG
+     C           MISNUM    READESGMMSD                   94
+     C  N94                DO
+     C*
+     C           SMMNDT    IFEQ 0
+     C                     Z-ADD99999999  ENDDTE  80
+     C                     ELSE
+     C                     Z-ADDSMMNDT    ENDDTE
+     C                     ENDIF
+     C*
+     C           ENDDTE    IFGT CURDTE
+     C                     MOVEL'Y'       ACTREC
+     C                     GOTO OUTMSD
+     C                     ENDIF
+     C*
+     C                     GOTO NXTDTL
+     C                     ENDDO
+     C*
+     C           OUTMSD    TAG
+     C           ACTREC    IFEQ 'Y'
+     C                     MOVELERR,15    ERROR
+     C                     SETON                     25
+     C                     GOTO TAG02
+     C                     ENDIF
+     C                     ENDIF
+     C*
+     C           ADDFLG    IFEQ 'A'
+     C           MISNUM    CHAINSGMMSH               95
+     C  N95                DO
+     C                     MOVELERR,11    ERROR
+     C                     SETON                     21
+     C                     GOTO TAG02
+     C                     ENDDO                           End Of 15
+     C                     ENDIF
+     C*
+     C*  Cmd 07 - Accept Records
+     C*
+     C  NKG                GOTO TAG02
+     C*
+     C   KG                DO
+     C           MISNUM    CHAINSGMMSH               10
+     C  N10                DO
+     C                     MOVELMISNUM    SMMNUM
+     C                     MOVELDESC      SMMDSC
+     C                     MOVELGSTFLG    SGLGST
+     C                     MOVELGLNUM     SGLNUM
+     C*                    MOVELORGNUM    SMORGC
+     C*
+     C                     MOVELRECSTS    SMMSTS
+     C*
+     C                     TIME           SMMUTI
+     C                     Z-ADDCURDTE    SMMUDT
+     C                     Z-ADDINNUMB    SMMUID
+     C                     UPDATRSGMMSH
+     C*
+     C                     ENDDO
+     C*
+     C   10                DO
+     C           MISNUM    CHAINSGMMSH               95
+     C  N95                DO
+     C                     MOVELERR,11    ERROR
+     C                     SETON                     21
+     C                     GOTO TAG02
+     C                     ENDDO                           End Of 15
+     C*
+     C*Misc Charge # in range <10,000-19,999>
+     C*
+     C           MISNUM    IFLT MLOWER
+     C           MISNUM    ORGT MUPPER
+     C                     MOVELERR,12    ERROR
+     C                     SETON                     21
+     C                     GOTO TAG02
+     C                     ENDIF
+     C*
+     C                     Z-ADDMISNUM    SMMNUM
+     C                     MOVELDESC      SMMDSC
+     C                     MOVELGSTFLG    SGLGST
+     C                     MOVELGLNUM     SGLNUM
+     C*                    MOVELORGNUM    SMORGC
+     C                     TIME           SMMCTI
+     C*
+     C                     MOVELRECSTS    SMMSTS
+     C*
+     C                     Z-ADDCURDTE    SMMCDT
+     C                     Z-ADDINNUMB    SMMCID
+     C                     TIME           SMMUTI
+     C                     Z-ADDCURDTE    SMMUDT
+     C                     Z-ADDINNUMB    SMMUID
+     C                     WRITERSGMMSH
+     C                     MOVEL*BLANK    ADDFLG
+     C                     ENDDO
+     C*
+     C*Maintain Detail record
+     C*
+     C*                    MOVELMISNUM    INCDEX
+     C*                    CALL 'SPM506'
+     C*                    PARM INCDEX    INCDEX  60
+     C*                    Z-ADDINCDEX    MISNUM
+     C                     MOVEL*BLANK    ADDFLG
+     C                     GOTO START
+     C                     ENDDO
+     C*
+     C           END       TAG
+     C                     SETON                     LR
+    C********************************************************************
+    C* LDSFLE - LOAD ONE PAGE OF SUBFILE.                               *
+    C********************************************************************
+     C           ASSVAL    BEGSR
+     C           MISNUM    CHAINSGMMSH               10
+     C  N10                DO
+     C                     SETOF                     33
+     C                     MOVELSMMDSC    DESC
+     C                     MOVELSGLGST    GSTFLG
+     C                     MOVELSGLNUM    GLNUM
+     C*                    MOVELSMORGC    ORGNUM
+     C                     MOVELSMMCID    CREID
+     C                     MOVELSMMCTI    CRETIM
+     C*
+     C                     MOVELSMMSTS    RECSTS
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM SMMCDT    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C                     Z-ADDOTDATE    CREDTE
+     C*
+     C                     MOVELSMMUID    UPDID
+     C                     MOVELSMMUTI    UPDTIM
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM SMMUDT    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C                     Z-ADDOTDATE    UPDDTE
+     C                     ENDDO
+    C*
+     C           SMMCID    CHAINSCHUSR               88
+     C  N88                MOVELSCHNAM    CRENAM
+     C   88                MOVEL*BLANK    CRENAM
+    C*
+     C           SMMUID    CHAINSCHUSR               89
+     C  N89                MOVELSCHNAM    UPDNAM
+     C   89                MOVEL*BLANK    UPDNAM
+     C                     ENDSR
+    C*
+     O* T A B L E S
+     O*=====================================================================
+**
+Miscellaneous Charge Number must not be zero !              01
+Description must not be blank !                             02
+GST Flag must be 'Y', 'A' or 'N' only !                     03
+Reference Number must not be zero !                         04
+Miscellaneous Charge Number not exist !                     05
+Detail Records Not exist !                                  06
+Miscellaneous Type must not be blank !                      07
+Miscellaneous Header must be updated first !                08
+Code Keyed in is not valid !                                09
+       GL Interface Number not valid !                      10
+   Misc Charge Code already exist, <ADD> is not allowed !   11
+Misc Charge Code must be range from 10,000 to 19,999 !      12
+Interface# is not valid.Pls select interface# with Wave# 4. 13
+         Record status must be 'A' or 'I' only !            14
+Active records exist in Detail Table, please Inactive first!15

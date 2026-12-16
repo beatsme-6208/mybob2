@@ -1,0 +1,218 @@
+      F*****************************************************************
+      F*  PROGRAM DOES THE FOLLOWING:
+      F*  Extract records to Work File WRKDBT for Studio Occupancy Summary
+      F* Created By   : Janice Tay
+      F* Date Modified: 26/02/2020
+      F* Program      : SRM533
+     *H*--------------------------------------------------------------*/
+      FSSTMTML2IF  E           K        DISK
+      FSGMCCU  IF  E           K        DISK
+      FSGMCCT  IF  E           K        DISK
+      FSGMCLJL1IF  E           K        DISK
+      FSGMCLS  IF  E                    DISK
+      FWRKDBT  UF  E           K        DISK                      A
+      FWRKSCN  UF  E           K        DISK                      A
+     *E**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     *C*****************************************************************
+     *I** Description
+      I            DS
+      I                                        1   60TEMYM
+      I                                        1   40TEMYY
+      I                                        5   60TEMMM
+      C*
+      C           *ENTRY    PLIST
+      C                     PARM           WRPYM   60       Rpt Month
+      C                     PARM           WSTR    30       Sch
+      *   C*
+     *C           START     TAG
+      C                     Z-ADD0         WSTRD   80
+      C                     Z-ADD0         WENDD   80
+      C                     Z-ADD0         WDATE   80
+      C           WRPYM     MULT 100       WSTRD
+      C                     ADD  1         WSTRD
+      C                     Z-ADDWSTRD     WENDD
+      C                     ADD  30        WENDD
+      C           WRPYM     MULT 100       WDATE   80
+      C                     ADD  15        WDATE
+      C*
+      C* Delete recs before process new recs
+      C           *LOVAL    SETLLWRKDBT
+      C                     READ WRKDBT                   55
+      C           *IN55     DOWEQ'0'
+      C                     DELETWRKDBT
+      C                     READ WRKDBT                   55
+      C                     ENDDO
+      C*
+      C           *LOVAL    SETLLWRKSCN
+      C                     READ WRKSCN                   55
+      C           *IN55     DOWEQ'0'
+      C                     DELETWRKSCN
+      C                     READ WRKSCN                   55
+      C                     ENDDO
+      C*
+      C                     EXSR INTCLS
+      C                     EXSR INTDTL
+      C*
+      C                     READ SGMCLS                   55
+      C           *IN55     DOWEQ'0'
+      C           STRNUM    IFEQ WSTR
+      C           SGUNUM    CHAINSGMCCU               95
+      C   95                GOTO NXTCLS
+      C           SCLASD    IFGT WENDD
+      C           SCLAED    ORLT WSTRD
+      C                     GOTO NXTCLS
+      C                     ENDIF
+      C                     Z-ADDSTRNUM    WTRNUM
+      C                     Z-ADDSCLNUM    WCLNUM
+      C                     Z-ADDSCLASD    WSMCSD
+      C                     Z-ADDSCLAED    WSMCED
+      C                     Z-ADDSGUNUM    WITEMN
+      C                     WRITERWRKDBT
+     *C           NXTCLS    TAG
+      C                     EXSR INTCLS
+      C                     ENDIF
+      C                     READ SGMCLS                   55
+      C                     ENDDO
+      C*
+      C           *LOVAL    SETLLWRKDBT
+      C                     READ WRKDBT                   55
+      C           *IN55     DOWEQ'0'
+      C                     SETOF                     21
+      C*
+      C* Process student class recs
+      C                     Z-ADD0         WSCN
+      C           WCLNUM    SETLLSSTMTML2
+      C           WCLNUM    READESSTMTML2                 58
+      C           *IN58     DOWEQ'0'
+      C           SSMCED    IFEQ 0
+      C                     Z-ADD99999999  SSMCED
+      C                     ENDIF
+      C           SSMCED    IFEQ SSMCSD
+      C                     GOTO NXTSST
+      C                     ENDIF
+      C           SSMCED    IFLT WSTRD
+      C           SSMCSD    ORGT WENDD
+      C                     GOTO NXTSST
+      C                     ENDIF
+      C  N21                SETON                     21
+      C                     ADD  1         WSCN    92
+     *C           NXTSST    TAG
+      C           WCLNUM    READESSTMTML2                 58
+      C                     ENDDO                            Do 58
+      C*
+      C*  Create WRKSCN
+      C                     Z-ADDWTRNUM    SCNSTR
+      C                     Z-ADDWCLNUM    SCNCLN
+      C                     Z-ADDWSMCSD    SCNASD
+      C                     Z-ADDWSMCED    SCNSSD            Act End Dt
+      C           WITEMN    CHAINSGMCCU               99
+      C  N99                DO
+      C                     Z-ADDSGUNUM    SCNUNM
+      C                     Z-ADDSGCNUM    SCNCNM
+      C                     MOVELSGUSNM    SCNUSM
+      C           SGCNUM    CHAINSGMCCT               96
+      C  N96                DO
+      C                     Z-ADDSGBNUM    SCNBNM
+      C                     MOVELSGCSNM    SCNCSM
+      C                     ENDDO                           Do 96
+      C                     ENDDO                           Do 99
+      C*
+      C* Get teacher information
+      C                     SETOF                     52
+      C           WCLNUM    SETLLSGMCLJL1
+      C           WCLNUM    READESGMCLJL1                 57
+      C           *IN57     DOWEQ'0'
+      C           SCJEDT    IFLT WDATE
+      C           SCJSDT    ORGT WENDD
+      C           SCJSDT    OREQ SCJEDT
+      C                     GOTO NXTSUB
+      C                     ENDIF
+      C                     SETON                     52
+      C                     LEAVE
+     *C           NXTSUB    TAG
+      C           WCLNUM    READESGMCLJL1                 57
+      C                     ENDDO
+      C  N52                DO
+      C           WCLNUM    CHAINSGMCLJL1             57
+      C  N57                SETON                     52
+      C                     ENDDO                           Do N52
+      C   52                DO
+      C                     Z-ADDSCJSDT    SCNCSD
+      C                     Z-ADDSCJEDT    SCNCED
+      C                     Z-ADDSCJSTI    SCNSTH
+      C                     Z-ADDSCJETI    SCNETH
+      C                     MOVELSCJDAY    SCNDAY
+      C                     Z-ADDSCJTCH    SCNTCH
+      C                     Z-ADDSTDSTR    SCNSBS           Studio Sch
+      C                     Z-ADDSTDNUM    SCNCAT           Studio #
+      C                     ENDDO                           Do 52
+      C                     Z-ADDWSCN      SCN001
+      C                     WRITERWRKSCN
+     *C           NXTDBT    TAG
+      C                     EXSR INTDTL
+      C                     READ WRKDBT                   55
+      C                     ENDDO
+      C*
+     *C           END       TAG
+      C                     SETON                     LR
+      C           INTCLS    BEGSR
+      C                     Z-ADD0         WTRNUM
+      C                     Z-ADD0         WCLNUM
+      C                     Z-ADD0         WCJTCH
+      C                     Z-ADD0         WSNUMB
+      C                     Z-ADD0         WSMCSD
+      C                     Z-ADD0         WSMCED
+      C                     Z-ADD0         WITEMN
+      C                     ENDSR
+      C           INTDTL    BEGSR
+      C                     Z-ADD0         SCNSTR
+      C                     Z-ADD0         SCNBNM
+      C                     Z-ADD0         SCNSBS
+      C                     Z-ADD0         SCNCAT
+      C                     Z-ADD0         SCNCNM
+      C                     MOVEL*BLANK    SCNCSM
+      C                     Z-ADD0         SCNUNM
+      C                     MOVEL*BLANK    SCNUSM
+      C                     Z-ADD0         SCNCLN
+      C                     Z-ADD0         SCNCMM
+      C                     Z-ADD0         SCNASD
+      C                     Z-ADD0         SCNSSD
+      C                     MOVEL*BLANK    SCNDAY
+      C                     Z-ADD0         SCNSTH
+      C                     Z-ADD0         SCNETH
+      C                     Z-ADD0         SCNTCH
+      C                     Z-ADD0         SCNSNM
+      C                     Z-ADD0         SCNCSD
+      C                     Z-ADD0         SCNCED
+      C                     Z-ADD0         SCNETX
+      C                     Z-ADD0         SCNXTX
+      C                     Z-ADD0         SCNRSN
+      C                     Z-ADD0         SCN001
+      C                     Z-ADD0         SCN002
+      C                     Z-ADD0         SCN003
+      C                     Z-ADD0         SCN004
+      C                     Z-ADD0         SCN005
+      C                     Z-ADD0         SCN006
+      C                     Z-ADD0         SCN007
+      C                     Z-ADD0         SCN008
+      C                     Z-ADD0         SCN009
+      C                     Z-ADD0         SCN010
+      C                     Z-ADD0         SCN011
+      C                     Z-ADD0         SCN012
+      C                     Z-ADD0         SCN013
+      C                     Z-ADD0         SCN014
+      C                     Z-ADD0         SCN015
+      C                     Z-ADD0         SCN016
+      C                     Z-ADD0         SCN017
+      C                     Z-ADD0         SCN018
+      C                     Z-ADD0         SCN019
+      C                     Z-ADD0         SCN020
+      C                     Z-ADD0         SCN021
+      C                     Z-ADD0         SCN022
+      C                     Z-ADD0         SCN023
+      C                     Z-ADD0         SCN024
+      C                     Z-ADD0         SCN025
+      C                     Z-ADD0         SCN026
+      C                     Z-ADD0         SCN027
+      C                     ENDSR
+     *C*****************************************************************

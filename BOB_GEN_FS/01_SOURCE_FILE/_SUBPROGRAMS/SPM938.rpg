@@ -1,0 +1,338 @@
+     F**++++++++++++++++++++++++++++++++++++++++++**++++++++++++++****
+     F* Created By   : Tay Lai Hoon Janice                          **
+     H* Created On   : 8/09/2006                                   **
+     H* Created By   : Janice Tay                                   **
+     H* Yamaha Req   : Student Outstanding Enquiry                  **
+     H*                                                             **
+     H* Date    Name   Description                                  **
+     H* 130307  TAYLH  Remove intdtl for inv#, crse unit etc from   **
+     H*                browse list                                  **
+     H* 050407  TAYLH  Add initial for inv#, crse unit etc b/f      **
+     H*                get general charges                          **
+     H* 250208  TeeCH  Compile due to new field added in SSTMSX     **
+     H* 210109  TAYLH  Change browse list invoice # length 6 to 8   **
+     H*                Migrate program to live on 21/1/09           **
+     H* 250308  TAYLH  Add general payment for outstanding enquiry  **
+     H*                instead of get from general payment file     **
+     H* 111109  TAYLH  Mult O/S amt by qty                          **
+     H*                Chg read unit # from main class master       **
+     H* 141010  TAYLH  Add cmd=04 View O/S comments                 **
+     H* 160721  TAYLH  Add if Inv Dtl Bal GST>0 , write rec         **
+     F**++++++++++++++++++++++++++++++++++++++++++**++++++++++++++****
+      FSPM938FMCF  E                    WORKSTN      KINFDS INFDS
+      F                                        RRN   KSFILE SCRN2
+      FMENUCTL IF  E                    DISK                           UC
+      F*STMTM  IF  E           K        DISK
+      FSPMIVHL2IF  E           K        DISK
+      FSPMIVD  IF  E           K        DISK
+      F*PTGENL1IF  E           K        DISK
+25038 F*PTGENL2IF  E           K        DISK
+      FSGMCCU  IF  E           K        DISK
+      FSSTMSX  IF  E           K        DISK
+      FSPMPAY  IF  E           K        DISK
+      FTBLFLD  IF  E           K        DISK
+11119 F*SGMCLS IF  E           K        DISK
+11119 FSGMCLM  IF  E           K        DISK
+     I**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+      IINFDS       DS
+      I                                    B 378 3790SFLLOC
+      C*****************************************************************
+      C           *ENTRY    PLIST
+      C                     PARM           WTNUMB  80       Student#
+      C                     PARM           WTTYPE  1        StudentType
+      C*
+      C                     OPEN MENUCTL
+      C           1         CHAINMENUCTL              99
+      C                     CLOSEMENUCTL
+      C***
+     C* Get the screen system date with the century inclusive
+      C***
+      C                     CALL 'DAT508'
+      C                     PARM           SCDATE           With Century
+      C*
+      C*
+      C* Retrieve Student name
+      C                     MOVEL*BLANK    SNAME
+      C           WTTYPE    IFEQ '1'
+      C           WTNUMB    CHAINSSTMSX               99
+      C  N99                MOVELSSNAME    SNAME
+      C                     ELSE
+      C           WTNUMB    CHAINSPMPAY               99
+      C                     CALL 'SST508'
+      C                     PARM           SPFRSM
+      C                     PARM           SPLASM
+      C                     PARM           SPMMIM
+      C                     PARM           SNAME
+      C                     ENDIF
+      C*
+      C* Retrieve Student Type
+      C*
+      C           TYPCDE    KLIST
+      C                     KFLD           FLD1    6
+      C                     KFLD           FLD2    6
+      C*
+      C                     MOVEL'STTYPE'  FLD1
+      C                     MOVELWTTYPE    FLD2
+      C*
+      C           TYPCDE    CHAINTBLFLD               99
+      C  N99                MOVELTBLDSC    TDESC
+      C   99                MOVEL*BLANK    TDESC
+      C*
+      C                     EXSR NEWOPT
+      C                     Z-ADD0         WTOTOS
+      C*
+      C* If is student,
+      C           WTTYPE    IFEQ '1'
+25038 C****       WTNUMB    SETLLSSTMTM
+      C*          WTNUMB    READESSTMTM                   60
+      C*          *IN60     DOWEQ'0'
+      C                     EXSR INTDTL
+      C                     EXSR GETINV
+25038 C*          WTNUMB    READESSTMTM                   60
+      C****                 ENDDO
+      C                     ENDIF
+25038 C*******              EXSR GETGEN
+      C*
+     C           START     TAG
+      C                     WRITESCRN3
+      C                     EXFMTSCRN1                      SCRN1
+     C*
+     C*  Cmd 01 = Return
+      C   KA                GOTO END
+     C*
+     C*  Cmd 03 = Search Payment Type
+      C   KC                DO
+      C                     MOVEL'SSPTYP'  TBLNAM
+      C                     MOVE *BLANKS   TBLVAL
+      C                     CALL 'TBLF03'
+      C                     PARM           TBLNAM  6
+      C                     PARM           TBLVAL  6
+      C                     GOTO START
+      C                     ENDDO
+     C*
+     C*  Cmd 04 = View O/S Comments
+14100 C   KD                DO
+  |   C                     CALL 'SPM951'
+  |   C                     PARM WTNUMB    XTNUMB  80       Student#
+  |   C                     PARM '1'       XTTYPE  1        StudentType
+  |   C                     PARM 0         XINVNO  80
+14100 C                     ENDDO
+      C*
+      C*-------------------------------------------------------
+      C                     Z-ADDSFLLOC    SFSTRT
+      C*
+      C*-------------------------------------------------------
+      C* SEE IF THERE WAS A SELECTION (IF SUBFILE NOT EMPTY)
+      C*
+      C  N51                GOTO START                       NO DETAIL
+      C*                                                     RECORDS
+      C*
+      C* PROCESS DETAIL RECORDS - FIND OUT IF ANY WERE SELECTED
+      C*
+      C                     SETOF                     55
+      C                     READCSCRN2                    55
+      C           *IN55     DOWEQ'0'
+      C*
+      C* Show Invoice Details
+      C           SEL       IFEQ 'D'
+      C                     MOVE ' '       SEL
+      C                     UPDATSCRN2
+      C           WIHNUM    IFNE 0
+25038 C*****      WIDTYP    ANDEQ'C'
+      C                     CALL 'SPM695'
+      C                     PARM WIHNUM    YIHNUM  80
+25038 C*****                ELSE
+      C*                    CALL 'SPM939'
+      C*                    PARM           WTNUMB
+      C*                    PARM           WTTYPE
+      C*                    PARM           WIDTYP
+      C*                    PARM           WIDYMN
+      C*                    PARM           XPGCDT
+25038 C*                    PARM           XPGCTI
+      C                     ENDIF
+      C                     ENDIF
+      C                     READCSCRN2                    55
+      C                     ENDDO
+      C                     GOTO START
+      C*
+     C           END       TAG
+      C                     SETON                     LR
+      C                     RETRN
+     C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C** NEWOPT -- New selection option was specified so go and      **
+     C**           display the subfile                               **
+     C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+      C           NEWOPT    BEGSR
+      C*
+      C                     Z-ADD0         RRN     50
+      C                     Z-ADD0         SAVRRN  50
+      C                     SETON                     50
+      C                     WRITESCRN1
+      C                     SETOF                     505155
+      C                     ENDSR
+     C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C* GETINV - Get invoice details                                 **
+     C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+      C           GETINV    BEGSR
+25038 C                     MOVEL'SPGTYP'  FLD1
+25038 C                     MOVEL*BLANK    FLD2
+      C*
+      C           KEYS1     KLIST
+      C                     KFLD           WTNUMB           Student#
+      C                     KFLD           WTTYPE           Student Type
+25038 C*****                KFLD           SSMCCL           Class#
+25038 C*****                KFLD           SSMCSD           StartDate
+      C*
+      C                     Z-ADDSAVRRN    RRN
+      C                     SETOF                     55
+      C*
+      C           KEYS1     SETLLSPMIVHL2                 55
+      C           KEYS1     READESPMIVHL2                 55
+      C   55                GOTO ENDSCR
+      C           *IN55     DOWEQ'0'
+      C           SIHSTS    IFEQ 'A'
+      C           SIHSTS    OREQ 'W'
+25038 C                     Z-ADD0         WTRNUM
+25038 C                     Z-ADD0         WCLNUM
+  |   C                     MOVEL*BLANK    WGUSNM
+  |   C                     Z-ADD0         WIHCSD
+  |   C                     Z-ADD0         WIHNUM
+25038 C                     Z-ADD0         WIHDAT
+25038 C                     Z-ADDSIHSTR    WTRNUM
+      C                     Z-ADDSCLNUM    WCLNUM
+11119 C*****      SCLNUM    CHAINSGMCLS               98
+11119 C           SCLNUM    CHAINSGMCLM               98
+      C  N98                DO
+11119 C*****      SGUNUM    CHAINSGMCCU               99
+11119 C           SCMUNM    CHAINSGMCCU               99
+      C  N99                MOVELSGUSNM    WGUSNM
+      C                     ENDDO
+      C                     Z-ADDSIHNUM    WIHNUM
+      C                     Z-ADDSIHDAT    XIHDAT
+      C*
+      C                     CALL 'DAT507'
+      C                     PARM XIHDAT    INDATE  80
+      C                     PARM 'YMD'     INFORM  3
+      C                     PARM 'DMY'     OTFORM  3
+      C                     PARM           OTDATE  80
+      C                     Z-ADDOTDATE    WIHDAT
+      C*
+      C                     Z-ADDSIHCSD    XIHCSD
+      C                     CALL 'DAT507'
+      C                     PARM XIHCSD    INDATE  80
+      C                     PARM 'YMD'     INFORM  3
+      C                     PARM 'DMY'     OTFORM  3
+      C                     PARM           OTDATE  80
+      C                     Z-ADDOTDATE    WIHCSD
+      C*
+      C                     MOVELSIHPTY    WIHPTY
+      C           SIHNUM    SETLLSPMIVD
+     C           NXTDTL    TAG
+      C           SIHNUM    READESPMIVD                   56
+      C   56                GOTO NXTHDR
+      C           *IN56     DOWEQ'0'
+      C           SIDBAL    IFGT 0
+26071 C           SIDBGS    ORGT 0
+      C                     MOVELSIDSTS    WIDSTS
+      C                     MOVELSIDTYP    WIDTYP
+      C           SIDTYP    IFNE 'C'
+      C******     SIHNUM    CHAINSPTGENL2             93
+      C* N93                Z-ADDSPGSTR    WTRNUM
+      C                     MOVELSIDTYP    FLD2
+      C           TYPCDE    CHAINTBLFLD               99
+      C  N99                MOVELTBLDSC    WGUSNM
+      C                     ENDIF
+      C                     Z-ADDSIDYMN    WIDYMN
+      C                     Z-ADDSIDTUT    WTTAMT
+      C                     ADD  SIDFAC    WTTAMT
+      C                     ADD  SIDMSC    WTTAMT
+      C                     ADD  SIDASF    WTTAMT
+      C                     ADD  SIDGST    WTTAMT
+      C                     Z-ADDSIDBAL    WOSAMT
+      C                     ADD  SIDBGS    WOSAMT
+11119 C           WOSAMT    MULT SIDQTY    WOSAMT
+      C                     ADD  WOSAMT    WTOTOS
+      C*
+      C  N51                SETON                     51
+      C                     ADD  1         RRN
+      C                     WRITESCRN2
+      C                     EXSR INTDTL
+      C                     ENDIF
+      C           SIHNUM    READESPMIVD                   56
+      C                     ENDDO
+      C                     ENDIF
+     C           NXTHDR    TAG
+      C           KEYS1     READESPMIVHL2                 55
+      C                     ENDDO
+      C*
+     C           ENDSCR    TAG
+      C                     Z-ADD1         SFSTRT
+      C                     Z-ADDRRN       SAVRRN
+      C*
+      C                     ENDSR
+     C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+25038 C* GETGEN - Get General payment details                         **
+     C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+25038 C******     GETGEN    BEGSR
+  |   C*                    MOVEL'SPGTYP'  FLD1
+  |   C*                    MOVEL*BLANK    FLD2
+  |   C*
+  |   C*
+  |   C*          KEYS2     KLIST
+  |   C*                    KFLD           WTNUMB           Student#
+  |   C*                    KFLD           WTTYPE           StudentType
+  |   C*
+25038 C*******              EXSR INTDTL
+05047 C*                    Z-ADD0         WTRNUM
+TAYLH C*                    Z-ADD0         WCLNUM
+      C*                    MOVEL*BLANK    WGUSNM
+      C*                    Z-ADD0         WIHCSD
+      C*                    Z-ADD0         WIHNUM
+----- C*                    Z-ADD0         WIHDAT
+      C*          KEYS2     SETLLSPTGENL1
+      C*          KEYS2     READESPTGENL1                 62
+      C*          *IN62     DOWEQ'0'
+      C*          SPGSTS    IFEQ 'A'
+      C*          SPGSTS    OREQ 'G'                        GIRO In Prog
+      C*
+      C*                    MOVELSPGTYP    FLD2
+      C*          TYPCDE    CHAINTBLFLD               99
+      C* N99                MOVELTBLDSC    WGUSNM
+      C*
+      C*                    MOVELSPGSTS    WIDSTS
+      C*                    Z-ADDSPGYMN    WIDYMN
+      C*                    MOVELSPGTYP    WIDTYP
+      C*                    Z-ADDSPGAMT    WOSAMT
+      C*                    ADD  SPGGST    WOSAMT
+      C*                    ADD  WOSAMT    WTOTOS
+      C*                    Z-ADDSPGCDT    XPGCDT
+      C*                    Z-ADDSPGCTI    XPGCTI
+      C* N51                SETON                     51
+      C*                    ADD  1         RRN
+      C*                    WRITESCRN2
+      C*                    EXSR INTDTL
+      C*                    ENDIF
+      C*          KEYS2     READESPTGENL1                 62
+      C*                    ENDDO
+25038 C********             ENDSR
+     C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C* To initialise details list  b/f load data into subfile
+     C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+      C           INTDTL    BEGSR
+13037 C**                   Z-ADD0         WTRNUM
+      C*                    Z-ADD0         WCLNUM
+      C*                    MOVEL*BLANK    WGUSNM
+      C*                    Z-ADD0         WIHCSD
+      C*                    Z-ADD0         WIHNUM
+      C*                    Z-ADD0         WIHDAT
+13037 C*                    MOVEL*BLANK    WIHPTY
+      C                     MOVEL*BLANK    WIDTYP
+      C                     MOVEL*BLANK    WIDSTS
+      C                     Z-ADD0         WIDYMN
+      C                     Z-ADD0         WTTAMT
+      C                     Z-ADD0         WOSAMT
+13037 C***                  Z-ADD0         XIHDAT
+13037 C***                  Z-ADD0         XIHCSD
+      C                     Z-ADD0         XPGCDT
+      C                     Z-ADD0         XPGCTI
+      C                     ENDSR

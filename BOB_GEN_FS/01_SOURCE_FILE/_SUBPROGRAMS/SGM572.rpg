@@ -1,0 +1,208 @@
+     F*****************************************************************
+     F*                                                               *
+     F*  PROGRAM DOES THE FOLLOWING:                                  *
+     F*                                                               *
+     F*  Opening Hours Search                                         *
+     F*                                                               *
+     F*****************************************************************
+     F* Created By   : Janice Tay                                     *
+     F* Date Created : 01/06/2001                                     *
+     F* Date Modified:
+     F* Yamaha Req.  :                                                *
+     F* Notes        : Discount Master Search                         *
+     F*****************************************************************
+     FSGM572FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN2
+     FMENUCTL IF  E                    DISK                           UC
+     FSGMDSH  IF  E           K        DISK
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+     C*****************************************************************
+     C           *ENTRY    PLIST
+     C                     PARM           INNUM1  20       Disc Code
+     C                     PARM           INCDE2  1        User Type
+     C*
+     C                     MOVEA'00'      *IN,67
+     C           INCDE2    IFEQ 'H'
+     C                     SETON                     67    HRD User
+     C                     ENDIF
+     C           INCDE2    IFEQ 'E'
+     C                     SETON                     68    EDU User
+     C                     ENDIF
+     C           INCDE2    IFEQ 'A'
+     C                     SETON                     6768  HRD & EDU
+     C                     ENDIF
+     C*
+     C                     Z-ADD*ZEROS    INNUM1
+     C                     Z-ADD14        SCRNSZ  30
+     C*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+     C***
+    C* Get the screen system date with the century inclusive
+     C                     CALL 'DATE10'
+     C                     PARM           SCDATE           With Century
+     C*
+     C                     EXSR NEWOPT
+     C*
+    C           START     TAG
+     C                     WRITESCRN3
+     C                     EXFMTSCRN1                      SCRN1
+     C   KA                GOTO END
+     C*
+     C                     Z-ADDSFLLOC    SFSTRT
+     C*
+     C*-------------------------------------------------------
+     C* NEW SEARCH FIELD ENTERED?
+     C*
+     C   02                DO                              02 = CHG ON SCR
+     C                     EXSR NEWOPT
+     C                     GOTO START
+     C                     END
+     C*
+     C*-------------------------------------------------------
+     C* ROLLUP KEY ACTIVATED, LOAD NEXT PAGE
+     C*
+     C   03                DO
+     C                     EXSR LDSFLE
+     C                     GOTO START
+     C                     END
+     C*
+     C*-------------------------------------------------------
+     C* SEE IF THERE WAS A SELECTION (IF SUBFILE NOT EMPTY)
+     C*
+     C  N51                GOTO START                       NO DETAIL
+     C*                                                     RECORDS
+     C*----------------------------------------------------------------
+     C* PROCESS DETAIL RECORDS - FIND OUT IF ANY WERE SELECTED
+     C*
+     C                     SETOF                     99
+     C                     READCSCRN2                    99
+     C           *IN,99    DOWEQ'0'
+    C*
+     C           SEL       IFEQ 'X'
+     C                     MOVE *BLANK    SEL
+     C                     UPDATSCRN2
+     C                     Z-ADDXDSCDE    INNUM1
+     C                     GOTO END
+     C                     END
+    C*
+     C           SEL       IFEQ 'I'
+     C                     MOVE *BLANK    SEL
+     C                     UPDATSCRN2
+     C                     Z-ADDXDSCDE    OUTNM1
+     C                     Z-ADD*ZEROS    OUTNM2
+     C                     MOVEL'I'       OUTCD3
+     C                     CALL 'SGM573'
+     C                     PARM           OUTNM1  20       Disc Code
+     C                     PARM           OUTNM2  20       Level Frm
+     C                     PARM           OUTCD3  1        I-Inq,M-Mtd
+     C                     ENDIF
+    C*
+     C           SEL       IFNE *BLANK
+     C                     MOVE *BLANK    SEL
+     C                     UPDATSCRN2
+     C                     ENDIF
+     C*
+     C                     READCSCRN2                    99
+     C                     END                             END DO 99
+     C*
+     C*-------------------------------------------------------
+     C*
+     C                     GOTO START
+     C*
+    C           END       TAG
+     C                     SETON                     LR
+     C                     RETRN
+     C*****************************************************************
+     C* A NEW SELECTION OPTION WAS SPECIFIED SO GO AND REDISPLAY THE
+     C* SUBFILE
+     C*
+     C           NEWOPT    BEGSR
+     C*
+     C                     MOVEL*BLANKS   XDSDSC
+     C                     MOVEL*BLANKS   WDSDSC
+     C           WDSCDE    IFNE *ZEROS
+     C           WDSCDE    CHAINSGMDSH               99
+     C  N99                MOVELSDSDSC    WDSDSC
+     C                     ENDIF
+     C*
+     C           WDSCDE    SETLLSGMDSH
+     C                     Z-ADD0         RRN     50
+     C                     Z-ADD0         SAVRRN  50
+     C                     SETON                     50
+     C                     WRITESCRN1
+     C                     SETOF                     505155
+     C                     EXSR LDSFLE
+     C*
+     C                     ENDSR
+     C********************************************************************
+     C* LDSFLE - LOAD ONE PAGE OF SUBFILE.                               *
+     C********************************************************************
+     C           LDSFLE    BEGSR
+     C*
+     C                     Z-ADDSAVRRN    RRN
+     C           1         DO   SCRNSZ
+     C*
+     C*
+    C           READER    TAG
+     C                     READ SGMDSH                   55
+     C  N55                DO
+     C*
+     C* Skip if user type is EDU & user is not EDU user
+     C           SDSUSR    IFEQ 'E'
+     C           *IN68     ANDEQ'0'
+     C                     GOTO READER
+     C                     ENDIF
+     C*
+     C* Skip if user type is HRD & user is not HRD user
+     C           SDSUSR    IFEQ 'H'
+     C           *IN67     ANDEQ'0'
+     C                     GOTO READER
+     C                     ENDIF
+     C*
+     C  N51                SETON                     51
+     C                     ADD  1         RRN
+     C*
+     C                     MOVE *BLANK    SEL
+     C                     Z-ADDSDSCDE    XDSCDE
+     C                     MOVELSDSDSC    XDSDSC
+     C*
+     C                     MOVEL'SDSSTY'  TBLNAM
+     C                     MOVEL*BLANKS   TBLVAL
+     C                     MOVELSDSSTY    TBLVAL
+     C                     CALL 'TBLF04'
+     C                     PARM           TBLNAM
+     C                     PARM           TBLVAL
+     C                     PARM           TBLDSC 35
+     C                     PARM           TBLYN   1
+     C           TBLYN     IFEQ 'N'
+     C                     MOVEL*BLANK    XDSSTT
+     C                     ELSE
+     C                     MOVELTBLDSC    XDSSTT
+     C                     ENDIF
+     C*
+     C                     MOVEL'SDSUSR'  TBLNAM
+     C                     MOVEL*BLANKS   TBLVAL
+     C                     MOVELSDSUSR    TBLVAL
+     C                     CALL 'TBLF04'
+     C                     PARM           TBLNAM  6
+     C                     PARM           TBLVAL  6
+     C                     PARM           TBLDSC 35
+     C                     PARM           TBLYN   1
+     C           TBLYN     IFEQ 'N'
+     C                     MOVEL*BLANK    XDSUST
+     C                     ELSE
+     C                     MOVELTBLDSC    XDSUST
+     C                     ENDIF
+     C*
+     C                     WRITESCRN2
+     C                     END
+     C  N55                END
+     C*
+     C                     Z-ADDRRN       SFSTRT
+     C                     Z-ADDRRN       SAVRRN
+     C*
+     C                     ENDSR
+     C*****************************************************************

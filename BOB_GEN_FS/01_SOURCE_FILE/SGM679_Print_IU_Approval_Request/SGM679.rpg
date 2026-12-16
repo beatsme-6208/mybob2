@@ -1,0 +1,196 @@
+    H****************************************************************
+    H* Program Name : SGM679                                         *
+    H* Created By   : Janice Tay                                     *
+    H* Created On   : 06 Apr 2012                                    *
+    H* NOTE         : Print Course Product IU Approval Request       *
+    H**++++++++++++++++++++++++++++++++++++++++++**++++++++++++++*****
+    H*  Date    Name    Description                                  *
+    H*****************************************************************
+     FSGM679FMCF  E                    WORKSTN
+     F                                        RRN   KSFILE SCRN2
+     FMENUPRF IF  E           K        DISK
+     FMENUCTL IF  E                    DISK                           UC
+     FSGMIUHL2IF  E           K        DISK
+     F            RSGMIUH                           KRENAMEIUHL2
+     FWRKCUS  UF  E           K        DISK                      A
+    E*****************************************************************
+     I           SDS
+     I                                      254 263 USERID
+    I** subfile
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+     I*=====================================================================
+     C           *ENTRY    PLIST
+     C                     PARM           CANCOD  2        OK/KA
+     C*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+     C*
+     C           USERID    CHAINMENUPRF              99
+     C  N99                Z-ADDMENUSR    INUSR#  50
+     C   99                Z-ADD0         INUSR#
+     C*
+     C*
+    C* Get the screen system date with the century inclusive
+     C                     CALL 'DATE10'
+     C                     PARM           SCDATE           With Century
+     C*
+     C                     Z-ADD0         WSYSD   80
+     C                     CALL 'DAT507'
+     C                     PARM SCDATE    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C           WSYSD     PARM           OTDATE  80
+     C                     TIME           TTIME   60
+    C*
+     C                     MOVEL'KA'      CANCOD
+     C                     MOVEL*BLANK    WIUUSM
+     C                     EXSR NEWOPT
+     C*
+    C           SCR01     TAG
+     C                     WRITESCRN3
+     C                     EXFMTSCRN1
+    C*
+    C*  Cmd 01 = Return
+     C   KA                DO
+     C                     MOVEL'KA'      CANCOD
+     C                     GOTO END
+     C                     ENDDO
+    C*
+    C*  Change search criteria
+     C   02                DO
+     C                     EXSR NEWOPT
+     C                     GOTO SCR01
+     C                     ENDDO                           02
+    C*
+    C*  Cmd 02 = Select All
+     C   KB                DO
+     C           1         DO   SAVRRN    RRN
+     C           RRN       CHAINSCRN2                99
+     C  N99                DO
+     C                     MOVE 'X'       SEL
+     C                     UPDATSCRN2
+     C                     ENDDO                           Do 99
+     C                     ENDDO                           Do SAVRRN
+     C                     GOTO SCR01
+     C                     ENDDO                           Do KB
+    C*
+     C** Any Selection? (ie. Subfile not empty)
+     C  N61                GOTO SCR01                       NO DETAIL
+    C*
+    C* Process details records
+     C*
+     C           1         DO   SAVRRN    RRN
+     C           RRN       CHAINSCRN2                99
+     C  N99                DO
+     C           SEL       IFEQ 'I'
+     C                     MOVEL*BLANK    SEL
+     C                     UPDATSCRN2
+     C                     CALL 'SGM675'
+     C                     PARM YIUNUM    QIUNUM  90
+     C                     ENDIF
+     C           SEL       IFNE 'I'
+     C           SEL       ANDNE'X'
+     C           SEL       ANDNE*BLANK
+     C                     MOVEL*BLANK    SEL
+     C                     UPDATSCRN2
+     C                     ENDIF
+     C                     ENDDO                            Do 99
+     C                     ENDDO                           Do SAVRRN
+    C*
+     C  NKG                GOTO SCR01
+    C* If Comand =07  Accept,
+     C           1         DO   SAVRRN    RRN
+     C           RRN       CHAINSCRN2                99
+     C  N99                DO
+     C           SEL       IFEQ 'X'
+     C                     MOVEL*BLANK    SEL
+     C                     UPDATSCRN2
+     C           YIUNUM    CHAINWRKCUS               71
+     C           *IN71     IFEQ '1'
+     C                     Z-ADDYIUNUM    CSNUMB
+     C                     WRITERWRKCUS
+     C                     MOVEL'OK'      CANCOD
+     C                     ENDIF
+     C                     ENDIF
+     C                     ENDDO                           Do 99
+     C                     ENDDO                           Do SAVRRN
+    C*
+    C           END       TAG
+     C                     SETON                     LR
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    C** NEWOPT -- change option                                     **
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           NEWOPT    BEGSR
+     C*
+     C                     EXSR CLRFLE
+     C                     MOVEL'W'       WSTS    1
+     C           WSTS      SETLLSGMIUHL2
+     C                     Z-ADD0         RRN     50
+     C                     Z-ADD0         SAVRRN  50
+     C                     SETON                     60
+     C                     WRITESCRN1
+     C                     SETOF                     606165
+     C*
+     C                     EXSR LDSFLE
+     C                     ENDSR
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    C** LDSFLE -- Display subfile  if PRF details created           **
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           LDSFLE    BEGSR
+     C*
+     C                     Z-ADDSAVRRN    RRN
+     C                     Z-ADD0         SCRCTR  20
+    C           NXTREC    TAG
+     C           WSTS      READESGMIUHL2                 65
+     C           *IN65     DOWEQ'0'
+     C                     MOVEL*BLANK    SEL
+     C                     Z-ADDSIUNUM    YIUNUM
+     C                     MOVELSIUUSM    YIUUSM
+     C                     MOVELSIUDSC    YIUDSC
+     C                     MOVELSIUEXC    YIUEXC
+     C                     Z-ADDSIUSTR    YIUSTR
+     C                     MOVELSIUSTS    YIUSTS
+     C*
+     C                     Z-ADD0         YIUSDT
+     C                     Z-ADD0         INDATE
+     C                     Z-ADD0         OTDATE
+     C                     CALL 'DAT507'
+     C                     PARM SIUSDT    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           YIUSDT    PARM           OTDATE  80
+     C*
+     C                     Z-ADD0         YIUEDT
+     C                     Z-ADD0         INDATE
+     C                     Z-ADD0         OTDATE
+     C                     CALL 'DAT507'
+     C                     PARM SIUEDT    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           YIUEDT    PARM           OTDATE  80
+     C*
+     C  N61                SETON                     61
+     C                     ADD  1         RRN
+     C                     ADD  1         SCRCTR
+     C                     WRITESCRN2
+     C           WSTS      READESGMIUHL2                 65
+     C                     ENDDO
+     C*
+    C           ENDSCR    TAG
+     C                     Z-ADDRRN       SAVRRN
+     C                     Z-ADD1         SFSTR1
+     C                     ENDSR
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    C** CLRFLE -- Clear Workfile WRKCUS                             **
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           CLRFLE    BEGSR
+     C           *LOVAL    SETLLWRKCUS
+     C                     READ WRKCUS                   99
+     C           *IN99     DOWNE'1'
+     C                     DELETRWRKCUS
+     C                     READ WRKCUS                   99
+     C                     ENDDO
+     C                     ENDSR
+    C**++++++1+++++++++2+++++++++3+++++++++4+++++++++5+++++++++6++++**

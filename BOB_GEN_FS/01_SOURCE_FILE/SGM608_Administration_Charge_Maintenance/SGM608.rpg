@@ -1,0 +1,280 @@
+    F**++++++++++++++++++++++++++++++++++++++++++**++++++++++++++****
+     F* Created By   : TAY LAI HOON                                   *
+     F* Date Created : 29/11/2001                                     *
+     F* Yamaha Req.  :                                                *
+     F* Notes        : Administration Charge Table Maintenance        *
+    F**++++++++++++++++++++++++++++++++++++++++++**++++++++++++++****
+     FSGM608FMCF  E                    WORKSTN
+     FMENUCTL IF  E                    DISK
+     FSCHUSR  IF  E           K        DISK
+     FSGMACT  UF  E           K        DISK                      A
+     F*=====================================================================
+     E                    ERR     1  10 60               ERROR MESSAGES
+     F*=====================================================================
+     I            DS
+     I                                        1  60 ERMSG
+     I                                       35  40 EFRNM
+     I                                       46  51 ETONM
+    I** DATE - DDMMYY
+     I            DS
+     I                                        1   80TEMDAT
+     I                                        1   60TEMMM
+     I                                        7   80TEMDD
+     I           SDS
+     I*           PROGRAM DATA STRUCTURE
+     I                                     *PROGRAM QPROG                 Screen
+     I                                     *PARMS   QPARMS                Number
+     I                                      244 253 QJOBN                 System
+     I                                      254 263 QUSER                 System
+     I*=====================================================================
+      *
+     C           *ENTRY    PLIST
+     C                     PARM           INNUMA  50
+     C*
+     C                     Z-ADDINNUMA    USRID   50
+      *
+     C           1         CHAINMENUCTL              99
+     C*
+    C* Get the screen system date with the century inclusive
+     C                     CALL 'DATE10'
+     C                     PARM           SCDATE  80       With Century
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM SCDATE    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C                     Z-ADDOTDATE    WSYSDT  80
+    C*
+     C                     TIME           TTIME   60
+    C*
+    C           SCR01     TAG
+     C                     EXFMTSCRN1
+     C                     MOVEA'0'       *IN,21
+     C                     MOVEL*BLANKS   ERROR
+      *
+     C   KA                GOTO END                        CMD 01 - EXIT
+    C*
+    C*  Cmd 03 = Search Admin. Charge Table Item YYYYMM
+     C   KC                DO                              CMD 03
+     C                     Z-ADD*ZEROS    INNUMB
+     C                     CALL 'SGM609'
+     C                     PARM           INNUMB  60
+     C           INNUMB    CABEQ*ZEROS    SCR01
+     C                     Z-ADDINNUMB    WACIYM
+     C                     GOTO GETREC
+     C                     ENDDO
+    C*
+    C*  Cmd 05 = Print File
+     C   KE                DO                              CMD 05
+     C                     EXSR PRINT
+     C                     GOTO SCR01
+     C                     ENDDO
+      *
+      *--ROLLUP/ROLLDOWN PROCESSING------------------------
+     C   88                DO
+     C                     SETOF                     55
+     C                     READ SGMACT              N    55
+     C   55                DO
+     C           *LOVAL    SETLLSGMACT
+     C                     READ SGMACT              N    55
+     C                     ENDDO
+     C  N55                Z-ADDSACIYM    WACIYM
+     C                     GOTO SCR01
+     C                     ENDDO
+     C*
+     C   89                DO
+     C                     SETOF                     55
+     C                     READPSGMACT              N    55
+     C   55                DO
+     C           *HIVAL    SETLLSGMACT
+     C                     READPSGMACT              N    55
+     C                     ENDDO
+     C  N55                Z-ADDSACIYM    WACIYM
+     C                     GOTO SCR01
+     C                     ENDDO
+      *----------------------------------------------------
+     C*
+      *    Validate the charge Item YYYYMM
+     C           WACIYM    IFEQ *ZEROS
+     C                     MOVELERR,1     ERROR
+     C                     SETON                     21
+     C                     GOTO SCR01
+     C                     ENDIF
+      * Validate the charge item YM
+     C                     Z-ADD0         TEMDAT
+     C                     Z-ADD0         TEMMM
+     C                     Z-ADD0         TEMDD
+     C                     Z-ADDWACIYM    TEMMM
+     C                     Z-ADD01        TEMDD
+     C                     Z-ADDTEMDAT    XACIYM  80        YMD
+     C                     Z-ADD0         ZACIYM  80        DMY
+     C                     CALL 'DAT507'
+     C                     PARM XACIYM    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           ZACIYM    PARM           OTDATE  80        DMY
+     C*
+    C*  In valid DDMMYYYY format
+     C                     MOVEL*BLANKS   ERRFDT
+     C                     CALL 'SGM525'
+     C                     PARM ZACIYM    INDATE  80       DMY
+     C                     PARM           ERRFDT  1
+     C           ERRFDT    IFEQ 'Y'
+     C                     MOVELERR,2     ERROR
+     C                     SETON                     21
+     C                     GOTO SCR01
+     C                     ENDIF
+    C*  in valid year range
+     C                     MOVEL*BLANKS   ERRFDT
+     C                     CALL 'DAT506'
+     C                     PARM ZACIYM    INDATE  80       DMY
+     C                     PARM           ERRFDT  1
+     C                     PARM           ERROR
+     C           ERRFDT    IFEQ 'Y'
+     C                     SETON                     21
+     C                     GOTO SCR01
+     C                     ENDIF
+     C*
+     C  NKG                GOTO SCR01
+     C*
+    C           GETREC    TAG
+     C                     EXSR INITS2                     Init Scr 2
+     C                     SETON                     51    Default no rec
+     C           WACIYM    CHAINSGMACT               99
+     C*
+     C* If rec was found,then
+     C  N99                DO                              EXIST
+     C                     MOVELSACDSC    WACDSC
+     C                     Z-ADDSACACA    WACACA
+     C                     Z-ADDSACDAY    WACDAY
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM SACUDT    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           VACUDT    PARM           OTDATE  80
+     C                     Z-ADDSACUID    WACUID
+     C                     Z-ADDSACUTI    WACUTI
+     C*
+     C           SACUID    CHAINSCHUSR               97
+     C  N97                MOVELSCHNAM    WACUIT
+     C                     SETOF                     51    REC FOUND
+     C                     ENDDO
+      *
+     C* = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+     C*
+    C           SCR02     TAG
+     C                     EXFMTSCRN2
+     C                     MOVEA'000'     *IN,22
+     C                     MOVEL*BLANKS   ERROR
+     C*
+    C*
+    C*  Cmd 01 = Return
+     C   KA                GOTO SCR01
+      *
+    C*
+    C*  Cmd 24 = Delete Booking Charge & Detail Records
+     C   KY      WACIYM    CHAINSGMACT               99
+     C   KYN99             DO
+     C                     DELETSGMACT
+     C                     ENDDO                           KYN99
+     C   KY                GOTO SCR01
+     C*
+      * Validate Day Number
+     C           WACDAY    IFEQ *ZEROS
+     C                     MOVELERR,3     ERROR
+     C                     SETON                     22
+     C                     GOTO SCR02
+     C                     ENDIF
+     C*
+     C*  In valid DDMMYYYY format
+     C                     Z-ADD0         TEMDAT
+     C                     Z-ADD0         TEMMM
+     C                     Z-ADD0         TEMDD
+     C                     Z-ADDWACIYM    TEMMM
+     C                     Z-ADDWACDAY    TEMDD
+     C                     Z-ADDTEMDAT    XACIYM            YMD
+     C                     Z-ADD0         ZACIYM
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM XACIYM    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           ZACIYM    PARM           OTDATE  80        DMY
+     C*
+     C                     MOVEL*BLANKS   ERRFDT
+     C                     CALL 'SGM525'
+     C                     PARM ZACIYM    INDATE  80       DMY
+     C                     PARM           ERRFDT  1
+     C           ERRFDT    IFEQ 'Y'
+     C                     MOVELERR,4     ERROR
+     C                     SETON                     22
+     C                     GOTO SCR02
+     C                     ENDIF
+     C*
+      * Validate charge amount
+     C           WACACA    IFEQ *ZEROS
+     C                     MOVELERR,5     ERROR
+     C                     SETON                     23
+     C                     GOTO SCR02
+     C                     ENDIF
+     C*
+     C  NKG                GOTO SCR02
+     C*
+     C* If chg mode,existing rec then update else create new rec
+     C                     Z-ADDWACIYM    SACIYM
+     C                     Z-ADDWACDAY    SACDAY
+     C                     MOVELWACDSC    SACDSC
+     C                     Z-ADDWACACA    SACACA
+     C                     Z-ADDWSYSDT    SACUDT
+     C                     Z-ADDTTIME     SACUTI
+     C                     Z-ADDUSRID     SACUID
+     C*
+     C  N51N99             UPDATRSGMACT
+     C   51                DO
+     C                     Z-ADDWSYSDT    SACCDT
+     C                     Z-ADDTTIME     SACCTI
+     C                     Z-ADDUSRID     SACCID
+     C                     WRITERSGMACT
+     C                     ENDDO
+     C*
+     C                     GOTO SCR01
+     C*
+    C           END       TAG
+     C                     SETON                     LR
+    C**===============================================================
+     C           PRINT     BEGSR
+     C                     CALL 'SBMPGM'
+     C                     PARM 'SGM610'  PGNAME 10        Pgm Name
+     C                     ENDSR
+    C**===============================================================
+    C* Initialise Scr 2 variables
+    C**===============================================================
+     C           INITS2    BEGSR
+     C                     MOVEL*BLANK    WACDSC
+     C                     MOVEL*BLANK    WACDAY
+     C                     MOVEL*BLANK    WACACA
+     C                     Z-ADD0         VACUDT
+     C                     Z-ADD0         WACUTI
+     C                     Z-ADD0         WACUID
+     C                     MOVEL*BLANK    WACUIT
+     C*
+     C                     Z-ADD0         SACIYM
+     C                     MOVEL*BLANK    SACDSC
+     C                     Z-ADD0         SACDAY
+     C                     Z-ADD0         SACACA
+     C                     Z-ADD0         SACCDT
+     C                     Z-ADD0         SACCTI
+     C                     Z-ADD0         SACCID
+     C                     Z-ADD0         SACUDT
+     C                     Z-ADD0         SACUTI
+     C                     Z-ADD0         SACUID
+     C                     ENDSR
+    C**===============================================================
+**   ERROR MESSAGES TABLE........60 LENGTH..................
+     Charge item YM must be entered.                            01
+     Charge item YYYYMM must be in YYYYMM format.               02
+     Day number must be entered.                                03
+     Day number must within the charge item month.              04
+     Charge amount must be entered.                             05

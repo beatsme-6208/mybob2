@@ -1,0 +1,877 @@
+    H****************************************************************
+     H* Program Name : SST500
+     H* Written By   : TEECH
+    H* MODIFIED ON  : 14 MAR 2000                                   *
+    H* NOTE         : STUDENT MASTER MAINTENANCE                    *
+    H*--------------------------------------------------------------*
+    H* Modified By  : TeeCH                                         *
+    H* Modified On  : 22/08/2005                                    *
+    H* Desription   : To combine Contact Page and Personal Info Page*
+    H*                Also to add in ARCUST#, for copying of ARCUST *
+    H*                info as student info (Sponsor company)- easy  *
+    H*                maintenance.                                  *
+    H*--------------------------------------------------------------*
+    H* Modified By  : TeeCH                                         *
+    H* Modified On  : 22/03/2006                                    *
+    H* Desription   : To CHECK ECMLCK IF member is use by others    *
+    H*--------------------------------------------------------------*
+    H* Modified By  : TeeCH                                         *
+    H* Modified On  : 10/04/2006                                    *
+    H* Desription   : To release ECMLCK once exit from student      *
+    H*                maintenance.                                  *
+    H*--------------------------------------------------------------*
+    H* Modified By  : TeeCH                                         *
+    H* Modified On  : 12/04/2006                                    *
+    H* Desription   : To differentiate Source Of maintenance eg.    *
+    H*                Student Registration(SST601),                 *
+    H*                Student Master Maintenance (SST500)           *
+    H*--------------------------------------------------------------*
+    H* Modified By  : TeeCH                                         *
+    H* Modified On  : 24/04/2006                                    *
+    H* Desription   : To check for School records lock first before *
+    H*                locking of member.                            *
+    H*--------------------------------------------------------------*
+    H* Modified By  : TeeCH                                         *
+    H* Modified On  : 25/08/2006                                    *
+    H* Desription   : Do not allow user to maintain records if      *
+    H*                ECMMBR (EMBSTS ='I' or 'J'), membership expired
+    H*--------------------------------------------------------------*
+    H* Modified By  : TeeCH                                         *
+    H* Modified On  : 05/09/2006                                    *
+    H* Desription   : New student, if student is <16yrs, mandatory  *
+    H*                to key in Household, Existing student, if rec *
+    H*                exist, allowed maintain, else skip the page.  *
+    H*--------------------------------------------------------------*
+    H* Modified By  : TeeCH                                         *
+    H* Modified On  : 20/08/2007                                    *
+    H* Desription   :1. To differentiate Source Of maintenance eg.  *
+    H*                Student Registration(SST500R),                *
+    H*                Student Master Maintenance (SST500)           *
+    H*               2. To check Duplicate NRIC only for CITIZENSHIP*
+    H*                type '1','2','3'.                             *
+    H*--------------------------------------------------------------*
+    H* Date    Name    Description                                  *
+    H* 011015  TAYLH   Chk on membership lck and exist              *
+    H* 090516  TAYLH   Add page 6 - Safra Membership Maintenance    *
+    H* 300616  TAYLH   Page 6 - Add Home Team in external member    *
+    H* 151018  TAYLH   Page 3 - Allow add if go page 3 direct       *
+    H* 270722  TAYLH   Not allow user to mtd/view   records if      *
+    H*                ECMMBR (EMBSTS ='I' or 'J'), manual inactive  *
+    H* 171122  TAYLH   Remove page 2,4,5                            *
+    H*                 Add Gender,remove HP & Email                 *
+    H* 130123  TAYLH   Chg household to HHY and other               *
+    H* 200225  TAYLH   Add page 5 - LMS email                       *
+    H* 090725  TAYLH   Temporary remove check on LMS course unit    *
+    H* 050825  TAYLH   Add check logic                              *
+    H* 220426  TAYLH   Do not allow staff to mtd own student master *
+    H****************************************************************
+     FSST500FMCF  E                    WORKSTN
+     FMENUCTL IF  E                    DISK
+     FSSTMST  IF  E           K        DISK
+13013F*STHHD  IF  E           K        DISK
+13013FSSTHHYL1IF  E           K        DISK
+     FMKTCIDL1IF  E           K        DISK
+     FECMMBR  IF  E           K        DISK
+     FECMLCK  UF  E           K        DISK                      A
+     FSSTLCK  UF  E           K        DISK                      A
+     FSYSEMP  IF  E           K        DISK
+20025F*LMEML  IF  E           K        DISK
+     FGLCNTL  IF  E           K        DISK
+     FOPTIONS UF  E           K        DISK                           UC
+    F*******************************************************
+     E                    ERR     1  20 60               ERROR MESSAGE
+    E***************************************XMEMX***********
+     I           SDS
+     I*           PROGRAM DATA STRUCTURE
+     I                                     *PROGRAM QPROG                 Screen
+     I                                     *PARMS   QPARMS                Number
+     I                                      244 253 QJOBN                 System
+     I                                      254 263 QUSER                 System
+    I** terminal id & user id
+     I                                      244 253 TERMID
+     I*=====================================================================
+     C           *ENTRY    PLIST
+     C                     PARM           INNUMB  50
+     C                     PARM           STDNUM  80
+     C                     PARM           XMEM#
+     C                     PARM           CTLFLG  1        FROM CLS REG
+     C                     PARM           ADDFLG  1        ADD REC?
+    C*
+     C                     Z-ADD0         COMPNO  30       company #
+     C                     READ GLCNTL                   69
+     C  N69                Z-ADDGLCMP#    COMPNO           company #
+     C*
+     C           1         CHAINMENUCTL              99
+     C***
+    C* Get the screen system date with the century inclusive
+     C                     CALL 'DATE10'
+     C                     PARM           SCDATE           With Century
+     C                     TIME           TTIME   60
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM SCDATE    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C                     Z-ADDOTDATE    CURDTE  80       System Date
+    C*
+     C                     Z-ADD0         WAGEL
+     C                     OPEN OPTIONS
+     C           8220      CHAINOPTIONS              99
+     C  N99                Z-ADDCTLQNV    WAGEL   52       AgeLimit
+     C                     CLOSEOPTIONS
+     C*
+05085C                     Z-ADD0         HHD#    80
+     C*
+     C*Called From Registration
+     C*
+     C           CTLFLG    IFEQ 'R'
+     C                     Z-ADD1         GOPAGE
+     C                     GOTO ADDREC
+     C                     ENDIF
+     C*
+     C                     Z-ADD1         GOPAGE
+    C*
+     C           KEYEMP    KLIST
+     C                     KFLD           COMPNO           company #
+     C                     KFLD           ELKUID           locked by
+    C*
+     C           START     TAG
+     C                     MOVEL*BLANK    CMDKEY
+05085C******               MOVEL*BLANK    ADDFLG
+     C                     Z-ADD*ZERO     TMPSTU
+     C                     Z-ADD*ZERO     TMPSEQ
+     C                     MOVEL*BLANK    LCKFLG  1
+     C                     Z-ADD0         XMEM#
+     C*                    Z-ADD*ZERO     STDNUM
+     C                     EXFMTSCRN1
+     C                     MOVEA'0000000' *IN,21
+     C                     MOVEL*BLANKS   ERROR
+     C*
+     C   KA                GOTO END
+     C*
+      *CMD 02 = SEARCH MEMBER COMMON FILE-ECMMBR
+     C   KB                DO
+     C                     MOVEL'SCH'     MOD
+     C                     MOVEL*BLANKS   CMDKEY
+     C                     Z-ADD0         XMEM#
+     C                     Z-ADD0         XCS#
+     C*
+     C                     CALL 'ECM611'
+     C                     PARM           XMEM#   90       MEMBER#
+     C                     PARM           XCS#    90       CUST/STD#
+     C                     PARM           MOD     3        MODULE
+     C                     PARM           CMDKEY  2        CMD KEY
+     C*
+     C           CMDKEY    IFEQ 'KG'
+     C*
+     C*user press<F9-Add>
+     C*
+     C           XMEM#     IFEQ 0
+     C           XCS#      ANDEQ0
+     C                     Z-ADD1         GOPAGE
+     C                     Z-ADD*ZERO     STDNUM
+     C                     Z-ADD*ZERO     XMEM#
+     C                     Z-ADD*ZERO     HSEHLD  80
+     C                     MOVEL'A'       ADDFLG  1
+     C                     GOTO ADDREC
+     C                     ENDIF
+     C*
+     C*user select member, but member is not student
+     C*
+     C           XMEM#     IFNE 0
+     C           XCS#      ANDEQ0
+     C                     Z-ADD1         GOPAGE
+     C                     Z-ADD*ZERO     STDNUM
+     C                     Z-ADD*ZERO     HSEHLD  80
+     C                     MOVEL'A'       ADDFLG  1
+     C                     GOTO ADDREC
+     C                     ENDIF
+     C*Select member
+     C*
+     C           XCS#      IFNE 0
+     C*RCMMBR- Rrtrieve address
+     C*
+     C           KEYS2     KLIST
+     C                     KFLD           WIDSRC  1
+     C                     KFLD           WIDREF  90
+     C*
+     C                     MOVEL'C'       WIDSRC
+     C                     Z-ADDXCS#      WIDREF
+     C                     Z-ADDXCS#      STDNUM
+     C*
+     C                     MOVEL*BLANKS   ADD1   44
+     C                     MOVEL*BLANKS   ADD2   44
+     C                     MOVEL*BLANKS   ADD3   44
+     C*
+     C           KEYS2     CHAINMKTCIDL1             92
+     C*
+     C* If student# not found, move student address
+     C   92                DO
+     C                     MOVELSSADD1    ADD1
+     C                     MOVELSSADD2    ADD2
+     C                     MOVELSSADD3    ADD3
+     C                     ENDDO
+     C  N92                DO
+     C           CIDNUM    CHAINECMMBR               93
+     C  N93                DO
+     C*
+     C*If membership status is 'I','J' not allow to acess
+     C*
+     C           EMBSTS    IFEQ 'I'
+     C           EMBSTS    OREQ 'J'
+     C                     MOVELERR,14    ERROR
+     C                     SETON                     22
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C                     MOVELEMBAD1    ADD1
+     C                     MOVELEMBAD2    ADD2
+     C                     MOVELEMBAD3    ADD3
+     C                     ENDDO
+     C*
+     C* If membership # not found, move student address
+     C   93                DO
+     C                     MOVELSSADD1    ADD1
+     C                     MOVELSSADD2    ADD2
+     C                     MOVELSSADD3    ADD3
+     C                     ENDDO                            Do  93
+     C                     ENDDO                            Do N92
+     C                     Z-ADD1         GOPAGE
+     C                     GOTO ADDREC
+     C*
+     C                     ENDIF
+     C*Retrieve member
+     C                     ELSE
+     C                     GOTO START
+     C                     ENDIF
+     C                     ENDDO
+     C*
+   - C   88                DO
+  |  C                     SETOF                     55
+  |  C                     READ SSTMST                   55
+  |  C   55                Z-ADD0         STDNUM
+  |  C   55      STDNUM    SETLLSSTMST
+  |  C   55                READ SSTMST                   55
+  |  C                     Z-ADDSSNUMB    STDNUM
+  |  C                     GOTO START
+   - C                     END
+     C*
+   - C   89                DO
+  |  C                     SETOF                     55
+  |  C                     READPSSTMST                   55
+  |  C   55                Z-ADD*HIVAL    STDNUM
+  |  C   55      STDNUM    SETGTSSTMST
+  |  C   55                READPSSTMST                   55
+  |  C                     Z-ADDSSNUMB    STDNUM
+  |  C                     GOTO START
+   - C                     END
+    C*
+14055C                     Z-ADD0         XGOPGE  10
+09056C****       GOPAGE    IFGT 5
+17112C           GOPAGE    IFNE 1
+  |  C           GOPAGE    ANDNE3
+17112C           GOPAGE    ANDNE6
+20025C           GOPAGE    ANDNE5
+09056C*** 09056  GOPAGE    IFGT 6
+  |  C                     MOVELERR,2     ERROR
+  |  C                     SETON                     21
+09056C                     GOTO START
+14055C                     ELSE
+14055C                     Z-ADDGOPAGE    XGOPGE
+   - C                     ENDIF
+     C*
+   - C           STDNUM    IFEQ 0
+  |  C                     MOVELERR,3     ERROR
+  |  C                     SETON                     22
+  |  C                     GOTO START
+   - C                     ENDIF
+    C* CHECK EXISTENCE OF RECORDS IN MASTER FILE
+     C           STDNUM    CHAINSSTMST              N99
+     C   99                DO
+     C                     MOVELERR,11    ERROR
+     C                     SETON                     22
+     C                     GOTO START
+     C                     ENDDO
+     C*
+22046C           INNUMB    IFEQ SSSTAF
+  |  C                     SETON                     22
+  |  C                     MOVELERR,17    ERROR
+  |  C                     GOTO START
+22046C                     ENDIF
+     C*
+     C                     Z-ADDSSHHDN    HHD#    80
+     C*
+     C* Check student global membership active or not
+     C*
+     C                     MOVEL'C'       WIDSRC
+     C                     Z-ADDSTDNUM    WIDREF
+     C*
+     C           KEYS2     CHAINMKTCIDL1             92
+     C  N92                DO
+     C           CIDNUM    CHAINECMMBR               93
+     C  N93                DO
+     C*
+     C*If membership status is 'I','J' not allow to acess
+     C*
+     C           EMBSTS    IFEQ 'I'
+     C           EMBSTS    OREQ 'J'
+     C                     MOVELERR,14    ERROR
+     C                     SETON                     22
+     C                     GOTO START
+     C                     ENDIF
+     C                     ENDDO                           Do N93
+     C                     ENDDO                           Do N92
+     C*
+    C*
+     C  NKG                GOTO START
+     C*
+     C           ADDREC    TAG
+     C*
+     C*PUT TO CHKMEM
+     C*
+    C*
+     C           GOPAGE    IFEQ 1
+     C*
+     C           STDNUM    IFNE 0
+01105C* If student#<>0 & membership# =0, issue err msg
+  |  C                     EXSR RTRMEM
+  |  C           XMEM#     IFEQ 0
+  |  C                     MOVELERR,15    ERROR
+  |  C                     SETON                     22
+  |  C                     GOTO START
+01105C                     ENDIF
+     C                     EXSR CHKMEM
+     C                     ENDIF
+     C*
+     C                     CALL 'SST511'
+     C                     PARM           INNUMB  50
+     C                     PARM           GOPAGE  10
+     C                     PARM           STDNUM  80
+     C                     PARM           ADDFLG  1
+     C                     PARM           CMDKEY  2
+     C*
+     C*For copying of ARCUST customer info to be student info
+     C*Sponsor Company registration
+     C*
+     C                     PARM           WARCUS  90       ARCUST#
+     C                     PARM           XMEM#
+     C                     PARM           CTLFLG
+     C*
+     C           CMDKEY    IFEQ 'KA'
+     C*
+     C                     EXSR RTRMEM
+     C           XMEM#     CHAINECMLCK               68
+     C  N68                DELETRECMLCK                    del ecmlck
+     C                     EXSR RLSLCK
+     C*
+     C           CTLFLG    IFEQ 'R'
+    C*
+     C                     GOTO END
+    C*
+     C                     ELSE
+    C*
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C                     ENDIF
+    C*
+17112C                     GOTO THIRD
+17112C***                  GOTO FOURTH
+     C                     ENDIF
+     C*
+     C*******PAGE 2
+     C           GOPAGE    IFEQ 2
+     C*
+     C                     EXSR CHKMEM
+     C*
+     C                     MOVEL*BLANKS   CMDKEY
+     C*
+     C           THIRD     TAG
+17112C***                  CALL 'SST504'
+  |  C*                    PARM           INNUMB  50
+  |  C*                    PARM           GOPAGE  10
+  |  C*                    PARM           STDNUM  80
+17112C***                  PARM           CMDKEY  2
+     C*
+     C           CMDKEY    IFEQ 'KA'
+     C                     EXSR RTRMEM
+     C           XMEM#     CHAINECMLCK               68
+     C  N68                DELETRECMLCK                    del ecmlck
+     C*Unlock SSTLCK
+     C                     EXSR RLSLCK
+     C*
+     C           CTLFLG    IFEQ 'R'
+     C*
+     C                     GOTO END
+     C*
+     C                     ELSE
+     C*
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C                     ELSE
+     C                     EXSR RTRMEM
+     C           XMEM#     CHAINECMLCK               68
+     C  N68                DELETRECMLCK                    del ecmlck
+     C*Unlock SSTLCK
+     C                     EXSR RLSLCK
+     C                     GOTO FOURTH
+     C                     ENDIF
+     C                     ENDIF
+     C*
+     C           GOPAGE    IFEQ 3
+     C           FOURTH    TAG
+     C*
+     C*******PAGE 3 HOUSEHOLD
+17112C           TMPSEQ    IFNE 0
+  |  C                     EXSR RTRMEM
+  |  C           XMEM#     CHAINECMLCK               68
+  |  C  N68                DELETRECMLCK                    del ecmlck
+  |  C                     EXSR RLSLCK
+17112C                     ENDIF
+     C*
+     C*
+     C           STDNUM    CHAINSSTMST              N99
+13013C***        HHD#      CHAIN*STHHD               98
+13013C           HHD#      CHAINSSTHHYL1             98
+     C  N98                GOTO HHSCR
+     C*
+     C*** If select page=3 , allow to mtd household details
+15108C   98                DO
+05085C***        GOPAGE    IFEQ 3
+  |  C*                    GOTO HHSCR
+  |  C*                    ENDIF
+05085C***                  ENDDO
+     C*
+     C                     Z-ADD0         AGE     42
+     C           SSBDAT    IFNE 0
+     C                     CALL 'SST509'
+     C                     PARM           SSBDAT  80
+     C                     PARM           CURDTE  80
+     C                     PARM           AGE
+     C                     ENDIF
+     C*
+05085C******     AGE       IFGE WAGEL
+05085C           AGE       IFGT WAGEL
+  |  C           CTLFLG    IFEQ 'R'
+13013C                     Z-ADD6         GOPAGE
+13013C***                  Z-ADD4         GOPAGE
+     C                     GOTO SKIPHH
+05085C                     ENDIF
+  |  C                     ENDIF
+05085C                     ENDDO
+     C*
+     C           HHSCR     TAG
+     C                     MOVEL*BLANKS   CMDKEY
+     C                     CALL 'SST505'
+     C                     PARM           INNUMB  50
+     C                     PARM           GOPAGE  10
+     C                     PARM           STDNUM  80
+     C                     PARM           HSEHLD
+     C                     PARM           ADDFLG
+     C                     PARM           CMDKEY  2
+     C*
+14055C* only select 3, exit after call
+  |  C           XGOPGE    IFEQ 3
+  |  C           ADDFLG    IFEQ 'Y'
+  |  C                     GOTO END
+  |  C                     ELSE
+  |  C                     GOTO START
+  |  C                     ENDIF
+14055C                     ENDIF
+     C*
+     C           CMDKEY    IFEQ 'KA'
+     C*
+     C           CTLFLG    IFEQ 'R'
+     C           ADDFLG    IFEQ 'A'
+     C                     GOTO SIXTH
+     C                     ELSE
+17112C***                  GOTO SIXTH
+17112C                     GOTO FIFTH
+     C                     ENDIF
+     C*                    GOTO END
+     C                     ELSE
+     C           ADDFLG    IFEQ 'A'
+     C                     GOTO SIXTH
+     C                     ELSE
+17112C***                  GOTO SIXTH
+17112C                     GOTO FIFTH
+     C                     ENDIF
+     C*                    GOTO START
+     C                     ENDIF
+     C*
+     C                     ELSE
+     C           ADDFLG    IFEQ 'A'
+     C                     GOTO SIXTH
+     C                     ELSE
+17112C***                  GOTO SIXTH
+17112C                     GOTO FIFTH
+     C                     ENDIF
+     C***                  GOTO FIFTH
+     C                     ENDIF
+     C                     ENDIF
+     C*
+     C           SKIPHH    TAG
+     C*******PAGE 4
+     C           GOPAGE    IFEQ 4
+     C*                    UNLCKSSTMST
+     C           FIFTH     TAG
+     C                     MOVEL*BLANKS   CMDKEY
+17112C***                  CALL 'SST506'
+  |  C*                    PARM           INNUMB  50
+  |  C*                    PARM           GOPAGE  10
+  |  C*                    PARM           STDNUM  80
+17112C***                  PARM           CMDKEY  2
+     C           CMDKEY    IFEQ 'KA'
+     C*
+     C           CTLFLG    IFEQ 'R'
+     C                     GOTO END
+     C                     ELSE
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C                     ELSE
+     C                     GOTO SIXTH
+     C                     ENDIF
+     C                     ENDIF
+     C*
+     C*******PAGE 5
+     C           GOPAGE    IFEQ 5
+     C*                    UNLCKSSTMST
+20025C******     SIXTH     TAG
+17112C***                  MOVEL*BLANKS   CMDKEY
+  |  C*                    CALL 'SST711'
+  |  C*                    PARM           INNUMB  50
+  |  C*                    PARM           GOPAGE  10
+  |  C*                    PARM           STDNUM  80
+17112C****                 PARM           CMDKEY  2
+     C*
+20025C***        STDNUM    CHAINSLMEML               99
+  |  C*  99                DO
+  |  C*                    MOVELERR,16    ERROR
+  |  C*                    SETON                     22
+  |  C*                    GOTO START
+  |  C*****                ENDDO                            Do 99
+  |  C*
+  |  C                     CALL 'SST111'
+  |  C                     PARM           STDNUM  80
+20025C                     PARM           CMDKEY  2
+     C*
+     C           CTLFLG    IFEQ 'R'
+    C*
+    C** to delete ecmlck
+    C*
+     C           XMEM#     CHAINECMLCK               68
+     C  N68                DELETRECMLCK                    del ecmlck
+    C*
+     C                     GOTO END
+     C                     ELSE
+    C** to delete ecmlck
+    C*
+     C           XMEM#     CHAINECMLCK               68
+     C  N68                DELETRECMLCK                    del ecmlck
+     C                     GOTO START
+     C                     ENDIF
+     C                     ENDIF
+09056C*******PAGE 6
+09056C           GOPAGE    IFEQ 6
+20025C*
+20025C           SIXTH     TAG
+20025C*
+09056C                     MOVEL*BLANKS   CMDKEY
+  |  C                     CALL 'SST573'
+  |  C                     PARM           INNUMB  50
+  |  C                     PARM           STDNUM  80
+  |  C                     PARM           CMDKEY  2
+  |  C           CMDKEY    IFEQ 'KA'
+  |  C           CTLFLG    IFEQ 'R'
+  |  C                     GOTO END
+  |  C                     ENDIF
+  |  C                     GOTO START
+  |  C                     ENDIF
+  |  C                     GOTO START
+09056C                     ENDIF
+     C*
+     C           END       TAG
+     C                     SETON                     LR
+    C*****************************************************************
+    C** wrtlck - to write ecmlck                                    **
+    C*****************************************************************
+     C           WRTLCK    BEGSR
+    C*
+     C                     Z-ADDXMEM#     ELKNUM           membership #
+     C                     MOVEL*BLANK    ELKTID           terminal id
+     C                     MOVELTERMID    ELKTID           terminal id
+     C                     MOVEL*BLANK    ELKPGM           program id
+     C           CTLFLG    IFEQ 'R'
+     C                     MOVEL'SST500R' ELKPGM           program id
+     C                     ELSE
+     C                     MOVEL'SST500'  ELKPGM           program id
+     C                     ENDIF
+     C                     Z-ADDCURDTE    ELKDAT           locked date
+     C                     TIME           ELKTIM           locked time
+     C                     Z-ADDINNUMB    ELKUID           locked by
+     C                     WRITERECMLCK                    write ecmlck
+    C*
+     C                     ENDSR                           wrtlck
+    C*****************************************************************
+    C** Retrieve member#
+    C*****************************************************************
+     C           RTRMEM    BEGSR
+     C                     MOVEL'C'       WIDSRC
+     C                     Z-ADDSTDNUM    WIDREF
+     C*
+     C           KEYS2     CHAINMKTCIDL1             92
+     C*
+     C* If student# not found, move student address
+     C  N92                Z-ADDCIDNUM    XMEM#
+     C   92                Z-ADD0         XMEM#
+     C                     ENDSR                           wrtlck
+     C*
+    C*****************************************************************
+    C** UNLOCK SSTLCK
+    C*****************************************************************
+     C           RLSLCK    BEGSR
+     C*
+     C*Unlock SSTLCK
+     C*
+     C                     MOVEL*BLANK    LFLG    1
+     C*
+     C           STDNUM    CHAINSSTLCK               12
+     C  N12                DO
+     C           TMPSTU    IFEQ SLCKNU
+     C           TMPSEQ    ANDEQSLCKSQ
+     C                     MOVEL'Y'       LFLG
+     C                     DELETRSSTLCK
+     C                     GOTO GOOUT
+     C                     ENDIF
+     C*
+     C           TMPSTU    IFEQ SLCKNU
+     C           TERMID    ANDEQSLCKTM
+     C                     MOVEL'Y'       LFLG
+     C                     DELETRSSTLCK
+     C                     GOTO GOOUT
+     C                     ENDIF
+     C*
+     C           GOOUT     TAG
+     C           LFLG      IFEQ *BLANK
+     C                     UNLCKSSTLCK
+     C                     ENDIF
+     C                     ENDDO
+     C*
+     C                     ENDSR                           wrtlck
+     C*
+    C*****************************************************************
+    C** CHECK MEMBER LOCK
+    C*****************************************************************
+     C           CHKMEM    BEGSR
+     C*
+     C*To display if student being locked in SSTLCK
+    C*
+     C*--------------------Lock Student Master
+    C*
+    C           RETRYX    TAG
+     C           STDNUM    CHAINSSTMST               1095
+     C   95                DO
+     C                     MOVE *BLANKS   PGMNAM
+     C                     MOVE *BLANKS   FILNAM
+     C                     MOVEL'SST500'  PGMNAM
+     C                     MOVEL'SSTMST'  FILNAM
+     C                     MOVE 'Y'       CMD01
+     C                     MOVELERR,13    WRNMSG
+     C                     CALL 'DEV500'
+     C                     PARM           XMDKEY  1
+     C                     PARM           PGMNAM 10
+     C                     PARM           FILNAM 10
+     C                     PARM           CMD01   1
+     C                     PARM           WRNMSG 60
+     C           XMDKEY    IFEQ '1'
+     C                     GOTO END
+     C                     ELSE
+     C                     GOTO RETRYX
+     C                     ENDIF                           END IF CMDKY
+     C                     ENDDO                           Do 95
+     C*
+     C*Write record to SSTLCK
+     C*
+01105C***        STDNUM    CHAINSSTLCK              N12
+  |  C* N12                DO
+  |  C*
+  |  C*          TMPSEQ    IFNE SLCKSQ
+  |  C*          TERMID    ANDNESLCKTM
+  |  C*          TERMID    ANDNESLCKTM
+  |  C*                    MOVELERR,13    ERROR
+  |  C*                    SETON                     22
+  |  C*                    GOTO START
+  |  C*                    ENDIF
+  |  C*
+  |  C*                    ENDDO
+  |  C*
+  |  C*  12                DO
+  |  C*                    TIME           TTIME
+  |  C*                    Z-ADDSTDNUM    TMPSTU  80
+  |  C*                    Z-ADDSTDNUM    SLCKNU
+  |  C*                    MOVELTERMID    SLCKTM
+  |  C*                    MOVEL*BLANK    SLCKPG
+  |  C*          CTLFLG    IFEQ 'R'
+  |  C*                    MOVEL'SST500R' SLCKPG
+  |  C*                    ELSE
+  |  C*                    MOVEL'SST500'  SLCKPG
+  |  C*                    ENDIF
+  |  C*                    Z-ADDTTIME     SLCKTI
+  |  C*                    Z-ADDSCDATE    SLCKDT
+  |  C*                    Z-ADDINNUMB    SLCKID
+  |  C*
+  |  C*                    OPEN OPTIONS
+  |  C*          8241      CHAINOPTIONS              99
+  |  C* N99                DO
+  |  C*
+  |  C*                    Z-ADDCTLQNV    SEQ#             Receipt Number
+  |  C*                    ADD  1         SEQ#    80
+  |  C*                    Z-ADDSEQ#      CTLQNV
+  |  C*                    Z-ADDSEQ#      SLCKSQ
+  |  C*
+  |  C*                    UPDATROPTIONS
+  |  C*                    END
+  |  C*                    CLOSEOPTIONS
+  |  C*
+  |  C*                    Z-ADDSLCKSQ    TMPSEQ  80
+  |  C*                    WRITERSSTLCK
+01105C****                 ENDDO
+     C*
+     C*
+     C                     Z-ADDSTDNUM    TMPSTU
+     C*
+     C                     EXSR RTRMEM
+     C*
+    C*
+    C** to check whether ecmmbr is currently in use by others
+    C*
+     C           XMEM#     CHAINECMLCK               71
+     C  N71                DO
+     C           ELKTID    IFEQ TERMID
+     C                     DELETRECMLCK                    del ecmlck
+     C                     EXSR WRTLCK                     write ecmlck
+    C*
+     C                     ELSE                            elktid<>termid
+    C*
+     C                     UNLCKECMLCK                     unlck ecmlck
+     C                     MOVEA'1111'    *IN,20           20 21 22 23
+    C*
+     C                     MOVEL*BLANK    ERR1   40        error
+     C                     MOVELERR,12    ERR1             error
+     C           ERR1      CAT  ELKTID:1  ERR1
+     C*                    MOVE ELKTID    ERR1             error
+    C*
+     C                     MOVEL*BLANK    ERR2   24        error
+     C           KEYEMP    CHAINSYSEMP               70
+     C  N70                MOVELEMPNAM    ERR2             error
+    C*
+     C                     MOVEL*BLANK    ERROR
+     C                     MOVELERR1      ERROR
+     C           ERR1      CAT  ERR2:1    ERROR
+     C*                    MOVE ERR2      ERROR
+    C*
+     C                     GOTO START
+     C                     ENDIF                           elktid=termid
+     C                     ENDDO                           n71
+    C*
+     C   71                DO
+     C           XMEM#     IFNE 0
+     C                     EXSR WRTLCK                     write ecmlck
+     C                     ENDIF
+     C                     ENDDO                           n71
+     C*
+     C*To Lock into SSTLCK- BY TEE (29/5/2006-MONDAY)
+     C*                    MOVEL*BLANK    LCKFLG
+     C*          STDNUM    CHAINSSTLCK               12
+     C* N12                DO
+     C*          TMPSEQ    IFEQ SLCKSQ
+     C*                    MOVEL'Y'       LCKFLG
+     C*                    DELETRSSTLCK
+     C*                    GOTO GOOUT1
+     C*                    ENDIF
+     C*
+     C*          TERMID    IFEQ SLCKTM
+     C*                    MOVEL'Y'       LCKFLG
+     C*                    DELETRSSTLCK
+     C*                    GOTO GOOUT1
+     C*                    ENDIF
+     C*
+     C*          GOOUT1    TAG
+     C*          LCKFLG    IFEQ *BLANK
+     C*                    UNLCKSSTLCK
+     C*                    ENDIF
+     C*
+     C*                    ENDDO
+     C*
+01105C*Write record to SSTLCK
+  |  C*
+  |  C           STDNUM    CHAINSSTLCK              N12
+  |  C  N12                DO
+  |  C*
+  |  C           TMPSEQ    IFNE SLCKSQ
+  |  C           TERMID    ANDNESLCKTM
+  |  C*          TERMID    ANDNESLCKTM
+  |  C                     MOVELERR,13    ERROR
+  |  C                     SETON                     22
+  |  C                     GOTO START
+  |  C                     ENDIF
+  |  C*
+  |  C                     ENDDO
+  |  C*
+  |  C   12                DO
+  |  C                     TIME           TTIME
+  |  C                     Z-ADDSTDNUM    TMPSTU  80
+  |  C                     Z-ADDSTDNUM    SLCKNU
+  |  C                     MOVELTERMID    SLCKTM
+  |  C                     MOVEL*BLANK    SLCKPG
+  |  C           CTLFLG    IFEQ 'R'
+  |  C                     MOVEL'SST500R' SLCKPG
+  |  C                     ELSE
+  |  C                     MOVEL'SST500'  SLCKPG
+  |  C                     ENDIF
+  |  C                     Z-ADDTTIME     SLCKTI
+  |  C                     Z-ADDSCDATE    SLCKDT
+  |  C                     Z-ADDINNUMB    SLCKID
+  |  C*
+  |  C                     OPEN OPTIONS
+  |  C           8241      CHAINOPTIONS              99
+  |  C  N99                DO
+  |  C*
+  |  C                     Z-ADDCTLQNV    SEQ#             Receipt Number
+  |  C                     ADD  1         SEQ#    80
+  |  C                     Z-ADDSEQ#      CTLQNV
+  |  C                     Z-ADDSEQ#      SLCKSQ
+  |  C*
+  |  C                     UPDATROPTIONS
+  |  C                     END
+  |  C                     CLOSEOPTIONS
+  |  C*
+  |  C                     Z-ADDSLCKSQ    TMPSEQ  80
+  |  C                     WRITERSSTLCK
+01105C                     ENDDO
+     C*
+     C                     ENDSR                           wrtlck
+     C*
+     O* T A B L E S
+     O*=====================================================================
+**
+Page Number must not be zero !                              01
+Page Number keyed in is not valid !                         02
+Student Number cannot be zero !                             03
+Surname Name cannot be blank !                              04
+Middle or Last Name Cannot be blank !                       05
+Address cannot be blank !                                   06
+Postal Code cannot be blank !                               07
+State cannot be blank !                                     08
+Country code cannot be blank !                              09
+Home telephone cannot be blank !                            10
+Student Number not exist, please check !                    11
+Member is currently in use by                               12
+Pls check who is accessing student before pressing Cmd 05.  13
+Member is not Active, not allow to maintain/view.           14
+Membership# for this student not found. Pls check.          15
+LMS email record not found.                                 16
+You are not allow to maintain your student master rec.      17

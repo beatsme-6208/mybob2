@@ -1,0 +1,455 @@
+    H*****************************************************************
+    H*  PROGRAM NAME  :  SST734                                      *
+    H*  DESCRIPTION   :  Interactive Student Card Label Printing     *
+    H*  DATE WRITTEN  :  08/04/2005                                  *
+    H*  WRITTEN BY    :  TeeCH                                       *
+    H*  Notes         :  Allow user to key in manually student#      *
+    H*                   card.                                       *
+    H*****************************************************************
+    H*  Modified On   :  03/05/2005                                  *
+    H*  Modified By   :  TeeCH                                       *
+    H*  Desription    :  Allow user to key in by Class#              *
+    H*****************************************************************
+    H*  Modified On   :  04/05/2005                                  *
+    H*  Modified By   :  TeeCH                                       *
+    H*  Desription    :  To add in <View Printed Records>            *
+    H*****************************************************************
+     FSST734FMCF  E                    WORKSTN
+     FSSTMST  IF  E           K        DISK
+     FSGMCLS  IF  E           K        DISK
+     FSGMCCU  IF  E           K        DISK
+     F*STRPT  UF  E           K        DISK                      A
+     FSSTMTM  IF  E           K        DISK
+     FSGMCCT  IF  E           K        DISK
+     FSGMCLJ  IF  E           K        DISK
+     FSGMCLJL1IF  E           K        DISK
+     F            RSGMCLJ                           KRENAMELASTSC
+     FMENUCTL IF  E                    DISK                           UC
+     C*
+    F*****************************************************************
+    F******Calculation Specifications*********************************
+    F*****************************************************************
+     E                    ERR     1  17 60               ERROR MESSAGE
+    E*******************************************************
+     I           SDS
+     I*           PROGRAM DATA STRUCTURE
+     I                                     *PROGRAM QPROG                 Screen
+     I                                     *PARMS   QPARMS                Number
+     I                                      244 253 QJOBN                 System
+     I                                      254 263 QUSER                 System
+     I                                      244 253 TERMID
+    I** DATE - YYYYMMDD
+     I            DS
+     I                                        1   80TEMDAT
+     I                                        1   60TEMMM
+     I                                        7   80TEMDD
+     I*=====================================================================
+     C*
+     C           *ENTRY    PLIST
+     C                     PARM           INNUMB  50
+     C                     PARM           SNUM
+     C                     PARM           SCLNUX
+     C                     PARM           CDTE
+     C                     PARM           C#
+     C                     PARM           TCHNUM  50
+     C                     PARM           CMDKEY  2
+     C*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+     C*
+    C* Get the screen system date with the century inclusive
+     C*
+     C                     CALL 'DATE10'
+     C                     PARM           SYSDAT           With Century
+     C*
+     C                     CALL 'DATE10'
+     C                     PARM           SCDATE  80       With Century
+     C                     TIME           TTIME   60
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM SYSDAT    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C                     Z-ADDOTDATE    CURDTE  80       System Date
+     C*
+     C*--------------------Current YYYYMM
+     C*
+     C                     MOVELCURDTE    CURYM   60
+     C*
+     C           KEYSST    KLIST
+     C                     KFLD           SNUM
+     C                     KFLD           SCLNUX
+     C                     KFLD           CDTE
+     C*
+     C                     Z-ADD0         SNUM
+     C                     Z-ADD0         SCLNUX
+     C                     Z-ADD0         RDATE
+     C                     Z-ADD0         C#
+     C*
+    C           START     TAG
+     C*
+     C                     EXFMTSCRN1
+     C                     MOVEA'000000'  *IN,21
+     C                     MOVEL*BLANKS   ERROR  60
+     C*
+    C*--------------------Cmd 01 = Return
+     C*
+     C   KA                DO
+     C                     MOVEL'KA'      CMDKEY
+     C                     GOTO END
+     C                     ENDDO                           KA
+     C*
+    C*--------------------Cmd 03 = Search Student
+     C*
+     C   KC                DO
+     C                     CALL 'SST501'
+     C                     PARM           SNUM
+     C           SNUM      CHAINSSTMST               96
+     C                     EXSR RTRNAM
+     C                     GOTO START
+     C                     ENDDO
+     C*
+    C*--------------------Cmd 04 = Search Student Class
+     C*
+     C   KD                DO
+     C*
+     C           SNUM      IFEQ *ZERO
+     C                     MOVEL*BLANK    SNAME
+     C                     MOVELERR,6     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C                     MOVEL'I'       FLG     1
+     C                     Z-ADD0         CLS#    80
+     C                     Z-ADD0         CDTE    80
+     C*
+     C                     CALL 'SST604'
+     C                     PARM           SNUM
+     C                     PARM           CLS#
+     C                     PARM           CDTE
+     C                     PARM           FLG
+     C*
+     C           CLS#      IFNE 0
+     C                     Z-ADDCLS#      SCLNUX
+     C           SNUM      CHAINSSTMST               96
+     C                     EXSR RTRNAM
+     C           SCLNUX    CHAINSGMCLS               89
+     C   89                DO
+     C                     MOVELERR,7     ERROR
+     C                     SETON                     2122
+     C                     GOTO START
+     C                     ENDDO
+     C  N89                DO
+     C           SGUNUM    CHAINSGMCCU               88
+     C   88                MOVEL*BLANKS   SGUSNM
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM CDTE      INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C                     Z-ADDOTDATE    CURDTX  80       System Date
+     C                     Z-ADDCURDTX    RDATE
+     C*
+     C*Not acceptable if student ended
+     C*
+     C           KEYSST    CHAINSSTMTM               87
+     C  N87                DO
+     C           SSMCED    IFNE 0
+     C                     MOVELERR,8     ERROR
+     C                     SETON                     212223
+     C                     GOTO START
+     C                     ENDIF
+     C                     ENDDO
+     C*
+     C                     ENDDO
+     C                     ELSE
+     C                     MOVELERR,7     ERROR
+     C                     SETON                     2122
+     C                     ENDIF
+     C*
+     C                     GOTO START
+    C*
+     C                     ENDDO
+     C*
+    C*--------------------Cmd 05 = Search By Class
+     C*
+     C   KE                DO
+     C                     Z-ADD*ZEROS    XCLNUM  80
+     C                     CALL 'SGM602'
+     C                     PARM           XTRNUM  30
+     C                     PARM           XCLNUM  80
+     C           XCLNUM    CABEQ*ZEROS    START
+     C                     Z-ADDXCLNUM    C#
+     C                     Z-ADD0         SNUM
+     C                     Z-ADD0         SCLNUX
+     C                     Z-ADD0         RDATE
+     C                     MOVEL*BLANKS   SNAME
+     C                     MOVEL*BLANKS   SGUSNM
+     C                     GOTO START
+     C                     ENDDO
+     C*
+    C*--------------------Cmd 06 = View Printed Record by Std#
+     C*
+     C   KF                DO
+     C*
+     C           SNUM      IFEQ *ZERO
+     C           C#        ANDEQ*ZERO
+     C                     MOVEL*BLANK    SNAME
+     C                     MOVELERR,15    ERROR
+     C                     SETON                     2124
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C           SNUM      IFNE 0
+     C           C#        ANDNE0
+     C                     MOVEL*BLANK    SNAME
+     C                     MOVELERR,16    ERROR
+     C                     SETON                     2124
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C*Call program to
+     C*
+     C                     CALL 'SST746'
+     C                     PARM           SNUM
+     C                     PARM           C#
+     C*
+     C                     GOTO START
+     C*
+     C                     ENDDO
+     C*
+     C           SNUM      IFEQ 0
+     C           C#        ANDEQ0
+     C                     MOVELERR,13    ERROR
+     C                     SETON                     2124
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C           SNUM      IFNE 0
+     C           C#        ANDNE0
+     C                     MOVELERR,12    ERROR
+     C                     SETON                     2124
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C           SNUM      IFNE 0
+     C                     EXSR PRTSTD
+     C                     ENDIF
+     C           C#        IFNE 0
+     C                     EXSR PRTCLS
+     C                     ENDIF
+     C*
+     C  NKG                GOTO START
+     C*
+     C           SNUM      IFNE 0
+     C                     Z-ADD0         C#
+     C                     ELSE
+     C                     Z-ADD0         SNUM
+     C                     Z-ADD0         SCLNUX
+     C                     Z-ADD0         CDTE
+     C                     ENDIF
+     C                     MOVEL'KG'      CMDKEY
+     C*                                                                -----
+    C           END       TAG
+     C                     SETON                     LR
+     C                     RETRN
+     C*
+     C********************************************************************
+     C* Retrieve Student name                                            *
+     C********************************************************************
+     C           RTRNAM    BEGSR
+     C*
+     C                     CALL 'SST508'
+     C                     PARM           SSFNAM
+     C                     PARM           SSLNAM
+     C                     PARM           SSONAM
+     C                     PARM           SNAME
+     C*
+     C                     ENDSR
+     C*
+     C********************************************************************
+     C* Print By Student                                                 *
+     C********************************************************************
+     C           PRTSTD    BEGSR
+    C*
+     C** Validate Student
+    C*
+     C           SNUM      IFEQ *ZERO
+     C                     MOVEL*BLANKS   SNAME
+     C                     Z-ADD*ZERO     RDATE
+     C                     MOVEL*BLANKS   SGUSNM
+     C                     MOVELERR,1     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ELSE
+     C           SNUM      CHAINSSTMST               98
+     C*
+     C                     EXSR RTRNAM
+     C*
+     C   98                DO
+     C                     MOVEL*BLANKS   SNAME
+     C                     Z-ADD*ZERO     RDATE
+     C                     MOVELERR,2     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDDO
+     C*
+     C           SCLNUX    IFEQ 0
+     C                     MOVELERR,10    ERROR
+     C                     SETON                     23
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C           RDATE     IFEQ *ZERO
+     C                     MOVELERR,3     ERROR
+     C                     SETON                     22
+     C                     GOTO START
+     C                     ELSE
+     C                     MOVEL*BLANK    FLG     1
+     C                     CALL 'SGM525'
+     C                     PARM           RDATE
+     C                     PARM           FLG
+     C           FLG       IFEQ 'Y'
+     C                     MOVELERR,04    ERROR
+     C                     SETON                     22
+     C                     GOTO START
+     C                     ELSE
+     C                     MOVEL*BLANK    FLG1    1
+     C                     CALL 'SST510'
+     C                     PARM           RDATE
+     C                     PARM           FLG1
+     C                     PARM           ERRMSG 40
+     C           FLG1      IFEQ 'Y'
+     C                     MOVELERRMSG    ERROR
+     C                     SETON                     22
+     C                     GOTO START
+     C                     ENDIF
+     C                     ENDIF
+     C                     ENDIF
+     C                     ENDIF
+     C*
+     C*Validate Student-Class
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM RDATE     INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C                     Z-ADDOTDATE    CDTE    80       System Date
+     C*
+     C           KEYSST    CHAINSSTMTM               86
+     C   86                DO
+     C                     MOVELERR,9     ERROR
+     C                     SETON                     212223
+     C                     ENDDO
+     C*
+     C  N86                DO
+     C           SSMCED    IFNE 0
+     C                     MOVELERR,8     ERROR
+     C                     SETON                     212223
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C                     Z-ADDSSMCCL    SCLNUX
+     C                     SETOF                     8988
+     C           SCLNUX    CHAINSGMCLS               89
+     C  N89                DO
+     C           SGUNUM    CHAINSGMCCU               88
+     C   88                MOVEL*BLANKS   SGUSNM
+     C                     ENDDO
+     C                     ENDDO
+     C*
+     C           SGCNUM    CHAINSGMCCT               92
+     C  N92                DO
+     C           SGCTYP    IFNE 'N '
+     C                     MOVELERR,11    ERROR
+     C                     SETON                     212223
+     C                     ENDIF
+     C                     ENDDO
+     C*
+     C                     ENDSR
+     C*
+     C********************************************************************
+     C* Print By Class                                                   *
+     C********************************************************************
+     C           PRTCLS    BEGSR
+    C*
+     C           C#        CHAINSGMCLS               95
+     C  N95                DO
+     C           C#        SETLLSGMCLJ
+     C           SUBJEC    TAG
+     C           C#        READESGMCLJ                   94
+     C           *IN,94    DOWEQ'0'
+     C*
+     C*--------------------Skip record when Startdte=Enddte
+     C*
+     C           SCJSDT    IFEQ SCJEDT
+     C                     GOTO SUBJEC
+     C                     ENDIF
+     C*
+     C           SCJEDT    IFEQ 0
+     C                     Z-ADD999999999 SCJEDT
+     C                     ENDIF
+     C*
+     C                     EXSR CONDTE
+     C*
+     C           CURYM     IFGE XCJSDT
+     C           CURYM     ANDLEXCJEDT
+     C                     Z-ADDSCJTCH    TCHNUM  50
+     C                     GOTO NEXT
+     C                     ELSE
+     C                     GOTO SUBJEC
+     C                     ENDIF
+     C                     ENDDO
+     C                     ENDDO                           END OF SGMCLS
+     C*
+     C*--------------------Not found, get last schedule
+     C*
+     C   94                DO
+     C           C#        CHAINLASTSC               89
+     C  N89                Z-ADDSCJTCH    TCHNUM  50
+     C  N89                GOTO NEXT
+     C   89                Z-ADD0         TCHNUM
+     C                     ENDDO
+     C*
+     C   95                DO
+     C                     MOVELERR,14    ERROR
+     C                     SETON                     24
+     C                     GOTO START
+     C                     ENDDO
+     C*
+     C           NEXT      TAG
+     C                     ENDSR
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    C* To convert pay item YYYYMM to YYYYMMDD
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           CONDTE    BEGSR
+     C           SCJSDT    DIV  100       XCJSDT  60
+     C           SCJEDT    DIV  100       XCJEDT  60
+     C                     ENDSR
+     C*
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C*
+     O* T A B L E S
+     O*=====================================================================
+**
+              Student Number must not be blank !            01
+              Student not exist in the system !             02
+        Student Registration Date must not be blank !       03
+                  Invalid Date keyed in !                   04
+            Year/Month must be in YYYYMM format.            05
+      Student Number must be specify to <Srch Class> !      06
+         Student has no active class being selected !       07
+   Student Class selected is already ended, please check !  08
+             Student Class not exist, please check !        09
+             Student Class must not be blanks !             10
+        Process only allowed for 'Normal' Courses !         11
+ You are only allowed to print by Student or Class only !   12
+            Please print by Student or Class !              13
+            Class not exist, please check !                 14
+  Student# or Class# must be specify to <View Printed Rec>  15
+           Please key in Student# or Class# only !          16

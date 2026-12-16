@@ -1,0 +1,805 @@
+    H****************************************************************
+     H* Program Name : SGM506
+     H* Written By   : TEECH
+    H* MODIFIED ON  : 14 MAR 2000                                   *
+    H* NOTE         : COURSE MASTER MAINTENANCE                     *
+    H*--------------------------------------------------------------*
+    H* Modified By  : TEECH                                         *
+    H* Modified Date: 16/01/2013                                    *
+    H* Description  : Modified to allow search, ? for CRSTYP come   *
+    H*                before CSPAYT.                                *
+    H*--------------------------------------------------------------*
+    H* Modified By  : TEECH                                         *
+    H* Modified Date: 22/04/2014                                    *
+    H* Description  : Remove <DELETE> function.                     *
+    H****************************************************************
+     FSGM506FMCF  E                    WORKSTN
+     FMENUCTL IF  E                    DISK
+     FGLCNTL  IF  E           K        DISK
+     FSCHUSR  IF  E           K        DISK
+     FSGMCCT  UF  E           K        DISK                      A
+     F            RSGMCCT                           KRENAMECRSFLE
+     FSGMCCTL1UF  E           K        DISK
+     FSGMBSE  IF  E           K        DISK
+     FSGMFTM  IF  E           K        DISK
+     FAPSUPP  IF  E           K        DISK
+     FTBLFLD  IF  E           K        DISK
+    F*******************************************************
+     E                    ERR     1  22 60               ERROR MESSAGE
+    E*******************************************************
+     I           SDS
+     I*           PROGRAM DATA STRUCTURE
+     I                                     *PROGRAM QPROG                 Screen
+     I                                     *PARMS   QPARMS                Number
+     I                                      244 253 QJOBN                 System
+     I                                      254 263 QUSER                 System
+     I*=====================================================================
+     C           *ENTRY    PLIST
+     C                     PARM           INNUMB  50
+     C*
+     C                     MOVEL*BLANK    CRSTNM
+     C                     Z-ADD0         CRSNUM
+     C                     MOVEL*BLANK    CRSDSC
+     C                     SETOF                     35
+     C*
+     C           1         CHAINMENUCTL              99
+     C*
+    C* Get the screen system date with the century inclusive
+     C*
+     C                     CALL 'DATE10'
+     C                     PARM           SCDATE           With Century
+     C                     TIME           TTIME   60
+    C*
+    C* Get the co# code. Only one rec in Glcntl
+    C*
+     C                     READ GLCNTL                   99
+     C  N99                Z-ADDGLCMP#    CMP#    30
+    C*
+     C           CODE      KLIST
+     C                     KFLD           FLD1    6
+     C                     KFLD           FLD2    6
+    C*
+     C           START     TAG
+     C                     MOVEL*BLANK    ADDFLG  1
+     C                     EXFMTSCRN1
+     C                     MOVEA'0000000' *IN,21
+     C                     MOVEL*BLANKS   ERROR
+     C*
+     C   KA                GOTO END                        CMD 01
+     C*
+    C*  If <F9> = Add record
+     C*
+     C   KI                DO
+     C                     SETON                     35
+     C                     MOVEL'A'       ADDFLG
+     C                     MOVEL*BLANK    CRSNUM
+     C                     MOVEL*BLANK    BTEXT
+     C                     MOVEL*BLANK    SBTEXT
+     C                     MOVEL*BLANK    CTEXT
+     C                     MOVEL*BLANK    SCTEXT
+     C                     EXSR INITVA
+     C                     EXSR GETINF
+     C                     GOTO TAG02
+     C                     ENDDO
+     C*
+    C*  Print Listing
+     C*
+     C   KE                DO
+     C                     CALL 'SBMPGM'
+     C                     PARM 'SGM508'  PGMNAM 10
+     C                     GOTO START
+     C                     ENDDO
+     C*
+     C*CMD 02 = SEARCH FILE
+     C*
+     C   KC                DO
+     C                     CALL 'SGM507'
+     C                     PARM           CRSTNM
+     C                     PARM           CRSNUM
+     C           CRSTNM    IFEQ *BLANK
+     C                     GOTO START
+     C                     ELSE
+     C                     GOTO XX
+     C                     ENDIF
+     C                     ENDDO
+     C*
+     C   88                DO
+     C                     SETOF                     55
+     C                     READ SGMCCTL1                 55
+     C   55                Z-ADD0         CRSNUM
+     C   55      CRSTNM    SETLLSGMCCTL1
+     C   55                READ SGMCCTL1                 55
+     C                     MOVELSGCSNM    CRSTNM
+     C                     Z-ADDSGCNUM    CRSNUM
+     C                     MOVELSGCDSC    CRSDSC
+     C                     GOTO START
+     C                     END
+     C*
+     C   89                DO
+     C                     SETOF                     55
+     C                     READPSGMCCTL1                 55
+     C   55                MOVEL*HIVAL    CRSNUM
+     C   55      CRSTNM    SETGTSGMCCTL1
+     C   55                READPSGMCCTL1                 55
+     C                     MOVELSGCSNM    CRSTNM
+     C                     Z-ADDSGCNUM    CRSNUM
+     C                     MOVELSGCDSC    CRSDSC
+     C                     GOTO START
+     C                     END
+     C*
+     C           CRSTNM    IFEQ *BLANK
+     C                     MOVELERR,21    ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C           CRSTNM    CHAINSGMCCTL1             99
+     C  N99                Z-ADDSGCNUM    CRSNUM
+     C  N99                MOVELSGCDSC    CRSDSC
+     C   99                DO
+     C                     Z-ADD*ZERO     CRSNUM
+     C                     MOVEL*BLANK    CRSDSC
+     C                     MOVELERR,22    ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDDO
+     C*
+     C*  Cmd 07 - Accept Records
+     C*
+     C  NKG                GOTO START
+     C*
+     C           TAG01     TAG
+     C                     EXSR INITVA
+     C*
+     C           XX        TAG
+     C           CRSTNM    CHAINSGMCCTL1             10
+     C  N10                DO
+     C                     Z-ADDSGCNUM    CRSNUM
+     C                     Z-ADDSGBNUM    BSENUM
+     C                     Z-ADDSGBSBS    SBSNUM
+     C                     Z-ADDSGBCAT    CATNUM
+     C                     Z-ADDSGBSCT    SCTNUM
+     C                     MOVELSGCDSC    CRSDSC
+     C                     MOVELSGCSNM    CRSTNM
+     C                     MOVELSGCPTY    CSPAYT
+     C                     MOVELSGCPTY    XSPAYT  1
+     C                     Z-ADDSGCMLV    CSMAXL
+     C                     Z-ADDSGCFTM    FEETRM
+     C                     MOVELSGCTYP    CRSTYP
+     C                     MOVELSGCTYP    XRSTYP  2
+     C                     MOVELSGCREG    CRSMOE
+     C                     MOVELSGCREG    XRSMOE  1
+     C                     Z-ADDSGCROY    CSROYN
+     C                     Z-ADDSGCCID    CREUSR
+     C                     Z-ADDSGCUID    UPDUSR
+     C                     Z-ADDSGCCTI    CRETIM
+     C                     Z-ADDSGCUTI    UPDTIM
+     C*
+     C           FEETRM    IFNE *ZERO
+     C           FEETRM    CHAINSGMFTM               99
+     C  N99                MOVELSFTDSC    FTDESC
+     C   99                MOVEL*BLANKS   FTDESC
+     C                     ENDIF
+     C*
+     C*
+     C           CSROYN    IFNE *ZERO
+     C           CSROYN    CHAINAPSUPP               99
+     C  N99                MOVELASNAME    CSROYM
+     C   99                MOVEL*BLANKS   CSROYM
+     C                     ENDIF
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM SGCCDT    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C                     PARM           UPDDTD  80
+     C                     Z-ADDUPDDTD    CREDTE
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM SGCUDT    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C                     PARM           UPDDTD  80
+     C                     Z-ADDUPDDTD    UPDDTE
+     C*
+     C           CREUSR    CHAINSCHUSR               99
+     C  N99                MOVELSCHNAM    CRENAM
+     C*
+     C           UPDUSR    CHAINSCHUSR               99
+     C  N99                MOVELSCHNAM    UPDNAM
+     C*
+     C                     EXSR GETDSC
+     C*
+     C                     ENDDO
+     C*
+     C                     EXSR GETINF
+     C*
+     C           TAG02     TAG
+     C                     EXFMTSCRN2
+     C                     MOVEA'0000000' *IN,21
+     C                     MOVEA'0000000' *IN,28
+     C                     MOVEL*BLANKS   ERROR
+     C*==================================================
+     C*CMD 02 = SEARCH BASE
+     C*==================================================
+     C   KB                DO
+     C                     Z-ADD0         XSENUM  30
+     C                     Z-ADD0         XBSNUM  30
+     C                     Z-ADD0         XATNUM  30
+     C                     Z-ADD0         XCTNUM  30
+     C                     MOVEL*BLANK    PASSIN  8
+     C                     CALL 'SGM539'
+     C                     PARM           XSENUM
+     C                     PARM           XBSNUM
+     C                     PARM           XATNUM
+     C                     PARM           XCTNUM
+     C                     PARM           PASSIN
+     C*
+     C           XSENUM    IFEQ *ZERO
+     C                     GOTO TAG02
+     C                     ELSE
+     C                     Z-ADDXSENUM    BSENUM
+     C                     Z-ADDXBSNUM    SBSNUM
+     C                     Z-ADDXATNUM    CATNUM
+     C                     Z-ADDXCTNUM    SCTNUM
+     C                     EXSR GETDSC
+     C                     GOTO TAG02
+     C                     ENDIF
+     C                     ENDDO
+     C*
+     C*==================================================
+     C*CMD 03 = FEE TERM CODE
+     C*==================================================
+     C*
+     C   KC                DO
+     C                     CALL 'SGM561'
+     C                     PARM           FEETRM
+     C           FEETRM    IFEQ *ZERO
+     C                     GOTO TAG02
+     C                     ENDIF
+     C                     ENDDO
+     C*
+     C*==================================================
+     C*CMD 04 = SEARCH ROYALTY VENDOR
+     C*==================================================
+     C*
+     C   KD                DO
+     C                     Z-ADD0         CSROYN
+     C                     MOVEL*BLANK    TYPE    1
+     C                     CALL 'AP0002'
+     C                     PARM           TYPE
+     C                     PARM           CSROYN
+     C                     END
+     C*
+     C   KA                DO
+     C                     SETOF                     35
+     C                     MOVEL*BLANK    ADDFLG
+     C                     GOTO START
+     C                     ENDDO
+     C*
+     C           BSENUM    IFEQ 0
+     C                     MOVEL*BLANK    BTEXT
+     C                     MOVELERR,1     ERROR
+     C                     SETON                     22
+     C                     GOTO TAG02
+     C                     ENDIF
+     C*
+     C*--------------------Retrieve BASE text
+     C*
+     C                     Z-ADDBSENUM    BSENU1
+     C*                    Z-ADDSBSNUM    SBSNU1
+     C*                    Z-ADDCATNUM    CATNU1
+     C*                    Z-ADDSCTNUM    SCTNU1
+     C*
+     C                     Z-ADD0         CATNU1
+     C                     Z-ADD0         SCTNU1
+     C                     Z-ADD0         SBSNU1
+     C*
+     C           BASEKF    CHAINSGMBSE               99
+     C  N99                MOVELSGBSNM    BTEXT
+     C   99                MOVEL*BLANK    BTEXT
+     C*
+     C           SBSNUM    IFEQ 0
+     C                     MOVEL*BLANK    SBTEXT
+     C                     MOVELERR,2     ERROR
+     C                     SETON                     23
+     C                     GOTO TAG02
+     C                     ENDIF
+     C*
+     C                     Z-ADDBSENUM    BSENU1
+     C                     Z-ADDSBSNUM    SBSNU1
+     C                     Z-ADD0         CATNU1
+     C                     Z-ADD0         SCTNU1
+     C*
+     C           BASEKF    CHAINSGMBSE               99
+     C  N99                MOVELSGBSNM    SBTEXT
+     C   99                MOVEL*BLANK    SBTEXT
+     C*
+     C           CATNUM    IFEQ 0
+     C                     MOVEL*BLANK    CTEXT
+     C                     MOVELERR,3     ERROR
+     C                     SETON                     24
+     C                     GOTO TAG02
+     C                     ENDIF
+     C*
+     C                     Z-ADDBSENUM    BSENU1
+     C                     Z-ADDSBSNUM    SBSNU1
+     C                     Z-ADDCATNUM    CATNU1
+     C                     Z-ADD0         SCTNU1
+     C*
+     C           BASEKF    CHAINSGMBSE               99
+     C  N99                MOVELSGBSNM    CTEXT
+     C   99                MOVEL*BLANK    CTEXT
+     C*
+     C           SCTNUM    IFEQ 0
+     C                     MOVEL*BLANK    SCTEXT
+     C                     MOVELERR,4     ERROR
+     C                     SETON                     25
+     C                     GOTO TAG02
+     C                     ENDIF
+     C*
+     C                     Z-ADDBSENUM    BSENU1
+     C                     Z-ADDSBSNUM    SBSNU1
+     C                     Z-ADDCATNUM    CATNU1
+     C                     Z-ADDSCTNUM    SCTNU1
+     C*
+     C           BASEKF    CHAINSGMBSE               99
+     C  N99                MOVELSGBSNM    SCTEXT
+     C   99                MOVEL*BLANK    SCTEXT
+     C*
+     C*--------------------VALIDAT EXISTENCE OF BASE
+     C*
+     C                     CALL 'SGM533'
+     C                     PARM           BSENUM
+     C                     PARM           SBSNUM
+     C                     PARM           CATNUM
+     C                     PARM           SCTNUM
+     C                     PARM           RESP    1
+     C*
+     C           RESP      IFNE 'Y'
+     C                     MOVELERR,13    ERROR
+     C                     SETON                     22
+     C                     GOTO TAG02
+     C                     ENDIF
+     C*
+     C           CRSDSC    IFEQ *BLANK
+     C                     MOVELERR,14    ERROR
+     C                     SETON                     26
+     C                     GOTO TAG02
+     C                     ENDIF
+     C*
+     C*          CRSTNM    IFEQ *BLANK
+     C*                    MOVELERR,5     ERROR
+     C*                    SETON                     27
+     C*                    GOTO TAG02
+     C*                    ENDIF
+     C*
+     C           TBLF03    PLIST
+     C                     PARM           TBLNAM  6
+     C                     PARM           TBLVAL  6
+     C           TBLF04    PLIST
+     C                     PARM           TBLNAM
+     C                     PARM           TBLVAL
+     C                     PARM           TBLDSC 35
+     C                     PARM           TBLYN   1
+     C*
+     C           CRSTYP    IFEQ *BLANK
+     C                     MOVEL*BLANK    TYPDSC
+     C                     MOVELERR,8     ERROR
+     C                     SETON                     28
+     C                     GOTO TAG02
+     C                     ENDIF
+     C*
+     C*Retrieve Course type
+     C*
+     C           CRSTYP    IFEQ '?'
+     C                     MOVEL'SGCTYP'  TBLNAM
+     C                     MOVE *BLANKS   TBLVAL
+     C                     CALL 'TBLF03'  TBLF03
+     C                     MOVELTBLVAL    CRSTYP
+     C*                    MOVELTBLDSC    TYPDSC
+     C                     ENDIF
+     C*
+     C           TBLVAL    IFEQ *BLANK
+     C                     MOVELXRSTYP    CRSTYP
+     C                     ENDIF
+     C                     MOVEL'SGCTYP'  CTYPE
+     C                     MOVELCRSTYP    TYPEC
+     C*
+     C           CRSTYP    IFNE *BLANK
+     C                     MOVEL'SGCTYP'  CTYPE
+     C                     MOVELCRSTYP    TYPEC
+     C           CTYP      CHAINTBLFLD               91
+     C  N91                DO
+     C                     MOVELTBLVAL    CRSTYP
+     C                     MOVELTBLDSC    TYPDSC
+     C                     ENDDO
+     C   91                DO
+     C                     MOVEL*BLANK    TYPDSC
+     C                     MOVELERR,18    ERROR
+     C                     SETON                     28
+     C                     GOTO TAG02
+     C                     ENDDO
+     C                     ENDIF
+     C*
+     C*
+     C           CSPAYT    IFEQ *BLANK
+     C                     MOVEL*BLANK    PAYTYP
+     C                     MOVELERR,6     ERROR
+     C                     SETON                     29
+     C                     GOTO TAG02
+     C                     ENDIF
+     C*
+     C*Retrieve Course payment type
+     C*
+     C           CSPAYT    IFEQ '?'
+     C                     MOVEL'SGCPTY'  TBLNAM
+     C                     MOVE *BLANKS   TBLVAL
+     C                     CALL 'TBLF03'  TBLF03
+     C                     MOVELTBLVAL    CSPAYT
+     C*                    MOVELTBLDSC    PAYTYP
+     C                     ENDIF
+     C*
+     C           TBLVAL    IFEQ *BLANK
+     C                     MOVELXSPAYT    CSPAYT
+     C                     ENDIF
+     C*
+     C           CSPAYT    IFNE *BLANK
+     C                     MOVEL'SGCPTY'  CPAYT
+     C                     MOVELCSPAYT    PTYPE
+     C           CRSFLD    CHAINTBLFLD               91
+     C  N91                DO
+     C                     MOVELTBLVAL    CSPAYT
+     C                     MOVELTBLDSC    PAYTYP
+     C                     ENDDO
+     C   91                DO
+     C                     MOVEL*BLANK    CSPAYT
+     C                     MOVEL*BLANK    PAYTYP
+     C                     MOVELERR,15    ERROR
+     C                     SETON                     29
+     C                     GOTO TAG02
+     C                     ENDDO
+     C                     ENDIF
+     C*******
+     C*To get prompt for Fee Term
+     C*******
+     C*
+     C           FEETRM    IFEQ *ZERO
+     C                     MOVEL*BLANK    FTDESC
+     C                     MOVELERR,11    ERROR
+     C                     SETON                     30
+     C                     GOTO TAG02
+     C                     ELSE
+     C           FEETRM    CHAINSGMFTM               99
+     C  N99                DO
+     C                     MOVELSFTDSC    FTDESC
+     C*
+     C* Check monthly course
+     C*
+     C           CSPAYT    IFEQ 'M'
+     C           SFTMNU    ANDGT1
+     C                     MOVELERR,19    ERROR
+     C                     SETON                     30
+     C                     GOTO TAG02
+     C                     ENDIF
+     C*
+     C* Check term course
+     C*
+     C           CSPAYT    IFEQ 'T'
+     C           SFTMNU    ANDEQ1
+     C                     MOVELERR,20    ERROR
+     C                     SETON                     30
+     C                     GOTO TAG02
+     C                     ENDIF
+     C                     ENDDO
+     C   99                DO
+     C                     MOVEL*BLANK    FTDESC
+     C                     MOVELERR,17    ERROR
+     C                     SETON                     30
+     C                     GOTO TAG02
+     C                     ENDDO
+     C                     ENDIF
+    C*
+     C           CSMAXL    IFEQ *ZERO
+     C                     MOVELERR,7     ERROR
+     C                     SETON                     31
+     C                     GOTO TAG02
+     C                     ENDIF
+     C*
+     C           CRSMOE    IFEQ *BLANK
+     C                     MOVEL*BLANKS   MOEDSC
+     C                     MOVELERR,9     ERROR
+     C                     SETON                     32
+     C                     GOTO TAG02
+     C                     ENDIF
+     C*******
+     C*
+     C           CRSMOE    IFEQ '?'
+     C                     MOVEL'SGCREG'  TBLNAM
+     C                     MOVE *BLANKS   TBLVAL
+     C                     CALL 'TBLF03'  TBLF03
+     C                     MOVELTBLVAL    CRSMOE
+     C*                    MOVELTBLDSC    MOEDSC
+     C                     ENDIF
+     C*
+     C           TBLVAL    IFEQ *BLANK
+     C                     MOVELXRSMOE    CRSMOE
+     C                     ENDIF
+     C*
+     C                     MOVEL'SGCREG'  FLD1
+     C                     MOVELCRSMOE    FLD2
+     C*
+     C           CRSMOE    IFNE *BLANK
+     C           CODE      CHAINTBLFLD               91
+     C  N91                DO
+     C                     MOVELTBLVAL    CRSMOE
+     C                     MOVELTBLDSC    MOEDSC
+     C                     ENDDO
+     C   91                DO
+     C                     MOVEL*BLANK    CRSMOE
+     C                     MOVEL*BLANK    MOEDSC
+     C                     MOVELERR,16    ERROR
+     C                     SETON                     32
+     C                     GOTO TAG02
+     C                     ENDDO
+     C                     ENDIF
+     C*
+     C           CSROYN    IFNE *ZERO
+     C           CSROYN    CHAINAPSUPP               99
+     C   99                DO
+     C                     MOVELERR,10    ERROR
+     C                     SETON                     33
+     C                     GOTO TAG02
+     C                     ENDDO
+     C  N99                MOVELASNAME    CSROYM
+     C                     ELSE
+     C                     MOVEL*BLANKS   CSROYM
+     C                     ENDIF
+     C*
+     C  NKG                GOTO TAG02
+     C*
+     C*  Cmd 07 - Accept Records
+     C*
+     C                     EXSR ASSIGN
+     C*
+     C           ADDFLG    IFEQ *BLANK
+     C                     UPDATRSGMCCT
+     C*
+     C                     ELSE
+     C           *HIVAL    SETGTSGMCCT
+     C                     READPSGMCCT                   95
+     C  N95      SGCNUM    ADD  1         SGCNUM
+     C   95                Z-ADD1         SGCNUM
+     C*  10                DO
+     C                     EXSR ASSIGN
+     C                     Z-ADDTTIME     SGCCTI
+     C                     Z-ADDOTDATE    SGCCDT
+     C                     Z-ADDINNUMB    SGCCID
+     C                     WRITECRSFLE
+     C                     SETOF                     35
+     C*                    ENDDO
+     C                     ENDIF
+     C*
+     C                     GOTO START
+     C*
+     C           END       TAG
+     C                     SETON                     LR
+     C*================================================================
+     C*Subroutine to initialise variables
+     C*================================================================
+     C           INITVA    BEGSR
+     C                     Z-ADD0         BSENUM
+     C                     Z-ADD0         SBSNUM
+     C                     Z-ADD0         CATNUM
+     C                     Z-ADD0         SCTNUM
+     C                     MOVEL*BLANK    CRSDSC
+     C                     MOVEL*BLANK    BTEXT
+     C                     MOVEL*BLANK    SBTEXT
+     C                     MOVEL*BLANK    CTEXT
+     C                     MOVEL*BLANK    SCTEXT
+     C           ADDFLG    IFEQ 'A'
+     C                     MOVEL*BLANK    CRSTNM
+     C                     MOVEL' '       CSPAYT
+     C                     ENDIF
+     C                     Z-ADD0         FEETRM
+     C                     MOVEL*BLANK    FTDESC
+     C                     Z-ADD0         CSMAXL
+     C                     MOVEL*BLANK    CRSTYP
+     C                     MOVEL*BLANK    CRSMOE
+     C                     MOVEL*BLANK    MOEDSC
+     C                     Z-ADD0         CSROYN
+     C                     MOVEL*BLANK    CSROYM
+     C                     Z-ADD0         CREDTE
+     C                     Z-ADD0         CRETIM
+     C                     Z-ADD0         CREUSR
+     C                     MOVEL*BLANK    CRENAM
+     C                     Z-ADD0         UPDDTE
+     C                     Z-ADD0         UPDTIM
+     C                     Z-ADD0         UPDUSR
+     C                     MOVEL*BLANK    UPDNAM
+     C                     MOVEL*BLANK    PAYTYP
+     C                     ENDSR
+     C*================================================================
+     C*Subroutine to initialise variables
+     C*================================================================
+     C           ASSIGN    BEGSR
+     C                     Z-ADDBSENUM    SGBNUM
+     C                     Z-ADDSBSNUM    SGBSBS
+     C                     Z-ADDCATNUM    SGBCAT
+     C                     Z-ADDSCTNUM    SGBSCT
+     C                     Z-ADDFEETRM    SGCFTM
+     C                     MOVELCRSDSC    SGCDSC
+     C                     MOVELCRSTNM    SGCSNM
+     C                     MOVELCSPAYT    SGCPTY
+     C                     Z-ADDCSMAXL    SGCMLV
+     C                     MOVELCRSTYP    SGCTYP
+     C                     MOVELCRSMOE    SGCREG
+     C                     Z-ADDCSROYN    SGCROY
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM SCDATE    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C*
+     C                     Z-ADDTTIME     SGCUTI
+     C                     Z-ADDOTDATE    SGCUDT
+     C                     Z-ADDINNUMB    SGCUID
+     C*
+     C                     ENDSR
+     C*================================================================
+     C*Subroutine to retrieve payment and course type-default
+     C*================================================================
+     C           GETINF    BEGSR
+     C*
+     C*To retrieve course payment type
+     C*
+     C           CRSFLD    KLIST
+     C                     KFLD           CPAYT   6
+     C                     KFLD           PTYPE   6
+     C*
+     C*
+     C           CSPAYT    IFNE *BLANK
+     C                     MOVEL'SGCPTY'  CPAYT
+     C                     MOVELCSPAYT    PTYPE
+     C           CRSFLD    CHAINTBLFLD               91
+     C  N91                DO
+     C                     MOVELTBLVAL    CSPAYT
+     C                     MOVELTBLDSC    PAYTYP
+     C                     ENDDO
+     C   91                DO
+     C*                    MOVEL*BLANK    CSPAYT
+     C                     MOVEL*BLANK    PAYTYP
+     C                     ENDDO
+     C                     ENDIF
+     C*
+     C*
+     C*To retrieve course type - YMES/NON-YMES
+     C*
+     C           CTYP      KLIST
+     C                     KFLD           CTYPE   6
+     C                     KFLD           TYPEC   6
+     C*
+     C                     MOVEL'SGCTYP'  CTYPE
+     C                     MOVELCRSTYP    TYPEC
+     C*
+     C           CRSTYP    IFNE *BLANK
+     C           CTYP      CHAINTBLFLD               92
+     C  N92                DO
+     C                     MOVELTBLVAL    CRSTYP
+     C                     MOVELTBLDSC    TYPDSC
+     C                     ENDDO
+     C   92                DO
+     C*                    MOVEL*BLANK    CRSTYP
+     C                     MOVEL*BLANK    TYPDSC
+     C                     ENDDO
+     C                     ENDIF
+     C*
+     C*To retrieve MOE registered type
+     C*
+     C           MOECDE    KLIST
+     C                     KFLD           MOEFLD  6
+     C                     KFLD           MOE     6
+     C*
+     C                     MOVEL'SGCREG'  MOEFLD
+     C                     MOVELCRSMOE    MOE
+     C*
+     C           CRSMOE    IFNE *BLANK
+     C           MOECDE    CHAINTBLFLD               91
+     C  N91                DO
+     C                     MOVELTBLVAL    CRSMOE
+     C                     MOVELTBLDSC    MOEDSC
+     C                     ENDDO
+     C   91                DO
+     C                     MOVEL*BLANK    CRSMOE
+     C                     MOVEL*BLANK    MOEDSC
+     C                     ENDDO
+     C                     ENDIF
+     C*
+     C                     ENDSR
+     C*=====================================================================
+     C*Subroutine to retrieve BASE description
+     C*================================================================
+     C           GETDSC    BEGSR
+     C*
+     C           BASEKF    KLIST
+     C                     KFLD           BSENU1  30
+     C                     KFLD           SBSNU1  30
+     C                     KFLD           CATNU1  30
+     C                     KFLD           SCTNU1  30
+     C*
+     C*--------------------Retrieve BASE text
+     C*
+     C                     Z-ADDBSENUM    BSENU1
+     C                     Z-ADDSBSNUM    SBSNU1
+     C                     Z-ADDCATNUM    CATNU1
+     C                     Z-ADDSCTNUM    SCTNU1
+     C*
+     C           SCTNU1    IFNE *ZERO
+     C           BASEKF    CHAINSGMBSE               99
+     C  N99                MOVELSGBSNM    SCTEXT
+     C   99                MOVEL*BLANK    SCTEXT
+     C                     ELSE
+     C                     MOVEL*BLANK    SCTEXT
+     C                     ENDIF
+     C*
+     C                     Z-ADD0         SCTNU1
+     C*
+     C           CATNU1    IFNE *ZERO
+     C           BASEKF    CHAINSGMBSE               99
+     C  N99                MOVELSGBSNM    CTEXT
+     C   99                MOVEL*BLANK    CTEXT
+     C                     ELSE
+     C                     MOVEL*BLANK    CTEXT
+     C                     ENDIF
+     C*
+     C                     Z-ADD0         CATNU1
+     C                     Z-ADD0         SCTNU1
+     C*
+     C           SBSNU1    IFNE *ZERO
+     C           BASEKF    CHAINSGMBSE               99
+     C  N99                MOVELSGBSNM    SBTEXT
+     C   99                MOVEL*BLANK    SBTEXT
+     C                     ELSE
+     C                     MOVEL*BLANK    SBTEXT
+     C                     ENDIF
+     C*
+     C                     Z-ADD0         CATNU1
+     C                     Z-ADD0         SCTNU1
+     C                     Z-ADD0         SBSNU1
+     C*
+     C           BSENU1    IFNE *ZERO
+     C           BASEKF    CHAINSGMBSE               99
+     C  N99                MOVELSGBSNM    BTEXT
+     C   99                MOVEL*BLANK    BTEXT
+     C                     ELSE
+     C                     MOVEL*BLANK    BTEXT
+     C                     ENDIF
+     C*
+     C                     ENDSR
+     C*=====================================================================
+     O* T A B L E S
+     O*=====================================================================
+**
+Course Base Number cannot be zero !                         01
+Course Sub-Base Number cannot be zero !                     02
+Course Category cannot be zero !                            03
+Course Sub-Category cannot be zero !                        04
+Course Short Name cannot be blank !                         05
+Course Payment Type must not be blank !                     06
+Course Maximum Level must not be zero !                     07
+Course Type must not be blank !                             08
+MOE Registered Flag must not be blank !                     09
+AP Vendor record not exist !                                10
+Fee Term Code must be blank !                               11
+Course unit exist for this course, deletion not allowed !   12
+Course Base record not exist !                              13
+Course Description cannot be blank !                        14
+Course Payment Type not exist, please check !               15
+MOE Flag not exist, please check !                          16
+Fee Term Code not exist, please check !                     17
+Course Type not exist, please check !                       18
+Fee Term Code not correct for Monthly course !              19
+Fee Term Code not correct for Term Course !                 20
+Course Code must not be blank !                             21
+Course Short Name not exist !                               22

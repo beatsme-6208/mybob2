@@ -1,0 +1,150 @@
+    H**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     H** Program Name : SGM587                                       **
+    H** Created On   : 12/12/2000                                   **
+    H** Created By   : Janice Tay                                   **
+    H** Yamaha Req   : Printing of Course Unit Subject List         **
+    F**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     FMENUCTL IF  E                    DISK                           UC
+     FSGMCCU  IF  E           K        DISK
+     FSGMCCUL1IF  E           K        DISK
+     F            RSGMCCU                           KRENAMECCUL1
+     FSGMCUS  IF  E           K        DISK
+     FSGMSUB  IF  E           K        DISK
+     FSGM595RPO   E             01     PRINTER
+    I**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    I** user id
+     I           SDS
+     I                                      254 263 USERID
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    C*
+     C           *ENTRY    PLIST
+     C                     PARM           ZGUNUM  6
+     C*
+     C                     MOVE ZGUNUM    XGUNUM  60
+    C*
+     C                     SETOF                       51
+     C           XGUNUM    IFNE *ZEROS
+     C                     SETON                       51
+     C                     ENDIF
+     C                     EXSR INIT                       initialise
+    C*
+    C**++++++++++   m  a  i  n     r  o  u  t  i  n  e   +++++++++++**
+    C*
+     C                     EXSR PRTDTA                     print data
+    C*
+    C** write report footer
+    C*
+     C                     EXSR OVRFLW                     chk pg ovrfw
+     C                     WRITEFOOTER                     rpt footer
+    C*
+    C           END       TAG
+     C                     SETON                     LR
+     C                     RETRN
+    C*
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    C** init -- initialise program variables                        **
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           INIT      BEGSR
+    C*
+    C** menu control file
+    C*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+    C*
+    C* Get the screen system date with the century inclusive
+     C                     CALL 'DATE10'
+     C                     PARM           SCDATE  80       With Century
+    C*
+     C                     ENDSR                           init
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    C** ovrflw -- check for page overflow                           **
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           OVRFLW    BEGSR
+     C           *IN01     IFEQ '1'
+     C                     WRITEHEADER
+     C                     SETOF                     01
+     C                     ENDIF
+     C                     ENDSR                           ovrflw
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    C** prtdta -- get data to be printed on the report              **
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           PRTDTA    BEGSR
+    C*
+     C                     Z-ADD0         WGUNUM  60
+     C                     Z-ADD0         YGUNUM  60
+     C                     WRITEHEADER
+    C*
+    C* If user selected only one course unit
+     C   51                DO
+     C                     MOVEL*BLANK    WGUDSC
+     C                     MOVEL*BLANK    WGUSNM
+     C           XGUNUM    SETLLSGMCUS
+     C           XGUNUM    READESGMCUS                   55
+     C           *IN55     DOWEQ'0'
+     C                     Z-ADDXGUNUM    WGUNUM
+     C           XGUNUM    CHAINSGMCCU               97
+     C  N97                MOVELSGUDSC    WGUDSC
+     C  N97                MOVELSGUSNM    WGUSNM
+     C                     EXSR WRTDTL
+     C           XGUNUM    READESGMCUS                   55
+     C                     ENDDO                           *IN55 ='0'
+     C                     ENDDO                           Do  51
+    C*
+    C* If user selected all course unit
+     C  N51                DO
+     C           *LOVAL    SETLLSGMCCUL1
+     C                     READ SGMCCUL1                 97
+     C                     MOVEL*BLANK    WGUDSC
+     C                     MOVEL*BLANK    WGUSNM
+     C                     Z-ADD*ZEROS    WGUNUM
+     C           *IN97     DOWEQ'0'
+     C                     MOVELSGUDSC    WGUDSC
+     C                     MOVELSGUSNM    WGUSNM
+     C                     Z-ADDSGUNUM    WGUNUM
+     C           WGUNUM    SETLLSGMCUS
+     C           WGUNUM    READESGMCUS                   55
+     C           *IN55     DOWEQ'0'
+     C                     EXSR WRTDTL
+     C           WGUNUM    READESGMCUS                   55
+     C                     ENDDO                           *IN55 ='0'
+     C                     MOVEL*BLANK    WGUDSC
+     C                     MOVEL*BLANK    WGUSNM
+     C                     Z-ADD*ZEROS    WGUNUM
+     C                     READ SGMCCUL1                 97
+     C                     ENDDO
+     C                     ENDDO                           Do N51
+    C*
+    C*
+     C                     ENDSR                           PRTDTA
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    C** WRTDTL -- Print Details Listing                             **
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           WRTDTL    BEGSR
+     C           WGUNUM    IFNE YGUNUM
+     C                     EXSR OVRFLW                     chk pg ovrfw
+     C                     WRITEDETAIL1
+     C                     Z-ADDWGUNUM    YGUNUM
+     C                     ENDIF
+     C                     MOVEL*BLANK    WGSTYT
+     C                     MOVEL*BLANK    TBLDSC
+     C                     MOVEL'SZTYPC'  TBLNAM
+     C                     MOVELSGSTYP    TBLVAL
+     C                     CALL 'TBLF04'
+     C                     PARM           TBLNAM  6
+     C                     PARM           TBLVAL  6
+     C                     PARM           TBLDSC 35
+     C                     PARM           TBLYN   1
+     C           TBLYN     IFEQ 'Y'
+     C                     MOVELTBLDSC    WGSTYT
+     C                     ENDIF
+     C                     Z-ADD*ZEROS    WGSNUM
+     C                     MOVEL*BLANK    WGSSNM
+     C                     MOVEL*BLANK    WGSDSC
+     C                     Z-ADDSGSNUM    WGSNUM
+     C           SGSNUM    CHAINSGMSUB               96
+     C  N96                MOVELSGSSNM    WGSSNM
+     C  N96                MOVELSGSDSC    WGSDSC
+     C                     EXSR OVRFLW                     chk pg ovrfw
+     C                     WRITEDETAIL2                    rpt detail
+     C                     ENDSR

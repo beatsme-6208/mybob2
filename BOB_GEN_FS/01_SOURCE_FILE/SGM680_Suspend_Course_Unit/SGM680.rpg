@@ -1,0 +1,857 @@
+    H****************************************************************
+    H* Program Name : SGM680                                        *
+    H* Written  By  : Janice Tay                                    *
+    H* Written  On  : 20 Apr 2012                                   *
+    H* Description  : Suspended course unit maintenance             *
+    H****************************************************************
+    H* Date    Name         Description                             *
+    H* 300512  TAYLH  Remove check for no active student in the sch *
+    H* 180612  TAYLH  Pass in unit# when call supspened unit enqiry *
+    H* 240712  TAYLH  Call add multi sch mtd program                *
+    H* 130812  TAYLH  Cmd=2 search set str#, eff date to default    *
+    H*                Remove check status at add mode               *
+    H*                For chg mode, check status='I' or '?'         *
+    H****************************************************************
+    H* NOTE         : *IN51   Add new record                        *
+    H*              : *IN52   Copy existing rec as new record       *
+    H****************************************************************
+     FSGM680FMCF  E                    WORKSTN
+     FMENUPRF IF  E           K        DISK
+     FMENUCTL IF  E                    DISK
+     FSCHUSR  IF  E           K        DISK
+     FTBLSTR  IF  E           K        DISK
+     FSGMCCU  IF  E           K        DISK
+     FSGMCCUL1IF  E           K        DISK
+     F            RSGMCCU                           KRENAMECCU
+     FSGMCLSL1IF  E           K        DISK
+     FSGMCUF  IF  E           K        DISK
+     FSGMCFX  UF  E           K        DISK                      A
+     FSGMCFXL1IF  E           K        DISK
+     F            RSGMCFX                           KRENAMECFXL1
+    F*****************************************************************
+     E                    ERR     1  20 60               ERROR MESSAGE
+    E*****************************************************************
+    I** User id, Terminal Id
+     I           SDS
+     I*           PROGRAM DATA STRUCTURE
+     I                                     *PROGRAM QPROG                 Screen
+     I                                     *PARMS   QPARMS                Number
+     I                                      244 253 TERMID                System
+     I                                      254 263 USERID                System
+     I*=====================================================================
+     C*
+     C           TBLF03    PLIST
+     C                     PARM           TBLNAM  6
+     C                     PARM           TBLVAL  6
+     C*
+     C           KCFXL1    KLIST
+     C                     KFLD           WGUNUM
+     C                     KFLD           WFXSTR
+     C                     KFLD           WFXPEK
+     C*
+     C           KCFXL2    KLIST
+     C                     KFLD           WGUNUM
+     C                     KFLD           WFXSTR
+     C                     KFLD           WFXPEK
+     C                     KFLD           WFXEFD
+     C*
+     C           KFEE1     KLIST
+     C                     KFLD           WGUNUM
+     C                     KFLD           WFXSTR
+     C                     KFLD           WFXPEK
+     C*
+     C           KFEE2     KLIST
+     C                     KFLD           WGUNUM
+     C                     KFLD           ZTRNUM  30
+     C                     KFLD           WFXPEK
+     C*
+     C           KCLSL1    KLIST
+     C                     KFLD           WFXSTR
+     C                     KFLD           WGUNUM
+    C*
+     C           KEYFLD    KLIST
+     C                     KFLD           TBLNAM  6
+     C                     KFLD           TBLVAL  6
+     C*
+     C           USERID    CHAINMENUPRF              97
+     C  N97                Z-ADDMENUSR    INUSR#  50
+     C   97                Z-ADD0         INUSR#
+     C*
+     C           1         CHAINMENUCTL              99
+     C***
+     C                     TIME           TTIME   60
+     C*
+    C* Get the screen system date with the century inclusive
+     C                     CALL 'DAT508'
+     C                     PARM           SCDATE           With Century
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM SCDATE    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C                     Z-ADDOTDATE    WSYSD8  80       System Date
+     C*
+     C                     EXSR INITA
+     C                     EXSR INIT
+     C*
+    C           START     TAG
+     C                     SETOF                     5152
+     C                     EXFMTSCRN1
+     C                     MOVEA'0000000' *IN,21
+     C                     MOVEL*BLANKS   ERROR
+    C*
+    C*  Cmd 01 = Return
+     C   KA                GOTO END                        CMD 01
+     C*
+    C*
+    C*  Cmd 02 = Search Suspend Course Unit fee
+     C   KB                DO
+     C*
+     C                     Z-ADD0         ZFXUNM
+18062C           WGUSNM    CHAINSGMCCUL1             97
+18062C  N97                Z-ADDSGUNUM    ZFXUNM
+     C                     CALL 'SGM681'
+     C                     PARM           ZFXUNM  60
+     C                     PARM 0         ZFXSTR  30
+     C                     PARM ' '       ZFXPEK  1
+     C                     PARM 0         ZFXEFD  80
+     C*
+     C           ZFXUNM    IFNE 0
+10082C           ZFXSTR    ANDNE0
+     C                     Z-ADDZFXUNM    WGUNUM
+     C                     Z-ADDZFXSTR    WFXSTR
+     C                     MOVELZFXPEK    WFXPEK
+     C                     MOVELZFXEFD    WFXEFD
+     C                     EXSR GETKEY
+     C                     ENDIF
+     C                     GOTO START
+     C                     ENDDO
+    C*
+    C*  Cmd 03 = Search Course Unit
+     C   KC                DO
+     C                     CALL 'SGM551'
+     C                     PARM           WGUNUM
+     C                     PARM           WGUSNM  8
+     C*
+     C           WGUNUM    CHAINSGMCCU               98
+     C  N98                MOVELSGUSNM    WGUSNM
+     C  N98                MOVELSGUDSC    WGUDSC
+     C                     GOTO START
+     C                     ENDDO
+    C*
+    C*  Cmd 04 = Search School
+     C   KD                DO
+     C                     CALL 'SGM526'
+     C                     PARM INUSR#    ZNUSR#  50       User#
+     C                     PARM WFXSTR    ZFXSTR  30       Sch#
+     C           ZFXSTR    IFNE *ZEROS
+     C                     Z-ADDZFXSTR    WFXSTR
+     C*
+     C           WFXSTR    CHAINTBLSTR               98
+     C  N98                MOVELSTRNAM    WFXSTN
+     C                     ENDIF
+     C                     GOTO START
+     C                     ENDDO
+     C*
+    C*
+    C* Cmd 09 = Add new rec
+     C*
+     C   KI                DO
+     C                     SETON                     51
+     C                     MOVEL'   ADD'  WTXT
+     C                     EXSR INITA
+     C                     MOVEL'A'       WFXSTS
+     C                     GOTO GETREC
+     C                     ENDDO
+    C*
+    C* Cmd 10 = Add new recs - Multi school records
+24072C*
+  |  C   KJ                DO
+  |  C                     CALL 'SGM686'
+  |  C                     PARM WGUNUM    ZFXUNM  60
+  |  C                     PARM WFXSTR    ZFXSTR  30
+  |  C                     PARM WFXPEK    ZFXPEK  1
+  |  C                     PARM WFXEFD    ZFXEFD  80
+  |  C                     GOTO START
+24072C                     ENDDO
+     C*
+     C   88                DO
+     C                     SETOF                     55
+     C                     READ SGMCFXL1            N    55
+     C   55                Z-ADD0         WGUNUM
+     C   55      WGUNUM    SETLLSGMCFXL1
+     C   55                READ SGMCFXL1            N    55
+     C  N55                DO
+     C                     Z-ADDSFXUNM    WGUNUM
+     C                     Z-ADDSFXSTR    WFXSTR
+     C                     MOVELSFXPEK    WFXPEK
+     C                     Z-ADDSFXEFD    WFXEFD
+     C                     EXSR GETKEY
+     C                     ENDDO                           Do N55
+     C                     GOTO START
+     C                     ENDDO                           Do 88
+     C*
+     C   89                DO
+     C                     SETOF                     55
+     C                     READPSGMCFXL1            N    55
+     C   55                MOVEL*HIVAL    WGUNUM
+     C   55      WGUNUM    SETGTSGMCFXL1
+     C   55                READPSGMCFXL1            N    55
+     C  N55                DO
+     C                     Z-ADDSFXUNM    WGUNUM
+     C                     Z-ADDSFXSTR    WFXSTR
+     C                     MOVELSFXPEK    WFXPEK
+     C                     Z-ADDSFXEFD    WFXEFD
+     C                     EXSR GETKEY
+     C                     ENDDO                           Do N55
+     C                     GOTO START
+     C                     ENDDO                           Do 89
+    C*
+    C* Validate Course Unit
+     C                     Z-ADD0         WGUNUM
+     C                     MOVEL*BLANK    WGUDSC
+     C           WGUSNM    IFEQ *BLANK
+     C                     MOVELERR,1     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C           WGUSNM    CHAINSGMCCUL1             97
+     C   97                DO
+     C                     MOVELERR,2     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDDO
+     C  N97                Z-ADDSGUNUM    WGUNUM
+     C  N97                MOVELSGUDSC    WGUDSC
+    C*
+    C* Validate School
+     C*
+     C                     MOVEL*BLANK    WFXSTN
+     C           WFXSTR    IFEQ 0
+     C                     MOVELERR,3     ERROR
+     C                     SETON                     22
+     C                     GOTO START
+     C                     ENDIF
+     C           WFXSTR    CHAINTBLSTR               99
+     C   99                DO
+     C                     MOVELERR,4     ERROR
+     C                     SETON                     22
+     C                     GOTO START
+     C                     ENDDO
+     C  N99                MOVELSTRNAM    WFXSTN
+    C*
+    C* Validate Class Hours Type
+     C*
+     C                     MOVEL*BLANK    WFXPET
+     C           WFXPEK    IFEQ *BLANK
+     C                     MOVELERR,5     ERROR
+     C                     SETON                     23
+     C                     GOTO START
+     C                     ELSE
+     C           WFXPEK    IFEQ '?'
+     C                     MOVEL'SOPTYP'  TBLNAM
+     C                     MOVE *BLANKS   TBLVAL
+     C                     CALL 'TBLF03'  TBLF03
+     C                     MOVELTBLVAL    WFXPEK
+     C                     MOVE *BLANKS   WFXPET
+     C                     ENDIF
+     C*
+     C                     MOVE *BLANKS   TBLVAL
+     C                     MOVE *BLANKS   TBLYN
+     C                     MOVE *BLANKS   TBLDSC
+     C                     MOVEL'SOPTYP'  TBLNAM
+     C                     MOVELWFXPEK    TBLVAL
+     C                     CALL 'TBLF04'
+     C                     PARM           TBLNAM
+     C                     PARM           TBLVAL
+     C                     PARM           TBLDSC 35
+     C                     PARM           TBLYN   1
+     C           TBLYN     IFEQ 'Y'
+     C                     MOVELTBLDSC    WFXPET
+     C                     ELSE
+     C                     MOVELERR,6     ERROR
+     C                     SETON                     23
+     C                     GOTO START
+     C                     ENDIF
+     C                     ENDIF
+    C*
+    C** Validate Suspend Effective Date
+     C           VFXEFD    IFEQ 0
+     C                     SETON                     24
+     C                     MOVELERR,7     ERROR            error msg
+     C                     GOTO START
+     C                     ENDIF
+     C*
+    C*  Invalid ddmmyyyy format
+     C                     MOVEL*BLANKS   ERRFDT
+     C                     CALL 'SGM525'
+     C                     PARM VFXEFD    INDATE  80
+     C                     PARM           ERRFDT  1
+     C           ERRFDT    IFEQ 'Y'
+     C                     MOVELERR,8     ERROR
+     C                     SETON                     24
+     C                     GOTO START
+     C                     ENDIF                           VCLSDT<>' '
+    C*  Invalid year range
+     C                     MOVEL*BLANKS   ERRFDT
+     C                     CALL 'DAT506'
+     C                     PARM VFXEFD    INDATE  80
+     C                     PARM           ERRFDT  1
+     C                     PARM           ERROR
+     C           ERRFDT    IFEQ 'Y'
+     C                     SETON                     24
+     C                     GOTO START
+     C                     ENDIF
+     C*
+    C* Convert Effective Date to YYYYMMDD
+     C                     Z-ADD0         WFXEFD  80
+     C                     CALL 'DAT507'
+     C                     PARM VFXEFD    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C           WFXEFD    PARM           OTDATE  80                   d
+    C*
+    C* Validate recod exist in suspended file ?
+     C           KCFXL2    CHAINSGMCFX              N98
+     C   98                DO
+     C                     MOVELERR,13    ERROR
+     C                     SETON                     2122
+     C                     SETON                     2224
+     C                     GOTO START
+     C                     ENDDO
+     C  N98                DO
+     C           SFXSTS    IFNE 'A'
+     C                     MOVELERR,14    ERROR
+     C                     SETON                     2122
+     C                     SETON                     2224
+     C                     GOTO START
+     C                     ENDIF
+     C                     ENDDO
+     C*
+    C* If cmd 07=Accept
+     C* NKG                GOTO START
+    C*
+     C                     EXSR INIT
+    C           GETREC    TAG
+     C*
+     C* For existing rec,
+     C  N51                DO
+     C           KCFXL2    CHAINSGMCFX              N98
+     C   98                GOTO START
+     C  N98                DO
+     C*
+     C           SFXSTS    IFNE 'A'
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C                     MOVELSFXSTS    WFXSTS
+     C*
+     C                     MOVE *BLANKS   TBLVAL
+     C                     MOVE *BLANKS   TBLYN
+     C                     MOVE *BLANKS   TBLDSC
+     C                     MOVEL'SZSTSF'  TBLNAM
+     C                     MOVELWFXSTS    TBLVAL
+     C                     CALL 'TBLF04'
+     C                     PARM           TBLNAM
+     C                     PARM           TBLVAL
+     C                     PARM           TBLDSC 35
+     C                     PARM           TBLYN   1
+     C           TBLYN     IFEQ 'Y'
+     C                     MOVELTBLDSC    WFXSTT
+     C                     ENDIF
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM SFXCDT    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           WFXCDT    PARM           OTDATE  80
+     C                     Z-ADDSFXCTI    WFXCTI
+     C                     Z-ADDSFXCID    WFXCID
+     C                     MOVEL*BLANKS   WFXCIT
+     C           WFXCID    CHAINSCHUSR               99
+     C  N99                MOVELSCHNAM    WFXCIT
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM SFXUDT    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           WFXUDT    PARM           OTDATE  80
+     C                     Z-ADDSFXUTI    WFXUTI
+     C                     Z-ADDSFXUID    WFXUID
+     C                     MOVEL*BLANKS   WFXUIT
+     C           WFXUID    CHAINSCHUSR               99
+     C  N99                MOVELSCHNAM    WFXUIT
+     C                     ENDDO
+     C*
+     C                     ENDDO                           Do n51
+     C*
+    C           SCR01     TAG
+     C                     EXFMTSCRN2
+     C                     MOVEA'0000000' *IN,21
+     C                     MOVEL*BLANKS   ERROR
+     C*
+    C*
+    C*  Cmd 01 = Return
+     C   KA                GOTO START
+     C*
+    C*
+    C*  Cmd 02 = Search Course Unit Fee By School
+     C*
+     C   KB 51             DO
+     C                     CALL 'SGM682'
+     C                     PARM 0         QGUNUM  60
+     C                     PARM 0         QFXSTR  30
+     C                     PARM ' '       QFXPEK  1
+     C                     PARM 0         QCFSDT  80
+     C*
+     C           QGUNUM    IFNE 0
+     C                     Z-ADDQGUNUM    WGUNUM
+     C                     Z-ADDQFXSTR    WFXSTR
+     C                     MOVELQFXPEK    WFXPEK
+     C                     Z-ADD0         WFXEFD
+     C                     EXSR GETKEY
+     C                     ELSE
+     C                     GOTO SCR01
+     C                     ENDIF
+     C                     ENDDO
+    C*
+    C*  Cmd 03 = Search Course Unit
+     C   KC 51             DO
+     C                     CALL 'SGM551'
+     C                     PARM           WGUNUM
+     C                     PARM           WGUSNM  8
+     C*
+     C           WGUNUM    CHAINSGMCCU               98
+     C  N98                MOVELSGUSNM    WGUSNM
+     C  N98                MOVELSGUDSC    WGUDSC
+     C                     GOTO SCR01
+     C                     ENDDO
+    C*
+    C*  Cmd 04 = Search School
+     C   KD 51             DO
+     C                     CALL 'SGM526'
+     C                     PARM INUSR#    ZNUSR#  50       User#
+     C                     PARM WFXSTR    ZFXSTR  30       Sch#
+     C           ZFXSTR    IFNE *ZEROS
+     C                     Z-ADDZFXSTR    WFXSTR
+     C*
+     C           WFXSTR    CHAINTBLSTR               98
+     C  N98                MOVELSTRNAM    WFXSTN
+     C                     ENDIF
+     C                     GOTO SCR01
+     C                     ENDDO
+    C*
+    C*  Cmd 05 = Copy suspended fee record
+     C*
+     C   KEN51             DO
+     C                     SETON                     5152
+     C                     MOVEL'   ADD'  WTXT
+     C                     GOTO SCR01
+     C                     ENDDO
+     C*
+    C* For new record,
+     C   51                DO
+    C*
+    C* Validate Course Unit
+     C                     Z-ADD0         WGUNUM
+     C                     MOVEL*BLANK    WGUDSC
+     C           WGUSNM    IFEQ *BLANK
+     C                     MOVELERR,1     ERROR
+     C                     SETON                     21
+     C                     GOTO SCR01
+     C                     ENDIF
+     C*
+     C           WGUSNM    CHAINSGMCCUL1             97
+     C   97                DO
+     C                     MOVELERR,2     ERROR
+     C                     SETON                     21
+     C                     GOTO SCR01
+     C                     ENDDO
+     C  N97                Z-ADDSGUNUM    WGUNUM
+     C  N97                MOVELSGUDSC    WGUDSC
+    C*
+    C* Validate School
+     C*
+     C                     MOVEL*BLANK    WFXSTN
+     C           WFXSTR    IFEQ 0
+     C                     MOVELERR,3     ERROR
+     C                     SETON                     22
+     C                     GOTO SCR01
+     C                     ENDIF
+     C           WFXSTR    CHAINTBLSTR               99
+     C   99                DO
+     C                     MOVELERR,4     ERROR
+     C                     SETON                     22
+     C                     GOTO SCR01
+     C                     ENDDO
+     C  N99                MOVELSTRNAM    WFXSTN
+    C*
+    C* Validate Class Hours Type
+     C*
+     C                     MOVEL*BLANK    WFXPET
+     C           WFXPEK    IFEQ *BLANK
+     C                     MOVELERR,5     ERROR
+     C                     SETON                     23
+     C                     GOTO SCR01
+     C                     ELSE
+     C           WFXPEK    IFEQ '?'
+     C                     MOVEL'SOPTYP'  TBLNAM
+     C                     MOVE *BLANKS   TBLVAL
+     C                     CALL 'TBLF03'  TBLF03
+     C                     MOVELTBLVAL    WFXPEK
+     C                     MOVE *BLANKS   WFXPET
+     C                     ENDIF
+     C*
+     C                     MOVE *BLANKS   TBLVAL
+     C                     MOVE *BLANKS   TBLYN
+     C                     MOVE *BLANKS   TBLDSC
+     C                     MOVEL'SOPTYP'  TBLNAM
+     C                     MOVELWFXPEK    TBLVAL
+     C                     CALL 'TBLF04'
+     C                     PARM           TBLNAM
+     C                     PARM           TBLVAL
+     C                     PARM           TBLDSC 35
+     C                     PARM           TBLYN   1
+     C           TBLYN     IFEQ 'Y'
+     C                     MOVELTBLDSC    WFXPET
+     C                     ELSE
+     C                     MOVELERR,6     ERROR
+     C                     SETON                     23
+     C                     GOTO SCR01
+     C                     ENDIF
+     C                     ENDIF
+    C*
+    C** Validate Suspend Effective Date
+     C           VFXEFD    IFEQ 0
+     C                     SETON                     24
+     C                     MOVELERR,7     ERROR            error msg
+     C                     GOTO SCR01
+     C                     ENDIF
+     C*
+    C*  Invalid ddmmyyyy format
+     C                     MOVEL*BLANKS   ERRFDT
+     C                     CALL 'SGM525'
+     C                     PARM VFXEFD    INDATE  80
+     C                     PARM           ERRFDT  1
+     C           ERRFDT    IFEQ 'Y'
+     C                     MOVELERR,8     ERROR
+     C                     SETON                     24
+     C                     GOTO SCR01
+     C                     ENDIF                           VCLSDT<>' '
+    C*  Invalid year range
+     C                     MOVEL*BLANKS   ERRFDT
+     C                     CALL 'DAT506'
+     C                     PARM VFXEFD    INDATE  80
+     C                     PARM           ERRFDT  1
+     C                     PARM           ERROR
+     C           ERRFDT    IFEQ 'Y'
+     C                     SETON                     24
+     C                     GOTO SCR01
+     C                     ENDIF
+     C*
+    C* Convert Effective Date to YYYYMMDD
+     C                     Z-ADD0         WFXEFD  80
+     C                     CALL 'DAT507'
+     C                     PARM VFXEFD    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C           WFXEFD    PARM           OTDATE  80                   d
+    C*
+    C* Validate Rec Status?
+13082C** do not need to check if add mode, status will be 'Active'
+  |  C**                   MOVEL*BLANK    WFXSTT
+  |  C*          WFXSTS    IFNE 'A'
+  |  C*          WFXSTS    ANDNE'I'
+  |  C*          WFXSTS    ANDNE'?'
+  |  C*                    MOVELERR,15    ERROR
+  |  C*                    SETON                     25
+  |  C*                    GOTO SCR01
+  |  C*                    ENDIF
+  |  C*          WFXSTS    IFEQ '?'
+  |  C*                    MOVEL'SZSTSF'  TBLNAM
+  |  C*                    MOVE *BLANKS   TBLVAL
+  |  C*                    CALL 'TBLF03'  TBLF03
+  |  C*                    MOVELTBLVAL    WFXSTS
+  |  C*                    ENDIF
+  |  C*
+  |  C*                    MOVE *BLANKS   TBLVAL
+  |  C*                    MOVE *BLANKS   TBLYN
+  |  C*                    MOVE *BLANKS   TBLDSC
+  |  C*                    MOVEL'SZSTSF'  TBLNAM
+  |  C*                    MOVELWFXSTS    TBLVAL
+  |  C*                    CALL 'TBLF04'
+  |  C*                    PARM           TBLNAM
+  |  C*                    PARM           TBLVAL
+  |  C*                    PARM           TBLDSC 35
+  |  C*                    PARM           TBLYN   1
+  |  C*          TBLYN     IFEQ 'Y'
+  |  C*                    MOVELTBLDSC    WFXSTT
+  |  C*                    ELSE
+  |  C*                    MOVELERR,15    ERROR
+  |  C*                    SETON                     25
+  |  C*                    GOTO SCR01
+13082C****                 ENDIF
+    C*
+    C* Validate ACTIVE recod exist in suspended file ?
+     C           KCFXL2    CHAINSGMCFX              N98
+     C  N98                DO
+     C           SFXSTS    IFEQ 'A'
+     C                     MOVELERR,9     ERROR
+     C                     SETON                     2122
+     C                     SETON                     2224
+     C                     GOTO SCR01
+     C                     ELSE
+    C* Validate same key recod exist in suspended file ?
+     C                     MOVELERR,16    ERROR
+     C                     SETON                     2122
+     C                     SETON                     2224
+     C                     GOTO SCR01
+     C                     ENDIF
+     C                     ENDDO                           Do N98
+     C*
+     C                     EXSR GETFEE
+     C*
+     C* Check course fee terminated,
+     C           *IN74     IFEQ '1'                        Fee rec fnd
+     C           SCFEDT    ANDNE99999999
+     C                     SETON                     24
+     C                     MOVELERR,11    ERROR            error msg
+     C                     GOTO SCR01
+     C                     ENDIF
+     C*
+     C* Check course fee exist or not,
+     C           *IN74     IFEQ '0'                        Fee rec fnd
+     C                     SETON                     24
+     C                     MOVELERR,10    ERROR            error msg
+     C                     GOTO SCR01
+     C                     ENDIF
+     C*
+     C                     SETOF                     75
+     C           KCLSL1    SETLLSGMCLSL1
+     C           KCLSL1    READESGMCLSL1                 91
+     C           *IN91     DOWEQ'0'
+     C           SCLSTS    IFEQ 'A'
+     C                     SETON                     75
+     C                     LEAVE
+     C                     ENDIF
+     C           KCLSL1    READESGMCLSL1                 91
+     C                     ENDDO
+     C*
+     C* If no active class in the
+30052C**N75                DO
+  |  C*                    SETON                     2122
+  |  C*                    SETON                     2324
+  |  C*                    MOVELERR,12    ERROR            error msg
+  |  C**                   GOTO START
+30052C****                 ENDDO                           Do N75
+     C                     ENDDO                           Do 51
+     C*
+    C* For existing record,
+     C  N51                DO
+    C*
+    C* Validate Rec Status?
+13082C*
+  |  C                     MOVEL*BLANK    WFXSTT
+  |  C           WFXSTS    IFEQ '?'
+  |  C                     MOVEL'SZSTSF'  TBLNAM
+  |  C                     MOVE *BLANKS   TBLVAL
+  |  C                     CALL 'TBLF03'  TBLF03
+  |  C                     MOVELTBLVAL    WFXSTS
+  |  C                     ENDIF
+  |  C*
+  |  C                     MOVE *BLANKS   TBLVAL
+  |  C                     MOVE *BLANKS   TBLYN
+  |  C                     MOVE *BLANKS   TBLDSC
+  |  C                     MOVEL'SZSTSF'  TBLNAM
+  |  C                     MOVELWFXSTS    TBLVAL
+  |  C                     CALL 'TBLF04'
+  |  C                     PARM           TBLNAM
+  |  C                     PARM           TBLVAL
+  |  C                     PARM           TBLDSC 35
+  |  C                     PARM ' '       TBLYN   1
+  |  C           TBLYN     IFEQ 'Y'
+  |  C                     MOVELTBLDSC    WFXSTT
+  |  C                     ENDIF
+  |  C*
+  |  C           WFXSTS    IFNE 'I'
+  |  C                     MOVELERR,17    ERROR
+  |  C                     SETON                     25
+  |  C                     GOTO SCR01
+  |  C                     ENDIF
+13082C                     ENDDO                           Do N51
+    C*
+     C*
+     C  NKG                GOTO SCR01
+     C*
+     C* If update record,
+     C  N51                DO
+     C           KCFXL2    CHAINSGMCFX               98
+     C  N98                DO
+     C           SFXSTS    IFEQ 'A'
+     C                     MOVELWFXSTS    SFXSTS
+     C*
+     C                     TIME           SFXUTI
+     C                     Z-ADDWSYSD8    SFXUDT
+     C                     Z-ADDINUSR#    SFXUID
+     C                     UPDATRSGMCFX
+     C                     ENDIF
+     C                     ENDDO                           Do N98
+     C                     ENDDO                           Do N51
+     C*
+     C*If new record,
+     C*
+     C   51                DO
+     C                     Z-ADDWGUNUM    SFXUNM
+     C                     Z-ADDWFXSTR    SFXSTR
+     C                     MOVELWFXPEK    SFXPEK
+     C                     Z-ADDWFXEFD    SFXEFD
+     C                     MOVEL'A'       SFXSTS
+     C                     TIME           SFXCTI
+     C                     Z-ADDWSYSD8    SFXCDT
+     C                     Z-ADDINUSR#    SFXCID
+     C                     Z-ADDSFXCTI    SFXUTI
+     C                     Z-ADDWSYSD8    SFXUDT
+     C                     Z-ADDINUSR#    SFXUID
+     C                     WRITERSGMCFX
+     C                     ENDDO
+     C                     GOTO START
+     C*
+    C           END       TAG
+     C                     SETON                     LR
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    C** INITA  -- Initialise all fields                             **
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           INITA     BEGSR
+     C                     Z-ADD0         WGUNUM
+     C                     MOVEL*BLANK    WGUSNM
+     C                     MOVEL*BLANK    WGUDSC
+     C                     Z-ADD0         WFXSTR
+     C                     MOVEL*BLANK    WFXSTN
+     C                     Z-ADD0         VFXEFD
+     C                     Z-ADD0         WFXEFD
+     C                     MOVEL*BLANK    WFXPEK
+     C                     MOVEL*BLANK    WFXPET
+     C*
+     C                     Z-ADD0         SFXUNM
+     C                     Z-ADD0         SFXSTR
+     C                     Z-ADD0         SFXEFD
+     C                     MOVEL*BLANK    SFXPEK
+     C                     MOVEL*BLANK    SFXSTS
+     C                     Z-ADD0         SFXCDT
+     C                     Z-ADD0         SFXCID
+     C                     Z-ADD0         SFXCTI
+     C                     EXSR INIT
+     C                     ENDSR
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    C** INIT   -- Initialise fields                                 **
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           INIT      BEGSR
+     C                     Z-ADD0         WFXUDT
+     C                     Z-ADD0         WFXUTI
+     C                     Z-ADD0         WFXUID
+     C                     MOVEL*BLANK    WFXSTS
+     C*
+     C                     Z-ADD0         SFXUDT
+     C                     Z-ADD0         SFXUTI
+     C                     Z-ADD0         SFXUID
+     C                     MOVEL*BLANK    SFXSTS
+     C                     ENDSR
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    C** GETKEY -- get key description                               **
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           GETKEY    BEGSR
+     C*
+     C           WGUNUM    CHAINSGMCCU               98
+     C  N98                MOVELSGUSNM    WGUSNM
+     C  N98                MOVELSGUDSC    WGUDSC
+     C   98                MOVEL*BLANK    WGUSNM
+     C   98                MOVEL*BLANK    WGUDSC
+     C*
+     C           WFXSTR    CHAINTBLSTR               98
+     C  N98                MOVELSTRNAM    WFXSTN
+     C   98                MOVEL*BLANK    WFXSTN
+     C*
+     C                     MOVE *BLANKS   TBLVAL
+     C                     MOVE *BLANKS   TBLYN
+     C                     MOVE *BLANKS   TBLDSC
+     C                     MOVEL'SOPTYP'  TBLNAM
+     C                     MOVELWFXPEK    TBLVAL
+     C                     CALL 'TBLF04'
+     C                     PARM           TBLNAM
+     C                     PARM           TBLVAL
+     C                     PARM           TBLDSC 35
+     C                     PARM           TBLYN   1
+     C           TBLYN     IFEQ 'Y'
+     C                     MOVELTBLDSC    WFXPET
+     C                     ENDIF
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM WFXEFD    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           VFXEFD    PARM           OTDATE  80
+     C                     ENDSR
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    C** GETFEE -- get valid course fee information                  **
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           GETFEE    BEGSR
+     C*
+    C* Lookup course fee table from default school
+     C                     SETOF                     74
+     C                     Z-ADD0         SCFEDT
+     C           KFEE1     SETLLSGMCUF
+     C           KFEE1     READESGMCUF                   93
+    C*
+    C* If rec found,
+     C           *IN93     DOWEQ'0'
+     C           SCFEDT    IFEQ *ZEROS
+     C                     Z-ADD99999999  SCFEDT
+     C                     ENDIF
+     C           WFXEFD    IFGE SCFSDT
+     C           WFXEFD    ANDLESCFEDT
+     C                     SETON                     74
+     C                     LEAVE
+     C                     ENDIF
+     C  N74      KFEE1     READESGMCUF                   93
+     C                     ENDDO                           Do 93
+    C*
+    C* If rec not found, lookup all store course fee table
+     C           *IN74     IFEQ '0'                        Fee not fnd
+     C           SCFEDT    ORNE 99999999
+     C                     Z-ADD*ZEROS    ZTRNUM                       ate
+     C           KFEE2     SETLLSGMCUF
+     C           KFEE2     READESGMCUF                   93
+     C           *IN93     DOWEQ'0'
+     C           SCFEDT    IFEQ *ZEROS
+     C                     Z-ADD99999999  SCFEDT  80
+     C                     ENDIF
+     C           WFXEFD    IFGE SCFSDT
+     C           WFXEFD    ANDLESCFEDT
+     C                     SETON                     74
+     C                     LEAVE
+     C                     ENDIF
+     C  N74      KFEE2     READESGMCUF                   93
+     C                     ENDDO                           Do 93
+     C                     ENDIF                           *IN74
+     C                     ENDSR
+     O*=====================================================================
+**
+Course unit code cannot be blank.                             01
+Course unit code does not exist.                              02
+Suspeneded school must be entered.                            03
+Suspeneded school does not exist.                             04
+Class hour type must not be blank.                            05
+Class hour type does not exist.                               06
+Suspended effective date must be entered.                     07
+Suspended effective must be in DDMMYYYY format.               08
+Active suspended course unit rec already exist, pls check.    09
+Course unit fee record does not exist.                        10
+Course fee record terminated.Not allow to suspend.            11
+No active class in this sch. Not allow to suspend.            12
+Suspended course unit record does not exist.                  13
+Suspended course unit rec not 'Active'.Not allow to mtd.      14
+Rec status must be 'A' Active or 'I' Inactive.                15
+Suspended record with same effective date exist.              16
+Rec status must be 'I' Inactive.                              17

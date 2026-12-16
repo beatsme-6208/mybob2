@@ -1,0 +1,167 @@
+     F*****************************************************************
+     F*****************************************************************
+     F*                                                               *
+     F*                                                               *
+    F* Created By   : Tee Chong Hong                                 *
+    F* Date Created : 18/05/2007                                     *
+    F* Program      : SST829                                         *
+    F* Description  : Generate STUDENT Master Records                *
+    H*--------------------------------------------------------------*/
+    H** Modified On  : 08/06/2011                                   */
+    H** Modified By  : TEECH                                        */
+    H** Description  : Recompile due to added new field, StudentType*/
+    H**                to work file, WRKDBT                         */
+    H*--------------------------------------------------------------*/
+    H** Modified On  : 28/02/2012                                   */
+    H** Modified By  : Janice Tay                                   */
+    H** Description  : Include check for sales team/staff file for  */
+    H*                 user access stores                           */
+    F*****************************************************************
+     FSSTMST  IF  E           K        DISK
+     FSGMCLS  IF  E           K        DISK
+     FSSTMTM  IF  E           K        DISK
+28022F*SCHUAL IF  E           K        DISK
+     FWRKDBT  O   E           K        DISK                      A
+     F*
+    E**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    C*****************************************************************
+    I** Description
+     I            DS
+     I                                        1  40 TXNDSC
+     I                                        7  14 INVNUM
+     I                                       15  22 TRMID
+     C*
+     C*****************************************************************
+    C*
+     C           *ENTRY    PLIST
+     C                     PARM           INNUMB  50
+     C                     PARM           SCH#    30
+     C*
+    C* Get the screen system date with the century inclusive
+     C*
+     C                     CALL 'DATE10'
+     C                     PARM           SCDATE  80       With Century
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM SCDATE    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C                     Z-ADDOTDATE    PRTDTE  80       Current Date
+     C*
+     C*--------------------Current YYYYMM
+     C*
+     C                     MOVELPRTDTE    CURYM   60
+     C*
+     C           KEYSTD    KLIST
+     C                     KFLD           WSNUMB
+     C                     KFLD           WCLNUM
+     C                     KFLD           WSMCSD
+     C*
+     C           ACCSCH    KLIST
+     C                     KFLD           INNUMB
+     C                     KFLD           WTRNUM
+     C*
+     C           *LOVAL    SETLLSSTMST
+    C           START     TAG
+     C                     READ SSTMST                   55
+     C*
+     C           *IN55     DOWEQ'0'
+     C*
+     C           SSQUIT    IFNE 0
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C           SSPRNS    IFNE '6'
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C           SSNUMB    SETLLSSTMTM
+     C           NXTREC    TAG
+     C           SSNUMB    READESSTMTM                   56
+     C  N56                DO
+     C           SSMCED    IFNE 0
+     C                     GOTO NXTREC
+     C                     ENDIF
+     C                     Z-ADDSSMCCL    WCLNUM
+     C                     Z-ADDSSNUMB    WSNUMB
+     C                     Z-ADDSSMCSD    WSMCSD
+     C                     Z-ADDSSMCED    WSMCED
+     C*
+     C           WCLNUM    CHAINSGMCLS               91
+     C  N91                Z-ADDSTRNUM    WTRNUM
+     C   91                GOTO NXTREC
+     C*
+     C*All the user authorised schools
+     C*
+     C           SCH#      IFEQ 0
+28022C***        ACCSCH    CHAINSCHUAL               88
+  |  C***88                GOTO NXTREC
+  |  C                     MOVEL*BLANK    OUTCDA
+  |  C                     CALL 'SGM527'
+  |  C                     PARM INNUMB    QNUSR#  50        User#
+  |  C                     PARM WTRNUM    QTRNUM  30        SchoolCde
+  |  C                     PARM           OUTCDA  1         Y-OK,N-Err
+28022C           OUTCDA    IFNE 'Y'
+     C                     GOTO NXTREC
+     C                     ENDIF
+     C                     ELSE
+     C           WTRNUM    IFNE SCH#
+     C                     GOTO NXTREC
+     C                     ENDIF
+     C                     ENDIF
+     C*
+     C                     EXSR ADDDBT
+     C*
+     C                     ENDDO
+     C                     GOTO START
+     C                     ENDDO
+     C*
+    C           END       TAG
+     C                     SETON                     LR
+     C*
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    C** To compute and write record to WRKREG
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C*
+     C           ADDDBT    BEGSR
+     C*
+     C           SSNUMB    CHAINSSTMST               97
+     C  N97                DO
+     C                     MOVELSSTELH    WSTELH
+     C                     MOVELSSTELF    WSTELF
+     C*
+     C                     WRITERWRKDBT
+     C                     ENDDO                           SSTMST
+     C                     ENDSR
+     C*
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    C* Initialise variables
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           INIVAR    BEGSR
+     C                     Z-ADD0         WTRNUM
+     C                     Z-ADD0         WCLNUM
+     C                     Z-ADD0         WCJTCH
+     C                     Z-ADD0         WSNUMB
+     C                     Z-ADD0         WSMCSD
+     C                     Z-ADD0         WSMCED
+     C                     MOVEL*BLANK    WSTELH
+     C                     MOVEL*BLANK    WSTELF
+     C                     Z-ADD0         WITEMN
+     C                     Z-ADD0         WGBNUM
+     C                     Z-ADD0         WFYYMM
+     C                     Z-ADD0         WTYYMM
+     C                     Z-ADD0         WITAMT
+     C                     Z-ADD0         WITGST
+     C                     Z-ADD0         WAINVA
+     C                     Z-ADD0         W00AMT
+     C                     Z-ADD0         W31AMT
+     C                     Z-ADD0         W61AMT
+     C                     Z-ADD0         W91AMT
+     C                     Z-ADD0         W121MT
+     C                     Z-ADD0         W151MT
+     C                     Z-ADD0         W181MT
+     C                     ENDSR
+     C*
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    C*****************************************************************

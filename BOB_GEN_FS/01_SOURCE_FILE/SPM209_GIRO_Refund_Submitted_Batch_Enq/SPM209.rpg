@@ -1,0 +1,236 @@
+    H* Program Name : SPM209                                         *
+    H* Created Date : 5 Jan 2021                                     *
+    H* Created By   : TAYLH                                          *
+    H* Description  : GIRO Refund Submitted Batch Enquiry            *
+    F*---------------------------------------------------------------*
+    F* Date      Name     Description                                *
+    F* 180422    TAYLH    Load the latest first                      *
+    F*---------------------------------------------------------------*
+     FSPM209FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN2
+     FMENUCTL IF  E                    DISK                           UC
+     FMENUPRF IF  E           K        DISK
+     FSPMGRH  IF  E           K        DISK
+    E**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     E                    ERR     1  15 60               error messages
+    E**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+    I** User id
+     I           SDS
+     I                                      254 263 USERID
+     C*****************************************************************
+     C*
+     C                     Z-ADD14        SCRNSZ  30
+     C                     Z-ADD0         WGRBCH
+     C                     MOVEL*BLANK    WGRSTS
+     C*
+     C           TYPCDE    KLIST
+     C                     KFLD           FLD1    6
+     C                     KFLD           FLD2    6
+     C*
+     C           TBLF03    PLIST
+     C                     PARM           TBLNAM  6
+     C                     PARM           TBLVAL  6
+     C*
+     C           TBLF04    PLIST
+     C                     PARM           TBLNAM
+     C                     PARM           TBLVAL
+     C                     PARM           TBLDSC 35
+     C                     PARM           TBLYN   1
+     C*
+     C           USERID    CHAINMENUPRF              97
+     C  N97                Z-ADDMENUSR    INUSR#  50
+     C   97                Z-ADD0         INUSR#
+    C*
+     C                     MOVEL*BLANK    WGRSTT
+     C           WGRSTS    IFNE *BLANK
+     C                     MOVEL'SGRSTS'  TBLNAM
+     C                     MOVE *BLANKS   TBLVAL
+     C                     MOVELWGRSTS    TBLVAL
+     C                     CALL 'TBLF04'  TBLF04
+     C                     MOVELTBLDSC    WGRSTT
+     C                     ELSE
+     C                     MOVELERR,01    WGRSTT
+     C                     ENDIF
+     C*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+     C***
+    C* Get the screen system date with the century inclusive
+     C                     CALL 'DAT508'
+     C                     PARM           SCDATE           With Century
+     C*
+     C                     EXSR NEWOPT
+     C*
+    C           START     TAG
+     C                     WRITESCRN3
+     C                     EXFMTSCRN1                      SCRN1
+     C                     MOVEA'000000'  *IN,21
+     C                     MOVEL*BLANKS   ERROR  60
+     C*
+     C   KA                GOTO END
+     C*
+     C*Validate Status
+     C*
+     C           WGRSTS    IFEQ '?'
+     C                     MOVEL'SGRSTS'  TBLNAM
+     C                     MOVE *BLANKS   TBLVAL
+     C                     CALL 'TBLF03'  TBLF03
+     C                     MOVELTBLVAL    WGRSTS
+     C                     ENDIF
+     C*
+     C                     MOVE *BLANKS   WGRSTT
+     C*
+     C                     MOVEL'SGRSTS'  TBLNAM
+     C                     MOVE *BLANKS   TBLVAL
+     C                     MOVELWGRSTS    TBLVAL
+     C                     CALL 'TBLF04'  TBLF04
+     C                     MOVELTBLDSC    WGRSTT
+     C*
+     C           WGRSTS    IFEQ *BLANK
+     C                     MOVELERR,01    WGRSTT
+     C                     ELSE
+     C           WGRSTT    IFEQ *BLANKS
+     C                     MOVEL*BLANK    ERROR
+     C                     MOVELERR,2     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDIF
+     C                     ENDIF
+     C*
+     C                     Z-ADDSFLLOC    SFSTRT
+     C*
+     C*-------------------------------------------------------
+     C* NEW SEARCH FIELD ENTERED?
+     C*
+     C   02                DO                              02 = CHG ON SCR
+     C                     EXSR NEWOPT
+     C                     GOTO START
+     C                     END
+     C*
+     C*-------------------------------------------------------
+     C* ROLLUP KEY ACTIVATED, LOAD NEXT PAGE
+     C*
+     C   03                DO
+     C                     EXSR LDSFLE
+     C                     GOTO START
+     C                     END
+     C*
+     C*-------------------------------------------------------
+     C* SEE IF THERE WAS A SELECTION (IF SUBFILE NOT EMPTY)
+     C*
+     C  N51                GOTO START                       NO DETAIL
+     C*                                                     RECORDS
+     C*----------------------------------------------------------------
+     C* PROCESS DETAIL RECORDS - FIND OUT IF ANY WERE SELECTED
+     C*
+     C                     SETOF                     99
+     C                     READCSCRN2                    99
+     C           *IN,99    DOWEQ'0'
+     C           SEL       IFEQ 'H'
+     C                     CALL 'SPM211'
+     C                     PARM YGRBCH    QGRBCH  80       With Century
+     C                     MOVEL*BLANK    SEL
+     C                     UPDATSCRN2
+     C                     ENDIF
+     C           SEL       IFEQ 'D'
+     C                     CALL 'SPM210'
+     C                     PARM YGRBCH    QGRBCH  80       With Century
+     C                     MOVEL*BLANK    SEL
+     C                     UPDATSCRN2
+     C                     ENDIF
+     C           SEL       IFNE ' '
+     C                     MOVEL*BLANK    SEL
+     C                     UPDATSCRN2
+     C                     ENDIF
+     C                     READCSCRN2                    99
+     C                     ENDDO                           END DO 99
+     C*
+     C*-------------------------------------------------------
+     C*
+     C                     GOTO START
+    C           END       TAG
+     C                     SETON                     LR
+     C                     RETRN
+     C*****************************************************************
+     C* A NEW SELECTION OPTION WAS SPECIFIED SO GO AND REDISPLAY THE
+     C* SUBFILE
+     C*
+     C           NEWOPT    BEGSR
+     C*
+18042C           WGRBCH    IFNE 0
+  |  C***        WGRBCH    SETLLSPMGRH
+  |  C           WGRBCH    SETGTSPMGRH
+  |  C                     ELSE
+18042C           *HIVAL    SETGTSPMGRH
+     C                     ENDIF
+     C*
+     C                     Z-ADD0         RRN     50
+     C                     Z-ADD0         SAVRRN  50
+     C                     SETON                     50
+     C                     WRITESCRN1
+     C                     SETOF                     505155
+     C                     EXSR LDSFLE
+     C*
+     C                     ENDSR
+     C********************************************************************
+     C* LDSFLE - LOAD ONE PAGE OF SUBFILE.                               *
+     C********************************************************************
+     C           LDSFLE    BEGSR
+     C*
+     C                     Z-ADDSAVRRN    RRN
+     C*
+     C*
+     C           1         DO   SCRNSZ
+     C*
+    C           READER    TAG
+     C                     SETOF                     55
+18042C***                  READ SPMGRH                   55
+18042C                     READPSPMGRH                   55
+     C  N55                DO
+     C*
+     C           WGRSTS    IFNE *BLANK
+     C           SGRSTS    ANDNEWGRSTS
+     C                     GOTO READER
+     C                     ENDIF
+     C*
+     C                     Z-ADDSGRBCH    YGRBCH
+     C                     MOVELSGRFRF    YGRFRF
+     C                     MOVELSGRLRF    YGRLRF
+     C                     Z-ADDSGRCCN    YGRCCN
+     C                     Z-ADDSGRRFA    YGRRFA
+     C                     MOVELSGRSTS    YGRSTS
+     C*
+     C                     Z-ADD0         YGRGVD
+     C                     CALL 'DAT507'
+     C                     PARM SGRGVD    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           YGRGVD    PARM           UPDDTD  80
+     C*
+     C                     Z-ADD0         YGRSBD
+     C                     CALL 'DAT507'
+     C                     PARM SGRSBD    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           YGRSBD    PARM           UPDDTD  80
+     C*
+     C*
+     C  N51                SETON                     51
+     C                     ADD  1         RRN
+     C                     MOVE *BLANK    SEL
+     C                     WRITESCRN2
+     C                     ENDDO
+     C  N55                ENDDO
+     C*
+     C                     Z-ADDRRN       SFSTRT
+     C                     Z-ADDRRN       SAVRRN
+     C*
+     C                     ENDSR
+     C*****************************************************************
+    C*O*+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++*
+** ERR 8901234567890123456789012345678901234567890123456
+All Records                                                      01
+Records Status is not valid, please check.                       02

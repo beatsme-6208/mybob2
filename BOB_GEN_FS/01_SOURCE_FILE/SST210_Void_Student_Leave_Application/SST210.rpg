@@ -1,0 +1,420 @@
+    H*****************************************************************
+    H*  PROGRAM NAME  :  SST210                                      *
+    H*  DESCRIPTION   :  Void Student Medical Leave                  *
+    H*  DATE WRITTEN  :  06 Jan 2026                                 *
+    H*  WRITTEN BY    :  Janice Tay                                  *
+    H**++++++++++++++++++++++++++++++++++++++++++**++++++++++++++****
+    H* Date     Name    Description                                  *
+    H*****************************************************************
+     FSST210FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN2
+     FMENUCTL IF  E                    DISK                           UC
+     FMENUPRF IF  E           K        DISK
+     FSCHUALL1IF  E           K        DISK
+     FTBLSTR  IF  E           K        DISK
+     FSSTMSX  IF  E           K        DISK
+     FSSTLVDL2IF  E           K        DISK
+    E***** Array Specification ***************************************
+     E                    ERR     1  10 60               Error Messages
+    I***** Input Specification ***************************************
+     I           SDS
+     I*           PROGRAM DATA STRUCTURE
+     I                                     *PROGRAM QPROG                 Screen
+     I                                     *PARMS   QPARMS                Number
+     I                                      244 253 QJOBN                 System
+     I                                      254 263 USERID                System
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+    I** DATE - YYMMDD
+     I            DS
+     I                                        1   80QYMD8
+     I                                        1   60QYM
+     I                                        7   80QDD
+    I** DATE - YYMM
+     I            DS
+     I                                        1   60QYM6
+     I                                        1   40QYY4
+     I                                        5   60QMM2
+13055I** DATE - YYMMDD
+  |  I            DS
+  |  I                                        1   80QYMD
+  |  I                                        1   40QY4
+13055I                                        5   60QM2
+13055I                                        7   80QD2
+     C*****************************************************************
+      *
+     C*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+     C*
+     C           USERID    CHAINMENUPRF              97
+     C  N97                Z-ADDMENUSR    INUSR#  50
+     C   97                Z-ADD0         INUSR#
+     C*
+     C                     Z-ADD0         ZLLSTR  30
+     C           INUSR#    CHAINSCHUALL1             97
+     C  N97                Z-ADDSTRNUM    ZLLSTR
+     C*
+     C                     MOVEL*BLANK    ZLLSTT
+     C           ZLLSTR    CHAINTBLSTR               99
+     C  N99                MOVELSTRNAM    ZLLSTT
+    C* Get the screen system date with the century inclusive
+     C                     CALL 'DATE10'
+     C                     PARM           SCDATE           With Century
+     C*
+     C                     Z-ADD0         SYSDAT  80
+     C                     CALL 'DAT507'
+     C                     PARM SCDATE    INDATE  80       DDMMYYYY
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C                     PARM           SYSDAT  80       YYYYMMDD    d
+     C           SYSDAT    DIV  100       WSYSM   60
+     C*
+     C                     Z-ADD0         ZFRDTE
+     C                     Z-ADD0         WFRDTE
+     C                     Z-ADDSCDATE    ZTODTE
+     C                     Z-ADDSYSDAT    WTODTE
+     C*
+     C                     MOVEL*BLANK    ZDAY
+     C                     MOVEL*BLANK    ZDAYD
+     C                     MOVEL*BLANK    ZLLVTY
+     C                     MOVEL'MC'      ZLLVTY
+     C                     EXSR NEWOPT
+     C*
+    C           START     TAG
+     C                     WRITESCRN3
+     C                     EXFMTSCRN1                      SCRN1
+     C                     MOVEA'000'     *IN,21           INITIALIZE
+     C                     MOVEA'000'     *IN,24           INITIALIZE
+     C                     MOVEL*BLANK    ERROR
+     C*
+    C*---- Cmd 01 = Return
+     C   KA                GOTO END
+     C*
+    C*---- Cmd 02 = Search School
+     C   KB                DO
+     C                     CALL 'SGM526'
+     C                     PARM INUSR#    OUTNMA  50       User#
+     C                     PARM 0         ZTRNUM  30       Sch#
+     C           ZTRNUM    IFNE *ZEROS
+     C                     Z-ADDZTRNUM    ZLLSTR
+     C                     ENDIF
+     C                     ENDDO
+     C*
+    C*
+    C* Validate School #
+    C*
+     C           ZLLSTR    IFEQ 0
+     C                     MOVELERR,1     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C                     MOVEL*BLANK    ZLLSTT
+     C           ZLLSTR    CHAINTBLSTR               99
+     C   99                DO
+     C                     MOVELERR,2     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDDO
+     C  N99                MOVELSTRNAM    ZLLSTT
+     C*
+     C*
+     C* If user does not have access authority, not allow to view
+     C                     MOVEL*BLANK    OUTCD1
+     C                     CALL 'SGM527'
+     C                     PARM INUSR#    OUTNM1  50       User#
+     C                     PARM ZLLSTR    OUTNM2  30       School#
+     C                     PARM           OUTCD1  1        StatusFlag
+     C           OUTCD1    IFNE 'Y'                        NotAuthorise
+     C                     MOVELERR,3     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDIF
+    C*
+    C*    Validate Relieved date from
+    C*
+     C                     Z-ADD0         WFRDTE  80
+     C           ZFRDTE    IFEQ 0
+     C                     MOVELERR,5     ERROR
+     C                     SETON                     25
+     C                     GOTO START
+     C                     ELSE
+     C                     CALL 'DAT507'
+     C                     PARM ZFRDTE    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C           WFRDTE    PARM           OTDATE  80
+     C*
+    C*  in valid ddmmyyyy format
+     C                     MOVEL*BLANKS   ERRFDT
+     C                     CALL 'SGM525'
+     C                     PARM ZFRDTE    INDATE  80
+     C                     PARM           ERRFDT  1
+     C           ERRFDT    IFEQ 'Y'
+     C                     MOVELERR,6     ERROR
+     C                     SETON                     25
+     C                     GOTO START
+     C                     ENDIF                           ZFRDTE<>' '
+     C                     ENDIF                           ZFRDTE=0
+    C*
+    C*    Validate Relieved date To
+    C*
+     C                     Z-ADD0         WTODTE  80
+     C           ZTODTE    IFEQ 0
+     C                     MOVELERR,7     ERROR
+     C                     SETON                     26
+     C                     GOTO START
+     C                     ELSE
+     C                     CALL 'DAT507'
+     C                     PARM ZTODTE    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C           WTODTE    PARM           OTDATE  80
+     C*
+    C*  in valid ddmmyyyy format
+     C                     MOVEL*BLANKS   ERRFDT
+     C                     CALL 'SGM525'
+     C                     PARM ZTODTE    INDATE  80
+     C                     PARM           ERRFDT  1
+     C           ERRFDT    IFEQ 'Y'
+     C                     MOVELERR,8     ERROR
+     C                     SETON                     26
+     C                     GOTO START
+     C                     ENDIF                           ZTODTE<>' '
+     C           WTODTE    IFLT WFRDTE
+     C                     MOVELERR,9     ERROR
+     C                     SETON                     2526
+     C                     GOTO START
+     C                     ENDIF                           ZTODTE<>' '
+     C                     ENDIF                           ZTODTE=0
+    C*
+    C*    Validate Leave Type
+    C*
+     C           ZLLVTY    IFEQ '?'
+     C                     MOVEL'SLLVTY'  TBLNAM
+     C                     MOVEL*BLANK    TBLVAL
+     C                     CALL 'TBLF03'
+     C                     PARM           TBLNAM  6
+     C                     PARM           TBLVAL  6
+     C           TBLVAL    IFNE *BLANK
+     C                     MOVELTBLVAL    ZLLVTY
+     C                     ELSE
+     C                     MOVELXLLVTY    ZLLVTY
+     C                     ENDIF
+     C                     ENDIF                           wtimod = '?'
+     C                     MOVELZLLVTY    XLLVTY  2
+    C*
+    C*    Validate Day Code
+    C*
+     C           ZDAY      IFEQ '?'
+     C                     MOVEL'SZDAYC'  TBLNAM
+     C                     MOVEL*BLANK    TBLVAL
+     C                     CALL 'TBLF03'
+     C                     PARM           TBLNAM  6
+     C                     PARM           TBLVAL  6
+     C           TBLVAL    IFNE *BLANK
+     C                     MOVELTBLVAL    ZDAY
+     C                     ELSE
+     C                     MOVELXDAY      ZDAY
+     C                     ENDIF
+     C                     ENDIF                           wtimod = '?'
+     C*
+     C           ZDAY      IFNE *BLANK
+     C                     MOVEL'SZDAYC'  TBLNAM
+     C                     MOVELZDAY      TBLVAL
+     C                     CALL 'TBLF04'
+     C                     PARM           TBLNAM  6
+     C                     PARM           TBLVAL  6
+     C                     PARM           TBLDSC 35
+     C                     PARM           TBLYN   1
+     C           TBLYN     IFNE 'Y'
+     C                     MOVELERR,4     ERROR
+     C                     SETON                     23
+     C                     MOVEL*BLANK    ZDAYD
+     C                     GOTO START
+     C                     ENDIF                           tblyn <>'y'
+     C                     MOVELTBLDSC    ZDAYD
+     C                     ENDIF                           ZOPDAY<>' '
+     C                     MOVELZDAY      XDAY    1
+    C*
+     C*
+     C                     Z-ADDSFLLOC    SFSTRT
+     C*
+     C*-------------------------------------------------------
+     C* NEW SEARCH FIELD ENTERED?
+     C*
+     C   02                DO                              02 = CHG ON SCR
+     C                     EXSR NEWOPT
+     C                     GOTO START
+     C                     END
+     C*
+     C*-------------------------------------------------------
+     C* SEE IF THERE WAS A SELECTION (IF SUBFILE NOT EMPTY)
+     C*
+     C  N51                GOTO START                       NO DETAIL
+     C*                                                     RECORDS
+     C*----------------------------------------------------------------
+     C* PROCESS DETAIL RECORDS - FIND OUT IF ANY WERE SELECTED
+     C*
+     C                     SETOF                     12
+     C                     READCSCRN2                    91
+     C           *IN,91    DOWEQ'0'
+     C*
+     C           SEL       IFEQ 'I'
+     C                     MOVE *BLANK    SEL
+     C                     UPDATSCRN2
+     C                     CALL 'SST207'
+     C                     PARM YLAPP#    XLAPP#  80       With Century
+     C                     ENDIF
+     C*
+     C           SEL       IFEQ 'V'
+     C                     MOVE *BLANK    SEL
+     C                     UPDATSCRN2
+     C                     CALL 'SST211'
+     C                     PARM YLAPP#    XLAPP#  80       With Century
+     C                     SETON                     12
+     C                     ENDIF
+     C*
+     C           SEL       IFNE *BLANK
+     C                     MOVEL*BLANK    SEL
+     C                     UPDATSCRN2
+     C                     ENDIF
+     C*
+     C                     READCSCRN2                    91
+     C                     ENDDO
+     C*
+     C   12                EXSR NEWOPT
+     C                     GOTO START
+     C*-------------------------------------------------------
+     C*
+    C           END       TAG
+     C                     SETON                     LR
+     C                     RETRN
+     C*****************************************************************
+     C* A NEW SELECTION OPTION WAS SPECIFIED SO GO AND REDISPLAY THE
+     C* SUBFILE
+     C*
+     C           NEWOPT    BEGSR
+     C*
+     C           KLVD22    KLIST
+     C                     KFLD           ZSTS    1
+     C                     KFLD           ZLLSTR  30
+     C                     KFLD           WFRDTE
+     C                     MOVEL'W'       ZSTS
+      *
+     C           KLVD2     KLIST
+     C                     KFLD           ZSTS    1
+     C                     KFLD           ZLLSTR  30
+     C*
+     C           ZLLSTR    CHAINTBLSTR               90
+     C                     MOVEL*BLANK    ZLLSTT
+     C  N90                MOVELSTRNAM    ZLLSTT
+     C*
+     C           WFRDTE    IFEQ 0
+     C           KLVD2     CHAINSSTLVDL2             99
+     C   99                DO
+     C           WSYSM     MULT 100       WFRDTE
+     C                     ADD  1         WFRDTE
+     C                     ENDDO                           Do 99
+     C  N99                Z-ADDSLESDT    WFRDTE
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM WFRDTE    INDATE  80       DDMMYYYY
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           ZFRDTE    PARM           OTDATE  80       YYYYMMDD    d
+     C                     ENDIF
+     C*
+     C           KLVD22    SETLLSSTLVDL2
+     C                     Z-ADD0         RRN     50
+     C                     Z-ADD0         SAVRRN  50
+     C                     SETON                     50
+     C                     WRITESCRN1
+     C                     SETOF                     505155
+     C*
+     C                     EXSR LDSFLE
+     C                     ENDSR
+     C********************************************************************
+     C* LDSFLE - LOAD ONE PAGE OF SUBFILE.                               *
+     C********************************************************************
+     C           LDSFLE    BEGSR
+     C*
+     C                     SETOF                     55
+     C           KLVD2     READESSTLVDL2            N    55
+     C           *IN55     DOWEQ'0'
+     C*
+     C           SLESDT    IFGT WTODTE
+     C                     LEAVE
+     C                     ENDIF
+     C*
+     C           SLLSTS    IFNE 'W'
+     C                     GOTO NXTREC
+     C                     ENDIF
+     C*
+     C           ZDAY      IFNE SLLDAY
+     C           ZDAY      ANDNE*BLANK
+     C                     GOTO NXTREC
+     C                     ENDIF
+     C*
+     C           ZLLVTY    IFNE SLLVTY
+     C           ZLLVTY    ANDNE*BLANK
+     C                     GOTO NXTREC
+     C                     ENDIF
+     C*
+     C                     Z-ADD0         YLSSNM
+     C                     MOVEL*BLANK    YLSNAM
+     C                     Z-ADD0         YLLSTR
+     C                     Z-ADD0         YLCLS#
+     C                     MOVEL*BLANK    YLCRUC
+     C                     MOVEL*BLANK    YLLVTY
+     C                     Z-ADD0         VLESDT
+     C                     MOVEL*BLANK    YLLDAY
+     C                     Z-ADD0         YLCSTI
+     C                     Z-ADD0         YLAPP#
+     C                     Z-ADD0         YLESDT
+     C                     MOVEL*BLANK    YLLSTS
+     C*
+     C                     Z-ADDSLSSNM    YLSSNM
+     C                     MOVEL*BLANK    YLSNAM
+     C           SLSSNM    CHAINSSTMSX               91
+     C  N91                MOVELSSNAME    YLSNAM
+     C                     Z-ADDSLLSTR    YLLSTR
+     C                     Z-ADDSLCLS#    YLCLS#
+     C                     MOVELSLCRUC    YLCRUC
+     C                     MOVELSLLVTY    YLLVTY
+     C                     Z-ADD0         VLESDT
+     C                     CALL 'DAT507'
+     C                     PARM SLESDT    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           VLESDT    PARM           OTDATE  80
+     C                     MOVELSLLSTS    YLLSTS
+     C                     MOVELSLLDAY    YLLDAY
+     C                     Z-ADDSLCSTI    YLCSTI
+     C                     Z-ADDSLAPP#    YLAPP#
+     C                     Z-ADDSLESDT    YLESDT
+     C*
+     C  N51                SETON                     51
+     C                     ADD  1         RRN
+     C                     MOVE *BLANK    SEL
+     C                     WRITESCRN2
+    C           NXTREC    TAG
+     C           KLVD2     READESSTLVDL2            N    55
+     C                     ENDDO
+     C*
+     C                     Z-ADD1         SFSTRT
+     C                     Z-ADDRRN       SAVRRN
+     C                     ENDSR
+     C*****************************************************************
+** ERR 8901234567890123456789012345678901234567890123456
+    Please enter school number.                                   01
+    Please enter valid School number.                             02
+    You are not authorised to access this school.                 03
+    Please eneter a valid day code                                04
+    Date From must be entered.                                    05
+    Date From must be in DDMMYYYY format.                         06
+    Date To must be entered.                                      07
+    Date To must be in DDMMYYYY format.                           08
+    Date To must be >= Date From.                                 09

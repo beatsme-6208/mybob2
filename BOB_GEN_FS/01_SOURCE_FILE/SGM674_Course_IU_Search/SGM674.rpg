@@ -1,0 +1,231 @@
+    H****************************************************************
+    H* Program Name : SGM674                                         *
+    H* Created By   : Janice Tay                                     *
+    H* Created On   : 23 Mar 2012                                    *
+    H* NOTE         : Course Product IU#  Search                     *
+    H**++++++++++++++++++++++++++++++++++++++++++**++++++++++++++*****
+    H*  Date    Name    Description                                  *
+    H* 040412   TAYLH   Recompile- Add new field SKU option (A/O)    *
+    H* 050412   TAYLH   Recompile- Change start/end to course str/end*
+    H*****************************************************************
+     FSGM674FMCF  E                    WORKSTN
+     F                                        RRN   KSFILE SCRN2
+     FMENUCTL IF  E                    DISK                           UC
+     FSGMIUHL1IF  E           K        DISK
+    E*****************************************************************
+     E                    ERR     1   5 60               ERROR MESSAGE
+    E*****************************************************************
+     I           SDS
+     I*           PROGRAM DATA STRUCTURE
+     I                                     *PROGRAM QPROG                 Screen
+     I                                     *PARMS   QPARMS                Number
+     I                                      244 253 QJOBN                 System
+     I                                      254 263 QUSER                 System
+     I*=====================================================================
+    C* Parameter Passed List
+     C           *ENTRY    PLIST
+     C                     PARM           XIUNUM  90       Crse IU#
+     C                     PARM           XENQF   1        Enq Y/N ?
+     C*
+     C* To control screen display 'X'-select PRF rec
+     C                     SETOF                     31
+     C           XENQF     IFEQ 'Y'
+     C                     SETON                     31
+     C                     ENDIF
+     C*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+     C*
+     C*
+    C* Get the screen system date with the century inclusive
+     C                     CALL 'DATE10'
+     C                     PARM           SCDATE           With Century
+     C*
+     C                     Z-ADD0         WSYS8D  80
+     C                     CALL 'DAT507'
+     C                     PARM SCDATE    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C           WSYS8D    PARM           OTDATE  80
+     C                     TIME           TTIME   60
+    C*
+     C                     Z-ADD10        SCRNSZ  20
+     C                     MOVEL*BLANK    WIUUSM
+     C                     MOVEL*BLANK    WIUSTS
+     C                     EXSR NEWOPT
+     C*
+    C           SCR01     TAG
+     C                     WRITESCRN3
+     C                     EXFMTSCRN1
+     C                     MOVEA'0000'    *IN,21
+     C                     MOVEL*BLANKS   ERROR
+    C*
+    C*  Cmd 01 = Return
+     C   KA                GOTO END
+    C*
+    C*  Cmd 01 = View Status
+     C   KD                DO
+     C                     MOVEL*BLANKS   TBLNAM  6
+     C                     MOVEL*BLANKS   TBLVAL  6
+     C                     MOVEL'SIUSTS'  TBLNAM
+     C                     CALL 'TBLF03'
+     C                     PARM           TBLNAM
+     C                     PARM           TBLVAL
+     C                     ENDDO
+     C*
+    C*  Validate status
+     C           WIUSTS    IFNE *BLANK
+     C           WIUSTS    IFEQ '?'
+     C                     MOVEL'SIUSTS'  TBLNAM
+     C                     MOVEL*BLANKS   TBLVAL
+     C                     CALL 'TBLF03'
+     C                     PARM           TBLNAM  6
+     C                     PARM           TBLVAL  6
+     C           TBLVAL    IFNE *BLANK
+     C                     MOVELTBLVAL    WIUSTS
+     C                     MOVELWIUSTS    ZIUSTS  1
+     C                     ELSE
+     C                     MOVELZIUSTS    WIUSTS
+     C                     ENDIF
+     C                     ENDIF
+     C*
+     C                     MOVEL*BLANK    TBLYN
+     C                     MOVEL*BLANK    TBLVAL
+     C                     MOVEL*BLANK    TBLDSC
+     C                     MOVEL'SIUSTS'  TBLNAM
+     C                     MOVELWIUSTS    TBLVAL
+     C                     CALL 'TBLF04'
+     C                     PARM           TBLNAM
+     C                     PARM           TBLVAL
+     C                     PARM           TBLDSC 35
+     C                     PARM           TBLYN   1
+     C*
+     C           TBLYN     IFNE 'Y'
+     C                     MOVELERR,1     ERROR
+     C                     SETON                     21
+     C                     GOTO SCR01
+     C                     ENDIF
+     C                     ENDIF
+    C*
+    C*  Change search criteria
+     C   02                DO
+     C                     EXSR NEWOPT
+     C                     GOTO SCR01
+     C                     ENDDO                           02
+    C*
+    C*  Roll down
+     C   03                DO
+     C                     EXSR LDSFLE
+     C                     GOTO SCR01
+     C                     ENDDO                           03
+    C*
+     C** Any Selection? (ie. Subfile not empty)
+     C  N61                GOTO SCR01                       NO DETAIL
+    C*
+    C* Process details records
+     C*
+     C                     SETOF                     96
+     C                     READCSCRN2                    96
+     C           *IN,96    DOWEQ'0'
+     C*
+     C           SEL       IFEQ 'X'
+     C           XENQF     IFEQ 'Y'
+     C                     Z-ADDYIUNUM    XIUNUM
+     C                     GOTO END
+     C                     ELSE
+     C                     MOVE *BLANK    SEL
+     C                     UPDATSCRN2
+     C                     ENDIF
+     C                     ENDIF
+     C*
+     C           SEL       IFEQ 'I'
+     C                     MOVE *BLANK    SEL
+     C                     Z-ADD0         QIUNUM
+     C                     UPDATSCRN2
+     C                     CALL 'SGM675'
+     C                     PARM YIUNUM    QIUNUM  90
+     C                     ENDIF
+     C*
+     C           SEL       IFNE *BLANK
+     C                     MOVE *BLANK    SEL
+     C                     UPDATSCRN2
+     C                     ENDIF                            Sel
+     C*
+     C                     READCSCRN2                    96
+     C                     ENDDO                            Do 96
+    C*
+     C                     GOTO SCR01
+    C*
+    C           END       TAG
+     C                     SETON                     LR
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    C** NEWOPT -- change option                                     **
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           NEWOPT    BEGSR
+     C*
+     C           WIUUSM    SETLLSGMIUHL1
+     C                     Z-ADD0         RRN     50
+     C                     Z-ADD0         SAVRRN  50
+     C                     SETON                     60
+     C                     WRITESCRN1
+     C                     SETOF                     606165
+     C*
+     C                     EXSR LDSFLE
+     C                     ENDSR
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    C** LDSFLE -- Display subfile  if PRF details created           **
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           LDSFLE    BEGSR
+     C*
+     C                     Z-ADDSAVRRN    RRN
+     C                     Z-ADD0         SCRCTR  20
+    C           NXTREC    TAG
+     C                     READ SGMIUHL1                 65
+     C   65                GOTO ENDSCR
+     C           WIUSTS    IFNE *BLANK
+     C           WIUSTS    ANDNESIUSTS
+     C                     GOTO NXTREC
+     C                     ENDIF
+     C*
+     C                     MOVEL*BLANK    SEL
+     C                     Z-ADDSIUNUM    YIUNUM
+     C                     MOVELSIUUSM    YIUUSM
+     C                     MOVELSIUDSC    YIUDSC
+     C                     MOVELSIUEXC    YIUEXC
+     C                     Z-ADDSIUSTR    YIUSTR
+     C                     MOVELSIUSTS    YIUSTS
+     C*
+     C                     Z-ADD0         YIUSDT
+     C                     Z-ADD0         INDATE
+     C                     Z-ADD0         OTDATE
+     C                     CALL 'DAT507'
+     C                     PARM SIUSDT    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           YIUSDT    PARM           OTDATE  80
+     C*
+     C                     Z-ADD0         YIUEDT
+     C                     Z-ADD0         INDATE
+     C                     Z-ADD0         OTDATE
+     C                     CALL 'DAT507'
+     C                     PARM SIUEDT    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           YIUEDT    PARM           OTDATE  80
+     C*
+     C  N61                SETON                     61
+     C                     ADD  1         RRN
+     C                     ADD  1         SCRCTR
+     C                     WRITESCRN2
+     C*
+     C           SCRCTR    CABGESCRNSZ    ENDSCR
+     C                     GOTO NXTREC
+     C*
+    C           ENDSCR    TAG
+     C                     Z-ADDRRN       SAVRRN
+     C                     Z-ADDSAVRRN    SFSTR1
+     C                     ENDSR
+    C**++++++1+++++++++2+++++++++3+++++++++4+++++++++5+++++++++6++++**
+** ERR
+     Status is not valid.                                         01

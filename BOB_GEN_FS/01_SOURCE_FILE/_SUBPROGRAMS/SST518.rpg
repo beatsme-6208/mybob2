@@ -1,0 +1,341 @@
+     F*****************************************************************
+     F*****************************************************************
+     F*                                                               *
+     F*  PROGRAM DOES THE FOLLOWING:                                  *
+     F*                                                               *
+    F* Created By   : Tee Chong Hong                                 *
+    F* Date Created : 12/05/2010                                     *
+    F* Yamaha Req.  :                                                *
+    F* Notes        : Student Referral Detail, Approve and Print     *
+    F*                Report for Higher Level Approval.              *
+    F*---------------------------------------------------------------*
+    F* Modified By  : Tee Chong Hong                                 *
+    F* Date Modified: 18/05/2010                                     *
+    F* Description  : Added Confirmed by Signatory section for       *
+    F*                EDU/HR to approve the payment.                 *
+    F*---------------------------------------------------------------*
+     FSST518FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN2
+     FMENUCTL IF  E                    DISK                           UC
+     FSSTRFR  UF  E           K        DISK
+     FSCHUSR  IF  E           K        DISK
+     FARSLSP  IF  E           K        DISK
+     FOPTIONS IF  E           K        DISK
+     FTBLSTR  IF  E           K        DISK
+     FSSTMSX  IF  E           K        DISK
+     FSST518RPO   E             01     PRINTER
+     F*
+    E**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     E                    ERR     1  20 70               error messages
+    I**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+     C*****************************************************************
+     C           *ENTRY    PLIST
+     C                     PARM           INNUMB  50
+     C                     PARM           REFMTH  60
+     C*
+     C                     Z-ADD14        SCRNSZ  30
+     C                     Z-ADD0         R1      30
+     C                     Z-ADD0         R2      30
+     C*
+     C                     SETOF                     14
+     C*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+     C*
+    C* Get the screen system date with the century inclusive
+     C                     CALL 'DAT508'
+     C                     PARM           SCDATE           With Century
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM SCDATE    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C                     Z-ADDOTDATE    CURDTE  80       System Date
+     C*
+     C                     MOVELREFMTH    YYMM    6
+     C           YYMM      CAT  '01':0    FYYMM   8
+     C           YYMM      CAT  '31':0    TYYMM   8
+     C                     MOVELFYYMM     FRDTE   80
+     C                     MOVELTYYMM     TODTE   80
+     C*
+     C                     SETOF                     99
+     C           8294      CHAINOPTIONS              99
+     C  N99                Z-ADDCTLQNV    REFAMT  72
+     C   99                DO
+     C                     MOVELERR,3     ERROR
+     C                     GOTO START
+     C                     ENDDO
+     C*
+     C*Scan entire file, if ever records ever process, skip
+     C*
+     C                     MOVEL*BLANK    GOTPRO  1
+     C           *LOVAL    SETLLSSTRFR
+     C           NXTONE    TAG
+     C                     READ SSTRFR                   95
+     C  N95                DO
+     C*
+     C           SSRCSD    IFLT FRDTE
+     C                     GOTO NXTONE
+     C                     ENDIF
+     C*
+     C           SSRCSD    IFGT TODTE
+     C                     GOTO NXTONE
+     C                     ENDIF
+     C*
+     C           SSRPFL    IFEQ 'P'
+     C                     MOVEL'Y'       GOTPRO
+     C                     GOTO OUTRFR
+     C                     ENDIF
+     C*
+     C                     GOTO NXTONE
+     C                     ENDDO
+     C*
+     C           OUTRFR    TAG
+     C           GOTPRO    IFNE *BLANK
+     C                     MOVELERR,4     ERROR
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C                     EXSR NEWOPT
+     C                     Z-ADD1         SFSTRT
+     C*
+     C           START     TAG
+     C                     WRITESCRN3
+     C                     EXFMTSCRN1                      SCRN1
+     C                     MOVEA'000000'  *IN,21
+     C                     MOVEL*BLANKS   ERROR
+     C*
+     C                     Z-ADDSFLLOC    SFSTRT
+     C*
+     C   KA                GOTO END
+     C*
+     C*=============================================================
+      *CMD 06 = SELECT ALL
+     C*=============================================================
+     C   KF                DO
+     C*
+     C                     SETOF                     14
+     C           1         DO   SAVRRN    XRRN    50
+     C           XRRN      CHAINSCRN2                98
+     C*
+     C           *IN98     IFEQ '0'
+     C           SEL       IFEQ *BLANK
+     C           SSRPFL    ANDEQ'A'
+     C*
+     C                     MOVEL'X'       SEL
+     C                     ENDIF
+     C                     ENDIF
+     C                     UPDATSCRN2
+     C                     ENDDO
+     C*
+     C                     ENDDO
+     C*
+    C*
+    C** rollup key activated, load next page of subfile
+     C   03                DO
+     C                     EXSR LDSFLE                     load subfile
+     C                     GOTO START
+     C                     ENDDO                           03
+    C*
+     C  NKG                GOTO START                      not cmd07
+    C*
+     C   KG                DO
+     C                     MOVEL*BLANK    STATUS  1
+     C*
+     C           1         DO   SAVRRN    XRRN    50
+     C           XRRN      CHAINSCRN2                98
+     C           *IN98     IFEQ '0'
+     C           SEL       ANDEQ'X'
+     C                     MOVEL'X'       STATUS
+     C                     ENDIF
+     C                     ENDDO
+     C*
+     C           STATUS    IFEQ *BLANK
+     C                     MOVELERR,1     ERROR
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C                     SETOF                     99
+     C                     READCSCRN2                    99
+     C           *IN,99    DOWEQ'0'
+     C*
+     C           SEL       IFNE 'X'
+     C           SEL       ANDNE*BLANK
+     C*
+     C                     MOVELERR,2     ERROR
+     C                     SETON                     21
+     C                     Z-ADDXRRN      SFSTRT           sfl start
+     C*                    MOVEL*BLANK    SEL
+     C                     UPDATSCRN2
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C                     READCSCRN2                    99
+     C                     ENDDO                           END DO 99
+     C*
+     C*PROCESS AND PRINT REPORT
+     C*
+     C           RTRCDE    KLIST
+     C                     KFLD           SSRNUM
+     C*                    KFLD           SSRRID
+     C*
+     C                     Z-ADD0         SSEQ
+     C                     Z-ADD0         TOT
+     C                     MOVEL*BLANK    FIRST   1
+     C           1         DO   SAVRRN    XRRN    50
+     C           XRRN      CHAINSCRN2                98
+     C           *IN98     IFEQ '0'
+     C           SEL       ANDEQ'X'
+     C           FIRST     IFEQ *BLANKS
+     C                     WRITEHEADER
+     C                     MOVEL'Y'       FIRST
+     C                     ENDIF
+     C*
+     C                     ADD  1         SSEQ
+     C           REFAMT    ADD  TOT       TOT
+     C*
+     C                     MOVEL*BLANKS   STDNAM
+     C           SSRNUM    CHAINSSTMSX               98
+     C  N98                MOVELSSNAME    STDNAM
+     C*
+     C                     MOVEL*BLANKS   REFNAM
+     C                     MOVELSPNAME    REFNAM
+     C                     MOVEL*BLANKS   APPNAM
+     C                     MOVELSCHNAM    APPNAM
+     C*
+     C                     MOVEL*BLANKS   STSHRT
+     C           SSRSTR    CHAINTBLSTR               98
+     C*
+     C                     EXSR OVRFLW                     chk pg ovrfw
+     C                     WRITEDETAIL1
+     C*
+     C*Update referral status and process info
+     C*
+     C           RTRCDE    CHAINSSTRFR               96
+     C  N96                DO
+     C           SSRPFL    IFEQ 'A'
+     C                     MOVEL'P'       SSRPFL
+     C                     ENDIF
+     C*
+     C                     Z-ADDREFAMT    SSRAMT
+     C*
+     C                     TIME           SSRUTI
+     C                     Z-ADDCURDTE    SSRUDT
+     C                     Z-ADDINNUMB    SSRUID
+     C                     UPDATRSSTRFR
+     C                     ENDDO
+     C                     ENDIF
+     C                     ENDDO
+     C*
+     C*
+     C                     ENDDO                           KG
+     C           FIRST     IFNE *BLANK
+     C                     WRITESUMM1
+     C                     WRITEFOOTER
+     C                     ENDIF
+     C*
+     C*                    GOTO START
+     C*
+     C           END       TAG
+     C                     SETON                     LR
+     C                     RETRN
+     C*****************************************************************
+     C* A NEW SELECTION OPTION WAS SPECIFIED SO GO AND REDISPLAY THE
+     C* SUBFILE
+     C*
+     C           NEWOPT    BEGSR
+     C                     Z-ADD0         RRN     50
+     C                     Z-ADD0         SAVRRN  50
+     C                     SETON                     50
+     C*
+     C           *LOVAL    SETLLSSTRFR
+     C*
+     C                     WRITESCRN1
+     C                     SETOF                     505155
+     C                     EXSR LDSFLE
+     C                     ENDSR
+     C********************************************************************
+     C* LDSFLE - LOAD ONE PAGE OF SUBFILE.                               *
+     C********************************************************************
+     C           LDSFLE    BEGSR
+     C*
+     C                     SETOF                     14
+     C                     Z-ADDSAVRRN    RRN
+     C           1         DO   SCRNSZ
+     C                     SETOF                     55
+     C*
+     C           NXTREC    TAG
+     C                     READ SSTRFR                   55
+     C  N55                DO
+     C*
+     C           SSRCSD    IFLT FRDTE
+     C           SSRPFL    ANDNE'A'
+     C                     GOTO NXTREC
+     C                     ENDIF
+     C*
+     C           SSRCSD    IFGT TODTE
+     C                     GOTO NXTREC
+     C                     ENDIF
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM SSRCSD    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C                     PARM           UPDDTD  80
+     C                     Z-ADDUPDDTD    STDATE
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM SSRRDT    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C                     PARM           UPDDTD  80
+     C                     Z-ADDUPDDTD    REFDTE
+     C*
+     C                     MOVEL*BLANKS   STFNAM
+     C           SSRRID    CHAINARSLSP               97
+     C  N97                MOVELSPNAME    STFNAM
+     C*
+     C           SSRAID    CHAINSCHUSR               58
+     C  N58                MOVELSCHNAM    APRNAM
+     C   58                MOVEL*BLANK    APRNAM
+     C*
+     C           SSRPFL    IFNE 'A'
+     C                     SETON                     14
+     C                     ELSE
+     C                     SETOF                     14
+     C                     ENDIF
+     C*
+     C  N51                SETON                     51
+     C                     ADD  1         RRN
+     C*
+     C                     MOVE *BLANK    SEL
+     C                     WRITESCRN2
+     C                     ENDDO
+     C  N55                END
+     C*
+     C                     Z-ADDRRN       SFSTRT
+     C                     Z-ADDRRN       SAVRRN
+     C*
+     C                     ENDSR
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    C** ovrflw -- check for page overflow                           **
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           OVRFLW    BEGSR
+    C*
+     C           *IN01     IFEQ '1'
+     C                     WRITEHEADER
+     C                     SETOF                     01
+     C                     ENDIF
+    C*
+     C                     ENDSR                           ovrflw
+    O**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    O**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+**  
+You have not select any of the records !                              1
+Please select by 'X' only !                                           2
+Referral Amount is not set, please check !                            3
+Referral process is done, you are not allow to re-process again !     4

@@ -1,0 +1,328 @@
+    H*****************************************************************
+     H** Program Name : BNK624                                       **
+    H** Created On   : 24/11/2020                                   **
+    H** Created By   : Chua Ee Shan                                 **
+    H** Description  : Bank Cash Deposit Bag Serial No. Status Maint**
+    H*****************************************************************
+     FBNK624FMCF  E                    WORKSTN
+     FBNKCDB  UF  E           K        DISK
+     FBNKCDL  O   E           K        DISK                      A
+     FGLCNTL  IF  E           K        DISK
+     FMENUCTL IF  E                    DISK                           UC
+     FMENUPRF IF  E           K        DISK                           UC
+     FSYSEMX  IF  E           K        DISK
+     FTBLSTR  IF  E           K        DISK
+     FBNK624RPO   E             01     PRINTER
+    E*****************************************************************
+     E                    ERR     1   7 60               error messages
+     E                    HDR     1   2 19
+    I*****************************************************************
+    I** user id
+     I           SDS
+     I                                      254 263 USERID
+    C*****************************************************************
+     C           *ENTRY    PLIST
+     C                     PARM           TYPE    1
+    C*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+    C*
+    C** to retrieve current date
+    C*
+     C                     Z-ADD0         SYSDAT           current date
+     C                     CALL 'DATE10'
+     C                     PARM 0         SYSDAT           current date
+    C*
+     C                     Z-ADD0         CUYYMD  80       current yymd
+     C                     CALL 'DAT507'
+     C                     PARM SYSDAT    INDAT   80       in date
+     C                     PARM 'DMY'     INFORM  3        in format
+     C                     PARM 'YMD'     OTFORM  3        out format
+     C           CUYYMD    PARM 0         OUTDAT  80       out date
+    C*
+    C** to retrieve current company no.
+    C*
+     C                     Z-ADD0         GLCMP#
+     C                     READ GLCNTL                   99
+    C*
+    C** to retrieve user no.
+    C*
+     C                     Z-ADD0         USERNO  50       user #
+     C                     OPEN MENUPRF
+     C           USERID    CHAINMENUPRF              99
+     C  N99                Z-ADDMENUSR    USERNO           user #
+     C                     CLOSEMENUPRF
+    C*
+    C** to retrieve user name
+    C*
+     C                     MOVEL*BLANK    EMXNAM
+     C           KEYEMX    CHAINSYSEMX               99
+    C*
+    C** key list
+    C*
+     C           KEYCDB    KLIST
+     C                     KFLD           STORNO           store #
+     C                     KFLD           SERNO            serial #
+    C*
+     C           KEYEMX    KLIST
+     C                     KFLD           GLCMP#
+     C                     KFLD           MENUSR
+    C*
+    C** indicator 10 on -> change serial no.
+    C** indicator 10 off -> void serial no.
+    C*
+     C                     SETOF                     10
+     C           TYPE      COMP 'U'                      10
+    C*
+     C                     MOVEL*BLANK    SERHDR
+     C   10                MOVELHDR,1     SERHDR
+     C  N10                MOVELHDR,2     SERHDR
+    C*
+     C                     Z-ADD0         STORNO
+     C                     MOVEL*BLANK    STRNAM
+     C                     MOVEL*BLANK    SERIAL
+     C                     MOVEL*BLANK    NEWSER
+     C                     MOVEL*BLANK    CHGRSN
+     C                     MOVEL*BLANK    VODRSN
+    C*
+    C           START     TAG
+     C                     EXFMTSCRN1
+     C                     MOVEA'0000'    *IN,21
+     C                     MOVEL*BLANK    ERROR
+    C*
+    C** cmd 01 = return
+    C*
+     C   KA                GOTO END                        ka
+    C*
+    C** cmd 03 = store search
+    C*
+     C   KC                DO
+     C                     CALL 'TBL009'
+     C                     PARM 0         STOREN  30       store #
+     C           STOREN    IFNE 0
+     C                     Z-ADDSTOREN    STORNO           store #
+     C                     MOVEL*BLANK    STRNAM           store name
+     C           STORNO    CHAINTBLSTR               99
+     C                     ENDIF                           storen<>0
+     C                     ENDDO                           kc
+    C*
+    C** to validate store no.
+    C*
+     C           STORNO    IFEQ 0
+     C                     SETON                     21
+     C                     MOVELERR,1     ERROR
+     C                     MOVEL*BLANK    STRNAM           store name
+     C                     GOTO START
+    C*
+     C                     ELSE                            storno<>0
+    C*
+     C                     MOVEL*BLANK    STRNAM           store name
+     C           STORNO    CHAINTBLSTR               98
+     C   98                DO
+     C                     SETON                     21
+     C                     MOVELERR,2     ERROR
+     C                     GOTO START
+     C                     ENDDO                           98
+     C                     ENDIF                           storno=0
+    C*
+    C** to validate serial no.
+    C*
+     C           SERIAL    IFEQ *BLANK
+     C                     SETON                     22
+     C                     MOVELERR,3     ERROR
+     C                     GOTO START
+    C*
+     C                     ELSE                            serial<>' '
+    C*
+     C                     MOVEL*BLANK    SERNO  20
+     C                     MOVELSERIAL    SERNO
+     C           KEYCDB    CHAINBNKCDB               97
+     C   97                DO
+     C                     SETON                     22
+     C                     MOVELERR,4     ERROR
+     C                     GOTO START
+     C                     ENDDO                           97
+    C*
+     C  N97                DO
+     C   10      BCDSTS    IFNE 'U'
+     C                     SETON                     22
+     C                     MOVELERR,5     ERROR
+     C                     GOTO START
+     C                     ENDIF                           bcdsts<>'u'
+    C*
+     C  N10      BCDSTS    IFNE 'C'
+     C                     SETON                     22
+     C                     MOVELERR,6     ERROR
+     C                     GOTO START
+     C                     ENDIF                           bcdsts<>'c'
+     C                     ENDDO                           n97
+     C                     ENDIF                           serial=' '
+    C*
+    C** indicator 10 on -> change serial no.
+    C*
+     C   10                DO
+    C*
+    C** to validate new serial no.
+    C*
+     C           NEWSER    IFEQ *BLANK
+     C                     SETON                     23
+     C                     MOVELERR,3     ERROR
+     C                     GOTO START
+    C*
+     C                     ELSE                            newser<>' '
+    C*
+     C                     MOVEL*BLANK    SERNO
+     C                     MOVELNEWSER    SERNO
+     C           KEYCDB    CHAINBNKCDB               95
+     C   95                DO
+     C                     SETON                     23
+     C                     MOVELERR,4     ERROR
+     C                     GOTO START
+     C                     ENDDO                           95
+    C*
+     C  N95                DO
+     C           BCDSTS    IFNE 'C'
+     C                     SETON                     23
+     C                     MOVELERR,6     ERROR
+     C                     GOTO START
+     C                     ENDIF                           bcdsts<>'c'
+     C                     ENDDO                           n95
+     C                     ENDIF                           newser=' '
+    C*
+    C** to validate change reason
+    C*
+     C           CHGRSN    IFEQ *BLANK
+     C                     SETON                     24
+     C                     MOVELERR,7     ERROR
+     C                     GOTO START
+     C                     ENDIF                           chgrsn=' '
+     C                     ENDDO                           10
+    C*
+    C** indicator 10 off -> void serial no.
+    C*
+     C  N10                DO
+    C*
+    C** to validate void reason
+    C*
+     C           VODRSN    IFEQ *BLANK
+     C                     SETON                     24
+     C                     MOVELERR,7     ERROR
+     C                     GOTO START
+     C                     ENDIF                           vodrsn=' '
+     C                     ENDDO                           n10
+    C*
+     C  NKG                GOTO START                      nkg
+    C*
+    C** cmd 07 = accept
+    C*
+     C   KG                DO
+     C                     TIME           CUTIME  60       current time
+    C*
+    C** to update bnkcdb record
+    C*
+     C                     MOVEL*BLANK    SERNO
+     C                     MOVELSERIAL    SERNO
+     C                     Z-ADD0         BANKIN  92       bank-in $
+     C           KEYCDB    CHAINBNKCDB               96
+     C  N96                DO
+    C*
+    C** to update the old serial no. back to 'c'reated
+    C*
+     C   10                DO
+     C                     MOVEL'C'       BCDSTS           status
+     C                     Z-ADDUSERNO    BCDPID           updated by
+     C                     Z-ADDCUYYMD    BCDPDT           updated yymd
+     C                     Z-ADDCUTIME    BCDPTM           updated time
+     C                     Z-ADD0         BCDUID           used by
+     C                     Z-ADD0         BCDUDT           used yymd
+     C                     Z-ADD0         BCDUTM           used time
+     C                     Z-ADDBCDBIA    BANKIN           bank-in $
+     C                     Z-ADD0         BCDBIA           bank-in $
+     C                     ENDDO                           10
+    C*
+    C** to 'v'oid the serial no.
+    C*
+     C  N10                DO
+     C                     MOVEL'V'       BCDSTS           status
+     C                     Z-ADDUSERNO    BCDPID           updated by
+     C                     Z-ADDCUYYMD    BCDPDT           updated yymd
+     C                     Z-ADDCUTIME    BCDPTM           updated time
+     C                     Z-ADDUSERNO    BCDVID           voided by
+     C                     Z-ADDCUYYMD    BCDVDT           voided yymd
+     C                     Z-ADDCUTIME    BCDVTM           voided time
+     C                     ENDDO                           n10
+    C*
+     C                     UPDATRBNKCDB                    upd bnkcdb
+     C                     ENDDO                           n96
+    C*
+    C** to update bnkcdb record of new serial no.
+    C*
+     C   10                DO
+     C                     MOVEL*BLANK    SERNO
+     C                     MOVELNEWSER    SERNO
+     C           KEYCDB    CHAINBNKCDB               94
+     C  N94                DO
+     C                     MOVEL'U'       BCDSTS           status
+     C                     Z-ADDUSERNO    BCDPID           updated by
+     C                     Z-ADDCUYYMD    BCDPDT           updated yymd
+     C                     Z-ADDCUTIME    BCDPTM           updated time
+     C                     Z-ADDUSERNO    BCDUID           used by
+     C                     Z-ADDCUYYMD    BCDUDT           used yymd
+     C                     Z-ADDCUTIME    BCDUTM           used time
+     C                     Z-ADDBANKIN    BCDBIA           bank-in $
+     C                     UPDATRBNKCDB                    upd bnkcdb
+     C                     ENDDO                           n94
+     C                     ENDDO                           10
+    C*
+    C** to write bnkcdl record
+    C*
+     C                     Z-ADDSTORNO    BCLSTR
+     C                     MOVEL*BLANK    BCLSER
+     C                     MOVELSERIAL    BCLSER
+     C                     MOVEL*BLANK    BCLNSR
+     C   10                MOVELNEWSER    BCLNSR
+     C                     MOVEL*BLANK    BCLACT
+     C   10                MOVEL'CHANGE'  BCLACT
+     C  N10                MOVEL'VOID'    BCLACT
+     C                     MOVEL*BLANK    BCLRSN
+     C   10                MOVELCHGRSN    BCLRSN
+     C  N10                MOVELVODRSN    BCLRSN
+     C                     Z-ADDUSERNO    BCLUID
+     C                     Z-ADDCUYYMD    BCLUDT
+     C                     Z-ADDCUTIME    BCLUTM
+     C                     WRITERBNKCDL                    write bnkcdl
+    C*
+     C                     SETON                     01
+     C                     EXSR OVRFLW
+     C                     WRITEFOOTER
+    C*
+     C                     GOTO END
+     C                     ENDDO                           kg
+    C*
+    C           END       TAG
+     C                     SETON                     LR
+    C*
+    C*****************************************************************
+    C** ovrflw -- to check page overflow                            **
+    C*****************************************************************
+     C           OVRFLW    BEGSR
+    C*
+     C           *IN01     IFEQ '1'
+     C                     WRITEHEADER                     write header
+     C                     SETOF                     01
+     C                     ENDIF                           *in01='1'
+    C*
+     C                     ENDSR                           ovrflw
+    C*****************************************************************
+** ERR 89012345678901234567890123456789012345678901234567890
+                   Please enter Store no.                   01
+                 Invalid Store no. entered.                 02
+                   Please enter Serial no.                  03
+                 Invalid Serial no. entered.                04
+    Cash Deposit Bag Serial no. must be in 'U'sed status.   05
+  Cash Deposit Bag Serial no. must be in 'C'reated status.  06
+                     Please enter Reason.                   07
+** HDR 890123456789
+Original Serial No.01
+Voided Serial No.  02

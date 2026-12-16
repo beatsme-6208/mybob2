@@ -1,0 +1,131 @@
+    H****************************************************************
+    H* Program Name : SGM703                                        *
+    H* Modified On  : 16 Apr 2021                                   *
+    H* Modified By  : TAYLH                                         *
+    H* Description  : Print New Course Fee Request List             *
+    H*--------------------------------------------------------------*
+    H* Date    Name    Description                                  *
+    H*--------------------------------------------------------------*
+     FSGM703FMCF  E                    WORKSTN
+     FMENUCTL IF  E                    DISK                           UC
+     FTBLSTR  IF  E           K        DISK
+     F*
+    E**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     E                    ERR     1  10 70               error messages
+    I**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+     C*****************************************************************
+     C*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+     C***
+    C* Get the screen system date with the century inclusive
+     C*
+     C                     CALL 'DAT508'
+     C                     PARM           SCDATE           With Century
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM SCDATE    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C                     Z-ADDOTDATE    CURDTE  80       System Date
+     C*
+    C           START     TAG
+     C*
+     C                     Z-ADD999       ZTRNUM
+     C                     MOVELERR,1     ZTRNAM
+     C*
+    C           PRTSCR    TAG
+     C                     EXFMTSCRN1
+     C                     MOVEL*BLANKS   ERROR
+     C                     MOVEA'0000'    *IN,31
+     C*
+    C** Cmd 01 = Return
+     C   KA                GOTO END
+     C*
+    C* Validate Store input                                         *
+     C*
+     C                     MOVEL*BLANK    ZTRNAM
+     C           ZTRNUM    IFNE 0
+     C           ZTRNUM    ANDNE999
+     C           ZTRNUM    CHAINTBLSTR               93
+     C   93                DO
+     C                     MOVELERR,3     ERROR
+     C                     SETON                     31
+     C                     GOTO PRTSCR
+     C                     ENDDO
+     C  N93                MOVELSTRNAM    ZTRNAM
+     C                     ENDIF
+     C*
+     C           ZTRNUM    IFEQ 999
+     C                     MOVELERR,1     ZTRNAM
+     C                     ENDIF
+     C           ZTRNUM    IFEQ 0
+     C                     MOVELERR,2     ZTRNAM
+     C                     ENDIF
+     C*
+    C* Validate Start Date                                          *
+     C           ZFFSDT    IFNE 0
+     C*
+    C*  in valid ddmmyyyy format
+     C                     MOVEL*BLANKS   ERRFDT
+     C                     CALL 'SGM525'
+     C                     PARM ZFFSDT    INDATE  80
+     C                     PARM           ERRFDT  1
+     C           ERRFDT    IFEQ 'Y'
+     C                     MOVELERR,4     ERROR
+     C                     SETON                     32
+     C                     GOTO PRTSCR
+     C                     ENDIF                           VCLSDT<>' '
+    C*  in valid year range
+     C                     MOVEL*BLANKS   ERRFDT
+     C                     CALL 'DAT506'
+     C                     PARM ZFFSDT    INDATE  80
+     C                     PARM           ERRFDT  1
+     C                     PARM           ERROR
+     C           ERRFDT    IFEQ 'Y'
+     C                     SETON                     32
+     C                     GOTO PRTSCR
+     C                     ENDIF
+     C*
+    C* Convert Str Dt to YYYYMMDD
+     C                     Z-ADD0         ZZFSDT  80
+     C                     CALL 'DAT507'
+     C                     PARM ZFFSDT    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C           ZZFSDT    PARM           OTDATE  80                   d
+     C*
+     C           ZZFSDT    IFLT CURDTE
+     C                     MOVELERR,5     ERROR
+     C                     SETON                     32
+     C                     GOTO PRTSCR
+     C                     ENDIF
+     C                     ENDIF
+     C*
+     C  NKG                GOTO PRTSCR
+     C*
+     C                     CALL 'SGM699'
+     C                     PARM           ZTRNUM
+     C                     PARM           ZZFSDT
+     C                     MOVELERR,6     ERROR
+     C                     GOTO START
+     C*
+    C           END       TAG
+     C                     SETON                     LR
+     C                     RETRN
+     C*
+     C*
+     C*****************************************************************
+    C*O*+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++*
+**  
+( All Stores )                                              01
+(Store = 0 )                                                02
+Store does not exist, please check.                         03
+Invalid Start Date.                                         04
+Start date must be >= current Date.                         05
+Printing completed.                                         06
+Please select by 'X' only !                                 07

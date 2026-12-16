@@ -1,0 +1,474 @@
+     *****************************************************************
+     * PROGRAM     : SST946                                          *
+     * WRITTEN ON  : 18 May 2012                                     *
+     * PROGRAMMER  : Janice Tay                                      *
+     * NOTES       : To allow user to multi-select School/Course     *
+     *             : unit                                            *
+     *****************************************************************
+     * Date    Name   Description
+     *****************************************************************
+     FSST946FMCF  E                    WORKSTN
+     FTBLSTR  IF  E           K        DISK
+     FMENUCTL IF  E                    DISK                           UC
+     FMENUPRF IF  E           K        DISK
+     FSGMCCT  IF  E           K        DISK
+     FSGMCCUL1IF  E           K        DISK
+     FWRKDPT  UF  E           K        DISK                      A
+     FWRKDLC  UF  E           K        DISK                      A
+    E*****************************************************************
+     E                    TTL     1   1 40
+     E                    DSC     1   3 45
+     E                    ERR     1  20 60                ERROR MESSAGES
+    I*****************************************************************
+    I** User Id
+     I           SDS
+     I                                      254 263 USERID
+     I            DS
+     I                                        1   80TEMDAT
+     I                                        1   60TEMMM
+     I                                        7   80TEMDD
+    C*****************************************************************
+     C           *ENTRY    PLIST
+     C                     PARM           MTRNUM  1        Multi-Store Y/N
+     C                     PARM           MCRSEU  1        Multi-Dept Y/N
+     C                     PARM           WRPYM   60       YM as at
+     C                     PARM           WSTSF   1        status      Y/N
+     C                     PARM           WRUNDT  60       run at date
+     C                     PARM           WRUNTM           run at time
+     C                     PARM           CANCOD  8        Cancel/Accep
+     *
+     C                     MOVEL'CANCEL'  CANCOD
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+     C*
+     C           USERID    CHAINMENUPRF              97
+     C  N97                Z-ADDMENUSR    INUSR#  50
+     C   97                Z-ADD0         INUSR#
+     *
+     C                     EXSR INIT
+     *
+    C           START     TAG
+     C                     EXFMTSCRN1
+     C                     MOVE *BLANKS   ERROR
+     C                     SETOF                     2123
+     C                     MOVEA'00000000'*IN,25
+     * Terminate
+     C           *INKA     IFEQ '1'
+     C                     MOVE 'CANCEL  'CANCOD
+     C                     GOTO END
+     C                     ENDIF
+     * Multi-Select School
+     *   Y will be pass back if a/many store/s selected.
+     C           *INKB     IFEQ '1'
+     C                     CALL 'SST632'
+     C                     PARM *BLANK    MTRNUM
+     *
+     C           MTRNUM    IFEQ 'Y'
+     C                     Z-ADD0         WTRNUM
+     C                     MOVE *BLANKS   WTRNAM
+     C                     SETON                     22    write protect
+     C                     MOVELDSC,3     WTRNAM
+     C                     ELSE
+     C                     SETOF                     22
+     C                     MOVELDSC,2     WTRNAM
+     C                     MOVE 'N'       MTRNUM
+     C                     ENDIF
+     C                     ENDIF
+     * Multi-Select Course Unit
+     C           *INKD     IFEQ '1'
+     C                     CALL 'SST633'
+     C                     PARM *BLANKS   MCRSEU  1
+     * check if multi-Crse Unit selected
+     C           MCRSEU    IFEQ 'Y'
+     C                     SETON                     24    write protect
+     C                     MOVELDSC,3     WGUDSC
+     C                     ELSE
+     C                     SETOF                     24
+     C                     MOVELDSC,1     WGUDSC
+     C                     MOVE 'N'       MCRSEU
+     C                     ENDIF
+     C                     UNLCKWRKDPT
+     C                     ENDIF
+     * validates entered data
+     C  N22                EXSR CHKSTR                     Sch
+     C  N24                EXSR CHKCRU                     CourseUnit
+     * validates  for the month
+     C           WRPYM     IFEQ *ZERO
+     C                     MOVELERR,11    ERROR
+     C                     SETON                     26
+     C                     GOTO START
+     C                     ENDIF
+     C                     Z-ADD0         TEMDAT
+     C                     Z-ADD0         TEMMM
+     C                     Z-ADD0         TEMDD
+     C                     Z-ADDWRPYM     TEMMM
+     C                     Z-ADD01        TEMDD
+     C                     Z-ADDTEMDAT    XYYMM   80        YMD
+     C                     Z-ADD0         ZYYMM   80        DMY
+     C                     CALL 'DAT507'
+     C                     PARM XYYMM     INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           ZYYMM     PARM           OTDATE  80        DMY
+     C*
+    C*  In valid DDMMYYYY format
+     C                     MOVEL*BLANKS   ERRFDT
+     C                     CALL 'SGM525'
+     C                     PARM ZYYMM     INDATE  80       DMY
+     C                     PARM           ERRFDT  1
+     C           ERRFDT    IFEQ 'Y'
+     C                     MOVELERR,12    ERROR
+     C                     SETON                     26
+     C                     GOTO START
+     C                     ENDIF
+    C*  in valid year range
+     C                     MOVEL*BLANKS   ERRFDT
+     C                     CALL 'DAT506'
+     C                     PARM ZYYMM     INDATE  80       DMY
+     C                     PARM           ERRFDT  1
+     C                     PARM           ERROR
+     C           ERRFDT    IFEQ 'Y'
+     C                     SETON                     26
+     C                     GOTO START
+     C                     ENDIF
+    C*
+    C*  Validate status
+     C                     MOVEL*BLANK    WSTST
+     C           WSTSF     IFEQ *BLANK
+     C                     MOVELDSC,1     WSTST
+     C                     ELSE
+     C           WSTSF     IFEQ '?'
+     C                     MOVEL'SZSTSF'  TBLNAM
+     C                     MOVEL*BLANKS   TBLVAL
+     C                     CALL 'TBLF03'
+     C                     PARM           TBLNAM  6
+     C                     PARM           TBLVAL  6
+     C           TBLVAL    IFNE *BLANK
+     C                     MOVELTBLVAL    WSTSF
+     C                     ELSE
+     C                     MOVELXSTSF     WSTSF
+     C                     ENDIF
+     C                     ENDIF
+     C                     MOVEL*BLANK    TBLYN
+     C                     MOVEL*BLANK    TBLVAL
+     C                     MOVEL*BLANK    TBLVAL
+     C                     MOVEL*BLANK    TBLDSC
+     C                     MOVELWSTSF     TBLVAL
+     C                     CALL 'TBLF04'
+     C                     PARM 'SZSTSF'  TBLNAM
+     C                     PARM           TBLVAL
+     C                     PARM           TBLDSC 35
+     C                     PARM           TBLYN   1
+     C*
+     C           TBLYN     IFNE 'Y'
+     C                     MOVELERR,9     ERROR
+     C                     SETON                     26
+     C                     GOTO START
+     C                     ELSE
+     C                     MOVELTBLDSC    WSTST
+     C                     ENDIF
+     C                     ENDIF
+     C                     MOVELWSTSF     XSTSF   1
+     C*
+     C*--------------------To validate schedule date/time
+     C*
+    C*
+    C** to skip validation if run at date & time are zero
+    C*
+     C           WWRUND    IFEQ 0
+     C           WRUNTM    ANDEQ0
+     C                     GOTO SKIP
+     C                     ENDIF                           wwrund=0
+    C*
+    C** to validate run at date
+    C*
+     C           WWRUND    IFEQ 0
+     C                     SETON                     31
+     C                     MOVELERR,5     ERROR
+     C                     GOTO START
+     C                     ELSE                            wwrund<>0
+    C*
+     C                     Z-ADD0         WRUNCN  10       run at cent
+     C                     Z-ADD0         WRUNDT  60       run at date
+     C                     CALL 'DAT505'
+     C                     PARM 0         WRUNCN           run at cent
+     C                     PARM 0         WRUNDT           run at date
+     C                     PARM           WWRUND           run at date
+    C*
+     C                     CALL 'IDATE'
+     C                     PARM           WRUNDT           run at date
+     C                     PARM *BLANK    ERRYN   1        error y/n?
+     C                     PARM 'SYS'     WNFORM           in format
+     C           ERRYN     IFEQ 'Y'
+     C                     SETON                     31
+     C                     MOVELERR,5     ERROR
+     C                     GOTO START
+     C                     ENDIF                           erryn='y'
+     C                     ENDIF                           WWrund=0
+    C*
+    C** to validate run at date year
+    C*
+     C                     CALL 'DAT506'
+     C                     PARM           WWRUND           run at date
+     C                     PARM *BLANK    XERROR  1        error y/n?
+     C                     PARM *BLANK    ERRMSG 34        error msg
+     C           XERROR    IFEQ 'Y'
+     C                     MOVELERRMSG    ERROR
+     C                     SETON                     31
+     C                     GOTO START
+     C                     ENDIF                           xerror='y'
+    C*
+     C                     Z-ADD0         SCHCEN  10       run at cent
+     C                     Z-ADD0         SCHDAT  60       run at date
+     C                     CALL 'DATCHG'
+     C                     PARM WRUNDT    WNDATE  60       in date
+     C                     PARM 'SYS'     WNFORM  3        in format
+     C                     PARM 'YMD'     OTFORX  3        out format
+     C           SCHDAT    PARM 0         OTDATX  60       out date
+     C           SCHCEN    PARM 0         OTCENT  10       out century
+    C*
+    C** to validate run at date <= current date
+    C*
+     C           SCHCEN    IFLT XCENT
+     C                     SETON                     31
+     C                     MOVELERR,6     ERROR
+     C                     GOTO START
+     C                     ENDIF                           schcen<xcent
+    C*
+     C           SCHCEN    IFEQ XCENT
+     C           SCHDAT    ANDLTXDATE
+     C                     SETON                     31
+     C                     MOVELERR,6     ERROR
+     C                     GOTO START
+     C                     ENDIF                           schcen=xcent
+    C*
+    C** To validate run at time
+    C*
+     C           WRUNTM    IFEQ 0
+     C                     SETON                     32
+     C                     MOVELERR,7     ERROR
+     C                     GOTO START
+     C                     ENDIF                           wruntm=0
+    C*
+     C           WRUNTM    IFLT 0
+     C           WRUNTM    ORGT 235959
+     C                     SETON                     32
+     C                     MOVELERR,8     ERROR
+     C                     GOTO START
+     C                     ENDIF                           wruntm<0
+    C*
+     C           WRUNTM    DIV  100       XMINUT  20       minutes
+     C                     Z-ADDWRUNTM    XSECND  20       seconds
+    C*
+     C           XMINUT    IFGT 59
+     C                     SETON                     32
+     C                     MOVELERR,8     ERROR
+     C                     GOTO START
+     C                     ENDIF                           xminut>59
+    C*
+     C           XSECND    IFGT 59
+     C                     SETON                     32
+     C                     MOVELERR,8     ERROR
+     C                     GOTO START
+     C                     ENDIF                           xsecnd>59
+    C*
+     C                     TIME           QTIME   60       system time
+     C           SCHCEN    IFEQ XCENT
+     C           SCHDAT    ANDEQXDATE
+     C           WRUNTM    ANDLTQTIME
+     C                     SETON                     32
+     C                     MOVELERR,8     ERROR
+     C                     GOTO START
+     C                     ENDIF                           schcen=xcent
+    C*
+    C           SKIP      TAG
+     *
+     C  NKG                GOTO START
+     C   KG                DO
+     C                     EXSR WRTDTA
+     C                     MOVE 'ACCEPT  'CANCOD
+     C                     GOTO END
+     C                     ENDDO
+     *
+    C           END       TAG
+     C                     SETON                     LR
+     C                     RETRN
+      *****************************************************************
+      * WRTDTA - write selections to their respective workfile if
+      *            applicable.
+      *****************************************************************
+     C           WRTDTA    BEGSR
+      * Write selected store to the workfile WRKDLC
+     C           *IN22     IFNE '1'
+     C*
+     C           WTRNUM    IFNE 0
+     C                     MOVE 'Y'       MTRNUM
+     C                     Z-ADDWTRNUM    WSTORE
+     C           WTRNUM    CHAINWRKDLC               99
+     C           *IN99     IFEQ '1'
+     C                     WRITERWRKDLC
+     C                     ENDIF
+     C                     ENDIF
+     C*
+     C           WTRNUM    IFEQ 0
+     C                     MOVE 'N'       MTRNUM
+     C                     ENDIF
+     C*
+     C                     ENDIF                            *IN22
+     C*
+     * Write selected Crse Unit to the workfile WRKDPT
+     C           *IN24     IFNE '1'
+     C*
+     C           WGUSNM    IFNE *BLANK
+     C           WGUSNM    CHAINSGMCCUL1             98
+     C                     MOVE 'Y'       MCRSEU
+     C                     Z-ADDSGUNUM    ASNUM
+     C                     Z-ADD0         IDEPT
+     C                     Z-ADD0         ISDEPT
+     C                     Z-ADD0         ICLAS
+     C                     Z-ADD0         ISCLAS
+     C           SGUNUM    CHAINWRKDPT               99
+     C           *IN99     IFEQ '1'
+     C                     WRITERWRKDPT
+     C                     ENDIF
+     C                     ENDIF
+     C*
+     C           WGUSNM    IFEQ *BLANK
+     C                     MOVE 'N'       MCRSEU
+     C                     ENDIF
+     C                     ENDIF                            *IN24
+     C                     ENDSR
+      *****************************************************************
+      * CHKSTR - validates if store number entered exist in TBLSTR
+      *****************************************************************
+     C           CHKSTR    BEGSR
+     C*
+     C           KEYSTR    KLIST
+     C                     KFLD           INUSR#
+     C                     KFLD           STRNUM
+     C*
+     C           WTRNUM    IFEQ *ZEROS
+     C                     MOVELDSC,2     WTRNAM
+     C                     ELSE
+     C           WTRNUM    CHAINTBLSTR               99
+     C           *IN99     IFEQ '1'
+     C                     MOVE ERR,1     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ELSE
+     C                     MOVEL*BLANK    WTRNAM
+     C                     MOVELSTRNAM    WTRNAM
+     C                     MOVEL*BLANK    OUTCDA
+     C                     CALL 'SGM527'
+     C                     PARM INUSR#    QNUSR#  50        User#
+     C                     PARM STRNUM    QTRNUM  30        SchoolCde
+     C                     PARM           OUTCDA  1         Y-OK,N-Err
+     C           OUTCDA    IFEQ 'Y'
+     C                     SETOF                     21
+     C                     ELSE
+     C                     MOVE ERR,15    ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDIF
+     C                     ENDIF
+     C                     ENDIF
+     C                     ENDSR
+     *****************************************************************
+     * CHKCRU - validates if dept/sub-dept/Class/Sub-cls exist
+     *****************************************************************
+     C           CHKCRU    BEGSR
+     C*
+     C           KEYS2     KLIST
+     C                     KFLD           INUSR#  50
+     C                     KFLD           SGBNUM
+     C*
+     C           WGUSNM    IFEQ *BLANK
+     C                     MOVELDSC,1     WGUDSC
+     C                     ELSE
+     C           WGUSNM    CHAINSGMCCUL1             99
+    C*
+     C           *IN99     IFEQ '1'
+     C                     MOVE ERR,2     ERROR
+     C                     SETON                     23
+     C                     GOTO START
+     C                     ELSE
+     C                     MOVELSGUDSC    WGUDSC
+     C           SGCNUM    CHAINSGMCCT               91
+     C   91                DO
+     C                     MOVE ERR,18    ERROR
+     C                     SETON                     23
+     C                     GOTO START
+     C                     ENDDO
+     C                     ENDIF
+     C                     ENDIF
+     C                     ENDSR
+     *****************************************************************
+     * INIT - Initialise all variable
+     *****************************************************************
+     C           INIT      BEGSR
+     C                     Z-ADD0         WTRNUM
+     C                     Z-ADD0         INUMBR
+     C                     MOVE *BLANKS   STRNAM
+     C                     MOVE 'N'       MCRSEU
+     C                     MOVE 'N'       MTRNUM
+     C                     MOVE *BLANKS   TITLE
+     C                     MOVE TTL,1     TITLE
+     C                     MOVELDSC,1     WGUDSC
+     C                     MOVELDSC,2     WTRNAM
+     C                     MOVELDSC,1     WSTST
+    C*
+    C*
+    C** to retrieve current system date
+    C*
+     C                     CALL 'DATGET'
+     C                     PARM 0         QDATE   60       system date
+    C*
+     C                     Z-ADD0         XCENT   10       system cent
+     C                     Z-ADD0         XDATE   60       system date
+    C*
+     C                     CALL 'DATCHG'
+     C                     PARM QDATE     XNDATE  60       in date
+     C                     PARM 'SYS'     XNFORM  3        in format
+     C                     PARM 'YMD'     OTFORX  3        out format
+     C           XDATE     PARM 0         OTDATX  60       out date
+     C           XCENT     PARM 0         OTCENT  10       out century
+    C* Get the screen system date with the century inclusive
+     C                     CALL 'DATE10'
+     C                     PARM           SCDATE           With Century
+     C*
+     C                     Z-ADD0         SYSDAT  80
+     C                     CALL 'DAT507'
+     C                     PARM SCDATE    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C           SYSDAT    PARM           OTDATE  80       YYYYMMDD    d
+     C           SYSDAT    DIV  100       WRPYM
+    C*
+     C                     ENDSR
+    C*****************************************************************
+** TTL
+ Active/Inactive Student By Course Unit                     01
+** DSC
+(Blank = all)                                               01
+(Blank = all authorised schools)                            02
+Multi-selected                                              03
+** ERR
+                School selected does not exist.             01
+           Course unit selected does not exist.             02
+       At least one report must be selected.                03
+                   Please use 'X' only                      04
+                Invalid Run at Date entered.                05
+         Run at Date cannot be before Current Date.         06
+   Run at Time can only be 0 if the Run at Date is blank.   07
+               Invalid Run at Time entered.                 08
+   Commencement month start from must not be blank !        09
+   Commencement month must be in YYYYMM format.             10
+   Month as at must not be blank !                          11
+   Month as at must be in YYYYMM format.                    12
+   Month as at must be greater than commencement month.     13
+   Months difference must not be greater than 12 months.    14
+   You are not authorised to access this school.            15
+   You are not authorised to access this course unit.       16
+   You are not authorised to access course base.            17
+   Course code does not exist for course unit selected.     18

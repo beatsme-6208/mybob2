@@ -1,0 +1,159 @@
+     F**** SST609 - Check Student Discount Status to be continued ****
+     F*  Created By: Janice Tay  Date: 16/05/2001                    *
+     F*  Modified: 081010 TAYLH - Change WDATE logic                 *
+     F*            300712 TAYLH - Add disc amount WDSCAM             *
+     FSGMCCU  IF  E           K        DISK
+     FSGMDSH  IF  E           K        DISK
+     FSSTDSH  IF  E           K        DISK
+     FSSTDSD  IF  E           K        DISK
+     FSGMCLS  IF  E           K        DISK
+     FOPTIONS IF  E           K        DISK
+    I**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+    I** user id
+     I           SDS
+     I                                      254 263 USERID
+     I*WORKSTATION TREMINAL ID
+     I                                      244 253 TERMID                System
+    I**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+      *
+     C           *ENTRY    PLIST
+     C                     PARM           WSDAPN  60
+     C                     PARM           WSNUMB  80
+     C                     PARM           WWMTCL  80
+     C                     PARM           WYRMTH  60
+     C                     PARM           WDSCRA  52
+30072 C                     PARM           WDSCAM  72
+     C                     PARM           WMAXA   62
+     C                     PARM           STATUS  1
+     C*
+     C                     MOVEL'N'       STATUS
+     C                     Z-ADD0         WDSCRA
+30072 C                     Z-ADD0         WDSCAM
+     C                     Z-ADD0         WMAXA
+     C*
+     C* Get FOC/Discounted limit for staff taking course
+     C                     Z-ADD0         XMAXA   62
+     C           8261      CHAINOPTIONS              99
+     C  N99                Z-ADDCTLQNV    XMAXA            Max Foc/Dsc
+     C*
+     C                     EXSR INITDS                     initialise
+    C*
+    C**+++++++++++++++ s  c  r  e  e  n     o  n  e +++++++++++++++**
+    C*
+    C           START     TAG
+    C*
+     C                     Z-ADD0         WDATE
+08100 C                     Z-ADD0         WENDT   80
+     C           WYRMTH    MULT 100       WDATE   80
+08100 C                     ADD  1         WDATE
+  |   C                     Z-ADDWDATE     WENDT
+08100 C                     ADD  30        WENDT
+     C                     SETOF                     505152
+     C                     SETOF                     535455
+     C*
+    C*
+    C* CURRENT  Class#
+     C           WWMTCL    CHAINSGMCLS               96
+     C  N96                DO
+     C* Get course unit information
+     C                     Z-ADDSGUNUM    XGUNUM
+     C                     Z-ADDSTRNUM    XTRNUM
+     C           XGUNUM    CHAINSGMCCU               99
+   ---C  N99                DO
+  |  C                     Z-ADDSGCNUM    XGCNUM
+  |  C                     Z-ADDSGULVL    XGULVL
+  |  C                     MOVELSGUTYP    XGUTYP
+   ---C                     ENDDO                            99
+     C           WSDAPN    CHAINSSTDSH               97
+   ---C  N97                DO
+  |  C           SSNUMB    IFEQ WSNUMB
+  |  C           SSNUMB    OREQ *ZEROS
+  |  C                     SETON                     50
+  |  C                     ENDIF
+  |  C*
+  |  C           SSDSTR    IFEQ XTRNUM
+  |  C           SSDSTR    OREQ *ZEROS
+  |  C                     SETON                     51
+  |  C                     ENDIF
+  |  C*
+  |  C           SSDCNM    IFEQ XGCNUM
+  |  C           SSDCNM    OREQ *ZEROS
+  |  C                     SETON                     52
+  |  C                     ENDIF
+  |  C*
+  |  C           SSDCTY    IFEQ XGUTYP
+  |  C           SSDCTY    OREQ *BLANK
+  |  C                     SETON                     53
+  |  C                     ENDIF
+  |  C*
+08100 C           SSDSDT    IFLE WENDT
+     C           SSDEDT    ANDEQ0
+  |  C                     SETON                     54
+  |  C                     ENDIF
+     C*
+  |   C           SSDSDT    IFLE WENDT
+  |   C           SSDEDT    ANDGEWDATE
+08100 C           SSDSDT    ANDNESSDEDT
+     C                     SETON                     54
+  |  C                     ENDIF
+  |  C*
+  |  C           *IN50     IFEQ '1'
+  |  C           *IN51     ANDEQ'1'
+  |  C           *IN52     ANDEQ'1'
+  |  C           *IN53     ANDEQ'1'
+  |  C           *IN54     ANDEQ'1'
+  |  C                     SETON                     55
+  |  C                     ENDIF
+  |  C*
+  |  C*If student passed the conditions
+  |  C   55                DO
+  |  C                     SETOF                     62
+  |  C           SSDCDE    CHAINSGMDSH               61
+  |  C  N61                DO
+  |  C           SDSSTY    IFEQ '01'
+  |  C           SDSSTY    OREQ '02'
+  |  C                     SETON                     62
+  |  C                     ENDIF
+  |  C                     ENDDO
+  |  C*
+  |  C           SSDSTF    IFNE 0
+  |  C           XMAXA     ANDGT0
+  |  C           *IN62     ANDEQ'1'
+  |  C                     Z-ADDXMAXA     WMAXA
+  |  C                     ELSE
+  |  C                     Z-ADD*HIVAL    WMAXA
+  |  C                     ENDIF
+  |  C           WSDAPN    SETLLSSTDSD
+  |  C           WSDAPN    READESSTDSD                   95
+  |  C           *IN95     DOWEQ'0'
+  |  C           XGULVL    IFGE SSDLVF
+  |  C           XGULVL    ANDLESSDLVT
+  |  C                     MOVEL'Y'       STATUS
+  |  C                     Z-ADDSSDRAT    WDSCRA
+30072 C           SSDRAT    IFEQ 0
+  |  C                     Z-ADDSSDAMT    WDSCAM
+  |  C                     ENDIF
+  |  C                     GOTO END
+  |  C                     ENDIF
+  |  C           WSDAPN    READESSTDSD                   95
+  |  C                     ENDDO                            95
+  |  C                     ENDDO                            55
+  |  C*
+   ---C                     ENDDO                            97
+     C                     ENDDO                            96
+     C*
+    C           END       TAG
+     C                     SETON                     LR
+    C*************************************************************
+    C** Initialise DS information
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           INITDS    BEGSR
+     C*
+     C                     Z-ADD0         XTRNUM  30
+     C                     Z-ADD0         XGUNUM  60
+     C                     Z-ADD0         XGCNUM  60
+     C                     Z-ADD0         XGULVL  20
+     C                     MOVEL*BLANK    XGUTYP  1
+     C                     ENDSR                           init

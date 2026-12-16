@@ -1,0 +1,324 @@
+    H*****************************************************************
+    H*  PROGRAM NAME  :  SGM653                                      *
+    H*  DATE WRITTEN  :  10/06/2011                                  *
+    H*  WRITTEN BY    :  TeeCH                                       *
+    H*  DESCRIPTION   :  Print List Of Coruses conducted by Location *
+    H*---------------------------------------------------------------*
+    H*  Date Modified :  14/07/2011                                  *
+    H*  Modified By   :  TeeCH                                       *
+    H*  Description   :  Add Schedule Date/Time for submit job.      *
+    H*****************************************************************
+     FSGM653FMCF  E                    WORKSTN
+     FSGMCCTL1IF  E           K        DISK
+     FMENUCTL IF  E                    DISK                           UC
+     FWRKDPT  UF  E           K        DISK                      A
+     F*=====================================================================
+     E                    DSC     1   2 45
+     E                    ERR     1  10 60               ERROR MESSAGES
+    E*******************************************************
+     I           SDS
+     I*           PROGRAM DATA STRUCTURE
+     I                                     *PROGRAM QPROG                 Screen
+     I                                     *PARMS   QPARMS                Number
+     I                                      244 253 QJOBN                 System
+     I                                      254 263 QUSER                 System
+    I***** Input Specification ***************************************
+     I            DS
+     I                                        1   60YYMM1
+     I                                        1   40INYY1
+     I                                        5   60INMM1
+    I** DATE - YYYYMMDD
+     I            DS
+     I                                        1   80TEMDAT
+     I                                        1   60TEMMM
+     I                                        7   80TEMDD
+     F*=====================================================================
+     C           *ENTRY    PLIST
+     C                     PARM           XCMDKY  2
+     C                     PARM           XRUNDT           run at date
+     C                     PARM           XRUNTM           run at time
+     C*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+     C*
+    C** to retrieve current system date
+    C*
+     C                     CALL 'DATGET'
+     C                     PARM 0         QDATE   60       system date
+    C*
+     C                     Z-ADD0         XCENT   10       system cent
+     C                     Z-ADD0         XDATE   60       system date
+    C*
+     C                     CALL 'DATCHG'
+     C                     PARM QDATE     XNDATE  60       in date
+     C                     PARM 'SYS'     XNFORM  3        in format
+     C                     PARM 'YMD'     OTFORX  3        out format
+     C           XDATE     PARM 0         OTDATX  60       out date
+     C           XCENT     PARM 0         OTCENT  10       out century
+    C*
+    C* Get the screen system date with the century inclusive
+     C*
+     C                     CALL 'DAT508'
+     C                     PARM 0         SYSDAT           With Century
+     C*
+     C                     Z-ADDSYSDAT    XXRUND           run at date
+     C                     Z-ADD0         XRUNTM           run at time
+     C                     Z-ADDQDATE     XRUNDT           run at date
+    C*
+     C                     TIME           TTIME   60
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM SYSDAT    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C                     Z-ADDOTDATE    CURDTE  80       System Date
+     C*
+     C*--------------------Current YYYYMM
+     C*
+     C                     MOVELCURDTE    CURYM   60
+     C*
+     C*                                                                =====
+    C           START     TAG
+     C                     EXFMTSCRN1
+     C                     MOVEA'0000000' *IN,21
+     C                     MOVE *BLANKS   ERROR
+     C*
+    C*Cmd 01 = Return
+     C   KA                DO
+     C                     MOVE 'KA'      XCMDKY
+     C                     GOTO END
+     C                     ENDDO                           KA
+     * Multi-Select Course Code
+     C   KB                DO                              CMD 03
+     C                     CALL 'SST640'
+     C                     PARM *BLANKS   MCRSCD  1
+     * check if multi-Crse code selected
+     C           MCRSCD    IFEQ 'Y'
+     C                     SETON                     24    write protect
+     C                     MOVELDSC,2     WGCDSC
+     C                     GOTO PROCED
+     C*                    GOTO START
+     C                     ELSE
+     C                     SETOF                     24
+     C                     MOVELDSC,1     WGCDSC
+     C                     MOVE 'N'       MCRSCD
+     C                     ENDIF
+     C                     UNLCKWRKDPT
+     C                     ENDDO
+    C*
+    C*  CMD 02 = Search Course
+     C*  KB                DO                              CMD 03
+     C*                    CALL 'SGM507'
+     C*                    PARM           WGCSNM
+     C*                    PARM           CRSNUM
+     C*                    GOTO START
+     C*                    ENDDO
+     C*
+     C  N24                EXSR CHKCRS                     CourseCode
+     C*                                                                -----
+    C*Validate Course Short Name
+     C*                                                                -----
+     C           WGCSNM    IFNE *BLANK
+     C           WGCSNM    CHAINSGMCCTL1             96
+     C  N96                Z-ADDSGCNUM    CRSNUM
+     C   96                DO
+     C                     Z-ADD*ZEROS    CRSNUM
+     C                     MOVELERR,1     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDDO
+     C                     ENDIF
+    C*
+    C** to skip validation if run at date & time are zero
+    C*
+     C           XXRUND    IFEQ 0
+     C           XRUNTM    ANDEQ0
+     C                     GOTO SKIP
+     C                     ENDIF                           xxrund=0
+    C*
+    C** to validate run at date
+    C*
+     C           XXRUND    IFEQ 0
+     C                     SETON                     22
+     C                     MOVELERR,2     ERROR
+     C                     GOTO START
+     C                     ELSE                            xxrund<>0
+    C*
+     C                     Z-ADD0         XRUNCN  10       run at cent
+     C                     Z-ADD0         XRUNDT  60       run at date
+     C                     CALL 'DAT505'
+     C                     PARM 0         XRUNCN           run at cent
+     C                     PARM 0         XRUNDT           run at date
+     C                     PARM           XXRUND           run at date
+    C*
+     C                     CALL 'IDATE'
+     C                     PARM           XRUNDT           run at date
+     C                     PARM *BLANK    ERRYN   1        error y/n?
+     C                     PARM 'SYS'     XNFORM           in format
+     C           ERRYN     IFEQ 'Y'
+     C                     SETON                     22
+     C                     MOVELERR,2     ERROR
+     C                     GOTO START
+     C                     ENDIF                           erryn='y'
+     C                     ENDIF                           xxrund=0
+    C*
+    C** to validate run at date year
+    C*
+     C                     CALL 'DAT506'
+     C                     PARM           XXRUND           run at date
+     C                     PARM *BLANK    XERROR  1        error y/n?
+     C                     PARM *BLANK    ERRMSG 34        error msg
+     C           XERROR    IFEQ 'Y'
+     C                     MOVELERRMSG    ERROR
+     C                     SETON                     22
+     C                     GOTO START
+     C                     ENDIF                           xerror='y'
+    C*
+     C                     Z-ADD0         SCHCEN  10       run at cent
+     C                     Z-ADD0         SCHDAT  60       run at date
+     C                     CALL 'DATCHG'
+     C                     PARM XRUNDT    XNDATE           in date
+     C                     PARM 'SYS'     XNFORM           in format
+     C                     PARM 'YMD'     OTFORX           out format
+     C           SCHDAT    PARM 0         OTDATX           out date
+     C           SCHCEN    PARM 0         OTCENT           out century
+    C*
+    C** to validate run at date <= current date
+    C*
+     C           SCHCEN    IFLT XCENT
+     C                     SETON                     22
+     C                     MOVELERR,3     ERROR
+     C                     GOTO START
+     C                     ENDIF                           schcen<xcent
+    C*
+     C           SCHCEN    IFEQ XCENT
+     C           SCHDAT    ANDLTXDATE
+     C                     SETON                     22
+     C                     MOVELERR,3     ERROR
+     C                     GOTO START
+     C                     ENDIF                           schcen=xcent
+    C*
+    C** to validate run at time
+    C*
+     C           XRUNTM    IFEQ 0
+     C                     SETON                     23
+     C                     MOVELERR,4     ERROR
+     C                     GOTO START
+     C                     ENDIF                           xruntm=0
+    C*
+     C           XRUNTM    IFLT 0
+     C           XRUNTM    ORGT 235959
+     C                     SETON                     23
+     C                     MOVELERR,5     ERROR
+     C                     GOTO START
+     C                     ENDIF                           xruntm<0
+    C*
+     C           XRUNTM    DIV  100       XMINUT  20       minutes
+     C                     Z-ADDXRUNTM    XSECND  20       seconds
+    C*
+     C           XMINUT    IFGT 59
+     C                     SETON                     23
+     C                     MOVELERR,5     ERROR
+     C                     GOTO START
+     C                     ENDIF                           xminut>59
+    C*
+     C           XSECND    IFGT 59
+     C                     SETON                     23
+     C                     MOVELERR,5     ERROR
+     C                     GOTO START
+     C                     ENDIF                           xsecnd>59
+    C*
+     C                     TIME           QTIME   60       system time
+     C           SCHCEN    IFEQ XCENT
+     C           SCHDAT    ANDEQXDATE
+     C           XRUNTM    ANDLTQTIME
+     C                     SETON                     23
+     C                     MOVELERR,5     ERROR
+     C                     GOTO START
+     C                     ENDIF                           schcen=xcent
+    C*
+    C           SKIP      TAG
+     C*
+     C  NKG                GOTO START
+     C           PROCED    TAG
+     C                     EXSR WRTDTA
+     C*                                                                -----
+     C                     MOVE 'KG'      XCMDKY
+     C*                                                                -----
+    C           END       TAG
+     C                     SETON                     LR
+     C                     RETRN
+     *****************************************************************
+     * CHKCRS - validates if dept/sub-dept/Class/Sub-cls exist
+     *****************************************************************
+     C           CHKCRS    BEGSR
+     C*
+     C           WGCSNM    IFNE *BLANK
+     C           WGCSNM    CHAINSGMCCTL1             99
+    C*
+     C           *IN99     IFEQ '1'
+     C                     MOVE ERR,1     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ELSE
+     C                     MOVELSGCDSC    WGCDSC
+     C*                    GOTO START
+     C                     SETOF                     21
+     C                     ENDIF
+     C                     ENDIF
+     C                     ENDSR
+      *****************************************************************
+      * WRTDTA - write selections to their respective workfile if
+      *            applicable.
+      *****************************************************************
+     C           WRTDTA    BEGSR
+     C*
+      * Write selected Crse Code to the workfile WRKDPT
+     C           *IN24     IFNE '1'
+     C*
+     C           WGCSNM    IFNE *BLANK
+     C           WGCSNM    CHAINSGMCCTL1             98
+     C                     MOVE 'Y'       MCRSCD
+     C           SGCNUM    CHAINWRKDPT               99
+     C           *IN99     IFEQ '1'
+     C                     Z-ADDSGCNUM    ASNUM
+     C                     Z-ADD0         IDEPT
+     C                     Z-ADD0         ISDEPT
+     C                     Z-ADD0         ICLAS
+     C                     Z-ADD0         ISCLAS
+     C                     Z-ADD0         ISCLAS
+     C                     WRITERWRKDPT
+     C                     ENDIF
+     C                     ENDIF
+     C*
+     C           WGCSNM    IFEQ *BLANK
+     C           *LOVAL    SETLLSGMCCTL1
+     C                     READ SGMCCTL1                 98
+     C           *IN98     DOWEQ'0'
+     C                     MOVE 'Y'       MCRSCD
+     C           SGCNUM    CHAINWRKDPT               99
+     C           *IN99     IFEQ '1'
+     C                     Z-ADDSGCNUM    ASNUM
+     C                     Z-ADD0         IDEPT
+     C                     Z-ADD0         ISDEPT
+     C                     Z-ADD0         ICLAS
+     C                     Z-ADD0         ISCLAS
+     C                     WRITERWRKDPT
+     C                     ENDIF
+     C                     READ SGMCCTL1                 98
+     C                     ENDDO
+     C                     ENDIF
+     C                     ENDIF                            *IN24
+     C                     ENDSR
+     C**===============================================================
+** DSC
+(Blank = all)                                               01
+Multi-selected                                              02
+** ERR
+     Course code is not exist, please check !               01
+                 Invalid Run at Date entered.                02
+          Run at Date cannot be before Current Date.         03
+    Run at Time can only be 0 if the Run at Date is blank.   04
+                Invalid Run at Time entered.                 05

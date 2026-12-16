@@ -1,0 +1,244 @@
+    F**++++++++++++++++++++++++++++++++++++++++++**++++++++++++++****
+     F* Created By   : TAY LAI HOON                                   *
+     F* Date Modified: 31/05/2000                                     *
+     F* Yamaha Req.  :                                                *
+     F* Notes        : Opening Hour Header File                       *
+    H**++++++++++++++++++++++++++++++++++++++++++**++++++++++++++****
+    H*  Date    Name    Description                                 *
+    H*  031215  TAYLH   Check school operation hours exist or not   *
+    H*                  before delete                               *
+    F**++++++++++++++++++++++++++++++++++++++++++**++++++++++++++****
+     FSGM534FMCF  E                    WORKSTN
+     FMENUCTL IF  E                    DISK
+     FSCHUSR  IF  E           K        DISK
+03125FSGMOPN  IF  E           K        DISK
+     FSGMOPD  UF  E           K        DISK
+     FSGMOPH  UF  E           K        DISK                      A
+     F*=====================================================================
+     E                    ERR     1  12 60               ERROR MESSAGES
+     F*=====================================================================
+     I           SDS
+     I*           PROGRAM DATA STRUCTURE
+     I                                     *PROGRAM QPROG                 Screen
+     I                                     *PARMS   QPARMS                Number
+     I                                      244 253 QJOBN                 System
+     I                                      254 263 QUSER                 System
+     I*=====================================================================
+      *
+     C           *ENTRY    PLIST
+     C                     PARM           INNUMB  50
+      *
+     C           1         CHAINMENUCTL              99
+     C*
+    C* Get the screen system date with the century inclusive
+     C                     CALL 'DATE10'
+     C                     PARM           SCDATE  80       With Century
+    C*
+     C                     TIME           TTIME   60
+    C*
+    C           START     TAG
+     C                     EXFMTSCRN1
+     C                     MOVEA'0'       *IN,21
+     C                     MOVEL*BLANKS   ERROR
+      *
+    C*
+    C* Cmd 01 = Return
+     C   KA                GOTO END                        CMD 01 - EXIT
+    C*
+    C* Cmd 03 = Search Opening Hours Code
+     C   KC                DO                              CMD 03
+     C                     MOVEL*BLANK    INCODE
+     C                     CALL 'SGM547'
+     C                     PARM           INCODE  3
+     C           INCODE    IFNE *BLANK
+     C                     MOVELINCODE    WOPCOD
+     C                     GOTO SCR01
+     C                     ENDIF
+     C                     GOTO START
+     C                     ENDDO
+    C*
+    C* Cmd 04 = Mtd Opening Hours Information
+     C   KD                DO                              CMD 04
+    C*    Validate the opening hour code
+     C           WOPCOD    IFEQ *BLANKS
+     C                     MOVELERR,1     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ELSE
+     C           WOPCOD    CHAINSGMOPH              N99
+     C   99                DO
+     C                     MOVELERR,3     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDDO
+     C                     ENDIF
+     C                     MOVEL*BLANK    OUTCD1
+     C                     CALL 'SGM535'
+     C                     PARM WOPCOD    OUTCD1  3        User #
+     C                     GOTO START
+     C                     ENDDO
+    C*
+    C* Cmd 05 = Print File
+     C   KE                DO                              CMD 05
+     C                     EXSR PRINT
+     C                     GOTO START
+     C                     ENDDO
+    C*
+    C* RollUp/RollDown Process ------------------------
+     C   88                DO
+     C                     SETOF                     55
+     C                     READ SGMOPH                   55
+     C   55                MOVEL*BLANKS   WOPCOD
+     C   55      WOPCOD    SETLLSGMOPH
+     C   55                READ SGMOPH                   55
+     C  N55                MOVELSOPCOD    WOPCOD
+     C                     GOTO START
+     C                     ENDDO
+     C*
+     C   89                DO
+     C                     SETOF                     55
+     C                     READPSGMOPH                   55
+     C   55                MOVEL*HIVAL    WOPCOD
+     C   55      WOPCOD    SETGTSGMOPH
+     C   55                READPSGMOPH                   55
+     C  N55                MOVELSOPCOD    WOPCOD
+     C                     GOTO START
+     C                     ENDDO
+      *----------------------------------------------------
+     C*
+    C*
+    C*    Validate the opening hour code
+     C           WOPCOD    IFEQ *BLANKS
+     C                     MOVELERR,1     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     END
+     C*
+     C  NKG                GOTO START
+     C*
+    C           SCR01     TAG
+     C                     EXSR INITS2                     Init Scr 2
+     C                     SETON                     51    Default no rec
+     C           WOPCOD    CHAINSGMOPH               99
+    C*
+    C* If rec was found, then
+     C  N99                DO                              EXIST
+     C                     MOVELSOPDSC    WOPDSC
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM SOHUDT    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           VOHUDT    PARM           OTDATE  80
+     C                     Z-ADDSOHUID    WOHUID
+     C                     Z-ADDSOHUTI    WOHUTI
+     C*
+     C           SOHUID    CHAINSCHUSR               96
+     C  N96                MOVELSCHNAM    WOHUIT
+     C                     SETOF                     51    REC FOUND
+     C                     ENDDO
+      *
+     C* = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+     C*
+    C           SCR02     TAG
+     C                     EXFMTSCRN2
+     C                     MOVEA'00'      *IN,22
+     C                     MOVEL*BLANKS   ERROR
+    C*
+    C* Cmd 01 = Return
+     C   KA                DO
+     C* If rec was found & cancel update, release the rec lock
+     C  N51N99             UNLCKSGMOPH
+     C                     GOTO START
+     C                     ENDDO                           *IN95
+    C*
+    C* Cmd 24 = Delete Opening Hour Header & Details Rec
+03125C   KY                DO
+   |  C***KYN99             DO
+   |  C** KY      WOPCOD    CHAINSGMOPH               99
+   |  C           *LOVAL    SETLLSGMOPN
+   |  C                     READ SGMOPN                   91
+   |  C           *IN91     DOWEQ'0'
+   |  C           SOPCOD    IFEQ WOPCOD
+   |  C                     MOVELERR,4     ERROR
+   |  C                     SETON                     22
+   |  C                     GOTO SCR02
+   |  C                     ENDIF
+   |  C                     READ SGMOPN                   91
+03125C                     ENDDO                           Do N91
+     C*
+     C           WOPCOD    CHAINSGMOPH               99
+     C  N99                DO
+     C                     DELETSGMOPH
+     C           WOPCOD    SETLLSGMOPD
+     C           WOPCOD    READESGMOPD                   95
+     C           *IN95     DOWEQ'0'
+     C                     DELETRSGMOPD
+     C           WOPCOD    READESGMOPD                   95
+     C                     ENDDO                           *IN95
+     C                     ENDDO                           *IN99
+     C                     GOTO START
+03125C                     ENDDO                           KY
+    C*
+    C*   Validate Description
+     C           WOPDSC    IFEQ *BLANKS
+     C                     MOVELERR,2     ERROR
+     C                     SETON                     22
+     C                     GOTO SCR02
+     C                     END
+     C*
+     C  NKG                GOTO SCR02
+    C*
+    C* If chg mode, if existing rec the update else create new rec
+     C                     MOVELWOPCOD    SOPCOD
+     C                     MOVELWOPDSC    SOPDSC
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM SCDATE    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C                     Z-ADDOTDATE    SOHUDT
+     C                     Z-ADDTTIME     SOHUTI
+     C                     Z-ADDINNUMB    SOHUID
+     C*
+     C  N51N99             UPDATRSGMOPH
+     C   51                DO
+     C                     CALL 'DAT507'
+     C                     PARM SCDATE    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C                     Z-ADDOTDATE    SOHCDT
+     C                     Z-ADDTTIME     SOHCTI
+     C                     Z-ADDINNUMB    SOHCID
+     C                     WRITERSGMOPH
+     C                     ENDDO
+     C*
+     C                     GOTO START
+     C*
+    C           END       TAG
+     C                     SETON                     LR
+     C**===============================================================
+     C           PRINT     BEGSR
+     C                     CALL 'SBMPGM'
+     C                     PARM 'SGM536'  PGNAME 10        Pgm Name
+     C                     ENDSR
+     C**===============================================================
+     C           INITS2    BEGSR
+     C* Initialise Scr 2 variables
+     C**===============================================================
+     C                     MOVEL*BLANK    WOPDSC
+     C                     Z-ADD0         SOHCDT
+     C                     Z-ADD0         SOHCTI
+     C                     Z-ADD0         SOHCID
+     C                     Z-ADD0         SOHUDT
+     C                     Z-ADD0         SOHUTI
+     C                     Z-ADD0         SOHUID
+     C                     ENDSR
+     C**===============================================================
+**   ERROR MESSAGES TABLE........60 LENGTH..................
+     Opening hour code must be entered.                         01
+     Description must be entered.                               02
+     Opening hour code is not valid.                            03
+     Opening hour code exist in sch operation hour table.       04

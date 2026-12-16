@@ -1,0 +1,685 @@
+    H*****************************************************************
+    H* YAMAHA MUSIC (ASIA) PTE LTD, INFORMATION TECHNOLOGY DIVISION  *
+    H*---------------------------------------------------------------*
+    H*****************************************************************
+    H*  PROGRAM NAME  :  ECM611                                      *
+    H*  DESCRIPTION   :  COMMON MEMBERSHIP SEARCH                    *
+    H*  DATE WRITTEN  :  04/10/2005                                  *
+    H*  WRITTEN BY    :  LIM SWEE ANN                                *
+    H*                   PASS OUT MEMBERSHIP# IF FOUND               *
+    H*                                                               *
+    H*****************************************************************
+    H*  PARM TOG                                                     *
+    H*  ========                                                     *
+    H*  0  *IN,41  ->  KEY = EMBNIC/DOB  ( NRIC/FIN    )             *
+    H*  1  *IN,42  ->  KEY = EMBNAM      ( MEMBER NAME )             *
+    H*  2  *IN,43  ->  KEY = EMBPST      ( POSTAL CODE )             *
+    H*  3  *IN,44  ->  KEY = EMBTLH      ( HOUSE PHONE )             *
+    H*  4  *IN,45  ->  KEY = EMBTLF      ( OFFICE PHONE)             *
+    H*  5  *IN,46  ->  KEY = EMBPGR      ( HP/PAGER    )             *
+    H*****************************************************************
+    H** Modified On  : 28/04/2015                                   **
+    H** Modified By  : Chua Ee Shan                                 **
+    H** Modification : to add consent form given y/n :-             **
+    H**              : '-' - business customers, eshop customers,   **
+    H**              :       warranty online registered customers   **
+    H**              : Y - consent form given                       **
+    H**              : N - no consent form given yet                **
+    H** Modification : to add selection option 'f'-consent form     **
+    H*****************************************************************
+    H* Modified On   : 22/05/2015                                    *
+    H* Modified By   : Chua Ee Shan                                  *
+    H* Modification  : to move '****' to hp if not consent to sms,   *
+    H*               : to move '****' to all phones if not consent to*
+    H*               : voice calls, to move '****' to email address  *
+    H*               : if not consent to email, to move '****' to    *
+    H*               : addresses if not consent to post              *
+    H*****************************************************************
+    H* Modified On   : 20/07/2016                                    *
+    H* Modified By   : LIM SWEE ANN                                  *
+    H* Modification  : TO ADD IN MKT635 TO VIEW MULTI PROFILE        *
+    H*****************************************************************
+    H* Modified On   : 22/06/2021                                    *
+    H* Modified By   : Chua Ee Shan                                  *
+    H* Modification  : to pass maint/inq flag, source type & member  *
+    H*               : reference & return code to ECM704             *
+    H*****************************************************************
+    H* Modified On   : 20/02/2025                                    *
+    H* Modified By   : Chua Ee Shan                                  *
+    H* Modification  : to allow option to print profile for customer *
+    H*               : to revise their details                       *
+    H*****************************************************************
+     FECM611FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN2
+     FTBLCUS  IF  E           K        DISK
+     FMKTCID  IF  E           K        DISK
+     FECMMBYL1IF  E           K        DISK                           UC
+     F*ECMMBRL1IF E           K        DISK                           UC
+     FECMMBR  IF  E           K        DISK                           UC
+     FECMMBRL2IF  E           K        DISK                           UC
+     F            RECMMBR                           KRENAMEEMBRL2
+     FECMMBRL3IF  E           K        DISK                           UC
+     F            RECMMBR                           KRENAMEEMBRL3
+     FECMMBRL4IF  E           K        DISK                           UC
+     F            RECMMBR                           KRENAMEEMBRL4
+     FECMMBRL5IF  E           K        DISK                           UC
+     F            RECMMBR                           KRENAMEEMBRL5
+     FECMMBRL6IF  E           K        DISK                           UC
+     F            RECMMBR                           KRENAMEEMBRL6
+     FECMMBX  IF  E           K        DISK
+     FGURREGL9IF  E           K        DISK
+     FMENUCTL IF  E                    DISK                           UC
+    E***** Array Specification ***************************************
+     E                    ERR     1  10 60               Error Messages
+     E                    KEY     1   6 30               SEARCH KEY DSC
+     E                    SL          6  1               SEL FOR SEARCH
+    I***** Input Specification ***************************************
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+     I            DS
+     I                                        1   1 SL01
+     I                                        2   2 SL02
+     I                                        3   3 SL03
+     I                                        4   4 SL04
+     I                                        5   5 SL05
+     I                                        6   6 SL06
+     I                                        1   6 SL
+     I            DS
+     I                                        1  30 KEY01
+     I                                       31  60 KEY02
+     I                                       61  90 KEY03
+     I                                       91 120 KEY04
+     I                                      121 150 KEY05
+     I                                      151 180 KEY06
+     I                                        1 180 KEY
+     I            DS
+     I                                        1   5 ICP1
+     I                                        6   9 ICP2
+     I                                        1   9 ICCHAR
+     I*
+    C*---------------------------------------------------------------
+    C***** Calculation Specification *********************************
+     C           *ENTRY    PLIST
+     C                     PARM           XMEM#   90       MEMBER#
+     C                     PARM           XCS#    90       CUST/STD#
+     C                     PARM           MOD     3        MODULE
+     C                     PARM           CMDKEY  2        CMD KEY
+     C*
+     C** Define Fields
+     C           *LIKE     DEFN RRN       SAVRRN
+     C*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+     C*
+    C* Get the screen system date with the century inclusive
+     C                     CALL 'DATE10'
+     C                     PARM           SCDATE           With Century
+     C*
+     C                     Z-ADD0         XMEM#
+     C                     Z-ADD0         XCS#
+     C                     Z-ADD12        SCRNSZ  30
+     C                     Z-ADD0         RRN     50
+     C*
+     C           MOD       IFEQ 'SCH'
+     C                     SETON                     66
+     C                     ELSE
+     C                     SETOF                     66
+     C                     ENDIF
+     C*
+     C                     SETOF                     09
+     C                     MOVEA'00000000'*IN,10
+     C*
+     C                     Z-ADD0         TOG     10
+    C*
+     C                     MOVEL*BLANK    ERROR
+     C                     MOVEL*BLANK    WNAME
+     C                     MOVEL*BLANK    WPOST
+     C                     MOVEL*BLANK    WNRIC
+     C                     Z-ADD0         WDOB
+     C                     MOVEL*BLANK    WHP#
+     C                     MOVEL*BLANK    WHOMP
+     C                     MOVEL*BLANK    WOFFP
+     C                     MOVEA'000000'  *IN,41           INITIALIZE
+     C                     EXSR TOGGLE
+     C*
+    C           RELOAD    TAG
+     C                     EXSR NEWOPT
+     C*
+    C           START     TAG
+     C                     WRITESCRN3
+     C                     EXFMTSCRN1                      SCRN1
+     C                     MOVEA'0'       *IN,21
+     C                     MOVEL*BLANK    ERROR
+     C*
+     C                     Z-ADDSFLLOC    SFSTRT
+     C*
+    C*---- Cmd 01 = Return
+     C   KA                DO
+     C                     Z-ADD0         XCS#
+     C                     Z-ADD0         XMEM#
+     C                     MOVEL'KA'      CMDKEY
+     C                     GOTO END
+     C                     ENDDO
+     C*
+    C*---- Cmd 04 = Search Key Fields
+     C* SEARCH ALL THE POSSIBLE KEYS FOR COURSE UNIT SEARCH
+     C*    (ALTERNATIVE TO HITTING THE TOGGLE KEY MANY TIMES)
+     C*
+    -C   KD                DO
+   | C                     EXSR KEYS
+   | C                     GOTO START
+    -C                     ENDDO                           KD
+     C*
+    C*---- Cmd 05 = Toggle Search Key
+    -C   KE                DO
+   | C                     EXSR TOGGLE
+   | C                     EXSR NEWOPT
+   | C                     GOTO START
+    -C                     ENDDO                           KE
+     C*
+    -C   KI                DO
+     C                     Z-ADD0         XMEM#
+     C                     Z-ADD0         XCS#
+     C                     MOVEL'KG'      CMDKEY
+     C                     GOTO END
+    -C                     ENDDO                           KI
+     C*
+     C*
+     C           WNRIC     IFNE *BLANK
+     C                     CALL 'CHKPIC'
+     C                     PARM           WNRIC
+     C                     PARM           FLGERR  1
+     C           FLGERR    IFEQ 'Y'
+     C                     MOVELERR,3     ERROR
+     C                     GOTO START
+     C                     ENDIF
+     C                     ENDIF
+     C*
+     C*  CHK DOB VALIDATE
+     C*
+     C           WDOB      IFNE 0
+     C                     CALL 'DAT505'
+     C                     PARM 0         CENTRY  10       Century
+     C                     PARM 0         DATE6   60       6 Digit date
+     C                     PARM           WDOB             Ship By Date
+     C                     Z-ADD0         SAVMDY  60
+     C                     CALL 'DATCHG'
+     C                     PARM DATE6     INDATE  60
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'MDY'     OTFORM  3
+     C           SAVMDY    PARM           OTDATE  60
+     C                     PARM           OTCENT  10
+     C** Validate date...
+     C                     CALL 'IDATE'
+     C                     PARM           SAVMDY  60
+     C                     PARM           ERRYN   1
+     C*
+     C           ERRYN     IFEQ 'Y'
+     C***                  SETON                     23
+     C                     MOVELERR,2     ERROR
+     C                     GOTO START
+     C                     ELSE
+     C                     Z-ADD0         DOBYMD  80       current date
+     C                     CALL 'DAT507'
+     C                     PARM WDOB      INDATX  80       in date
+     C                     PARM 'DMY'     INFORM  3        in format
+     C                     PARM 'YMD'     OTFORM  3        out format
+     C           DOBYMD    PARM 0         OUTYMD  80       out date
+     C                     ENDIF
+     C*
+     C                     ENDIF
+     C*
+    C*---- NEW SEARCH FIELD ENTERED
+    -C   02                DO                              02 = CHG ON SCR
+   | C                     EXSR NEWOPT
+   | C                     GOTO START
+    -C                     ENDDO                           02
+     C*
+    C*---- ROLLUP KEY ACTIVATED, LOAD NEXT PAGE
+    -C   03                DO
+   | C                     EXSR LDSFLE
+   | C                     GOTO START
+    -C                     ENDDO                           03
+     C*
+     C** Any Selection? (ie. Subfile not empty)
+     C  N51                GOTO START                       NO DETAIL
+     C*                                                     RECORDS
+     C*
+     C** Process Detail Records -- Any Selected ?
+     C                     SETOF                     99
+     C                     READCSCRN2                    99
+   --C           *IN,99    DOWEQ'0'
+     C*
+     C** Select
+     C           SEL       IFEQ 'X'
+     C*
+     C      66             DO
+     C           SDGP      CHAINTBLCUS               77
+     C  N77                DO
+     C           CUSWRI    IFNE 'R'
+     C                     MOVELERR,1     ERROR
+     C                     GOTO START
+     C                     ENDIF
+     C                     ENDDO
+     C                     ENDDO
+     C*
+     C                     Z-ADDSMEN#     XMEM#
+     C*
+     C           CDKEY     KLIST
+     C                     KFLD           MEM#    90
+     C                     KFLD           XSRC    1
+     C*
+     C                     Z-ADDXMEM#     MEM#
+     C   66                MOVEL'C'       XSRC
+     C  N66                MOVEL'B'       XSRC
+     C           CDKEY     CHAINMKTCID               98
+     C  N98                DO
+     C                     Z-ADDCIDREF    XCS#
+     C                     ENDDO
+     C   98                Z-ADD0         XCS#
+     C*
+     C                     MOVEL'KG'      CMDKEY
+  || C                     GOTO END
+   | -C                     ENDIF
+     C*
+     C           SEL       IFEQ 'F'
+     C           FORMYN    ANDNE'Y'
+     C                     MOVEL*BLANK    SEL
+     C                     UPDATSCRN2
+     C                     GOTO START
+     C                     ENDIF                           sel='f'
+     C*
+     C           SEL       IFEQ 'F'
+     C           FORMYN    ANDEQ'Y'
+     C                     MOVEL'I'       MNTINQ  1
+     C                     MOVEL*BLANK    SRCETP  1
+     C                     Z-ADD0         MBRREF  90
+     C                     MOVEL*BLANK    RTNCDE  2
+     C                     CALL 'ECM704'
+     C                     PARM           SMEN#
+     C                     PARM           MNTINQ
+     C                     PARM           SRCETP
+     C                     PARM           MBRREF
+     C                     PARM           RTNCDE
+     C                     MOVEL*BLANK    SEL
+     C                     UPDATSCRN2
+     C                     GOTO START
+     C                     ENDIF                           sel='f'
+     C*
+     C           SEL       IFEQ 'P'
+     C                     CALL 'ECM566'
+     C                     PARM           SMEN#
+     C                     MOVEL*BLANK    SEL
+     C                     UPDATSCRN2
+     C                     GOTO START
+     C                     ENDIF                           sel='p'
+     C*
+     C           SEL       IFEQ 'M'
+     C                     CALL 'MKT635'
+     C                     PARM           SMEN#
+     C                     MOVEL*BLANK    SEL
+     C                     UPDATSCRN2
+     C                     GOTO START
+     C                     ENDIF                           sel='f'
+     C*
+   |  C                     READCSCRN2                    99
+   --C                     ENDDO                           *IN99
+     C*
+     C                     GOTO START
+     C*
+    C*          END       TAG
+     C   46                CLOSEECMMBRL6
+     C   45                CLOSEECMMBRL5
+     C   44                CLOSEECMMBRL4
+     C   43                CLOSEECMMBRL3
+     C   42                CLOSEECMMBRL2
+     C   41                CLOSEECMMBYL1
+     C   41                CLOSEECMMBR
+     C** 41                CLOSEECMMBRL1
+     C           END       TAG
+     C                     SETON                     LR
+     C                     RETRN
+    C*****************************************************************
+    C*****  SUBROUTINE  :  NEWOPT                                *****
+    C*****  DESCRIPTION :  New Selection Option Specified so     *****
+    C*****                 Re-display the Subfile                *****
+    C*****************************************************************
+     C           NEWOPT    BEGSR
+     C*
+     C                     Z-ADD0         RRN
+     C                     Z-ADD0         SAVRRN
+     C                     SETON                     50
+     C                     WRITESCRN1
+     C                     SETOF                     505155
+     C*
+     C           KEYIC     KLIST
+     C                     KFLD           WNRIC
+     C                     KFLD           DOBYMD
+     C*
+     C   46      WHP#      SETLLECMMBRL6
+     C   45      WOFFP     SETLLECMMBRL5
+     C   44      WHOMP     SETLLECMMBRL4
+     C   43      WPOST     SETLLECMMBRL3
+     C   42      WNAME     SETLLECMMBRL2
+     C** 41      WNRIC     SETLLECMMBRL1
+     C** 41      WNRIC     SETLLECMMBYL1
+     C   41      KEYIC     SETLLECMMBYL1
+     C*
+     C                     EXSR LDSFLE
+     C*
+     C                     ENDSR
+    C*****************************************************************
+    C*****  SUBROUTINE  :  LDSFLE                                *****
+    C*****  DESCRIPTION :  Load ONE Page of Subfile              *****
+    C*****************************************************************
+     C           LDSFLE    BEGSR
+     C*
+     C                     Z-ADDSAVRRN    RRN
+     C                     Z-ADD0         SCRCTR  20
+     C*
+    C           READER    TAG
+     C                     SETOF                     55
+     C** 41                READ ECMMBRL1                 55
+     C   41                READ ECMMBYL1                 55
+     C   42                READ ECMMBRL2                 55
+     C   43                READ ECMMBRL3                 55
+     C   44                READ ECMMBRL4                 55
+     C   45                READ ECMMBRL5                 55
+     C   46                READ ECMMBRL6                 55
+     C   55                GOTO ENDSCR
+     C*
+     C                     Z-ADD0         SDGP
+     C                     MOVEL*BLANK    STYP
+     C                     MOVEL*BLANK    SCNTY
+     C                     MOVEL*BLANK    SPOST
+     C                     MOVEL*BLANK    SNAME
+     C                     Z-ADD0         SMEN#
+     C                     MOVEL*BLANK    SNRIC#
+     C                     MOVEL*BLANK    SADD1
+     C                     MOVEL*BLANK    SADD2
+     C                     MOVEL*BLANK    SADD3
+     C                     MOVEL*BLANK    SHP#
+     C                     MOVEL*BLANK    SHH#
+     C                     MOVEL*BLANK    SOH#
+     C                     MOVEL*BLANK    DNRIC#
+     C                     Z-ADD0         DOB
+     C                     MOVEL'-'       FORMYN
+     C*
+     C   41      EBYNUM    CHAINECMMBR               55
+     C*
+     C           EMBSTS    IFEQ 'I'
+     C                     GOTO READER
+     C                     ENDIF
+     C*
+     C                     SETON                     51
+     C                     ADD  1         RRN
+     C                     ADD  1         SCRCTR
+     C                     MOVEL*BLANKS   SEL
+     C                     MOVELEMBNAM    SNAME
+     C                     MOVELEMBPST    SPOST
+     C                     Z-ADDEMBNUM    SMEN#
+     C                     MOVEL*BLANK    ICCHAR
+     C                     MOVELEMBNIC    ICCHAR
+     C*
+     C                     MOVELICP2      SNRIC#
+     C                     MOVELICP2      DNRIC#
+     C*
+     C*
+     C                     Z-ADD0         DOBDMY  80
+     C           EMBDOB    IFNE 0
+     C                     CALL 'DAT507'
+     C                     PARM EMBDOB    INDATX  80       in date
+     C                     PARM 'YMD'     INFORM  3        in format
+     C                     PARM 'DMY'     OTFORM  3        out format
+     C           DOBDMY    PARM 0         OUTYMD  80       out date
+     C                     Z-ADDDOBDMY    DOB
+     C                     ENDIF
+    C*
+     C****                 MOVELEMBNIC    SNRIC#
+     C****                 MOVELEMBNIC    DNRIC#
+     C*
+     C           EMBCTZ    IFEQ '1'
+     C           EMBCTZ    OREQ '2'
+     C           EMBCTZ    OREQ '3'
+     C*****                MOVEL'****'    DNRIC#
+     C                     ENDIF
+     C*
+     C                     MOVELEMBAD1    SADD1
+     C                     MOVELEMBAD2    SADD2
+     C                     MOVELEMBAD3    SADD3
+     C                     MOVELEMBPGR    SHP#
+     C                     MOVELEMBTLF    SOH#
+     C                     MOVELEMBTLH    SHH#
+     C                     MOVELEMBCTY    SCNTY
+     C                     MOVELEMBTYP    STYP
+     C                     Z-ADDEMBDGP    SDGP
+     C*
+     C           EMBCTZ    IFNE '5'
+     C                     MOVEL'N'       FORMYN
+     C*
+     C** registered from eshop
+     C*
+     C           EMBCID    IFEQ 0
+     C           EMBCDT    IFNE 20060115
+     C           EMBCTI    ANDNE220823
+     C                     MOVEL'-'       FORMYN
+     C                     ENDIF                           embcdt<>20060115
+     C                     ENDIF                           embcid=0
+    C*
+    C** warranty online registered customers
+    C*
+     C           EMBNIC    CHAINGURREGL9             96
+     C  N96                MOVEL'-'       FORMYN
+    C*
+     C           EMBNUM    CHAINECMMBX               97
+     C  N97                DO
+     C                     MOVEL'Y'       FORMYN
+LSA  C                     ENDDO
+     C*
+LSA  C***        EBXSMS    IFEQ 'N'
+     C           SHP#      IFNE *BLANK
+     C                     MOVEL'****'    SHP#
+     C                     ENDIF                           shp#<>' '
+LSA  C***                  ENDIF                           ebxsms='n'
+     C*
+LSA  C***        EBXVCE    IFEQ 'N'
+     C           SHP#      IFNE *BLANK
+     C                     MOVEL'****'    SHP#
+     C                     ENDIF                           shp#<>' '
+     C           SOH#      IFNE *BLANK
+     C                     MOVEL'****'    SOH#
+     C                     ENDIF                           soh#<>' '
+     C           SHH#      IFNE *BLANK
+     C                     MOVEL'****'    SHH#
+     C                     ENDIF                           shh#<>' '
+LSA  C***                  ENDIF                           ebxvce='n'
+     C*
+     C***        EBXPST    IFEQ 'N'
+     C           SADD1     IFNE *BLANK
+     C                     MOVEL'****'    SADD1
+     C                     ENDIF                           sadd1<>' '
+     C           SADD2     IFNE *BLANK
+     C                     MOVEL'****'    SADD2
+     C                     ENDIF                           sadd2<>' '
+     C           SADD3     IFNE *BLANK
+     C                     MOVEL'****'    SADD3
+     C                     ENDIF                           sadd3<>' '
+     C           SPOST     IFNE *BLANK
+     C                     MOVEL'****'    SPOST
+     C                     ENDIF                           spost<>' '
+     C***                  ENDIF                           ebxpst='n'
+     C***                  ENDDO                           n97
+     C                     ENDIF                           embctz<>'5'
+     C*
+     C           CIDKEY    KLIST
+     C                     KFLD           SMEN#
+     C                     KFLD           SOURCE  1
+     C*
+     C                     MOVEL'D'       SOURCE
+     C           CIDKEY    CHAINMKTCID               93
+     C  N93                DO
+     C                     MOVEL*BLANK    SADD1
+     C                     MOVEL*BLANK    SADD2
+     C                     MOVEL*BLANK    SADD3
+     C                     MOVEL*BLANK    SCNTY
+     C                     MOVEL*BLANK    SPOST
+     C                     MOVEL*BLANK    SNRIC#
+     C                     MOVEL*BLANK    DNRIC#
+     C                     Z-ADD0         DOB
+     C                     MOVEL*BLANK    SHH#
+     C                     MOVEL*BLANK    SHP#
+     C                     ENDDO
+     C*
+     C                     WRITESCRN2
+     C*
+     C           SCRCTR    CABLTSCRNSZ    READER
+     C*
+    C           ENDSCR    TAG
+     C                     Z-ADDRRN       SFSTRT
+     C                     Z-ADDRRN       SAVRRN
+     C*
+     C                     ENDSR
+    C*****************************************************************
+    C*****  SUBROUTINE  :  TOGGLE                                *****
+    C*****  DESCRIPTION :  Toggle which KEY to Search for        *****
+    C*****                 Course Unit                           *****
+    C*****************************************************************
+     C           TOGGLE    BEGSR
+     C*
+     C   46                CLOSEECMMBRL6
+     C   45                CLOSEECMMBRL5
+     C   44                CLOSEECMMBRL4
+     C   43                CLOSEECMMBRL3
+     C   42                CLOSEECMMBRL2
+     C** 41                CLOSEECMMBRL1
+     C   41                CLOSEECMMBYL1
+     C   41                CLOSEECMMBR
+     C*
+     C                     ADD  1         TOG
+     C*
+    -C           TOG       IFGT 6
+   | C                     Z-ADD1         TOG
+    -C                     ENDIF                           TOG > 4
+     C*
+     C                     MOVEA'000000'  *IN,41
+   --C           1         DO   6         X       20
+  |  C           X         ADD  40        Y       20
+  | -C           X         IFEQ TOG
+  || C                     MOVE '1'       *IN,Y
+  ||-C                     ELSE
+  || C                     MOVE '0'       *IN,Y
+  | -C                     ENDIF                           X = TOG
+   --C                     ENDDO                           1 DO 4
+     C*
+     C   46                OPEN ECMMBRL6
+     C   45                OPEN ECMMBRL5
+     C   44                OPEN ECMMBRL4
+     C   43                OPEN ECMMBRL3
+     C   42                OPEN ECMMBRL2
+     C** 41                OPEN ECMMBRL1
+     C   41                OPEN ECMMBYL1
+     C   41                OPEN ECMMBR
+     C*
+     C                     EXSR SETSRC
+     C*
+     C                     ENDSR
+    C*****************************************************************
+    C*****  SUBROUTINE  :  SETSRC                                *****
+    C*****  DESCRIPTION :  Set the Description Fields and        *****
+    C*****                 Initialize Control Fields not used    *****
+    C*****************************************************************
+     C           SETSRC    BEGSR
+     C*
+     C** SEARCH = 30 Chars that describes which Search is being done
+     C   46                MOVELKEY,6     SEARCH
+     C   45                MOVELKEY,5     SEARCH
+     C   44                MOVELKEY,4     SEARCH
+     C   43                MOVELKEY,3     SEARCH
+     C   42                MOVELKEY,2     SEARCH
+     C   41                MOVELKEY,1     SEARCH
+     C*
+     C** Set Protected Fields to *Zero or *Blanks
+     C   42
+     COR 43
+     COR 44
+     COR 46
+     COR 45                MOVEL*BLANK    WNRIC
+     C*
+     C   42
+     COR 43
+     COR 44
+     COR 46
+     COR 45                Z-ADD0         WDOB
+     C*
+     C   41
+     COR 43
+     COR 44
+     COR 46
+     COR 45                MOVEL*BLANK    WNAME
+     C*
+     C   41
+     COR 42
+     COR 44
+     COR 46
+     COR 45                MOVEL*BLANK    WPOST
+     C*
+     C   41
+     COR 42
+     COR 43
+     COR 46
+     COR 45                MOVEL*BLANK    WHOMP
+     C*
+     C   41
+     COR 42
+     COR 43
+     COR 46
+     COR 44                MOVEL*BLANK    WOFFP
+     C*
+     C   41
+     COR 42
+     COR 43
+     COR 45
+     COR 44                MOVEL*BLANK    WHP#
+     C*
+     C                     ENDSR
+    C*****************************************************************
+    C*****  SUBROUTINE  :  KEYS                                  *****
+    C*****  DESCRIPTION :  Search the Available Keys for this    *****
+    C*****                 Common Course Unit Search             *****
+    C*****************************************************************
+     C           KEYS      BEGSR
+     C*
+    C           TAG04     TAG
+     C                     EXFMTSCRN4
+     C*
+     C   KA                GOTO ENDKEY
+     C*
+     C**Check if Any Selected ?
+   --C           1         DO   6         TG      20
+  | -C           SL,TG     IFEQ 'X'
+  || C           TG        SUB  1         TOG              SUBR TOGGLE
+  || C                     EXSR TOGGLE                       Adds 1
+  || C                     EXSR NEWOPT
+  || C                     MOVE ' '       SL,TG
+  || C                     GOTO ENDKEY
+  | -C                     ENDIF                           SL,TG = 'X'
+   --C                     ENDDO                           1 DO 5
+     C*
+     C                     MOVE *BLANKS   SL               Clear All
+     C                     GOTO TAG04
+     C*
+     C           ENDKEY    ENDSR
+     *****************************************************************
+**  ERR
+Corporate account is not allow for student creation!
+Date Of Birth format must be in DD/MM/YYYY
+Partial NRIC not in correct format
+
+**  KEY
+NRIC/FIN With DOB                                          01
+Membership Name                                            02
+Postal Code                                                03
+House Phone                                                04
+Office Phone                                               05
+Mobile Phone                                               06

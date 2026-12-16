@@ -1,0 +1,146 @@
+    H**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    H** Program Name : SST830                                       **
+    H** Created On   : 18/05/2007                                   **
+    H** Created By   : TEECH                                        **
+    H** Yamaha Req   : Student Master Listing                       **
+    H*--------------------------------------------------------------*
+    H* Modified On  : 26 Feb 2008                                   *
+    H* Modified By  : TeeCH                                         *
+    H* Description  : Compile due to new field added in SSTMSX      *
+    H*--------------------------------------------------------------*/
+    H** Modified On  : 08/06/2011                                   */
+    H** Modified By  : TEECH                                        */
+    H** Description  : Recompile due to added new field, StudentType*/
+    H**                to work file, WRKDBT                         */
+    H*--------------------------------------------------------------*/
+    H** Date    Name     Description                                */
+    H** 080721  TAYLH    Requested by YCJ to remove Gender, Race,   */
+    H**                  Marital status                             */
+    F**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     FMENUCTL IF  E                    DISK                           UC
+     FWRKDBT  IF  E           K        DISK
+     FSSTMST  IF  E           K        DISK
+     FSSTMSX  IF  E           K        DISK
+     FSGMCLS  IF  E           K        DISK
+     FSGMCCU  IF  E           K        DISK
+     FTBLSTR  IF  E           K        DISK
+     FSST830RPO   E             01     PRINTER
+    F*****************************************************************
+    I**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    I** user id
+     I           SDS
+     I                                      254 263 USERID
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    C*
+     C           *ENTRY    PLIST
+     C                     PARM           STR#    30
+    C*
+     C                     EXSR INIT                       initialise
+    C*
+    C**++++++++++   m  a  i  n     r  o  u  t  i  n  e   +++++++++++**
+    C*
+     C                     EXSR PRTDTA                     print data
+    C*
+    C*--------------------write report footer
+    C*
+     C                     EXSR OVRFLW                     chk pg ovrfw
+     C                     WRITEFOOTER                     rpt footer
+    C*
+    C           END       TAG
+     C                     SETON                     LR
+     C                     RETRN
+    C*
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    C** init -- initialise program variables                        **
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           INIT      BEGSR
+    C*
+    C*--------------------menu control file
+    C*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+    C*
+    C* Get the screen system date with the century inclusive
+    C*
+     C                     CALL 'DATE10'
+     C                     PARM           SCDATE  80       With Century
+    C*
+    C* Lineno will help to indicate when to print new page
+    C*
+     C                     Z-ADD0         LINENO
+     C                     SETON                     01
+    C*
+     C                     ENDSR                           init
+    C*
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    C** ovrflw -- check for page overflow                           **
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    C*
+     C           OVRFLW    BEGSR
+    C*
+     C           *IN01     IFEQ '1'                        Max 30 line
+     C                     WRITEHDR
+     C                     WRITEHDR3
+     C                     SETOF                     01
+     C                     ENDIF
+    C*
+     C                     ENDSR                           ovrflw
+    C*
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    C** prtdta -- get data to be printed on the report              **
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    C*
+     C           PRTDTA    BEGSR
+     C                     Z-ADD0         XTRNUM  30
+     C                     MOVEL*BLANK    FIRST   1
+     C                     Z-ADD0         RECCNT
+     C                     MOVEL*BLANK    PRTED   1
+    C*
+     C           AGAIN     TAG
+     C                     READ WRKDBT                   55
+    C*
+     C  N55                DO
+     C           WSNUMB    CHAINSSTMST               88
+     C  N88                DO
+     C                     MOVELSSTELH    HTEL
+     C                     MOVELSSTELF    OTEL
+     C                     MOVELSSTELO    OTHTEL
+     C                     MOVELSSPAGR    HPTEL
+08071C***                  MOVELSSGENC    GENCDE
+08071C***                  MOVELSSMARG    MARCDE
+     C*
+     C                     MOVEL*BLANKS   SNAME
+     C           SSNUMB    CHAINSSTMSX               89
+     C  N89                MOVELSSNAME    SNAME
+    C*
+     C                     ADD  1         RECCNT
+    C*
+     C           WTRNUM    CHAINTBLSTR               99
+     C                     ADD  1         LINENO
+     C*
+     C*          FIRST     IFEQ *BLANK
+     C*                    WRITEHDR
+     C*                    WRITEHDR3
+     C*                    MOVEL'Y'       FIRST
+     C*                    ENDIF
+     C*
+     C                     Z-ADDWTRNUM    XTRNUM
+     C*
+     C           WCLNUM    CHAINSGMCLS               91
+     C           SGUNUM    CHAINSGMCCU               92
+     C   92                MOVEL*BLANK    SGUSNM
+     C*
+     C                     EXSR OVRFLW                     chk pg ovrfw
+     C                     WRITEDETL1                      rpt detail
+     C*
+     C                     ENDDO
+     C*
+     C                     GOTO AGAIN
+     C                     ENDDO                           *IN55 ='0'
+    C*
+     C                     WRITEGRDTOT
+    C*
+     C                     ENDSR                           PRTDTA
+    C*
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**

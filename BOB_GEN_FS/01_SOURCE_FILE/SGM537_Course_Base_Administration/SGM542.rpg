@@ -1,0 +1,510 @@
+     H****************************************************************
+     H*   Program Name   : SGMBSE                                    *
+     H*   Date Written   : 09 JUN 2000                               *
+     H*   Written By     : TEECH                                     *
+     H*   Program Descr  : COURSE BASE MULTIPLE SELECTION            *
+     H****************************************************************
+     *               3. TOGLVL - Toggle access level                 *
+      *                           1 - Dept only                       *
+      *                           2 - Dept & Sdept only               *
+      *                           3 - Dept & Sdept & Class only       *
+      *                           4 - Dept & Sdept & Class & Sclass   *
+     *               4. CANCOD - Cancel code - Pass out.             *
+      *                          KA - Cmd 01 is press                 *
+      *                          KG - Cmd 07 is press, PF is updated  *
+      *                          KY - Cmd 24 is press, PF is clear    *
+      *                          KY - Cmd 24 pass in, PF is clear by  *
+      *                               itself and quit the program     *
+    H*****************************************************************
+     FSGM542FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN2
+     FMENUCTL IF  E                    DISK                           UC
+     FSGMBSE  IF  E           K        DISK
+     FWRKBSE  UF  E           K        DISK                      A
+    E*****************************************************************
+     E*                   DPT#      999  3 0             Dept# Array
+    I*****************************************************************
+     IRWRKBSE
+     I              SGBNUM                          BSENUX
+     I              SGBSBS                          SBSNUX
+     I              SGBCAT                          CATNUX
+     I              SGBSCT                          SCTNUX
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+    I*
+     I           SDS
+     I                                      254 263 USERID
+     C*****************************************************************
+     C*          *ENTRY    PLIST
+     C*                    PARM           STORE   30
+     C*                    PARM           UPDSTR  1
+     C*                    PARM           TOGLVL  10
+     C CES  C*                    PARM           CHKYN   1
+     C*                    PARM           CANCOD  2
+     C                     MOVE 4         TOGLVL  10
+     C                     MOVE 'KA'      CANCOD  2
+     C***
+    C* Get the screen system date with the century inclusive
+     C                     CALL 'DATE10'
+     C                     PARM           SCDATE           With Century
+     C*
+     C                     Z-ADD12        SCRNSZ  30       SCREEN SIZE
+     C           TOGLVL    COMP 1                    4141
+     C*
+     C           CANCOD    IFEQ 'KY'
+     C                     SETOF                     99
+     C           *LOVAL    SETLLWRKBSE
+     C                     READ WRKBSE                   99
+     C           *IN99     DOWEQ'0'
+     C                     DELETRWRKBSE
+     C                     READ WRKBSE                   99
+     C                     END
+     C                     GOTO END
+     C                     END
+     C*
+     C                     OPEN MENUCTL                    OPEN AND
+     C           1         CHAINMENUCTL              99    READ ONCE
+     C                     CLOSEMENUCTL                    ONLY-TITLES
+     C*
+     C                     Z-ADDTOGLVL    TOG     10
+     C                     EXSR TOGGLE
+     C                     EXSR NEWOPT                     POSITION AT
+     C*                                                    BEG/FILE
+     C                     SETOF                     222324
+     C*                                                    BEG/FILE
+     C           START     TAG
+     C                     WRITESCRN3                      BOTTOM/SCRN
+     C                     EXFMTSCRN1                      SCRN1/CNTRL
+     C*                                                    BEG/FILE
+     C   KA                DO
+     C                     MOVE 'KA'      CANCOD
+     C                     GOTO END
+     C                     END
+     C*                                                    BEG/FILE
+     C   KY                DO
+     C                     SETOF                     99
+     C           *LOVAL    SETLLWRKBSE
+     C                     READ WRKBSE                   99
+     C           *IN99     DOWEQ'0'
+     C                     DELETRWRKBSE
+     C                     READ WRKBSE                   99
+     C                     END
+     C                     MOVE 'KY'      CANCOD
+     C                     GOTO END
+     C                     END
+     C*
+     C                     Z-ADDSFLLOC    SFSTRT
+     C*
+     C*-------------------------------------------------------
+     C* SEE IF THERE WAS A SELECTION (IF SUBFILE NOT EMPTY)
+     C*
+     C  N51                GOTO START                       NO DETAIL
+     C*                                                     RECORDS
+     C*----------------------------------------------------------------
+     C* PROCESS DETAIL RECORDS - FIND OUT IF ANY WERE SELECTED
+     C*
+     C                     Z-ADD0         SEARCH  50
+     C*
+     C                     SETOF                     99
+     C           *IN99     DOWEQ'0'
+     C                     ADD  1         SEARCH
+     C           SEARCH    CHAINSCRN2                99
+     C  N99                DO
+     C*
+     C*
+     C           TAG1      TAG
+     C                     EXSR CHKDSP
+     C           SEL       IFEQ 'X'
+     C*
+     C           BSENUT    IFEQ SGBNUM
+     C           SBSNUT    ANDEQSGBSBS
+     C           CATNUT    ANDEQSGBCAT
+     C           SCTNUT    ANDEQ0
+     C           SCTNUT    ANDLTSGBSCT
+     C                     MOVE *BLANKS   SEL
+     C                     MOVE *BLANKS   SELH
+     C                     UPDATSCRN2
+     C                     ELSE
+     C           BSENUT    IFEQ SGBNUM
+     C           SBSNUT    ANDEQSGBSBS
+     C           CATNUT    ANDEQ0
+     C           CATNUT    ANDLTSGBCAT
+     C                     MOVE *BLANKS   SEL
+     C                     MOVE *BLANKS   SELH
+     C                     UPDATSCRN2
+     C                     ELSE
+     C           BSENUT    IFEQ SGBNUM
+     C           SBSNUT    ANDEQ0
+     C           SBSNUT    ANDLTSGBSBS
+     C                     MOVE *BLANKS   SEL
+     C                     MOVE *BLANKS   SELH
+     C                     UPDATSCRN2
+     C                     ELSE
+     C                     MOVE 'X'       SEL
+     C                     MOVE 'X'       SELH
+     C                     UPDATSCRN2
+     C                     Z-ADDSGBNUM    BSENUT
+     C                     Z-ADDSGBSBS    SBSNUT
+     C                     Z-ADDSGBCAT    CATNUT
+     C                     Z-ADDSGBSCT    SCTNUT
+     C                     END
+     C                     END
+     C                     END
+     C*
+     C                     ELSE
+     C           SEL       IFEQ ' '
+     C           SELH      ANDEQ'X'
+     C           KEYWRK    CHAINWRKBSE               98
+     C  N98                DELETRWRKBSE
+     C                     MOVE ' '       SELH
+     C                     UPDATSCRN2
+     C                     Z-ADD0         BSENUT
+     C                     Z-ADD0         SBSNUT
+     C                     Z-ADD0         CATNUT
+     C                     Z-ADD0         SCTNUT
+     C                     END
+     C*
+     C                     END
+     C*
+     C                     END
+     C                     END
+     C*-------------------------------------------------------
+     C   KE                DO
+     C                     EXSR SAVWRK
+     C                     EXSR TOGGLE
+     C  N22N23N24          Z-ADD0         SBSNUM
+     C  N22N23N24          Z-ADD0         CATNUM
+     C  N22N23N24          Z-ADD0         SCTNUM
+     C   22N23N24          Z-ADD0         CATNUM
+     C   22N23N24          Z-ADD0         SCTNUM
+     C   22 23N24          Z-ADD0         SCTNUM
+     C                     EXSR NEWOPT                     RESET FILE
+     C                     GOTO START
+     C                     END
+     C*
+     C*-------------------------------------------------------
+     C* NEW SEARCH FIELD ENTERED?
+     C*
+     C* INDICATOR 02 - ONE OR MORE FIELDS ON SCRN1 CHANGED.
+     C*
+     C   02                DO                              02 = CHG ON SCR
+     C                     EXSR SAVWRK
+     C                     EXSR NEWOPT                     RESET FILE
+     C                     GOTO START
+     C                     END
+     C*
+     C*-------------------------------------------------------
+     C* ROLLUP KEY ACTIVATED, LOAD NEXT PAGE
+     C*
+     C* INDICATOR 03 MEANS THE ROLLUP KEY WAS PRESSED AND SUB-FILE
+     C* WAS FULL, THEREFORE, FILL UP ANOTHER SUBFILE PAGE.
+     C*
+     C   03                DO
+     C                     EXSR LDSFLE
+     C                     GOTO START
+     C                     END
+     C*
+     C*-------------------------------------------------------
+     C*
+     C  NKG                GOTO START
+     C                     MOVE 'KG'      CANCOD
+     C                     EXSR SAVWRK
+     C*
+     C           END       TAG
+     C           *LOVAL    SETLLWRKBSE
+     C                     READ WRKBSE                   99
+     C   99                MOVE 'KY'      CANCOD
+     C*CALL PRINTING PROGRAM
+     C                     CALL 'SGM546'
+     C*TO CLEAR WORK FILE
+     C           *LOVAL    SETLLWRKBSE
+     C                     READ WRKBSE                   99
+     C           *IN99     DOWEQ'0'
+     C                     DELETWRKBSE
+     C                     READ WRKBSE                   99
+     C                     END
+     C*
+     C                     SETON                     LR
+     C                     RETRN
+     C*****************************************************************
+     C* A NEW SELECTION OPTION WAS SPECIFIED SO GO AND REDISPLAY THE
+     C* SUBFILE
+     C*
+     C           NEWOPT    BEGSR
+     C*
+     C*    IF INPUT - 0, DEFAULT TO ONE.
+     C*
+     C           BSENUM    IFEQ 0
+     C                     Z-ADD1         BSENUM
+     C                     END
+     C*
+     C* SET THE FILE AT THE INPUTTED STORE
+     C*
+     C           KEYDPT    SETLLWRKBSE
+     C                     READPWRKBSE                   52
+     C  N52                DO
+     C                     Z-ADDBSENUX    BSENUT
+     C                     Z-ADDSBSNUX    SBSNUT  30
+     C                     Z-ADDCATNUX    CATNUT  30
+     C                     Z-ADDSCTNUX    SCTNUT  30
+     C                     END
+     C   52                DO
+     C                     Z-ADD*ZERO     BSENUT  30
+     C                     Z-ADD*ZERO     SBSNUT  30
+     C                     Z-ADD*ZERO     CATNUT  30
+     C                     Z-ADD*ZERO     SCTNUT  30
+     C                     END
+     C           KEYDPT    SETLLSGMBSE
+     C                     Z-ADD0         RRN     50
+     C                     Z-ADD0         SAVRRN  50
+     C                     SETON                     50
+     C                     WRITESCRN1
+     C                     SETOF                     505155
+     C*
+     C*    LOAD ONE PAGE OF SUBFILE
+     C*
+     C                     EXSR LDSFLE
+     C*
+     C                     ENDSR
+     C********************************************************************
+     C* LDSFLE - LOAD ONE PAGE OF SUBFILE.                               *
+     C********************************************************************
+     C           LDSFLE    BEGSR
+     C*
+     C                     Z-ADDSAVRRN    RRN
+     C           1         DO   SCRNSZ
+     C*
+     C           KEYDPT    KLIST
+     C                     KFLD           BSENUM
+     C                     KFLD           SBSNUM
+     C                     KFLD           CATNUM
+     C                     KFLD           SCTNUM
+     C*
+     C           KEYWRK    KLIST
+     C                     KFLD           SGBNUM
+     C                     KFLD           SGBSBS
+     C                     KFLD           SGBCAT
+     C                     KFLD           SGBSCT
+     C*
+     C           READER    TAG
+     C                     SETOF                     55
+     C                     READ SGMBSE                   55
+     C  N55                DO
+     C*
+     C*
+     C           TAG11     TAG
+     C  N51                SETON                     51
+     C                     ADD  1         RRN
+     C*
+     C                     EXSR CHKDSP
+     C                     MOVE *BLANK    SEL
+     C                     MOVE *BLANK    BSESHT
+     C*
+     C   31                MOVE SGBSNM    WORK25  8
+     C   31                MOVELWORK25    BSESHT
+     C*
+     C   32                MOVE SGBSNM    WORK28  8
+     C   32                MOVELWORK28    BSESHT
+     C*
+     C   33                MOVE SGBSNM    WORK31  8
+     C   33                MOVELWORK31    BSESHT
+     C*
+     C   34                MOVE SGBSNM    BSESHT
+     C*
+     C           KEYWRK    CHAINWRKBSE               98
+     C           *IN98     IFEQ '0'
+     C                     MOVE 'X'       SEL
+     C                     MOVE 'X'       SELH
+     C                     ELSE
+     C                     MOVE *BLANKS   SEL
+     C                     MOVE *BLANKS   SELH
+     C                     END
+     C*
+     C                     WRITESCRN2
+     C                     END
+     C*
+     C*     PREPARE FOR THE NEXT READ
+     C*
+     C           KYFOOL    KLIST
+     C                     KFLD           SGBNUM
+     C                     KFLD           SGBSBS
+     C                     KFLD           SGBCAT
+     C                     KFLD           SGBSCT
+     C  N22N23N24          DO                              BASE ONLY
+     C                     Z-ADD999       SGBSBS
+     C                     Z-ADD999       SGBCAT
+     C                     Z-ADD999       SGBSCT
+     C           KYFOOL    SETGTSGMBSE
+     C                     END
+     C*
+     C   22N23N24          DO                              BASE/SUBBASE
+     C                     Z-ADD999       SGBCAT
+     C                     Z-ADD999       SGBSCT
+     C           KYFOOL    SETGTSGMBSE
+     C                     END
+     C*
+     C   22 23N24          DO                              B/S/CATEGORY
+     C                     Z-ADD999       SGBSCT
+     C           KYFOOL    SETGTSGMBSE
+     C                     END
+     C*
+     C  N55                END
+     C*
+     C                     Z-ADDRRN       SFSTRT
+     C                     Z-ADDRRN       SAVRRN
+     C*
+     C                     ENDSR
+     C*
+     C*****************************************************************
+     C* CHKDSP - CHECK TO DISPLAY DEPT OR SDEPT OF CLAS OR SCLAS         *
+     C********************************************************************
+     C           CHKDSP    BEGSR
+     C*
+     C                     SETOF                     313233
+     C                     SETOF                     34
+     C*
+     C           SGBNUM    IFGT 0
+     C           SGBSBS    ANDEQ0
+     C           SGBCAT    ANDEQ0
+     C           SGBSCT    ANDEQ0
+     C                     SETON                     31
+     C                     END
+     C*
+     C           SGBNUM    IFGT 0
+     C           SGBSBS    ANDGT0
+     C           SGBCAT    ANDEQ0
+     C           SGBSCT    ANDEQ0
+     C                     SETON                     32
+     C                     END
+     C*
+     C           SGBNUM    IFGT 0
+     C           SGBSBS    ANDGT0
+     C           SGBCAT    ANDGT0
+     C           SGBSCT    ANDEQ0
+     C                     SETON                     33
+     C                     END
+     C*
+     C           SGBNUM    IFGT 0
+     C           SGBSBS    ANDGT0
+     C           SGBCAT    ANDGT0
+     C           SGBSCT    ANDGT0
+     C                     SETON                     34
+     C                     END
+     C*
+     C                     ENDSR
+     C*
+     C*****************************************************************
+     C* SAVWRK - SAVE SELECTION TO SGMBSE                                *
+     C********************************************************************
+     C           SAVWRK    BEGSR
+     C*
+     C           KEY21     KLIST
+     C                     KFLD           SGBNUM
+     C           KEY22     KLIST
+     C                     KFLD           SGBNUM
+     C                     KFLD           SGBSBS
+     C           KEY23     KLIST
+     C                     KFLD           SGBNUM
+     C                     KFLD           SGBSBS
+     C                     KFLD           SGBCAT
+     C           KEY24     KLIST
+     C                     KFLD           SGBNUM
+     C                     KFLD           SGBSBS
+     C                     KFLD           SGBCAT
+     C                     KFLD           SGBSCT
+     C*
+     C                     Z-ADD0         SEARCH  50
+     C*
+     C                     SETOF                     99
+     C           *IN99     DOWEQ'0'
+     C                     ADD  1         SEARCH
+     C           SEARCH    CHAINSCRN2                99
+     C  N99                DO
+     C*
+     C           SEL       IFEQ 'X'
+     C*
+     C  N22N23N24          DO                              BASE
+     C                     SETOF                     98
+     C           KEY21     SETLLWRKBSE
+     C           KEY21     READEWRKBSE                   98
+     C           *IN98     DOWEQ'0'
+     C                     DELETRWRKBSE
+     C           KEY21     READEWRKBSE                   98
+     C                     END
+     C                     END
+     C*
+     C   22N23N24          DO                              SBASE
+     C                     SETOF                     98
+     C           KEY22     SETLLWRKBSE
+     C           KEY22     READEWRKBSE                   98
+     C           *IN98     DOWEQ'0'
+     C                     DELETRWRKBSE
+     C           KEY22     READEWRKBSE                   98
+     C                     END
+     C                     END
+     C*
+     C   22 23N24          DO                              CATEGORY
+     C                     SETOF                     98
+     C           KEY23     SETLLWRKBSE
+     C           KEY23     READEWRKBSE                   98
+     C           *IN98     DOWEQ'0'
+     C                     DELETRWRKBSE
+     C           KEY23     READEWRKBSE                   98
+     C                     END
+     C                     END
+     C*
+     C   22 23 24          DO                              SCATEGORY
+     C                     SETOF                     98
+     C           KEY24     SETLLWRKBSE
+     C           KEY24     READEWRKBSE                   98
+     C           *IN98     DOWEQ'0'
+     C                     DELETRWRKBSE
+     C           KEY24     READEWRKBSE                   98
+     C                     END
+     C                     END
+     C*
+     C                     Z-ADDSGBNUM    BSENUX
+     C                     Z-ADDSGBSBS    SBSNUX
+     C                     Z-ADDSGBCAT    CATNUX
+     C                     Z-ADDSGBSCT    SCTNUX
+     C                     WRITERWRKBSE
+     C                     END
+     C*
+     C                     END
+     C                     END                             END DO 99
+     C*
+     C           SAVEND    ENDSR
+     C*****************************************************************
+     C* TOGGLE - TOGGLE WHICH KEY TO CHANGE SORTING ORDER             *
+     C*****************************************************************
+     C           TOGGLE    BEGSR
+     C*
+     C                     ADD  1         TOG
+     C*
+     C           TOG       IFGT TOGLVL
+     C                     Z-ADD1         TOG
+     C                     END
+     C*
+     C                     MOVEA'0000'    *IN,11
+     C           1         DO   4         X       20
+     C           X         ADD  20        Y       20
+     C           X         IFLE TOG
+     C                     MOVE '1'       *IN,Y
+     C                     ELSE
+     C                     MOVE '0'       *IN,Y
+     C                     END
+     C                     END
+     C*
+     C                     ENDSR
+    C*****************************************************************
+    C** WRTARR -- write respective data into respective arrays      **
+    C*****************************************************************
+     C*          WRTARR    BEGSR
+    C*
+     C*                    Z-ADD1         ENTRY   20
+     C*          USRDEP    LOKUPDPT#,ENTRY               80
+     C*          1         ADD  A         A
+     C*                    Z-ADDUSRDEP    DPT#,A           Dept #
+    C*
+     C*                    ENDSR                           WRTARR
+    C*****************************************************************

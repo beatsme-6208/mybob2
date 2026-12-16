@@ -1,0 +1,222 @@
+     F*****************************************************************
+     F*****************************************************************
+     F*                                                               *
+     F*  PROGRAM DOES THE FOLLOWING:                                  *
+     F*                                                               *
+    F* Program Name : SST937                                         *
+    F* Created By   : Tee Chong Hong                                 *
+    F* Date Created : 26/04/2012                                     *
+    F* Description  : Student IU Transaction Enquiry                 *
+    F*---------------------------------------------------------------*
+     F*****************************************************************
+     FSST937FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN2
+     FMENUCTL IF  E                    DISK                           UC
+     FSSTIUDL1IF  E           K        DISK
+     FSSTIUH  IF  E           K        DISK
+     FSCHUALL1IF  E           K        DISK
+     FSSTMSX  IF  E           K        DISK
+     FTBLSTR  IF  E           K        DISK
+     FSGMCCU  IF  E           K        DISK
+     FINVMST  IF  E           K        DISK
+     F*
+    E**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     E                    ERR     1  15 60               error messages
+    I**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+     C*****************************************************************
+     C           *ENTRY    PLIST
+     C                     PARM           INNUMB  50
+     C                     PARM           STUDN   80
+     C*
+     C                     MOVEL'1'       STYPE   1
+     C                     MOVEL*BLANKS   CTYPE   6
+     C                     MOVEL'SSTMST'  CTYPE
+     C                     MOVEL'Y'       DFSCH   1
+     C*
+     C           RTRUSR    KLIST
+     C                     KFLD           INNUMB
+     C                     KFLD           DFSCH
+     C*
+     C           INVKEY    KLIST
+     C                     KFLD           CTYPE
+     C                     KFLD           STUDN
+     C                     KFLD           STYPE
+     C*
+     C                     Z-ADD14        SCRNSZ  30
+     C*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+     C***
+    C* Get the screen system date with the century inclusive
+     C***
+     C                     CALL 'DAT508'
+     C                     PARM           SCDATE           With Century
+     C*
+     C*Load Empty screen
+     C*
+     C                     Z-ADDSAVRRN    RRN
+     C*
+     C*Retrieve User default School
+     C*
+     C                     Z-ADD*ZERO     DFSTR   30
+     C           RTRUSR    CHAINSCHUALL1             97
+     C  N97                Z-ADDSTRNUM    DFSTR
+     C*
+     C                     MOVEL*BLANKS   SNAME
+     C           STUDN     CHAINSSTMSX               98
+     C  N98                MOVELSSNAME    SNAME
+     C*
+     C                     EXSR NEWOPT
+     C*
+     C                     Z-ADD1         SFSTRT
+     C           START     TAG
+     C                     WRITESCRN3
+     C                     EXFMTSCRN1                      SCRN1
+     C*                    SETOF                     24
+     C                     MOVEA'000000'  *IN,21
+     C                     MOVEL*BLANKS   ERROR  60
+     C*
+     C   KA                GOTO END
+     C*=============================================================
+      *CMD 03 = Student Srch
+     C*=============================================================
+     C   KC                DO
+     C                     CALL 'SST501'
+     C                     PARM           STUDN
+     C                     MOVEL'1'       STYPE
+     C*
+     C                     MOVEL*BLANKS   SNAME
+     C           STUDN     CHAINSSTMSX               98
+     C  N98                MOVELSSNAME    SNAME
+     C                     EXSR NEWOPT
+     C                     GOTO START
+     C                     ENDDO
+     C*
+     C           STUDN     IFEQ 0
+     C                     MOVEL*BLANKS   SNAME
+     C                     MOVELERR,1     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ELSE
+     C                     MOVEL*BLANKS   SNAME
+     C           STUDN     CHAINSSTMSX               98
+     C  N98                MOVELSSNAME    SNAME
+     C   98                DO
+     C                     MOVELERR,2     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDDO
+     C                     ENDIF
+     C*
+     C                     Z-ADDSFLLOC    SFSTRT
+     C*
+    C***
+     C*-------------------------------------------------------
+     C* NEW SEARCH FIELD ENTERED?
+     C*
+     C   02                DO                              02 = CHG ON SCR
+     C                     EXSR NEWOPT
+     C                     GOTO START
+     C                     END
+     C*
+     C*-------------------------------------------------------
+     C* ROLLUP KEY ACTIVATED, LOAD NEXT PAGE
+     C   03                DO
+     C                     EXSR LDSFLE
+     C                     GOTO START
+     C                     END
+     C*
+     C*-------------------------------------------------------
+     C* SEE IF THERE WAS A SELECTION (IF SUBFILE NOT EMPTY)
+     C*
+     C  N51                GOTO START                       NO DETAIL
+     C*                                                     RECORDS
+     C*----------------------------------------------------------------
+     C* PROCESS DETAIL RECORDS - FIND OUT IF ANY WERE SELECTED
+     C*
+     C                     SETOF                     99
+     C                     READCSCRN2                    99
+     C           *IN,99    DOWEQ'0'
+     C*
+     C                     READCSCRN2                    99
+     C                     ENDDO                           END DO 99
+     C*
+     C                     GOTO START
+     C*
+     C           END       TAG
+     C                     SETON                     LR
+     C                     RETRN
+     C*****************************************************************
+     C* A NEW SELECTION OPTION WAS SPECIFIED SO GO AND REDISPLAY THE
+     C* SUBFILE
+     C*
+     C           NEWOPT    BEGSR
+     C*
+     C                     Z-ADD0         RRN     50
+     C                     Z-ADD0         SAVRRN  50
+     C                     SETON                     50
+     C                     WRITESCRN1
+     C                     SETOF                     505155
+     C*
+     C           STUDN     SETLLSSTIUDL1
+     C                     EXSR LDSFLE
+     C*
+     C                     ENDSR
+     C********************************************************************
+     C* LDSFLE - LOAD ONE PAGE OF SUBFILE.                               *
+     C********************************************************************
+     C           LDSFLE    BEGSR
+     C*
+     C                     Z-ADDSAVRRN    RRN
+     C*
+     C*          1         DO   SCRNSZ
+     C           1         DO   99
+     C*
+     C                     SETOF                     55
+     C*
+     C           READER    TAG
+     C           STUDN     READESSTIUDL1                 55
+     C  N55                DO
+     C*
+     C           SSIUB#    CHAINSSTIUH               88
+     C  N88                DO
+     C           SSIUCS    CHAINTBLSTR               86
+     C  N86                MOVEL*BLANK    STRN
+     C  N86                MOVELSTSHRT    STRN
+     C                     ENDDO
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM SSIUSD    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C*                    Z-ADDOTDATE    STRDTE
+     C*
+     C                     MOVEL*BLANKS   CRSUNT
+     C           SSIUCU    CHAINSGMCCU               98
+     C  N98                MOVELSGUSNM    CRSUNT
+     C*
+     C                     MOVEL*BLANKS   SKUDSC
+     C           SSISKU    CHAININVMST               89
+     C  N89                MOVELIDESCR    SKUDSC
+     C*
+     C  N51                SETON                     51
+     C                     ADD  1         RRN
+     C*
+     C                     WRITESCRN2
+     C*
+     C                     ENDDO
+     C  N55                END
+     C*
+     C                     Z-ADDRRN       SFSTRT
+     C                     Z-ADDRRN       SAVRRN
+     C*
+     C                     ENDSR
+     C*****************************************************************
+    C*O*+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++*
+** ERR 8901234567890123456789012345678901234567890123456
+          Student Number must not be blank !                     01
+          Student not exist, please check !                      02
