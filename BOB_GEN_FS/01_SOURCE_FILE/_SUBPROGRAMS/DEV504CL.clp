@@ -1,3 +1,0 @@
-             PGM
-             DSPJOBLOG
-             ENDPGM
