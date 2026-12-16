@@ -1,0 +1,454 @@
+    H*****************************************************************
+    H*  PROGRAM NAME  :  SPM133                                      *
+    H*  DESCRIPTION   :  Print Student O/S Listing by Sch/Tchr/Day   *
+    H*  DATE WRITTEN  :  17/02/2015                                  *
+    H*  WRITTEN BY    :  TAYLH                                       *
+    H*--------------------------------------------------------------*
+    H* Date    Name    Description                                   *
+    H* 110615  TAYLH   Add opt to print by teacher# -Page break      *
+    H* 230617  TAYLH   Allow to select by course code                *
+    H*--------------------------------------------------------------*
+     FMENUCTL IF  E                    DISK                           UC
+     FSPM133FMCF  E                    WORKSTN
+     FTBLSTR  IF  E           K        DISK
+     FSCHUALL1IF  E           K        DISK
+23117FSGMCCTL1IF  E           K        DISK
+23117FWRKDPT  UF  E           K        DISK                      A
+    F*****************************************************************
+    F******Calculation Specifications*********************************
+    F*****************************************************************
+     E                    DSC     1   3 45
+     E                    ERR     1  15 60               ERROR MESSAGE
+    E*****************************************************************
+     I           SDS
+     I*           PROGRAM DATA STRUCTURE
+     I                                     *PROGRAM QPROG                 Screen
+     I                                     *PARMS   QPARMS                Number
+     I                                      244 253 QJOBN                 System
+     I                                      254 263 QUSER                 System
+     I*=====================================================================
+     C           *ENTRY    PLIST
+     C                     PARM           INNUMB  50
+     C                     PARM           XCMDKY  2
+     C                     PARM           YYMM
+     C                     PARM           SCH#
+     C                     PARM           CHOICE  1
+     C                     PARM           XRUNDT           run at date
+     C                     PARM           XRUNTM           run at time
+     C*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+    C*
+    C** to retrieve current system date
+    C*
+     C                     CALL 'DATGET'
+     C                     PARM 0         QDATE   60       system date
+    C*
+     C                     Z-ADD0         XCENT   10       system cent
+     C                     Z-ADD0         XDATE   60       system date
+    C*
+     C                     CALL 'DATCHG'
+     C                     PARM QDATE     XNDATE  60       in date
+     C                     PARM 'SYS'     XNFORM  3        in format
+     C                     PARM 'YMD'     OTFORX  3        out format
+     C           XDATE     PARM 0         OTDATX  60       out date
+     C           XCENT     PARM 0         OTCENT  10       out century
+    C*
+    C* Get the screen system date with the century inclusive
+    C*
+     C                     CALL 'DAT508'
+     C                     PARM 0         SYSDAT           With Century
+     C*
+     C                     Z-ADD0         XRUNTM           run at time
+     C                     Z-ADDQDATE     XRUNDT           run at date
+    C*
+     C                     TIME           TTIME   60
+    C*
+     C                     CALL 'DAT507'
+     C                     PARM SYSDAT    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C                     Z-ADDOTDATE    CURDTE  80       System Date
+    C*
+     C                     MOVELCURDTE    CURYM   60
+     C                     MOVELCURDTE    YYMM
+    C*
+     C                     EXSR DEFSCH
+    C*
+    C           START     TAG
+     C*
+     C                     EXFMTSCRN1
+     C                     MOVEA'000000'  *IN,21
+     C                     MOVEA'000000'  *IN,27
+     C                     MOVEL*BLANKS   ERROR  60
+     C*
+     C   KA                DO
+     C                     MOVE 'KA'      XCMDKY
+     C                     GOTO END
+     C                     ENDDO                           KA
+    C*=====================================================
+     C*CMD 02 = Search For Authorised School/Store
+    C*=====================================================
+     C*
+     C   KB                DO
+     C                     Z-ADD*ZEROS    SCH#
+     C                     CALL 'SGM526'
+     C                     PARM INNUMB    OUTNMA  50       User#
+     C                     PARM SCH#      ZTRNUM  30       Sch#
+     C           ZTRNUM    IFNE *ZEROS
+     C                     Z-ADDZTRNUM    SCH#
+     C                     ENDIF
+     C                     MOVEL*BLANK    SCHTXT
+     C           SCH#      CHAINTBLSTR               94
+     C  N94                MOVELSTRNAM    SCHTXT
+20117C   94                MOVELDSC,2     SCHTXT
+     C                     GOTO START
+     C                     ENDDO
+    C*=====================================================
+     C*CMD 04 = Search For Course Code
+    C*=====================================================
+     C*
+     C   KD                DO
+     C                     CALL 'SST640'
+     C                     PARM *BLANKS   MCRSCD  1
+     * check if multi-Crse code selected
+     C           MCRSCD    IFEQ 'Y'
+     C                     SETON                     34    write protect
+     C                     MOVELDSC,3     WGCDSC
+     C                     GOTO START
+     C                     ELSE
+     C                     SETOF                     34
+     C                     MOVELDSC,1     WGCDSC
+     C                     MOVE 'N'       MCRSCD
+     C                     ENDIF
+     C                     UNLCKWRKDPT
+     C                     ENDDO
+    C*
+    C* Validate entered data
+     C  N26                EXSR CHKCSE                     CourseCode
+     C*
+     C*Validate School
+     C*
+20117C                     MOVEL*BLANKS   SCHTXT
+     C           SCH#      IFEQ 0
+20117C                     MOVELDSC,2     SCHTXT
+  |  C***                  MOVEL*BLANKS   SCHTXT
+20117C***                  MOVELERR,6     SCHTXT
+     C                     ELSE
+     C*
+     C                     EXSR CHKSTR
+     C                     ENDIF
+     C*
+     C*To select printing sorting order
+     C*
+     C           OPT01     IFEQ *BLANK
+     C           OPT02     ANDEQ*BLANK
+11065C           OPT03     ANDEQ*BLANK
+     C                     SETON                     252627
+     C                     SETON                     28
+     C                     MOVELERR,9     ERROR
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C           OPT01     IFNE 'X'
+     C           OPT01     ANDNE*BLANK
+     C                     SETON                     25
+     C                     MOVELERR,10    ERROR
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C           OPT02     IFNE 'X'
+     C           OPT02     ANDNE*BLANK
+     C                     SETON                     26
+     C                     MOVELERR,10    ERROR
+     C                     GOTO START
+     C                     ENDIF
+     C*
+11065C           OPT03     IFNE 'X'
+  |  C           OPT03     ANDNE*BLANK
+  |  C                     SETON                     26
+  |  C                     MOVELERR,10    ERROR
+  |  C                     GOTO START
+11065C                     ENDIF
+     C*
+     C           OPT01     IFEQ 'X'
+     C                     MOVEL'1'       CHOICE
+     C                     ENDIF
+     C*
+     C           OPT02     IFEQ 'X'
+     C                     MOVEL'2'       CHOICE
+     C                     ENDIF
+     C*
+11065C           OPT03     IFEQ 'X'
+  |  C                     MOVEL'3'       CHOICE
+11065C                     ENDIF
+     C*
+     C           OPT01     IFEQ 'X'
+     C           OPT02     ANDEQ'X'
+11065C           OPT03     ANDEQ'X'
+     C                     MOVEL'4'       CHOICE
+     C                     ENDIF
+     C*To validate schedule date/time
+     C*
+     C           XXRUND    IFEQ 0
+     C           XRUNTM    ANDEQ0
+     C                     GOTO SKIP
+     C                     ENDIF                           xxrund=0
+    C*
+    C** to validate run at date
+    C*
+     C           XXRUND    IFEQ 0
+     C                     SETON                     22
+     C                     MOVELERR,2     ERROR
+     C                     GOTO START
+     C                     ELSE                            xxrund<>0
+    C*
+     C                     Z-ADD0         XRUNCN  10       run at cent
+     C                     Z-ADD0         XRUNDT  60       run at date
+     C                     CALL 'DAT505'
+     C                     PARM 0         XRUNCN           run at cent
+     C                     PARM 0         XRUNDT           run at date
+     C                     PARM           XXRUND           run at date
+    C*
+     C                     CALL 'IDATE'
+     C                     PARM           XRUNDT           run at date
+     C                     PARM *BLANK    ERRYN   1        error y/n?
+     C                     PARM 'SYS'     XNFORM           in format
+     C           ERRYN     IFEQ 'Y'
+     C                     SETON                     22
+     C                     MOVELERR,2     ERROR
+     C                     GOTO START
+     C                     ENDIF                           erryn='y'
+     C                     ENDIF                           xxrund=0
+    C*
+    C** to validate run at date year
+    C*
+     C                     CALL 'DAT506'
+     C                     PARM           XXRUND           run at date
+     C                     PARM *BLANK    XERROR  1        error y/n?
+     C                     PARM *BLANK    ERRMSG 34        error msg
+     C           XERROR    IFEQ 'Y'
+     C                     MOVELERRMSG    ERROR
+     C                     SETON                     22
+     C                     GOTO START
+     C                     ENDIF                           xerror='y'
+    C*
+     C                     Z-ADD0         SCHCEN  10       run at cent
+     C                     Z-ADD0         SCHDAT  60       run at date
+     C                     CALL 'DATCHG'
+     C                     PARM XRUNDT    XNDATE           in date
+     C                     PARM 'SYS'     XNFORM           in format
+     C                     PARM 'YMD'     OTFORX           out format
+     C           SCHDAT    PARM 0         OTDATX           out date
+     C           SCHCEN    PARM 0         OTCENT           out century
+    C*
+    C** to validate run at date <= current date
+    C*
+     C           SCHCEN    IFLT XCENT
+     C                     SETON                     22
+     C                     MOVELERR,3     ERROR
+     C                     GOTO START
+     C                     ENDIF                           schcen<xcent
+    C*
+     C           SCHCEN    IFEQ XCENT
+     C           SCHDAT    ANDLTXDATE
+     C                     SETON                     22
+     C                     MOVELERR,3     ERROR
+     C                     GOTO START
+     C                     ENDIF                           schcen=xcent
+    C*
+    C** to validate run at time
+    C*
+     C           XRUNTM    IFEQ 0
+     C                     SETON                     23
+     C                     MOVELERR,4     ERROR
+     C                     GOTO START
+     C                     ENDIF                           xruntm=0
+    C*
+     C           XRUNTM    IFLT 0
+     C           XRUNTM    ORGT 235959
+     C                     SETON                     23
+     C                     MOVELERR,5     ERROR
+     C                     GOTO START
+     C                     ENDIF                           xruntm<0
+    C*
+     C           XRUNTM    DIV  100       XMINUT  20       minutes
+     C                     Z-ADDXRUNTM    XSECND  20       seconds
+    C*
+     C           XMINUT    IFGT 59
+     C                     SETON                     23
+     C                     MOVELERR,5     ERROR
+     C                     GOTO START
+     C                     ENDIF                           xminut>59
+    C*
+     C           XSECND    IFGT 59
+     C                     SETON                     23
+     C                     MOVELERR,5     ERROR
+     C                     GOTO START
+     C                     ENDIF                           xsecnd>59
+    C*
+     C                     TIME           QTIME   60       system time
+     C           SCHCEN    IFEQ XCENT
+     C           SCHDAT    ANDEQXDATE
+     C           XRUNTM    ANDLTQTIME
+     C                     SETON                     23
+     C                     MOVELERR,5     ERROR
+     C                     GOTO START
+     C                     ENDIF                           schcen=xcent
+     C*
+    C           SKIP      TAG
+     C*
+     C                     EXSR CHKSTR
+     C*
+     C  NKG                GOTO START
+23117C   KG                DO
+23117C                     EXSR WRTDTA
+     C                     MOVE 'KG'      XCMDKY
+23117C                     ENDDO
+     C*                                                                -----
+    C           END       TAG
+     C                     SETON                     LR
+     C                     RETRN
+      *****************************************************************
+      * CHKSTR - validates if store number entered exist in TBLSTR
+      *****************************************************************
+     C           CHKSTR    BEGSR
+     C*
+     C           KEYSTR    KLIST
+     C                     KFLD           INNUMB
+     C                     KFLD           STRNUM
+     C*
+     C           SCH#      IFNE *ZEROS
+     C           SCH#      CHAINTBLSTR               99
+     C           *IN99     IFEQ '1'
+     C                     MOVE ERR,7     ERROR
+     C                     SETON                     24
+     C                     GOTO START
+     C                     ELSE
+     C                     MOVEL*BLANK    SCHTXT
+     C                     MOVELSTRNAM    SCHTXT
+     C                     MOVEL*BLANK    OUTCDA
+     C                     CALL 'SGM527'
+     C                     PARM INNUMB    QNUSR#  50        User#
+     C                     PARM STRNUM    QTRNUM  30        SchoolCde
+     C                     PARM           OUTCDA  1         Y-OK,N-Err
+     C           OUTCDA    IFEQ 'Y'
+     C                     SETOF                     24
+     C                     ELSE
+     C                     MOVELERR,8     ERROR
+     C                     SETON                     24
+     C                     GOTO START
+     C                     ENDIF
+     C                     ENDIF
+     C                     ELSE
+     C                     MOVEL*BLANKS   SCHTXT
+     C                     MOVELERR,6     SCHTXT
+     C                     ENDIF
+     C                     ENDSR
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    C** To retrieve default school
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           DEFSCH    BEGSR
+     C           INNUMB    SETLLSCHUALL1
+     C           MORE      TAG
+     C           INNUMB    READESCHUALL1                 88
+     C  N88                DO
+     C           SCHDFS    IFEQ 'Y'
+     C                     Z-ADDSTRNUM    SCH#
+     C                     GOTO GETOUT
+     C                     ENDIF
+     C                     GOTO MORE
+     C                     ENDDO
+     C*
+     C           GETOUT    TAG
+     C           SCH#      CHAINTBLSTR               87
+     C  N87                MOVELSTRNAM    SCHTXT
+     C   87                MOVEL*BLANK    SCHTXT
+20117C   87                MOVELDSC,2     SCHTXT
+     C*
+     C                     ENDSR
+      *****************************************************************
+      * CHKCSE - validate if course code exist
+      *****************************************************************
+     C           CHKCSE    BEGSR
+     C*
+     C                     MOVEL*BLANK    WGCDSC
+     C           WGCSNM    IFEQ *BLANK
+     C                     MOVELDSC,1     WGCDSC
+     C                     ELSE
+     C           WGCSNM    CHAINSGMCCTL1             99
+    C*
+     C           *IN99     IFEQ '1'
+     C                     MOVE ERR,11    ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ELSE
+     C                     MOVELSGCDSC    WGCDSC
+     C                     SETOF                     21
+     C                     ENDIF
+     C                     ENDIF
+     C                     ENDSR
+      *****************************************************************
+      * WRTDTA - write selections to their respective workfile if
+      *            applicable.
+      *****************************************************************
+     C           WRTDTA    BEGSR
+     C*
+     * Write selected Crse Code to the workfile WRKDPT
+     C           *IN34     IFNE '1'
+     C*
+     C           WGCSNM    IFNE *BLANK
+     C           WGCSNM    CHAINSGMCCTL1             98
+     C                     MOVE 'Y'       MCRSCD
+     C           SGCNUM    CHAINWRKDPT               99
+     C           *IN99     IFEQ '1'
+     C                     Z-ADDSGCNUM    ASNUM
+     C                     Z-ADD0         IDEPT
+     C                     Z-ADD0         ISDEPT
+     C                     Z-ADD0         ICLAS
+     C                     Z-ADD0         ISCLAS
+     C                     Z-ADD0         ISCLAS
+     C                     WRITERWRKDPT
+     C                     ENDIF
+     C                     ENDIF
+     C*
+     C           WGCSNM    IFEQ *BLANK
+     C           *LOVAL    SETLLSGMCCTL1
+     C                     READ SGMCCTL1                 98
+     C           *IN98     DOWEQ'0'
+     C                     MOVE 'Y'       MCRSCD
+     C           SGCNUM    CHAINWRKDPT               99
+     C           *IN99     IFEQ '1'
+     C                     Z-ADDSGCNUM    ASNUM
+     C                     Z-ADD0         IDEPT
+     C                     Z-ADD0         ISDEPT
+     C                     Z-ADD0         ICLAS
+     C                     Z-ADD0         ISCLAS
+     C                     WRITERWRKDPT
+     C                     ENDIF
+     C                     READ SGMCCTL1                 98
+     C                     ENDDO
+     C                     ENDIF
+     C                     ENDIF                            *IN34
+     C                     ENDSR
+      *****************************************************************
+     O* T A B L E S
+     O*=====================================================================
+** DSC
+(Blank = all)                                               01
+(Blank = all authorised schools)                            02
+Multi-selected                                              03
+**
+      Printing Year/Month must not be blank.                        01
+                Invalid Run at Date entered.                        02
+         Run at Date cannot be before Current Date.                 03
+   Run at Time can only be 0 if the Run at Date is blank.           04
+               Invalid Run at Time entered.                         05
+ All Authorised Schools                                             06
+ School not exist, please check.                                    07
+   You are not authorised to access this school.                    08
+   Please select the following printing sorting order.              09
+   Please select By 'X' only.                                       10
+   Course code selected does not exist.                             11

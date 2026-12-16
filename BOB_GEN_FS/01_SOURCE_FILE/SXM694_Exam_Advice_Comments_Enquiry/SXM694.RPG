@@ -1,0 +1,283 @@
+    šF**++++++++++++++++++++++++++++++++++++++++++**++++++++++++++****
+    šF*  Created By   : Janice Tay                                   **
+    šH** Created On   : 30/12/2021                                   **
+    šH** Yamaha Req   : Exam Advice Comments Enquiry                 **
+    šH**                                                             **
+    šH*  Date   Name   Description                                   **
+    šH* 100222  TAYLH  Add Group1 & Group2 as part of key            **
+    šH* 210321  TAYLH  Cursor position at comment#                   **
+     F*****************************************************************
+     FSXM694FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN2
+     FMENUCTL IF  E                    DISK                           UC
+     FSGMEXM  IF  E           K        DISK
+     FSGMEXML1IF  E           K        DISK
+     F            RSGMEXM                           KRENAMEGMEXML1
+     FSXMCMM  IF  E           K        DISK
+     FSCHUSR  IF  E           K        DISK
+     F*=====================================================================
+     E                    ERR     1   5 60               ERROR MESSAGES
+     F*=====================================================================
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+     C*****************************************************************
+     C           *ENTRY    PLIST
+     C                     PARM           QXCEX#  60       Exam#
+     C                     PARM           QXCMM#  60       Comment#
+10022C                     PARM           QXCGP1  6        Group1
+10022C                     PARM           QXCGP2  6        Group2
+     C*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+     C***
+    šC* Get the screen system date with the century inclusive
+     C                     CALL 'DAT508'
+     C                     PARM           SCDATE           With Century
+     C*
+     C* At begining, set GL status to 'A' - Active
+     C                     MOVEL'A'       XXCSTS
+     C                     MOVEL*BLANK    XXMNAM
+     C                     MOVEL*BLANK    XXMSNM  8
+     C           QXCEX#    IFNE 0
+     C           QXCEX#    CHAINSGMEXM               91
+     C  N91                MOVELSXMNAM    XXMNAM
+     C  N91                MOVELSXMSNM    XXMSNM  8
+21032C                     SETON                     23
+     C                     EXSR NEWOPT
+     C                     ENDIF
+     C*
+    ˜C           START     TAG
+     C                     WRITESCRN3
+     C                     EXFMTSCRN1                      SCRN1
+     C                     MOVEA'00'      *IN,21
+     C                     MOVEL*BLANKS   ERROR
+      *
+    šC*  Cmd 01 = Return
+     C   KA                GOTO END
+    šC*
+    šC*    Validate Exam Code
+     C           XXMSNM    IFEQ *BLANK
+     C                     MOVELERR,1     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ELSE
+     C           XXMSNM    CHAINSGMEXML1             91
+     C  N91                MOVELSXMNAM    XXMNAM
+     C   91                DO
+     C                     MOVEL*BLANK    XXMNAM
+     C                     MOVELERR,2     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDDO
+     C                     ENDIF
+    šC*
+    šC*    Validate status
+     C           XXCSTS    IFNE *BLANK
+     C           XXCSTS    ANDNE'A'
+     C           XXCSTS    ANDNE'I'
+     C                     MOVELERR,3     ERROR
+     C                     SETON                     22
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C                     Z-ADDSFLLOC    SFSTRT
+     C*
+     C*-------------------------------------------------------
+     C* NEW SEARCH FIELD ENTERED?
+     C*
+     C   02                DO                              02 = CHG ON SCR
+     C                     EXSR NEWOPT
+     C                     GOTO START
+     C                     END
+     C*
+     C*-------------------------------------------------------
+     C* SEE IF THERE WAS A SELECTION (IF SUBFILE NOT EMPTY)
+     C*
+     C  N51                GOTO START                       NO DETAIL
+     C*                                                     RECORDS
+     C*----------------------------------------------------------------
+     C* PROCESS DETAIL RECORDS - FIND OUT IF ANY WERE SELECTED
+     C*
+     C                     SETOF                     99
+     C                     READCSCRN2                    99
+     C           *IN,99    DOWEQ'0'
+     C           SEL       IFEQ 'X'
+     C                     Z-ADDYXCEX#    QXCEX#
+     C                     Z-ADDYXCMM#    QXCMM#
+10022C                     MOVELYXCGP1    QXCGP1
+10022C                     MOVELYXCGP2    QXCGP2
+     C                     GOTO END
+     C                     ENDIF
+     C           SEL       IFEQ 'I'
+     C                     MOVE *BLANK    SEL
+     C                     UPDATSCRN2
+     C                     EXSR DSPDTL
+     C                     ENDIF
+     C                     READCSCRN2                    99
+     C                     ENDDO
+     C*
+     C                     GOTO START
+     C*
+    ˜C           END       TAG
+     C                     SETON                     LR
+     C                     RETRN
+     C*****************************************************************
+     C* A NEW SELECTION OPTION WAS SPECIFIED SO GO AND REDISPLAY THE
+     C* SUBFILE
+     C*
+     C           NEWOPT    BEGSR
+     C*
+     C           KCMM      KLIST
+     C                     KFLD           XXCEX#  60
+     C                     KFLD           XXCMM#  60
+    šC*
+     C                     Z-ADD0         XXCEX#  60
+     C                     MOVEL*BLANK    XXMNAM
+     C           XXMSNM    IFNE *BLANK
+     C           XXMSNM    CHAINSGMEXML1             99
+     C  N99                MOVELSXMNAM    XXMNAM
+     C  N99                Z-ADDSXMNUM    XXCEX#
+     C*
+     C           KCMM      SETLLSXMCMM
+     C                     Z-ADD0         RRN     50
+     C                     Z-ADD0         SAVRRN  50
+     C                     SETON                     50
+     C                     WRITESCRN1
+     C                     SETOF                     505155
+     C                     EXSR LDSFLE
+     C                     ENDIF
+     C                     ENDSR
+     C********************************************************************
+     C* LDSFLE - LOAD ONE PAGE OF SUBFILE.                               *
+     C********************************************************************
+     C           LDSFLE    BEGSR
+     C*
+    ˜C           READER    TAG
+     C                     SETOF                     55
+     C           XXCEX#    READESXMCMM                   55
+     C           *IN55     DOWEQ'0'
+     C*
+     C           XXCSTS    IFNE *BLANK
+     C           XXCSTS    ANDNESXCSTS
+     C                     GOTO READER
+     C                     ENDIF
+     C*
+     C  N51                SETON                     51
+     C                     ADD  1         RRN
+     C                     MOVE *BLANK    SEL
+     C                     Z-ADDSXCEX#    YXCEX#
+     C                     Z-ADDSXCMM#    YXCMM#
+     C                     MOVELSXCGP1    YXCGP1
+     C                     MOVELSXCGP2    YXCGP2
+     C                     MOVELSXCDSC    YXCDSC
+     C                     MOVELSXCSTS    YXCSTS
+     C                     WRITESCRN2
+     C*
+     C           XXCEX#    READESXMCMM                   55
+     C                     ENDDO
+     C*
+     C                     Z-ADD1         SFSTRT
+     C                     ENDSR
+     C********************************************************************
+     C* DSPDTL - Display Exam Advice Comment Details                     *
+     C********************************************************************
+     C           DSPDTL    BEGSR
+     C*
+     C           KCMM1     KLIST
+     C                     KFLD           YXCEX#
+     C                     KFLD           YXCMM#
+10022C                     KFLD           YXCGP1
+10022C                     KFLD           YXCGP2
+     C*
+     C                     MOVEL*BLANK    WXMNAM
+     C                     MOVEL*BLANK    WXMSNM
+     C           YXCEX#    CHAINSGMEXM               93
+     C  N93                MOVELSXMNAM    WXMNAM
+     C  N93                MOVELSXMSNM    WXMSNM
+     C           KCMM1     CHAINSXMCMM               92
+     C  N92                DO
+     C                     Z-ADDSXCEX#    WXCEX#
+     C                     Z-ADDSXCMM#    WXCMM#
+     C                     MOVELSXCGP1    WXCGP1
+     C                     MOVELSXCGP2    WXCGP2
+     C                     MOVELSXCDSC    WXCDSC
+     C                     MOVELSXCSTS    WXCSTS
+     C*
+     C                     MOVEL*BLANK    WXCG1T
+     C                     MOVEL*BLANK    TBLVAL
+     C                     MOVEL'SXCGP1'  TBLNAM
+     C                     MOVELWXCGP1    TBLVAL
+     C                     CALL 'TBLF04'
+     C                     PARM           TBLNAM  6
+     C                     PARM           TBLVAL  6
+     C                     PARM           TBLDSC 35
+     C                     PARM           TBLYN   1
+     C           TBLYN     IFEQ 'Y'
+     C                     MOVELTBLDSC    WXCG1T
+     C                     ENDIF                           tblyn = 'y'
+     C*
+     C                     MOVEL*BLANK    WXCG2T
+     C                     MOVEL*BLANK    TBLVAL
+     C                     MOVEL'SXCGP2'  TBLNAM
+     C                     MOVELWXCGP2    TBLVAL
+     C                     CALL 'TBLF04'
+     C                     PARM           TBLNAM  6
+     C                     PARM           TBLVAL  6
+     C                     PARM           TBLDSC 35
+     C                     PARM           TBLYN   1
+     C           TBLYN     IFEQ 'Y'
+     C                     MOVELTBLDSC    WXCG2T
+     C                     ENDIF                           tblyn = 'y'
+     C*
+     C                     MOVEL'SZSTSF'  TBLNAM
+     C                     MOVEL*BLANK    TBLVAL
+     C                     MOVELSXCSTS    TBLVAL
+     C                     CALL 'TBLF04'
+     C                     PARM           TBLNAM  6
+     C                     PARM           TBLVAL  6
+     C                     PARM           TBLDSC 35
+     C                     PARM           TBLYN   1
+     C           TBLYN     IFEQ 'Y'
+     C                     MOVEL*BLANK    WXCSTT
+     C                     MOVELTBLDSC    WXCSTT
+     C                     ELSE
+     C                     MOVEL*BLANK    WXCSTT
+     C                     ENDIF
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM SXCCDT    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           WXCCDT    PARM           OTDATE  80
+     C                     Z-ADDSXCCTI    WXCCTI
+     C                     Z-ADDSXCCID    WXCCID
+     C                     MOVEL*BLANKS   WXCCIT
+     C           SXCCID    CHAINSCHUSR               99
+     C  N99                MOVELSCHNAM    WXCCIT
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM SXCUDT    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           WXCUDT    PARM           OTDATE  80
+     C                     Z-ADDSXCUTI    WXCUTI
+     C                     Z-ADDSXCUID    WXCUID
+     C                     MOVEL*BLANKS   WXCUIT
+     C           SXCUID    CHAINSCHUSR               99
+     C  N99                MOVELSCHNAM    WXCUIT
+     C*
+    ˜C           SCR04     TAG
+     C                     EXFMTSCRN4
+     C*
+    šC*---- Cmd 01 = Return
+     C   KA                GOTO ENDDSP
+     C*
+     C                     ENDDO
+     C*
+     C           ENDDSP    ENDSR
+     C**===============================================================
+**   ERROR MESSAGES TABLE........60 LENGTH..................
+     Exam code must be entered.                                 01
+     Exam code is not valid.                                    02
+     Status must be A, I or Blank.                              03

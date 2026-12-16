@@ -1,0 +1,1123 @@
+    šH**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šH** Program Name : SXM651                                       **
+    šH** Created On   : 09/10/2015                                   **
+    šH** Created By   : TAYLH                                        **
+    šH** Yamaha Req   : Print Examiner Fee Report (YMS & Satellite)  **
+    šH**                                                             **
+    šH** Date     Name     Description                               **
+    šH** 171215   TAYLH   Chg to print both YMS & Satellite          **
+    šF**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     FMENUCTL IF  E                    DISK                           UC
+     FSTCMST  IF  E           K        DISK
+     FSXMTCH  IF  E           K        DISK
+     FSGMEXM  IF  E           K        DISK
+     FTBLSTR  IF  E           K        DISK
+     FSFCSTR  IF  E           K        DISK
+     FSGMGRDL2IF  E           K        DISK
+     FSXMRYTL1IF  E           K        DISK
+     FSXMERF  IF  E           K        DISK
+     FSXMEPRL1IF  E           K        DISK
+     FSXM651RPO   E             01     PRINTER
+     FSXM651R2O   E             02     PRINTER
+     FSXM651R3O   E             03     PRINTER
+    šE*****************************************************************
+     E                    TTL     1   2 30               Description
+     E                    GRD        13  2 0             Grade Lvl
+     E                    RAT        13  5 2             Count
+     E                    CNT        13  3 0             Count
+     E                    AMT        13  9 2             Amount
+    šI**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šI** user id
+     I           SDS
+     I                                      254 263 USERID
+    šI** Year/Month
+     I            DS
+     I                                        1   60XYM
+     I                                        1   40XYY
+     I                                        5   60XMM
+     I* ------------------------------------------------------------------
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC*
+     C           *ENTRY    PLIST
+     C                     PARM           QEXM    6        Exam#
+     C                     PARM           QREPYM  6        Rpt YM
+     C                     PARM           QFID    3        FId
+     C*
+     C                     MOVELQREPYM    WREPYM  60
+     C                     MOVELQEXM      WEXM    60
+     C                     MOVELQFID      WFID    30
+     C                     Z-ADDWREPYM    PYM
+     C                     Z-ADD0         WDATE   80
+     C           WREPYM    MULT 100       WDATE
+     C                     ADD  1         WDATE   80
+     C*
+     C                     MOVEL*BLANK    WEXMC
+     C                     MOVEL*BLANK    WEXDSC
+     C           WEXM      CHAINSGMEXM               92
+     C  N92                MOVELSXMSNM    WEXMC
+     C  N92                MOVELSXMNAM    WEXDSC
+     C*
+     C           KEPRL1    KLIST
+     C                     KFLD           WREPYM
+     C                     KFLD           WEXMC
+     C*
+     C                     SETOF                     71    FirstTime
+     C                     Z-ADD0         GRD
+     C                     Z-ADD0         RAT
+     C                     Z-ADD0         CNT
+     C                     Z-ADD0         AMT
+     C*
+     C                     Z-ADD0         Y       20
+     C                     Z-ADD0         XLVL    20
+     C*
+     C                     Z-ADD0         ZEXM    60
+     C*
+     C* If exam code= 'YMP', add PFT
+     C                     Z-ADD0         WENRF
+     C           WEXM      IFEQ 59
+     C           WEXM      OREQ 85
+     C                     Z-ADD85        ZEXM    60
+     C           ZEXM      CHAINSGMGRDL2             65
+     C           *IN65     IFEQ '0'
+     C           SXMGNU    SETLLSXMERF
+    ˜C           NEXTF0    TAG
+     C           SXMGNU    READESXMERF                   95
+     C           *IN95     DOWEQ'0'
+     C           SXFEDT    IFEQ SXFNDT
+     C                     GOTO NEXTF0
+     C                     ENDIF
+     C           SXFNDT    IFEQ 0
+     C                     Z-ADD99999999  SXFNDT
+     C                     ENDIF
+     C           SXFEDT    IFGT WDATE                      lesson affected
+     C                     GOTO NEXTFE
+     C                     ENDIF
+     C           SXFNDT    IFLT WDATE
+     C                     GOTO NEXTF0
+     C                     ENDIF
+     C           WDATE     IFGE SXFEDT
+     C           WDATE     ANDLESXFNDT
+     C                     Z-ADDSXFEEA    WENRF
+     C                     GOTO OUTTF0
+     C                     ENDIF
+     C           SXYGRN    READESXMERF                   95
+     C                     ENDDO
+    ˜C           OUTTF0    TAG
+     C                     ADD  1         Y
+     C                     Z-ADDWENRF     RAT,Y
+     C                     Z-ADD88        GRD,Y
+     C                     ENDIF                           *IN65
+     C                     ENDIF                           Exam=59
+     C*
+     C           WEXM      SETLLSXMRYTL1
+     C           WEXM      READESXMRYTL1                 55
+     C           *IN55     DOWEQ'0'
+     C           XLVL      IFNE SXYLVL
+     C*
+     C                     Z-ADD0         WENRF   52
+     C           SXYGRN    SETLLSXMERF
+    ˜C           NEXTFE    TAG
+     C           SXYGRN    READESXMERF                   95
+     C           *IN95     DOWEQ'0'
+     C           SXFEDT    IFEQ SXFNDT
+     C                     GOTO NEXTFE
+     C                     ENDIF
+     C           SXFNDT    IFEQ 0
+     C                     Z-ADD99999999  SXFNDT
+     C                     ENDIF
+     C           SXFEDT    IFGT WDATE                      lesson affected
+     C                     GOTO NEXTFE
+     C                     ENDIF
+     C           SXFNDT    IFLT WDATE
+     C                     GOTO NEXTFE
+     C                     ENDIF
+     C           WDATE     IFGE SXFEDT
+     C           WDATE     ANDLESXFNDT
+     C                     Z-ADDSXFEEA    WENRF
+     C                     GOTO OUTTFE
+     C                     ENDIF
+     C           SXYGRN    READESXMERF                   95
+     C                     ENDDO
+    ˜C           OUTTFE    TAG
+     C*
+     C                     ADD  1         Y
+     C                     Z-ADDWENRF     RAT,Y
+     C                     Z-ADDSXYLVL    GRD,Y
+     C                     Z-ADDSXYLVL    XLVL
+     C                     ENDIF
+     C           WEXM      READESXMRYTL1                 55
+     C                     ENDDO                           Do N55
+    šC*
+     C                     EXSR INIT                       initialise
+    šC*
+    šC**++++++++++   m  a  i  n     r  o  u  t  i  n  e   +++++++++++**
+    šC*
+     C                     EXSR PRTDTA                     print data
+     C                     WRITESUM10
+     C                     WRITEGRD22
+     C                     EXSR OVRFL3
+     C                     WRITEGRD32
+    šC*
+    ˜C           END       TAG
+     C                     SETON                     LR
+     C                     RETRN
+    šC*
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** init -- initialise program variables                        **
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           INIT      BEGSR
+    šC*
+    šC*--------------------menu control file
+    šC*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+    šC*
+    šC* Get the screen system date with the century inclusive
+    šC*
+     C                     CALL 'DAT508'
+     C                     PARM           SCDATE  80       With Century
+     C*
+     C                     Z-ADD0         SYSDAT  80
+     C                     CALL 'DAT507'
+     C                     PARM SCDATE    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C           SYSDAT    PARM           OTDATE  80       YYYYMMDD    d
+     C*
+     C                     Z-ADD0         WCNTA
+     C                     Z-ADD0         WCNTB
+     C                     Z-ADD0         WCNTC
+     C                     Z-ADD0         WCNTD
+     C                     Z-ADD0         WCNTE
+     C                     Z-ADD0         WCNTF
+     C                     Z-ADD0         WCNTG
+     C                     Z-ADD0         WCNTH
+     C                     Z-ADD0         WCNTI
+     C                     Z-ADD0         WCNTJ
+     C                     Z-ADD0         WCNTK
+     C                     Z-ADD0         WCNTM
+     C*
+     C                     Z-ADD0         WAMTA
+     C                     Z-ADD0         WAMTB
+     C                     Z-ADD0         WAMTC
+     C                     Z-ADD0         WAMTD
+     C                     Z-ADD0         WAMTE
+     C                     Z-ADD0         WAMTF
+     C                     Z-ADD0         WAMTG
+     C                     Z-ADD0         WAMTH
+     C                     Z-ADD0         WAMTI
+     C                     Z-ADD0         WAMTJ
+     C                     Z-ADD0         WAMTK
+     C                     Z-ADD0         WAMTM
+     C*
+     C                     Z-ADD0         WSCNTA
+     C                     Z-ADD0         WSCNTB
+     C                     Z-ADD0         WSCNTC
+     C                     Z-ADD0         WSCNTD
+     C                     Z-ADD0         WSCNTE
+     C                     Z-ADD0         WSCNTF
+     C                     Z-ADD0         WSCNTG
+     C                     Z-ADD0         WSCNTH
+     C                     Z-ADD0         WSCNTI
+     C                     Z-ADD0         WSCNTJ
+     C                     Z-ADD0         WSCNTK
+     C                     Z-ADD0         WSCNTM
+     C*
+     C                     Z-ADD0         WSAMTA
+     C                     Z-ADD0         WSAMTB
+     C                     Z-ADD0         WSAMTC
+     C                     Z-ADD0         WSAMTD
+     C                     Z-ADD0         WSAMTE
+     C                     Z-ADD0         WSAMTF
+     C                     Z-ADD0         WSAMTG
+     C                     Z-ADD0         WSAMTH
+     C                     Z-ADD0         WSAMTI
+     C                     Z-ADD0         WSAMTJ
+     C                     Z-ADD0         WSAMTK
+     C                     Z-ADD0         WSAMTM
+     C*
+     C                     Z-ADD0         WGCNTA
+     C                     Z-ADD0         WGCNTB
+     C                     Z-ADD0         WGCNTC
+     C                     Z-ADD0         WGCNTD
+     C                     Z-ADD0         WGCNTE
+     C                     Z-ADD0         WGCNTF
+     C                     Z-ADD0         WGCNTG
+     C                     Z-ADD0         WGCNTH
+     C                     Z-ADD0         WGCNTI
+     C                     Z-ADD0         WGCNTJ
+     C                     Z-ADD0         WGCNTK
+     C                     Z-ADD0         WGCNTM
+     C*
+     C                     Z-ADD0         WGAMTA
+     C                     Z-ADD0         WGAMTB
+     C                     Z-ADD0         WGAMTC
+     C                     Z-ADD0         WGAMTD
+     C                     Z-ADD0         WGAMTE
+     C                     Z-ADD0         WGAMTF
+     C                     Z-ADD0         WGAMTG
+     C                     Z-ADD0         WGAMTH
+     C                     Z-ADD0         WGAMTI
+     C                     Z-ADD0         WGAMTJ
+     C                     Z-ADD0         WGAMTK
+     C                     Z-ADD0         WGAMTM
+     C*
+     C* For Report 2
+     C                     MOVEL*BLANK    YSCH
+     C                     MOVEL*BLANK    YSCDSC
+     C                     Z-ADD0         YPASS
+     C                     Z-ADD0         YFAIL
+     C                     Z-ADD0         YABSN
+     C                     Z-ADD0         YCAN#
+     C                     Z-ADD0         YFRAT
+     C                     Z-ADD0         YFTOT
+     C*
+     C                     Z-ADD0         YSPASS
+     C                     Z-ADD0         YSFAIL
+     C                     Z-ADD0         YSABSN
+     C                     Z-ADD0         YSCAN#
+     C                     Z-ADD0         YSFTOT
+     C*
+     C                     Z-ADD0         YBPASS
+     C                     Z-ADD0         YBFAIL
+     C                     Z-ADD0         YBABSN
+     C                     Z-ADD0         YBCAN#
+     C                     Z-ADD0         YBFTOT
+     C*
+     C                     Z-ADD0         YGPASS
+     C                     Z-ADD0         YGFAIL
+     C                     Z-ADD0         YGABSN
+     C                     Z-ADD0         YGCAN#
+     C                     Z-ADD0         YGFTOT
+     C                     ENDSR                           init
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** PRTDTA -- Get data to be printed on the report              **
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC*
+     C           PRTDTA    BEGSR
+     C*
+     C                     SETOF                     33    PrtSchHdr'N'
+     C                     SETOF                     34    PrtSchTot'N'
+     C                     MOVEL*BLANK    XSYL    2
+     C                     Z-ADD0         XFID    30
+     C                     Z-ADD0         XSCH    30
+     C                     Z-ADD0         XBCH    80
+     C                     MOVEL*BLANK    XGRD    8
+     C                     MOVEL*BLANK    WSCDSC
+     C                     SETOF                     51    Rec Fnd
+     C                     SETON                     01
+     C                     SETON                     02
+     C                     SETON                     03
+     C*
+     C* Only process not 'PFT'
+     C           WEXM      IFNE ZEXM
+     C           KEPRL1    SETLLSXMEPRL1
+     C           KEPRL1    READESXMEPRL1                 55
+     C           *IN55     DOWEQ'0'
+17125C***        SXPFID    IFEQ 0                          Fid=0
+  |  C***        SXPEXR    ANDNE0                          Exaimer<>0
+  |  C           SXPFID    IFEQ WFID
+  |  C           SXPFID    ANDEQ0
+  |  C           WFID      ANDEQ0
+  |  C           SXPFID    ORNE 0
+  |  C           WFID      ANDNE0
+  |  C*
+17125C           SXPEXR    IFNE 0                          Exaimer<>0
+     C                     MOVEL*BLANK    WSYLD
+     C           SXPSYL    IFEQ 'A'
+     C                     MOVELTTL,1     WSYLD
+     C                     ENDIF
+     C           SXPSYL    IFEQ 'B'
+     C                     MOVELTTL,2     WSYLD
+     C                     ENDIF
+     C           *IN51     IFEQ '0'
+     C           XSYL      ORNE SXPSYL
+     C*
+     C* Report 1
+     C   51                EXSR PRTSCH
+     C   51                EXSR PRTSUB
+     C   51                WRITEDET02
+     C                     EXSR OVRFLW
+     C                     WRITEBRK11
+     C*
+     C* Report 2
+     C   51                EXSR PSCH21
+     C   51                EXSR PSUB21
+     C   51                WRITEDET22
+     C   51                WRITEDET22
+     C   51                SETON                     02
+     C                     EXSR PBRK21
+     C                     EXSR GETDE2
+     C*
+     C* Report 3
+     C   51                EXSR PSCH31
+     C   51                EXSR PSUB31
+     C                     SETON                     33    PrtSchHdr'Y'
+     C                     SETOF                     34    PrtSchTot'N'
+     C                     EXSR GETDE3
+     C*
+     C                     MOVELSXPSYL    XSYL
+     C                     Z-ADDSXPFID    XFID
+     C                     Z-ADDSXPSTR    XSCH
+     C                     Z-ADDSXPEBH    XBCH
+     C                     MOVELSXPGRC    XGRD
+     C                     ENDIF
+     C*
+     C* Change of school
+     C           XFID      IFNE SXPFID
+     C           XSCH      ORNE SXPSTR
+     C*
+     C* Report 1
+     C   51                EXSR PRTSCH
+     C*
+     C* Report 2
+     C   51                EXSR PSCH21
+     C   51                WRITEDET22
+     C   51                WRITEDET22
+     C                     EXSR PBRK21
+     C                     EXSR GETDE2
+     C*
+     C* Report 3
+     C   51                EXSR PSCH31
+     C                     SETON                     33    PrtSchHdr'Y'
+     C                     SETOF                     34    PrtSchTot'N'
+     C                     EXSR GETDE3
+     C*
+     C                     Z-ADDSXPFID    XFID
+     C                     Z-ADDSXPSTR    XSCH
+     C                     Z-ADDSXPEBH    XBCH
+     C                     MOVELSXPGRC    XGRD
+     C                     ENDIF
+     C*
+     C* Change of exam schedule batch#
+     C           XBCH      IFNE SXPEBH
+     C           XGRD      ORNE SXPGRC
+     C                     EXSR GETDE2
+     C                     EXSR GETDE3
+     C                     Z-ADDSXPEBH    XBCH
+     C                     MOVELSXPGRC    XGRD
+     C                     ENDIF
+     C*
+     C* If paid to examiner,
+     C                     Z-ADDSXPTCN    QCNTA   30
+     C                     Z-ADD0         QAMTA   72
+     C           SXPPAD    IFEQ 'Y'                        Paid ='Y'
+     C                     EXSR PDET21
+     C                     Z-ADDSXPFTT    QAMTA
+     C                     ELSE
+     C                     EXSR PDET31
+     C                     ENDIF                            Paid ='Y'
+     C*
+     C* Store amount into arrary
+     C                     Z-ADD0         Z       20
+     C           1         DO   Y         Z
+     C           SXPELV    LOKUPGRD,Z                    94
+     C   94                DO
+     C                     ADD  QCNTA     CNT,Z
+     C                     ADD  QAMTA     AMT,Z
+     C                     GOTO NXTREC
+     C                     ENDDO                            Do  94
+     C                     ENDDO                            1 do Y
+17125C***                  ENDIF                            Examiner<>0
+    ˜C           NXTREC    TAG
+     C  N51                SETON                     51
+17125C                     ENDIF                            Examiner<>0
+17125C                     ENDIF                            fid
+     C           KEPRL1    READESXMEPRL1                 55
+     C                     ENDDO
+     C*
+     C* Report 1
+     C   51                EXSR PRTSCH
+     C   51                EXSR PRTSUB
+     C*
+     C* Report 2
+     C   51                EXSR PSCH21
+     C   51                EXSR PSUB21
+     C*
+     C* Report 3
+     C   51                EXSR PSCH31
+     C   51                EXSR PSUB31
+     C                     ENDIF                           ZEXM<>WEXM
+     C*
+     C*
+     C* If Exam Code  = 'YMP' , process for PFT
+     C                     Z-ADD0         XFID    30
+     C                     Z-ADD0         XSCH    30
+     C                     Z-ADD0         XBCH    80
+     C                     MOVEL*BLANK    XGRD    8
+     C                     SETOF                     61
+     C           ZEXM      IFEQ 85
+     C                     SETON                     02
+     C                     SETON                     03
+     C                     MOVEL*BLANK    WEXMC
+     C           ZEXM      CHAINSGMEXM               92
+     C  N92                MOVELSXMSNM    WEXMC
+     C  N92                MOVELSXMNAM    WEXDSC
+     C           KEPRL1    SETLLSXMEPRL1
+     C           KEPRL1    READESXMEPRL1                 55
+     C           *IN55     DOWEQ'0'
+17125C***        SXPFID    IFEQ 0                          Fid=0
+  |  C***        SXPEXR    ANDNE0
+  |  C           SXPFID    IFEQ WFID
+  |  C           SXPFID    ANDEQ0
+  |  C           WFID      ANDEQ0
+  |  C           SXPFID    ORNE 0
+  |  C           WFID      ANDNE0
+  |  C*
+17125C           SXPEXR    IFNE 0                          Exaimer<>0
+     C  N61                EXSR OVRFLW
+     C  N61                WRITEBRK11
+     C                     MOVEL*BLANK    WSYLD
+     C*
+     C           XFID      IFNE SXPFID
+     C           XSCH      ORNE SXPSTR
+     C*
+     C* Report 1
+     C   61                EXSR PRTSCH
+     C*
+     C* Report 2
+     C   61                EXSR PSCH21
+     C   61                WRITEDET22
+     C   61                WRITEDET22
+     C                     EXSR PBRK21
+     C                     EXSR GETDE2
+     C*
+     C* Report 3
+     C   61                EXSR PSCH31
+     C                     SETON                     33    PrtSchHdr'Y'
+     C                     SETOF                     34    PrtSchTot'N'
+     C                     EXSR GETDE3
+     C*
+     C                     Z-ADDSXPFID    XFID
+     C                     Z-ADDSXPSTR    XSCH
+     C                     Z-ADDSXPEBH    XBCH
+     C                     MOVELSXPGRC    XGRD
+     C                     ENDIF
+     C*
+     C* Change of exam schedule batch#
+     C           XBCH      IFNE SXPEBH
+     C           XGRD      ORNE SXPGRC
+     C                     EXSR GETDE2
+     C                     EXSR GETDE3
+     C                     Z-ADDSXPEBH    XBCH
+     C                     MOVELSXPGRC    XGRD
+     C                     ENDIF
+     C*
+     C                     Z-ADDSXPTCN    QCNTA   30
+     C                     Z-ADD0         QAMTA   72
+     C           SXPPAD    IFEQ 'Y'                        Paid ='Y'
+     C                     EXSR PDET21
+     C                     Z-ADDSXPFTT    QAMTA   72
+     C                     ELSE
+     C                     EXSR PDET31
+     C                     ENDIF
+     C*
+     C* Store amount into arrary
+     C                     ADD  QCNTA     CNT,1
+     C                     ADD  QAMTA     AMT,1
+     C  N61                SETON                     61
+     C                     ENDIF                           Examiner<>0
+17125C                     ENDIF                           fid
+     C           KEPRL1    READESXMEPRL1                 55
+     C                     ENDDO
+     C   61                EXSR PRTSCH
+     C   61                EXSR PRTSUB
+     C   61                EXSR PSCH21
+     C   61                EXSR PSUB21
+     C   61                EXSR PSCH31
+     C   61                EXSR PSUB31
+     C                     ENDIF
+     C                     ENDSR                           PRTDTA
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** Retrieve Sch  Name                                        ***
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           PRTSCH    BEGSR
+     C*
+     C           KEYS1     KLIST
+     C                     KFLD           XFID
+     C                     KFLD           XSCH
+     C*
+     C           KEYS2     KLIST
+     C                     KFLD           SXPFID
+     C                     KFLD           SXPSTR
+     C*
+     C           XFID      IFEQ 0
+     C           XSCH      CHAINTBLSTR               99
+     C  N99                MOVELSTRNAM    WSCDSC
+     C  N99                MOVELSTSHRT    WSCH
+     C                     ELSE
+     C           KEYS1     CHAINSFCSTR              N99
+     C  N99                MOVELSFLOCD    WSCDSC
+     C  N99                MOVELSFLOSN    WSCH
+     C                     ENDIF
+     C                     EXSR WRTSTT
+     C*
+     C                     MOVEL*BLANK    WSCH
+     C                     MOVEL*BLANK    WSCDSC
+     C                     ENDSR
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** Write School Total                                         ***
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           WRTSTT    BEGSR
+     C                     Z-ADD0         Q       20
+     C           1         DO   Y         Q
+     C*
+     C           Q         IFEQ 1
+     C                     Z-ADDAMT,1     WAMTA
+     C                     Z-ADDCNT,1     WCNTA
+     C                     ADD  AMT,1     WSAMTA
+     C                     ADD  CNT,1     WSCNTA
+     C                     ENDIF
+     C           Q         IFEQ 2
+     C                     Z-ADDAMT,2     WAMTB
+     C                     Z-ADDCNT,2     WCNTB
+     C                     ADD  AMT,2     WSAMTB
+     C                     ADD  CNT,2     WSCNTB
+     C                     ENDIF
+     C           Q         IFEQ 3
+     C                     Z-ADDAMT,3     WAMTC
+     C                     Z-ADDCNT,3     WCNTC
+     C                     ADD  AMT,3     WSAMTC
+     C                     ADD  CNT,3     WSCNTC
+     C                     ENDIF
+     C           Q         IFEQ 4
+     C                     Z-ADDAMT,4     WAMTD
+     C                     Z-ADDCNT,4     WCNTD
+     C                     ADD  AMT,4     WSAMTD
+     C                     ADD  CNT,4     WSCNTD
+     C                     ENDIF
+     C           Q         IFEQ 5
+     C                     Z-ADDAMT,5     WAMTE
+     C                     Z-ADDCNT,5     WCNTE
+     C                     ADD  AMT,5     WSAMTE
+     C                     ADD  CNT,5     WSCNTE
+     C                     ENDIF
+     C           Q         IFEQ 6
+     C                     Z-ADDAMT,6     WAMTF
+     C                     Z-ADDCNT,6     WCNTF
+     C                     ADD  AMT,6     WSAMTF
+     C                     ADD  CNT,6     WSCNTF
+     C                     ENDIF
+     C           Q         IFEQ 7
+     C                     Z-ADDAMT,7     WAMTG
+     C                     Z-ADDCNT,7     WCNTG
+     C                     ADD  AMT,7     WSAMTG
+     C                     ADD  CNT,7     WSCNTG
+     C                     ENDIF
+     C           Q         IFEQ 8
+     C                     Z-ADDAMT,8     WAMTH
+     C                     Z-ADDCNT,8     WCNTH
+     C                     ADD  AMT,8     WSAMTH
+     C                     ADD  CNT,8     WSCNTH
+     C                     ENDIF
+     C           Q         IFEQ 9
+     C                     Z-ADDAMT,9     WAMTI
+     C                     Z-ADDCNT,9     WCNTI
+     C                     ADD  AMT,9     WSAMTI
+     C                     ADD  CNT,9     WSCNTI
+     C                     ENDIF
+     C           Q         IFEQ 10
+     C                     Z-ADDAMT,10    WAMTJ
+     C                     Z-ADDCNT,10    WCNTJ
+     C                     ADD  AMT,10    WSAMTJ
+     C                     ADD  CNT,10    WSCNTJ
+     C                     ENDIF
+     C           Q         IFEQ 11
+     C                     Z-ADDAMT,11    WAMTK
+     C                     Z-ADDCNT,11    WCNTK
+     C                     ADD  AMT,11    WSAMTK
+     C                     ADD  CNT,11    WSCNTK
+     C                     ENDIF
+     C*
+     C                     ADD  AMT,Q     WAMTM
+     C                     ADD  CNT,Q     WCNTM
+     C                     ADD  AMT,Q     WSAMTM
+     C                     ADD  CNT,Q     WSCNTM
+     C                     ENDDO
+     C                     EXSR OVRFLW
+     C                     WRITEDET11
+     C*
+     C                     ADD  WAMTA     WGAMTA
+     C                     ADD  WCNTA     WGCNTA
+     C                     ADD  WAMTB     WGAMTB
+     C                     ADD  WCNTB     WGCNTB
+     C                     ADD  WAMTC     WGAMTC
+     C                     ADD  WCNTC     WGCNTC
+     C                     ADD  WAMTD     WGAMTD
+     C                     ADD  WCNTD     WGCNTD
+     C                     ADD  WAMTE     WGAMTE
+     C                     ADD  WCNTE     WGCNTE
+     C                     ADD  WAMTF     WGAMTF
+     C                     ADD  WCNTF     WGCNTF
+     C                     ADD  WAMTG     WGAMTG
+     C                     ADD  WCNTG     WGCNTG
+     C                     ADD  WAMTH     WGAMTH
+     C                     ADD  WCNTH     WGCNTH
+     C                     ADD  WAMTI     WGAMTI
+     C                     ADD  WCNTI     WGCNTI
+     C                     ADD  WAMTJ     WGAMTJ
+     C                     ADD  WCNTJ     WGCNTJ
+     C                     ADD  WAMTK     WGAMTK
+     C                     ADD  WCNTK     WGCNTK
+     C                     ADD  WAMTM     WGAMTM
+     C                     ADD  WCNTM     WGCNTM
+     C*
+     C                     Z-ADD0         AMT
+     C                     Z-ADD0         CNT
+     C                     Z-ADD0         WAMTA
+     C                     Z-ADD0         WCNTA
+     C                     Z-ADD0         WAMTB
+     C                     Z-ADD0         WCNTB
+     C                     Z-ADD0         WAMTC
+     C                     Z-ADD0         WCNTC
+     C                     Z-ADD0         WAMTD
+     C                     Z-ADD0         WCNTD
+     C                     Z-ADD0         WAMTE
+     C                     Z-ADD0         WCNTE
+     C                     Z-ADD0         WAMTF
+     C                     Z-ADD0         WCNTF
+     C                     Z-ADD0         WAMTG
+     C                     Z-ADD0         WCNTG
+     C                     Z-ADD0         WAMTH
+     C                     Z-ADD0         WCNTH
+     C                     Z-ADD0         WAMTI
+     C                     Z-ADD0         WCNTI
+     C                     Z-ADD0         WAMTJ
+     C                     Z-ADD0         WCNTJ
+     C                     Z-ADD0         WAMTK
+     C                     Z-ADD0         WCNTK
+     C                     Z-ADD0         WAMTM
+     C                     Z-ADD0         WCNTM
+     C                     ENDSR
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** Print Sub Total                                            ***
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           PRTSUB    BEGSR
+     C                     WRITESUB10
+     C                     Z-ADD0         WSAMTA
+     C                     Z-ADD0         WSCNTA
+     C                     Z-ADD0         WSAMTB
+     C                     Z-ADD0         WSCNTB
+     C                     Z-ADD0         WSAMTC
+     C                     Z-ADD0         WSCNTC
+     C                     Z-ADD0         WSAMTD
+     C                     Z-ADD0         WSCNTD
+     C                     Z-ADD0         WSAMTE
+     C                     Z-ADD0         WSCNTE
+     C                     Z-ADD0         WSAMTF
+     C                     Z-ADD0         WSCNTF
+     C                     Z-ADD0         WSAMTG
+     C                     Z-ADD0         WSCNTG
+     C                     Z-ADD0         WSAMTH
+     C                     Z-ADD0         WSCNTH
+     C                     Z-ADD0         WSAMTI
+     C                     Z-ADD0         WSCNTI
+     C                     Z-ADD0         WSAMTJ
+     C                     Z-ADD0         WSCNTJ
+     C                     Z-ADD0         WSAMTK
+     C                     Z-ADD0         WSCNTK
+     C                     Z-ADD0         WSAMTM
+     C                     Z-ADD0         WSCNTM
+     C                     ENDSR
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** OVRFLW -- check for page overflow                           **
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           OVRFLW    BEGSR
+     C*
+     C           *IN01     IFEQ '1'
+     C*
+     C           Y         IFGE 1
+     C                     MOVEL'Cnt $'   CNT1             Grd 13
+     C                     ENDIF
+     C           Y         IFGE 2
+     C                     MOVEL'Cnt $'   CNT2             Grd 12
+     C                     ENDIF
+     C           Y         IFGE 3
+     C                     MOVEL'Cnt $'   CNT3             Grd 11
+     C                     ENDIF
+     C           Y         IFGE 4
+     C                     MOVEL'Cnt $'   CNT4             Grd 10
+     C                     ENDIF
+     C           Y         IFGE 5
+     C                     MOVEL'Cnt $'   CNT5             Grd 9
+     C                     ENDIF
+     C           Y         IFGE 6
+     C                     MOVEL'Cnt $'   CNT6             Grd 8
+     C                     ENDIF
+     C           Y         IFGE 7
+     C                     MOVEL'Cnt $'   CNT7             Grd 7
+     C                     ENDIF
+     C           Y         IFGE 8
+     C                     MOVEL'Cnt $'   CNT8             Grd 6
+     C                     ENDIF
+     C           Y         IFGE 9
+     C                     MOVEL'Cnt $'   CNT9             Grd 5
+     C                     ENDIF
+     C           Y         IFGE 10
+     C                     MOVEL'Cnt $'   CNT10            Grd 4
+     C                     ENDIF
+     C           Y         IFGE 11
+     C                     MOVEL'Cnt $'   CNT11            Grd 3
+     C                     ENDIF
+     C*
+     C                     Z-ADD0         R       20
+     C           1         DO   Y         R
+     C*
+     C           R         IFEQ 1
+     C                     Z-ADDGRD,1     WGRD    20
+     C           WGRD      IFEQ 88
+     C                     MOVEL'  PFT'   GRD1
+     C                     ELSE
+     C                     MOVEL'Grade'   GRD1
+     C                     MOVE WGRD      GRD1
+     C                     ENDIF
+     C                     Z-ADDRAT,1     RATE1
+     C                     ENDIF
+     C           R         IFEQ 2
+     C                     Z-ADDGRD,2     WGRD
+     C                     MOVEL'Grade'   GRD2
+     C                     MOVE WGRD      GRD2
+     C                     Z-ADDRAT,2     RATE2
+     C                     ENDIF
+     C           R         IFEQ 3
+     C                     Z-ADDGRD,3     WGRD
+     C                     MOVEL'Grade'   GRD3
+     C                     MOVE WGRD      GRD3
+     C                     Z-ADDRAT,3     RATE3
+     C                     ENDIF
+     C           R         IFEQ 4
+     C                     Z-ADDGRD,4     WGRD
+     C                     MOVEL'Grade'   GRD4
+     C                     MOVE WGRD      GRD4
+     C                     Z-ADDRAT,4     RATE4
+     C                     ENDIF
+     C           R         IFEQ 5
+     C                     Z-ADDGRD,5     WGRD
+     C                     MOVEL'Grade'   GRD5
+     C                     MOVE WGRD      GRD5
+     C                     Z-ADDRAT,5     RATE5
+     C                     ENDIF
+     C           R         IFEQ 6
+     C                     Z-ADDGRD,6     WGRD
+     C                     MOVEL'Grade'   GRD6
+     C                     MOVE WGRD      GRD6
+     C                     Z-ADDRAT,6     RATE6
+     C                     ENDIF
+     C           R         IFEQ 7
+     C                     Z-ADDGRD,7     WGRD
+     C                     MOVEL'Grade'   GRD7
+     C                     MOVE WGRD      GRD7
+     C                     Z-ADDRAT,7     RATE7
+     C                     ENDIF
+     C           R         IFEQ 8
+     C                     Z-ADDGRD,8     WGRD
+     C                     MOVEL'Grade'   GRD8
+     C                     MOVE WGRD      GRD8
+     C                     Z-ADDRAT,8     RATE8
+     C                     ENDIF
+     C           R         IFEQ 9
+     C                     Z-ADDGRD,9     WGRD
+     C                     MOVEL'Grade'   GRD9
+     C                     MOVE WGRD      GRD9
+     C                     Z-ADDRAT,9     RATE9
+     C                     ENDIF
+     C           R         IFEQ 10
+     C                     Z-ADDGRD,10    WGRD
+     C                     MOVEL'Grade'   GRD10
+     C                     MOVE WGRD      GRD10
+     C                     Z-ADDRAT,10    RATE10
+     C                     ENDIF
+     C           R         IFEQ 11
+     C                     Z-ADDGRD,11    WGRD
+     C                     MOVEL'Grade'   GRD11
+     C                     MOVE WGRD      GRD11
+     C                     Z-ADDRAT,11    RATE11
+     C                     ENDIF
+     C                     ENDDO
+     C*
+     C                     WRITEHDR10
+     C                     WRITEHDR12
+     C                     SETOF                     01
+     C                     ENDIF
+     C                     ENDSR                           ovrflw
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** PDET21 -- Print Report 2 Detail                             **
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           PDET21    BEGSR
+     C                     MOVEL*BLANK    YTCHN
+     C                     MOVEL*BLANK    NAME1
+     C           SXPTTY    IFEQ '1'
+     C           SXPTCH    CHAINSTCMST               97
+     C  N97                DO
+     C                     CALL 'ARR004'
+     C                     PARM           STFNAM
+     C                     PARM           STLNAM
+     C                     PARM           STONAM
+     C                     PARM           NAME1  40
+     C                     MOVELNAME1     YTCHN
+     C                     ENDDO
+     C                     ELSE
+     C           SXPTCH    CHAINSXMTCH               97
+     C  N97                DO
+     C                     CALL 'ARR004'
+     C                     PARM           SXFNAM
+     C                     PARM           SXLNAM
+     C                     PARM           SXONAM
+     C                     PARM           NAME1  40
+     C                     MOVELNAME1     YTCHN
+     C                     ENDDO
+     C                     ENDIF
+     C                     Z-ADDSXPEBH    YXPEBH
+     C                     MOVELSXPGRC    YGRDC
+     C                     Z-ADDSXPEXR    YXPEXR
+     C                     Z-ADDSXPTCH    YXPTCH
+     C                     MOVELSXPTTY    YXPTTY
+     C                     Z-ADDSXPFRA    YFRAT
+     C                     Z-ADDSXPFTT    YFTOT
+     C*
+     C                     ADD  YCAN#     YSCAN#
+     C                     ADD  YPASS     YSPASS
+     C                     ADD  YFAIL     YSFAIL
+     C                     ADD  YSABSN    YSABSN
+     C                     ADD  YFTOT     YSFTOT
+     C*
+     C                     EXSR OVRFL2
+     C                     WRITEDET21
+     C*
+     C                     MOVEL*BLANK    YGRDC
+     C                     Z-ADD0         YXPEXR
+     C                     Z-ADD0         YXPTCH
+     C                     MOVEL*BLANK    YXPTTY
+     C                     Z-ADD0         YCAN#
+     C                     Z-ADD0         YPASS
+     C                     Z-ADD0         YFAIL
+     C                     Z-ADD0         YABSN
+     C                     Z-ADD0         YFRAT
+     C                     Z-ADD0         YFTOT
+     C                     ENDSR                           ovrflw
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** PBRK21 -- Print Report 2 Break                              **
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           PBRK21    BEGSR
+     C                     MOVEL*BLANK    YSCH
+     C                     MOVEL*BLANK    YSCDSC
+     C           SXPFID    IFEQ 0
+     C           SXPSTR    CHAINTBLSTR               99
+     C  N99                MOVELSTRNAM    YSCDSC
+     C  N99                MOVELSTSHRT    YSCH
+     C                     ELSE
+     C           KEYS2     CHAINSFCSTR              N99
+     C  N99                MOVELSFLOCD    YSCDSC
+     C  N99                MOVELSFLOSN    YSCH
+     C                     ENDIF
+     C*
+     C                     EXSR OVRFL2
+     C                     WRITEBRK21
+     C                     ENDSR                           ovrflw
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** PSCH21 -- Print Report 2 School Total                       **
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           PSCH21    BEGSR
+     C*
+     C                     ADD  YSCAN#    YBCAN#
+     C                     ADD  YSPASS    YBPASS
+     C                     ADD  YSFAIL    YBFAIL
+     C                     ADD  YSABSN    YBABSN
+     C                     ADD  YSFTOT    YBFTOT
+     C*
+     C                     EXSR OVRFL2
+     C                     WRITESCH21
+     C*
+     C                     Z-ADD0         YSCAN#
+     C                     Z-ADD0         YSPASS
+     C                     Z-ADD0         YSFAIL
+     C                     Z-ADD0         YSABSN
+     C                     Z-ADD0         YSFTOT
+     C                     ENDSR                           ovrflw
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** PSUB21 -- Print Report 2 Sub-Total                          **
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           PSUB21    BEGSR
+     C*
+     C                     ADD  YBCAN#    YGCAN#
+     C                     ADD  YBPASS    YGPASS
+     C                     ADD  YBFAIL    YGFAIL
+     C                     ADD  YBABSN    YGABSN
+     C                     ADD  YBFTOT    YGFTOT
+     C*
+     C                     WRITESUB21
+     C*
+     C                     Z-ADD0         YBCAN#
+     C                     Z-ADD0         YBPASS
+     C                     Z-ADD0         YBFAIL
+     C                     Z-ADD0         YBABSN
+     C                     Z-ADD0         YBFTOT
+     C                     ENDSR                           ovrflw
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** OVRFL2 -- check for page overflow  for Report 2             *
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           OVRFL2    BEGSR
+     C*
+     C           *IN02     IFEQ '1'
+     C                     WRITEHDR20
+     C                     WRITEHDR21
+     C                     WRITEHDR22
+     C                     SETOF                     02
+     C                     ENDIF
+     C                     ENDSR                           ovrflw
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** GETDE2 -- Get Data for Report 2                              *
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           GETDE2    BEGSR
+     C                     Z-ADDSXPTCN    YCAN#
+     C                     Z-ADDSXPDCN    YPASS
+     C                     ADD  SXPMCN    YPASS
+     C                     ADD  SXPPCN    YPASS
+     C                     Z-ADDSXPFCN    YFAIL
+     C                     Z-ADDSXPACN    YABSN
+     C                     ENDSR                           ovrflw
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** PDET31 -- Print Report 3 Detail                             **
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           PDET31    BEGSR
+     C                     MOVEL*BLANK    ZTCHN
+     C                     MOVEL*BLANK    NAME1
+     C           SXPTTY    IFEQ '1'
+     C           SXPTCH    CHAINSTCMST               97
+     C  N97                DO
+     C                     CALL 'ARR004'
+     C                     PARM           STFNAM
+     C                     PARM           STLNAM
+     C                     PARM           STONAM
+     C                     PARM           NAME1  40
+     C                     MOVELNAME1     ZTCHN
+     C                     ENDDO
+     C                     ELSE
+     C           SXPTCH    CHAINSXMTCH               97
+     C  N97                DO
+     C                     CALL 'ARR004'
+     C                     PARM           SXFNAM
+     C                     PARM           SXLNAM
+     C                     PARM           SXONAM
+     C                     PARM           NAME1  40
+     C                     MOVELNAME1     ZTCHN
+     C                     ENDDO
+     C                     ENDIF
+     C                     Z-ADDSXPEBH    ZXPEBH
+     C                     MOVELSXPGRC    ZGRDC
+     C                     Z-ADDSXPEXR    ZXPEXR
+     C                     Z-ADDSXPTCH    ZXPTCH
+     C                     MOVELSXPTTY    ZXPTTY
+     C                     Z-ADDSXPFRA    ZFRAT
+     C                     Z-ADDSXPFTT    ZFTOT
+     C*
+     C                     ADD  ZCAN#     ZSCAN#
+     C                     ADD  ZPASS     ZSPASS
+     C                     ADD  ZFAIL     ZSFAIL
+     C                     ADD  ZSABSN    ZSABSN
+     C                     ADD  ZFTOT     ZSFTOT
+     C*
+     C   33                EXSR PBRK31
+     C                     SETOF                     33    PrtSchHdr'N'
+     C                     SETON                     34    PrtSchTot'Y'
+     C                     WRITEDET31
+     C*
+     C                     MOVEL*BLANK    ZGRDC
+     C                     Z-ADD0         ZXPEXR
+     C                     Z-ADD0         ZXPTCH
+     C                     MOVEL*BLANK    ZXPTTY
+     C                     Z-ADD0         ZCAN#
+     C                     Z-ADD0         ZPASS
+     C                     Z-ADD0         ZFAIL
+     C                     Z-ADD0         ZABSN
+     C                     Z-ADD0         ZFRAT
+     C                     Z-ADD0         ZFTOT
+     C                     ENDSR                           ovrflw
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** PBRK31 -- Print Report 3 Break                              **
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           PBRK31    BEGSR
+     C                     MOVEL*BLANK    ZSCH
+     C                     MOVEL*BLANK    ZSCDSC
+     C           SXPFID    IFEQ 0
+     C           SXPSTR    CHAINTBLSTR               99
+     C  N99                MOVELSTRNAM    ZSCDSC
+     C  N99                MOVELSTSHRT    ZSCH
+     C                     ELSE
+     C           KEYS2     CHAINSFCSTR              N99
+     C  N99                MOVELSFLOCD    ZSCDSC
+     C  N99                MOVELSFLOSN    ZSCH
+     C                     ENDIF
+     C*
+     C                     EXSR OVRFL3
+     C                     WRITEBRK31
+     C                     ENDSR                           ovrflw
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** PSCH31 -- Print Report 3 School Total                       **
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           PSCH31    BEGSR
+     C*
+     C                     ADD  ZSCAN#    ZBCAN#
+     C                     ADD  ZSPASS    ZBPASS
+     C                     ADD  ZSFAIL    ZBFAIL
+     C                     ADD  ZSABSN    ZBABSN
+     C                     ADD  ZSFTOT    ZBFTOT
+     C*
+     C   34                EXSR OVRFL3
+     C   34                WRITESCH31
+     C                     SETOF                     34    PrtSchTot'N'
+     C*
+     C                     Z-ADD0         ZSCAN#
+     C                     Z-ADD0         ZSPASS
+     C                     Z-ADD0         ZSFAIL
+     C                     Z-ADD0         ZSABSN
+     C                     Z-ADD0         ZSFTOT
+     C                     ENDSR                           ovrflw
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** PSUB31 -- Print Report 3 Sub-Total                          **
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           PSUB31    BEGSR
+     C*
+     C                     ADD  ZBCAN#    ZGCAN#
+     C                     ADD  ZBPASS    ZGPASS
+     C                     ADD  ZBFAIL    ZGFAIL
+     C                     ADD  ZBABSN    ZGABSN
+     C                     ADD  ZBFTOT    ZGFTOT
+     C*
+     C                     EXSR OVRFL3
+     C                     WRITESUB31
+     C*
+     C                     Z-ADD0         ZBCAN#
+     C                     Z-ADD0         ZBPASS
+     C                     Z-ADD0         ZBFAIL
+     C                     Z-ADD0         ZBABSN
+     C                     Z-ADD0         ZBFTOT
+     C                     ENDSR                           ovrflw
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** OVRFL3 -- check for page overflow  for Report 3             *
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           OVRFL3    BEGSR
+     C*
+     C           *IN03     IFEQ '1'
+     C                     WRITEHDR30
+     C                     WRITEHDR31
+     C                     WRITEHDR32
+     C                     SETOF                     03
+     C                     ENDIF
+     C                     ENDSR                           ovrflw
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** GETDE3 -- Get Data for Report 3                              *
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           GETDE3    BEGSR
+     C                     Z-ADDSXPTCN    ZCAN#
+     C                     Z-ADDSXPDCN    ZPASS
+     C                     ADD  SXPMCN    ZPASS
+     C                     ADD  SXPPCN    ZPASS
+     C                     Z-ADDSXPFCN    ZFAIL
+     C                     Z-ADDSXPACN    ZABSN
+     C                     ENDSR                           ovrflw
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+** TTL  ........30 LENGTH.....
+ (YME - A Course)
+ (YME - B Course)

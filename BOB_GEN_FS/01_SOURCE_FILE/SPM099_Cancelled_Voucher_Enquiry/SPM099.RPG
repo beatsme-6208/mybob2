@@ -1,0 +1,414 @@
+    H*****************************************************************
+    H* YAMAHA MUSIC (ASIA) PTE LTD, INFORMATION TECHNOLOGY DIVISION  *
+    H*---------------------------------------------------------------*
+    H*****************************************************************
+    H*  PROGRAM NAME  :  SPM099                                      *
+    H*  DESCRIPTION   :  Cancel Voucher Enquiry                      *
+    H*  DATE WRITTEN  :  04/04/2012                                  *
+    H*  WRITTEN BY    :  Janice Tay                                  *
+    H*****************************************************************
+    H*  PARM TOG                                                     *
+    H*  ========                                                     *
+    H*  0  *IN,41  ->  KEY = Receipt/Seq#                            *
+    H*  1  *IN,41  ->  KEY = Student#,Payer#/StudentType             *
+    H*****************************************************************
+    H*  Date   Name   Description                                    *
+    H*****************************************************************
+     FSPM099FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN2
+     FSSTMST  IF  E           K        DISK
+     FSPMPAY  IF  E           K        DISK
+     FSGMRSN  IF  E           K        DISK
+     FSPMIVH  IF  E           K        DISK
+     FSPMVVUL1IF  E           K        DISK
+     FSPMVVU  IF  E           K        DISK
+     F            RSPMVVU                           KRENAMEPMVVU1
+     FMENUCTL IF  E                    DISK                           UC
+    E***** Array Specification ***************************************
+     E                    MSG     1   1 40               msg           E
+     E                    ERR     1  10 60               error msg     E
+    I***** Input Specification ***************************************
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+    C***** Calculation Specification *********************************
+      *
+     C           *ENTRY    PLIST
+     C                     PARM           YVSNUM  80       Student#
+     C                     PARM           YTYPE   1        Type
+     C*
+     C** Define Fields
+     C           *LIKE     DEFN RRN       SAVRRN
+     C*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+     C*
+     C           KEYLOG    KLIST
+     C                     KFLD           ZVPLOG
+     C                     KFLD           ZVPSEQ
+     C*
+     C           KEYSTU    KLIST
+     C                     KFLD           ZVSNUM
+     C                     KFLD           ZTYPE
+     C*
+     C           KEYPYM    KLIST
+     C                     KFLD           WVPTRM
+     C                     KFLD           WVPNUM
+     C*
+     C           KEYRSN    KLIST
+     C                     KFLD           WRSNAM  6
+     C                     KFLD           WVVRSN  30
+     C                     MOVEL'SVVRSN'  WRSNAM
+    C*
+    C* Get the screen system date with the century inclusive
+     C                     CALL 'DAT508'
+     C                     PARM           SCDATE           DDMMYYYY
+     C*
+     C                     Z-ADD12        SCRNSZ  30
+     C                     Z-ADD0         RRN     50
+     C*
+     C                     SETON                     02
+     C                     Z-ADD0         ZVPLOG
+     C                     Z-ADD0         ZVPSEQ
+     C*
+     C                     SETOF                     71
+     C           YVSNUM    IFNE 0
+     C                     Z-ADDYVSNUM    ZVSNUM           Customer
+     C                     MOVELYTYPE     ZTYPE            CustomerType
+04048C                     MOVEL*BLANK    SNAME  40
+     C           YTYPE     IFEQ '1'
+     C           YVSNUM    CHAINSSTMST               99
+     C                     CALL 'SST508'
+     C                     PARM           SSFNAM
+     C                     PARM           SSLNAM
+     C                     PARM           SSONAM
+     C           ZVSNAM    PARM           SNAME
+     C                     ELSE
+     C           YVSNUM    CHAINSPMPAY               99
+     C                     CALL 'SST508'
+     C                     PARM           SPFRSM
+     C                     PARM           SPLASM
+     C                     PARM           SPMMIM
+     C           ZVSNAM    PARM           SNAME
+     C                     ENDIF
+     C                     SETON                     71
+     C                     ELSE
+     C                     Z-ADD0         ZVSNUM           Customer
+     C                     MOVEL*BLANK    ZTYPE            CustomerType
+     C                     MOVEL*BLANK    ZVSNAM           CustomerName
+     C                     MOVELMSG,1     ZVSNAM           CustomerName
+     C                     ENDIF
+     C*
+     C                     Z-ADD0         TOG     10
+     C                     MOVEA'00'      *IN,41           INITIALIZE
+     C                     EXSR TOGGLE
+     C                     EXSR NEWOPT
+     C*
+    C           START     TAG
+     C                     WRITESCRN3
+     C                     EXFMTSCRN1                      SCRN1
+     C                     MOVEA'0000000' *IN,21
+     C                     MOVEL*BLANK    ERROR
+     C*
+     C                     Z-ADDSFLLOC    SFSTRT
+     C*
+    C* Cmd 01 = Return
+     C   KA                GOTO END
+    C*
+    C** Cmd 02 = Search Student #
+    C*
+     C   KB                DO
+     C                     Z-ADD0         XVSNUM  80
+     C                     CALL 'SST501'
+     C                     PARM           XVSNUM
+     C           XVSNUM    CABEQ*ZEROS    START
+     C                     Z-ADDXVSNUM    ZVSNUM
+     C                     MOVEL'1'       ZTYPE
+     C                     EXSR NEWOPT
+     C                     GOTO START
+     C                     ENDDO                           KC
+    C*
+    C** Cmd 03 = Search Payer #
+    C*
+     C   KC                DO
+     C                     Z-ADD0         XVSNUM
+     C                     MOVEL*BLANK    SPFRSM
+     C                     MOVEL*BLANK    SPLASM
+     C                     MOVEL*BLANK    SPMMIM
+     C                     CALL 'SPM512'
+     C                     PARM           XVSNUM
+     C                     PARM           SPFRSM
+     C                     PARM           SPLASM
+     C                     PARM           SPMMIM
+     C           XVSNUM    CABEQ*ZEROS    START
+     C                     Z-ADDXVSNUM    ZVSNUM
+     C                     MOVEL'0'       ZTYPE
+     C                     EXSR NEWOPT
+     C                     GOTO START
+     C                     ENDDO                           KC
+    C*
+    C** Cmd 05 = Search Toggle
+    C*
+   --C   KE                DO
+   | C                     EXSR TOGGLE
+   | C   41                Z-ADD0         ZVPLOG
+   | C   41                Z-ADD0         ZVPSEQ
+   | C  N41                Z-ADD0         ZVSNUM
+   | C  N41                MOVEL*BLANK    ZTYPE
+   | C                     EXSR NEWOPT
+   | C                     GOTO START
+   --C                     ENDDO                           KE
+    C*
+     C   41                DO
+    C*
+    C*  Validate Payer Type
+     C           ZTYPE     IFNE *BLANK
+     C           ZTYPE     IFEQ '?'
+     C                     MOVEL'STTYPE'  TBLNAM
+     C                     MOVEL*BLANKS   TBLVAL
+     C                     CALL 'TBLF03'
+     C                     PARM           TBLNAM  6
+     C                     PARM           TBLVAL  6
+     C           TBLVAL    IFNE *BLANK
+     C                     MOVELTBLVAL    ZTYPE
+     C                     SETON                     02
+     C                     ENDIF
+     C                     ENDIF
+     C                     MOVEL*BLANK    TBLYN
+     C                     MOVEL*BLANK    TBLVAL
+     C                     MOVEL*BLANK    TBLDSC
+     C                     MOVELZTYPE     TBLVAL
+     C                     CALL 'TBLF04'
+     C                     PARM 'STTYPE'  TBLNAM
+     C                     PARM           TBLVAL
+     C                     PARM           TBLDSC 35
+     C                     PARM           TBLYN   1
+     C           TBLYN     IFNE 'Y'
+     C                     MOVELERR,1     ERROR
+     C                     SETON                     24
+     C                     GOTO START
+     C                     ENDIF
+     C                     ENDIF
+     C                     ENDDO                           Do 41
+     C*
+    C*---- Change
+    -C   02                DO
+   | C                     EXSR NEWOPT
+   | C                     GOTO START
+    -C                     ENDDO                           03
+    C*
+    C*---- ROLLUP KEY ACTIVATED, LOAD NEXT PAGE
+    -C   03                DO
+   | C                     EXSR LDSFLE
+   | C                     GOTO START
+    -C                     ENDDO                           03
+    C*
+     C** Any Selection? (ie. Subfile not empty)
+     C  N51                GOTO START                       NO DETAIL
+     C*                                                     RECORDS
+     C*
+     C** Process Detail Records -- Any Selected ?
+     C                     SETOF                     96
+     C                     READCSCRN2                    96
+     C           *IN,96    DOWEQ'0'
+     C           SEL       IFEQ 'I'
+     C                     MOVEL*BLANK    SEL
+     C                     UPDATSCRN2
+     C                     CALL 'SPM100'
+     C                     PARM WVPLOG    YVPLOG  80
+     C                     PARM WVPSEQ    YVPSEQ  20
+     C                     PARM WVVOUN    YVOUVN 16
+     C                     ENDIF
+     C           SEL       IFEQ 'P'
+     C                     MOVEL*BLANK    SEL
+     C                     UPDATSCRN2
+     C                     CALL 'SPM690'
+     C                     PARM WVPTRM    YVPTRM 10
+     C                     PARM WVPNUM    YVPNUM  60
+     C                     ENDIF
+     C*
+     C           SEL       IFNE *BLANK
+     C                     MOVE *BLANK    SEL
+     C                     UPDATSCRN2
+     C                     ENDIF
+     C*
+     C                     READCSCRN2                    96
+     C                     ENDDO                           *IN96
+     C                     GOTO START
+     C*
+    C           END       TAG
+     C                     SETON                     LR
+     C                     RETRN
+    C*****************************************************************
+    C*****  SUBROUTINE  :  NEWOPT                                *****
+    C*****  DESCRIPTION :  New Selection Option Specified so     *****
+    C*****                 Re-display the Subfile                *****
+    C*****************************************************************
+     C           NEWOPT    BEGSR
+     C*
+     C                     Z-ADD0         RRN
+     C                     Z-ADD0         SAVRRN
+     C                     SETON                     50
+     C                     WRITESCRN1
+     C                     SETOF                     505155
+     C*
+     C  N41      KEYLOG    SETLLSPMVVU
+     C   41      KEYSTU    SETLLSPMVVUL1
+     C*
+     C                     EXSR LDSFLE
+     C                     ENDSR
+    C*****************************************************************
+    C*****  SUBROUTINE  :  LDSFLE  By Tender Type                *****
+    C*****  DESCRIPTION :  Load ONE Page of Subfile              *****
+    C*****************************************************************
+     C           LDSFLE    BEGSR
+     C*
+     C                     Z-ADDSAVRRN    RRN
+     C                     Z-ADD0         SCRCTR  20
+     C*
+    C           NXTREC    TAG
+     C                     SETOF                     5557
+     C*
+     C   41                READ SPMVVUL1                 55
+     C  N41                READ SPMVVU                   55
+     C                     EXSR INTDTL
+     C   55                GOTO ENDSCR
+     C*
+     C   41                DO
+     C*
+     C* if pass in student#
+     C   71                DO
+     C           ZVSNUM    IFNE SVSNUM
+     C                     GOTO NXTREC
+     C                     ENDIF
+     C                     ENDDO
+     C*
+     C           ZTYPE     IFNE *BLANK
+     C           ZTYPE     ANDNESVSTYP
+     C                     GOTO NXTREC
+     C                     ENDIF
+     C                     ENDDO
+     C                     Z-ADDSVNINM    WVNINM
+     C           WVNINM    CHAINSPMIVH               91
+     C  N91                MOVELSIHSTS    WSTS
+     C   91                MOVELSIHSTS    WSTS
+     C*
+     C                     MOVELSVPLOG    WVPLOG
+     C                     MOVELSVPSEQ    WVPSEQ
+     C                     MOVELSVPTRM    WVPTRM
+     C                     Z-ADDSVPNUM    WVPNUM
+     C                     Z-ADDSVVRSN    WVSRSN
+     C                     MOVELSVVOUN    WVVOUN
+     C           KEYRSN    CHAINSGMRSN               99
+     C  N99                MOVELSRSDSC    WVSRST
+     C*
+     C*Convert creation date
+     C*
+     C* YYMMDD to DDMMYY
+     C                     Z-ADD0         WVVCDT
+     C                     CALL 'DAT507'
+     C                     PARM SVVCDT    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           WVVCDT    PARM           OTDATE  80       YYYYMMDD    d
+     C*
+     C                     Z-ADDSVVRSN    WVVRSN
+     C                     MOVEL*BLANKS   WVSRST
+     C           KEYRSN    CHAINSGMRSN               99
+     C  N99                MOVELSRSDSC    WVSRST
+     C                     Z-ADDSVVAMT    WVVTOT
+     C                     ADD  SVVGST    WVVTOT
+     C*
+     C*Get student name
+     C                     MOVELSVSTYP    WVSTYP
+     C                     MOVEL*BLANK    WVSNAM
+     C                     Z-ADDSVSNUM    WVSNUM
+     C                     EXSR GETNAM
+    C*
+     C* Initialise data variables
+     C                     MOVELSVVOUN    WVVOUN
+     C                     MOVELSVPTRM    WVPTRM
+     C                     Z-ADDSVPNUM    WVPNUM
+     C*
+     C  N51                SETON                     51
+     C                     ADD  1         RRN
+     C                     ADD  1         SCRCTR
+     C                     MOVEL*BLANK    SEL
+     C                     WRITESCRN2
+     C                     EXSR INTDTL
+     C*
+     C           SCRCTR    CABLTSCRNSZ    NXTREC
+    C           ENDSCR    TAG
+     C                     Z-ADDRRN       SFSTRT
+     C                     Z-ADDRRN       SAVRRN
+     C                     ENDSR
+    C****************************************************************
+    C****  SUBROUTINE  :  GETNAM                                 ****
+    C****  DESCRIPTION :  Retrieve Student Name/Payer Name       ****
+    C****************************************************************
+     C           GETNAM    BEGSR
+     C                     MOVEL*BLANK    WVSNAM
+     C                     MOVEL*BLANK    SNAME  40
+     C           WVSTYP    IFEQ '1'
+     C           WVSNUM    CHAINSSTMST               99
+     C                     CALL 'SST508'
+     C                     PARM           SSFNAM
+     C                     PARM           SSLNAM
+     C                     PARM           SSONAM
+     C           WVSNAM    PARM           SNAME
+     C                     ELSE
+     C           WVSNUM    CHAINSPMPAY               99
+     C                     CALL 'SST508'
+     C                     PARM           SPFRSM
+     C                     PARM           SPLASM
+     C                     PARM           SPMMIM
+     C           WVSNAM    PARM           SNAME
+     C                     ENDIF
+     C                     ENDSR
+    C*****************************************************************
+    C*****  SUBROUTINE  :  INTDTL                                *****
+    C*****  DESCRIPTION :  Initialise display file               *****
+    C*****************************************************************
+     C           INTDTL    BEGSR
+     C                     MOVEL*BLANK    SEL
+     C                     MOVEL*BLANK    WVVOUN
+     C                     MOVEL*BLANK    WVSRST
+     C                     Z-ADD0         WVVTOT
+     C                     Z-ADD0         WVSNUM
+     C                     MOVEL*BLANK    WVSTYP
+     C                     Z-ADD0         WVVCDT
+     C                     MOVEL*BLANK    WVSNAM
+     C                     MOVEL*BLANK    WVPTRM
+     C                     Z-ADD0         WVPNUM
+     C                     Z-ADD0         WVNINM
+     C                     MOVEL*BLANK    WSTS
+     C                     ENDSR
+    C*****************************************************************
+    C*****  SUBROUTINE  :  TOGGLE                                *****
+    C*****  DESCRIPTION :  Toggle which KEY to Search for        *****
+    C*****                 Subject Short Name/Number             *****
+    C*****************************************************************
+     C           TOGGLE    BEGSR
+     C*
+     C                     SETON                     30
+     C*
+     C                     ADD  1         TOG
+    -C           TOG       IFGT 2
+   | C                     Z-ADD1         TOG
+    -C                     ENDIF                           TOG > 2
+     C*
+     C                     MOVEA'00'      *IN,41
+   --C           1         DO   2         X       20
+  |  C           X         ADD  40        Y       20
+  | -C           X         IFEQ TOG
+  || C                     MOVE '1'       *IN,Y
+  ||-C                     ELSE
+  || C                     MOVE '0'       *IN,Y
+  | -C                     ENDIF                           X = TOG
+   --C                     ENDDO                           1 DO 2
+     C                     ENDSR
+     C*----------------------------------------------------------------
+** MSG 8901234567890123456789012345678901234567890123456
+    (Blank for all)                                          01
+** ERR 8901234567890123456789012345678901234567890123456
+    Student/Payer Type is invalid.                           01

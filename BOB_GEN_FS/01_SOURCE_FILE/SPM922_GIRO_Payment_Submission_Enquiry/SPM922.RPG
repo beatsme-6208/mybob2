@@ -1,0 +1,392 @@
+     F*****************************************************************
+     F*****************************************************************
+     F*                                                               *
+     F*  PROGRAM DOES THE FOLLOWING:                                  *
+     F*                                                               *
+     F*  Student AP Records ENQUIRY
+     F*                                                               *
+    F* Created By   : Tee Chong Hong                                 *
+    F* Date Modified: 06/04/2006                                     *
+    F* Notes        : GIRO Payment Submission Enquiry                *
+    F*              -allow user to view payment record by Valuedate/ *
+    F*               Payment SeQ#/Student#/School/RecordType         *
+    F*                                                               *
+    H*--------------------------------------------------------------*
+    H* Modified On  : 25 Feb 2008                                   *
+    H* Modified By  : TeeCH                                         *
+    H* Description  : Compile due to new field added in SSTMSX      *
+    F*---------------------------------------------------------------*
+     F*****************************************************************
+     FSPM922FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN2
+     FMENUCTL IF  E                    DISK                           UC
+     FMENUPRF IF  E           K        DISK
+     FSIBGTX  IF  E           K        DISK
+     FSSTMSX  IF  E           K        DISK
+     FTBLSTR  IF  E           K        DISK
+     FSPMGSW  IF  E           K        DISK
+     FSPTGSH  IF  E           K        DISK
+     FSPMGOHL2IF  E           K        DISK
+     FSCHUALL1IF  E           K        DISK
+     F            RSCHUAL                           KRENAMEWCHUALL1
+    E**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     E                    ERR     1  15 60               error messages
+    I**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+     I           SDS
+     I*           PROGRAM DATA STRUCTURE
+     I                                     *PROGRAM QPROG                 Screen
+     I                                     *PARMS   QPARMS                Number
+     I                                      244 253 QJOBN                 System
+     I                                      254 263 USERID                System
+     C*****************************************************************
+     C           *ENTRY    PLIST
+     C                     PARM           INNUMB  50
+     C*
+     C                     Z-ADD12        SCRNSZ  30
+     C                     MOVEL'1'       TYPE    1
+     C                     MOVEL*BLANK    STS
+     C*
+     C           RTRKEY    KLIST
+     C                     KFLD           BTCH#
+     C                     KFLD           HPART#
+     C*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+     C*
+     C           USERID    CHAINMENUPRF              97
+     C  N97                Z-ADDMENUSR    INUSR#  50
+     C   97                Z-ADD0         INUSR#
+     C***
+    C* Get the screen system date with the century inclusive
+     C***
+     C                     CALL 'DATE10'
+     C                     PARM           SCDATE           With Century
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM SCDATE    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C                     Z-ADDOTDATE    CURDTE  80       System Date
+     C*
+     C*--------------------Load Empty screen
+     C*
+     C                     Z-ADDSAVRRN    RRN
+     C* Default school
+     C                     Z-ADD0         SCHNO   30
+     C                     MOVEL*BLANK    SCHNAM 20
+     C           INUSR#    CHAINSCHUALL1             97
+     C  N97                Z-ADDSTRNUM    SCHNO
+     C           SCHNO     CHAINTBLSTR               97
+     C  N97                MOVELSTSHRT    SCHNAM
+     C*
+     C                     EXSR NEWOPT
+     C                     Z-ADD1         SFSTRT
+     C*
+     C           START     TAG
+     C                     WRITESCRN3
+     C                     EXFMTSCRN1                      SCRN1
+     C                     MOVEA'0000000' *IN,21
+     C                     MOVEL*BLANKS   ERROR  60
+     C*
+     C   KA                GOTO END
+     C*
+     C                     Z-ADDSFLLOC    SFSTRT
+     C*
+     C           VDATE     IFNE 0
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM VDATE     INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C                     Z-ADDOTDATE    VDATE1  80
+     C*
+     C                     Z-ADD0         BTCH#
+     C           VDATE1    CHAINSPMGOHL2             98
+     C  N98                Z-ADDSGSBT#    BTCH#
+     C   98                DO
+     C                     MOVELERR,1     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDDO
+     C                     ENDIF
+     C*
+     C*Check student
+     C*
+     C           REF#      IFNE 0
+     C           REF#      CHAINSSTMSX               96
+     C   96                DO
+     C                     MOVELERR,5     ERROR
+     C                     SETON                     23
+     C                     GOTO START
+     C                     ENDDO
+     C                     ENDIF
+     C*Check school
+     C           WTRNUM    IFNE 0
+     C                     SETOF                     97
+     C           WTRNUM    CHAINTBLSTR               97
+     C   97                DO
+     C                     MOVELERR,6     ERROR
+     C                     SETON                     24
+     C                     GOTO START
+     C                     ENDDO
+     C                     ENDIF
+     C*
+     C           STS       IFNE '0'
+     C           STS       ANDNE'1'
+     C*          STS       ANDNE'2'
+     C           STS       ANDNE*BLANK
+     C                     MOVELERR,3     ERROR
+     C                     SETON                     25
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C*=============================================================
+      *CMD 02 = Student Srch
+     C*=============================================================
+     C   KB                DO
+     C                     CALL 'SST501'
+     C                     PARM           XTNUMB
+     C                     MOVEL'1'       TYPE
+     C                     EXSR NEWOPT
+     C                     GOTO START
+     C                     ENDDO
+     C*
+     C*=============================================================
+      *CMD 03 = Search Value Date
+     C*=============================================================
+     C   KC                DO
+     C                     MOVELCURDTE    SCHYR2
+     C                     CALL 'SPM502'
+     C                     PARM           SCHYR2  40
+     C                     PARM           PASDTE  80
+     C                     MOVELPASDTE    SCHDTE
+     C           PASDTE    IFEQ *ZERO
+     C                     GOTO START
+     C                     ELSE
+     C                     CALL 'DAT507'
+     C                     PARM PASDTE    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C                     MOVELOTDATE    SCHDTE  80
+     C*
+     C           SCHDTE    CHAINSPTGSH               98
+     C  N98                DO
+     C                     CALL 'DAT507'
+     C                     PARM SGSVDT    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C                     MOVELOTDATE    VDATE
+     C*
+     C                     Z-ADD0         BTCH#
+     C           VDATE     CHAINSPMGOHL2             91
+     C  N91                Z-ADDSGSBT#    BTCH#
+     C                     EXSR NEWOPT
+     C                     ENDDO
+     C*
+     C   98                DO
+     C                     Z-ADD0         VDATE
+     C                     MOVELERR,4     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDDO
+     C                     ENDIF
+     C                     ENDDO
+    C***
+     C*-------------------------------------------------------
+     C* NEW SEARCH FIELD ENTERED?
+     C*
+     C   02                DO                              02 = CHG ON SCR
+     C                     EXSR NEWOPT
+     C                     GOTO START
+     C                     END
+     C*
+     C*-------------------------------------------------------
+     C* ROLLUP KEY ACTIVATED, LOAD NEXT PAGE
+     C   03                DO
+     C                     EXSR LDSFLE
+     C                     GOTO START
+     C                     END
+     C*
+     C*-------------------------------------------------------
+     C* SEE IF THERE WAS A SELECTION (IF SUBFILE NOT EMPTY)
+     C*
+     C  N51                GOTO START                       NO DETAIL
+     C*                                                     RECORDS
+     C*----------------------------------------------------------------
+     C* PROCESS DETAIL RECORDS - FIND OUT IF ANY WERE SELECTED
+     C*
+     C                     SETOF                     99
+     C                     READCSCRN2                    99
+     C           *IN,99    DOWEQ'0'
+     C*
+     C*--------------------Show Detail
+     C*
+     C           SEL       IFEQ 'I'
+     C                     CALL 'SPM929'
+     C                     PARM           BTCH#
+     C                     PARM           HPART#
+     C                     PARM           RECSTS
+     C*
+     C                     MOVEL*BLANK    SEL
+     C                     UPDATSCRN2
+     C                     GOTO START
+     C                     ELSE
+     C                     MOVELERR,7     ERROR
+     C                     SETON                     27
+     C                     UPDATSCRN2
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C                     READCSCRN2                    99
+     C                     ENDDO                           END DO 99
+     C*
+     C                     GOTO START
+     C*
+     C           END       TAG
+     C                     SETON                     LR
+     C                     RETRN
+     C*****************************************************************
+     C* A NEW SELECTION OPTION WAS SPECIFIED SO GO AND REDISPLAY THE
+     C* SUBFILE
+     C*
+     C           NEWOPT    BEGSR
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM VDATE     INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C                     Z-ADDOTDATE    VDATE1  80
+     C*
+     C                     MOVE VDATE1    VDATE2  60
+     C*
+     C                     Z-ADD0         RRN     50
+     C                     Z-ADD0         SAVRRN  50
+     C                     SETON                     50
+     C                     WRITESCRN1
+     C                     SETOF                     505155
+     C*
+     C           VDATE2    SETLLSIBGTX
+     C*
+     C                     EXSR LDSFLE
+     C*
+     C                     ENDSR
+     C********************************************************************
+     C* LDSFLE - LOAD ONE PAGE OF SUBFILE.                               *
+     C********************************************************************
+     C           LDSFLE    BEGSR
+     C*
+     C                     Z-ADDSAVRRN    RRN
+     C*
+     C           1         DO   SCRNSZ
+     C*
+     C           READER    TAG
+     C                     SETOF                     55
+     C*
+     C           VDATE2    READESIBGTX                   55
+     C*
+     C  N55                DO
+     C*
+     C           ACCNAM    IFEQ *BLANKS
+     C                     GOTO READER
+     C                     ENDIF
+     C           PART#     IFEQ *ZERO
+     C                     ELSE
+     C                     MOVEL*BLANKS   P#     12
+     C                     MOVELPART#     P#
+     C           PARTCL    IFNE P#
+     C                     GOTO READER
+     C                     ENDIF
+     C                     ENDIF
+     C*
+     C                     Z-ADD*ZERO     HPART#
+     C                     MOVELPARTCL    HPART#
+     C*
+     C           REF#      IFEQ 0
+     C                     ELSE
+     C                     Z-ADD0         R#
+     C                     MOVE REFERE    R#      80
+     C           R#        IFNE REF#
+     C                     GOTO READER
+     C                     ENDIF
+     C                     ENDIF
+     C*
+     C           STS       IFEQ *BLANK
+     C                     ELSE
+     C           INDICT    IFNE STS
+     C                     GOTO READER
+     C                     ENDIF
+     C                     ENDIF
+     C*
+     C           WTRNUM    IFEQ *ZERO
+     C                     EXSR WRTSUB
+     C                     ELSE
+     C           RTRKEY    CHAINSPMGSW               93
+     C   93                GOTO READER
+     C  N93                DO
+     C           WTRNUM    IFNE SSSTRN
+     C                     GOTO READER
+     C                     ENDIF
+     C*
+     C                     EXSR WRTSUB
+     C                     ENDDO
+     C                     ENDIF
+     C*
+     C                     ENDDO
+     C  N55                END
+     C*
+     C                     Z-ADDRRN       SFSTRT
+     C                     Z-ADDRRN       SAVRRN
+     C*
+     C                     ENDSR
+     C********************************************************************
+     C* Insert records to SUBFILE                                        *
+     C********************************************************************
+     C           WRTSUB    BEGSR
+     C                     MOVEL*BLANKS   PAYEE
+     C                     MOVELACCNAM    PAYEE
+     C                     Z-ADD0         XTNUMB
+     C                     MOVE REFERE    XTNUMB
+     C*
+     C*Retrieve student name
+     C*
+     C           XTNUMB    CHAINSSTMSX               95
+     C  N95                MOVELSSNAME    SNAME
+     C   95                MOVEL*BLANK    SNAME
+     C*
+     C                     MOVELAMOUNT    DAMT   110
+     C           DAMT      IFNE 0
+     C           DAMT      DIV  100       DAMT1   72
+     C                     Z-ADDDAMT1     AMT
+     C                     ELSE
+     C                     Z-ADD0         AMT
+     C                     ENDIF
+     C*
+     C                     MOVELINDICT    RECSTS
+     C*
+     C  N51                SETON                     51
+     C                     ADD  1         RRN
+     C*
+     C                     MOVE *BLANK    SEL
+     C                     WRITESCRN2
+     C*                    ENDDO
+     C*                    ENDIF
+     C                     ENDSR
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C*****************************************************************
+    C*O*+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++*
+** ERR 8901234567890123456789012345678901234567890123456
+       GIRO Batch With such Value Date is not exist !            01
+          Student Number must not be blank !                     02
+     Record Type is not valid, please try again !                03
+GIRO Batch with the Value Date specified not exist,pls check!    04
+                 Student not exist, please check !               05
+          Store Number not exist, please check !                 06
+       Only 'I'=View Detail is allowed !                         07

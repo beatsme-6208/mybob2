@@ -1,0 +1,559 @@
+    šH**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     H** Program Name : SXM573                                       **
+    šH** Created On   : 02/09/2003                                   **
+    šH** Created By   : TEECH                                        **
+    šH** Yamaha Req   : Examination Result Analysis By Examiner      **
+    šH**-------------------------------------------------------------**
+    šH** Modified On  : 05/03/2004                                   **
+    šH** Modified By  : TeeCH                                        **
+    šH** Description  : Allow printing of Analysis by all examiners. **
+    šH*--------------------------------------------------------------*
+    šH* Modified On  : 18 Feb 2011                                   *
+    šH* Modified By  : TeeCH                                         *
+    šH* Description  : Compilation due to change in address fields   *
+    šH*                in SXMTCH, from 30 characters to 40 characters*
+    šF**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šH* Date     Name     Description                                *
+    šH* 151024   TAYLH   Chg result update count for LG exam         *
+    šF**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     FMENUCTL IF  E                    DISK                           UC
+     FSGMEXM  IF  E           K        DISK
+     FTBLSTR  IF  E           K        DISK
+     FSTCMST  IF  E           K        DISK
+     FSXMTCH  IF  E           K        DISK
+     FSXMSDD  IF  E           K        DISK
+     FSGMGRD  IF  E           K        DISK
+     FSXMSDHL2IF  E           K        DISK
+     FWRKEANL2UF  E           K        DISK                      A
+     FSXMEAP  IF  E           K        DISK
+     FSXMENR  IF  E           K        DISK
+     F*XMEAPL2IF  E           K        DISK
+     F*           RSXMEAP                           KRENAMECTBL2
+     F*XMEAPL3IF  E           K        DISK
+     F*           RSXMEAP                           KRENAMECTBL3
+     FSXM573RPO   E             01     PRINTER
+    šF*****************************************************************
+     E                    ERR     1  20 60               ERROR MESSAGE
+    šI**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šI** user id
+     I           SDS
+     I                                      254 263 USERID
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           *ENTRY    PLIST
+     C                     PARM           INNBRC  5
+     C                     PARM           STRC    3
+     C                     PARM           EXMC    6
+     C                     PARM           PERC    6
+     C                     PARM           TCHRC   5
+     C                     PARM           TTYPE   1
+     C                     PARM           ENERC   8
+     C*
+     C                     MOVELINNBRC    INNBR   50
+     C                     MOVELSTRC      STRNO   30
+     C                     MOVELEXMC      EXMNUM  60
+     C                     MOVELPERC      PERIOD  60
+     C                     MOVELTCHRC     TTCHR   50
+     C                     MOVELENERC     ENER1   80
+     C*
+     C                     Z-ADD*ZERO     SEQ
+     C                     MOVEL'%'       DSIGN
+     C                     MOVEL'%'       PSIGN
+     C                     MOVEL'%'       FSIGN
+     C                     MOVEL'%'       AWSIGN
+     C*
+     C*                    MOVEL'%'       TDSIGN
+     C*                    MOVEL'%'       TPSIGN
+     C*                    MOVEL'%'       TFSIGN
+     C*                    MOVEL'%'       TASIGN
+     C*
+     C           EXMNUM    CHAINSGMEXM               98
+     C   98                MOVEL*BLANKS   SXMNAM
+     C*
+     C           STRNO     IFEQ *ZERO
+     C                     MOVELERR,1     SDSC
+     C                     EXSR RTRALL
+     C                     ELSE
+     C           STRNO     CHAINTBLSTR               96
+     C  N96                MOVELSTSHRT    SDSC
+     C   96                MOVEL*BLANK    SDSC
+     C                     EXSR RTRONE
+     C                     ENDIF
+ ˆ   C*
+     C           RTRREC    KLIST
+     C                     KFLD           STRNO
+     C                     KFLD           SXSDTE
+     C                     KFLD           SXEEM1
+     C                     KFLD           SXEEM2
+     C                     KFLD           SXEEM3
+     C                     KFLD           SXGRDN
+     C*
+     C                     EXSR INIT                       initialise
+    šC*
+    šC**++++++++++   m  a  i  n     r  o  u  t  i  n  e   +++++++++++**
+    šC*
+     C                     EXSR PRTDTA                     print data
+     C*
+     C           RTRSTR    KLIST
+     C                     KFLD           INNBR
+     C                     KFLD           STRNUM
+     C*
+    šC** write report footer
+    šC*
+     C                     EXSR OVRFLW                     chk pg ovrfw
+     C                     WRITEFOOTER                     rpt footer
+    šC*
+    ˜C           END       TAG
+     C                     SETON                     LR
+     C                     RETRN
+    šC*
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** init -- initialise program variables                        **
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           INIT      BEGSR
+    šC*
+    šC** menu control file
+    šC*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+    šC*
+    šC* Get the screen system date with the century inclusive
+     C                     CALL 'DATE10'
+     C                     PARM           SCDATE  80       With Century
+    šC*
+    šC* Lineno will help to indicate when to print new page
+     C                     Z-ADD*ZERO     LINENO  20
+     C                     ENDSR                           init
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** ovrflw -- check for page overflow                           **
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           OVRFLW    BEGSR
+    šC*
+     C           LINENO    IFGT 25                         Max 15 line
+     C                     WRITEHEADER
+     C                     Z-ADD*ZERO     LINENO           Init
+     C                     ENDIF
+    šC*
+     C                     ENDSR                           ovrflw
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** prtdta -- get data to be printed on the report              **
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           PRTDTA    BEGSR
+     C*
+     C                     Z-ADD0         SEQ
+     C                     MOVEL*BLANK    FIRST   1
+     C*
+     C                     WRITEHEADER
+     C*
+     C           *LOVAL    SETLLWRKEANL2
+     C           AGAIN     TAG
+     C                     READ WRKEANL2                 55
+     C  N55                DO
+     C*
+     C                     SETOF                     99
+     C           WXENR1    CHAINSXMENR               99
+     C  N99                DO
+     C*
+     C                     Z-ADDSXRTNU    EXMN1   50
+     C                     MOVELSXETTY    EXMNT1  1
+     C           EXMNT1    IFEQ '1'
+     C                     SETOF                     89
+     C           EXMN1     CHAINSTCMST               89
+     C  N89                DO
+     C                     CALL 'SST508'
+     C                     PARM           STFNAM 12
+     C                     PARM           STLNAM 16
+     C                     PARM           STONAM 16
+     C                     PARM           TNAME  40
+     C                     MOVELTNAME     ENAME
+     C                     ENDDO
+     C   89                MOVEL*BLANKS   ENAME
+     C                     ELSE
+     C                     SETOF                     93
+     C           EXMN1     CHAINSXMTCH               93
+     C  N93                DO
+     C                     CALL 'SST508'
+     C                     PARM           SXFNAM 12
+     C                     PARM           SXLNAM 16
+     C                     PARM           SXONAM 16
+     C                     PARM           TNAME
+     C                     MOVELTNAME     ENAME
+     C                     ENDDO
+     C   93                MOVEL*BLANKS   ENAME
+     C                     ENDIF
+     C                     ENDDO
+     C*
+     C                     Z-ADDWCAN#     CAN#
+     C                     Z-ADDWXRDIC    DIS#
+     C                     Z-ADDWXRPAS    PAS#
+     C                     Z-ADDWXRFAI    FAIL#
+     C                     Z-ADDWXROTH    AW#
+     C*
+     C           DIS#      IFGT 0
+     C           DIS#      DIV  CAN#      WDIS    95H
+     C           WDIS      MULT 100       DISP    82H
+     C                     ELSE
+     C                     Z-ADD0         DISP
+     C                     ENDIF
+     C*
+     C           PAS#      IFGT 0
+     C           PAS#      DIV  CAN#      WPAS    95H
+     C           WPAS      MULT 100       PASP    82H
+     C                     ELSE
+     C                     Z-ADD0         PASP
+     C                     ENDIF
+     C*
+     C           FAIL#     IFGT 0
+     C           FAIL#     DIV  CAN#      WFAIL   95H
+     C           WFAIL     MULT 100       FAILP   82H
+     C                     ELSE
+     C                     Z-ADD0         FAILP
+     C                     ENDIF
+     C*
+     C           AW#       IFGT 0
+     C           AW#       DIV  CAN#      WAW     95H
+     C           WAW       MULT 100       AWP     82H
+     C                     ELSE
+     C                     Z-ADD0         AWP
+     C                     ENDIF
+     C*
+     C           WXGRDN    CHAINSGMGRD               83
+     C   83                MOVEL*BLANKS   SXMGNM
+     C*
+     C                     EXSR OVRFLW
+     C*
+     C                     ADD  1         LINENO
+     C                     ADD  1         SEQ
+     C                     WRITEDETAIL
+     C                     GOTO AGAIN
+     C                     ENDDO
+    šC*
+     C                     ENDSR                           PRTDTA
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** Retriev records for all school                              **
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           RTRALL    BEGSR
+     C*
+     C                     SETOF                     86
+     C*
+     C           EXMNUM    SETLLSXMSDHL2
+     C           SCHALL    TAG
+     C           EXMNUM    READESXMSDHL2                 88
+     C  N88                DO
+     C*
+     C           SXSSTS    IFNE 'C'
+     C                     GOTO SCHALL
+     C                     ENDIF
+     C*
+     C                     MOVELSXSDTE    EXMDTE  60
+     C*
+     C           PERIOD    IFNE EXMDTE
+     C                     GOTO SCHALL
+     C                     ENDIF
+     C*
+     C                     Z-ADDSXSBCH    SBTCH   80
+     C*
+     C           ENER1     IFEQ *ZERO
+     C                     Z-ADDSXSBCH    SBTCH   80
+     C           SXEEM1    IFNE 0
+     C                     Z-ADDSXEEM1    ENER    80
+     C                     EXSR RTRCAN
+     C                     ENDIF
+     C           SXEEM2    IFNE 0
+     C                     Z-ADDSXEEM2    ENER
+     C                     EXSR RTRCAN
+     C                     ENDIF
+     C           SXEEM3    IFNE 0
+     C                     Z-ADDSXEEM3    ENER
+     C                     EXSR RTRCAN
+     C                     ENDIF
+     C                     ELSE
+     C           ENER1     IFEQ SXEEM1
+     C                     Z-ADDSXSBCH    SBTCH   80
+     C                     EXSR RTRCAN
+     C                     ENDIF
+     C           ENER1     IFEQ SXEEM2
+     C                     Z-ADDSXSBCH    SBTCH   80
+     C                     EXSR RTRCAN
+     C                     ENDIF
+     C           ENER1     IFEQ SXEEM3
+     C                     Z-ADDSXSBCH    SBTCH   80
+     C                     EXSR RTRCAN
+     C                     ENDIF
+     C                     GOTO SCHALL
+     C                     ENDIF
+     C*
+     C                     GOTO SCHALL
+     C*
+     C                     ENDDO                           DO88
+    šC*
+     C                     ENDSR                           PRTDTA
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** Retriev records for one school                              **
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           RTRONE    BEGSR
+     C                     SETOF                     555657
+     C*
+     C           EXMNUM    SETLLSXMSDHL2
+     C           SCHONE    TAG
+     C           EXMNUM    READESXMSDHL2                 85
+     C  N85                DO
+     C*
+     C           SXSSTR    IFNE STRNO
+     C                     GOTO SCHONE
+     C                     ENDIF
+     C*
+     C           SXSSTS    IFNE 'C'
+     C                     GOTO SCHONE
+     C                     ENDIF
+     C*
+     C                     MOVELSXSDTE    EXMDTE  60
+     C*
+     C           PERIOD    IFNE EXMDTE
+     C                     GOTO SCHONE
+     C                     ENDIF
+     C*
+     C           ENER1     IFEQ *ZERO
+     C                     Z-ADDSXSBCH    SBTCH   80
+     C           SXEEM1    IFNE 0
+     C                     Z-ADDSXEEM1    ENER
+     C                     EXSR RTRCAN
+     C                     ENDIF
+     C           SXEEM2    IFNE 0
+     C                     Z-ADDSXEEM2    ENER
+     C                     EXSR RTRCAN
+     C                     ENDIF
+     C           SXEEM3    IFNE 0
+     C                     Z-ADDSXEEM3    ENER
+     C                     EXSR RTRCAN
+     C                     ENDIF
+     C                     ELSE
+     C           ENER1     IFEQ SXEEM1
+     C                     Z-ADDSXEEM1    ENER
+     C                     Z-ADDSXSBCH    SBTCH   80
+     C                     EXSR RTRCAN
+     C                     ENDIF
+     C           ENER1     IFEQ SXEEM2
+     C                     Z-ADDSXEEM2    ENER
+     C                     Z-ADDSXSBCH    SBTCH   80
+     C                     EXSR RTRCAN
+     C                     ENDIF
+     C           ENER1     IFEQ SXEEM3
+     C                     Z-ADDSXSBCH    SBTCH   80
+     C                     Z-ADDSXEEM3    ENER
+     C                     EXSR RTRCAN
+     C                     ENDIF
+     C                     GOTO SCHONE
+     C                     ENDIF
+     C*
+     C                     GOTO SCHONE
+     C                     ENDDO
+     C                     ENDSR                           PRTDTA
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** Print Sub-header                                            **
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           PRTHDR    BEGSR
+     C*
+     C*EXAMINER 1
+     C*
+     C                     SETOF                     99
+     C           WXENR1    CHAINSXMENR               99
+     C  N99                DO
+     C*
+     C                     Z-ADDSXRTNU    EXMN1   50
+     C                     MOVELSXETTY    EXMNT1  1
+     C           EXMNT1    IFEQ '1'
+     C                     SETOF                     89
+     C           EXMN1     CHAINSTCMST               89
+     C  N89                DO
+     C                     CALL 'SST508'
+     C                     PARM           STFNAM 12
+     C                     PARM           STLNAM 16
+     C                     PARM           STONAM 16
+     C                     PARM           TNAME  40
+     C                     MOVELTNAME     ENAME1 40
+     C                     ENDDO
+     C   89                MOVEL*BLANKS   ENAME1
+     C                     ELSE
+     C                     SETOF                     93
+     C           EXMN1     CHAINSXMTCH               93
+     C  N93                DO
+     C                     CALL 'SST508'
+     C                     PARM           SXFNAM 12
+     C                     PARM           SXLNAM 16
+     C                     PARM           SXONAM 16
+     C                     PARM           TNAME
+     C                     MOVELTNAME     ENAME1
+     C                     ENDDO
+     C   93                MOVEL*BLANKS   ENAME1
+     C                     ENDIF
+     C                     ENDDO
+     C*
+     C*EXAMINER 2
+     C*
+     C                     SETOF                     99
+     C           WXENR2    CHAINSXMENR               99
+     C  N99                DO
+     C*
+     C                     Z-ADDSXRTNU    EXMN2   50
+     C                     MOVELSXETTY    EXMNT2  1
+     C           EXMNT2    IFEQ '1'
+     C                     SETOF                     89
+     C           EXMN2     CHAINSTCMST               89
+     C  N89                DO
+     C                     CALL 'SST508'
+     C                     PARM           STFNAM 12
+     C                     PARM           STLNAM 16
+     C                     PARM           STONAM 16
+     C                     PARM           TNAME  40
+     C                     MOVELTNAME     ENAME2 40
+     C                     ENDDO
+     C   89                MOVEL*BLANKS   ENAME2
+     C                     ELSE
+     C                     SETOF                     93
+     C           EXMN2     CHAINSXMTCH               93
+     C  N93                DO
+     C                     CALL 'SST508'
+     C                     PARM           SXFNAM 12
+     C                     PARM           SXLNAM 16
+     C                     PARM           SXONAM 16
+     C                     PARM           TNAME
+     C                     MOVELTNAME     ENAME2
+     C                     ENDDO
+     C   93                MOVEL*BLANKS   ENAME2
+     C                     ENDIF
+     C                     ENDDO
+     C*
+     C*EXAMINER 3
+     C*
+     C                     SETOF                     99
+     C           WXENR3    CHAINSXMENR               99
+     C  N99                DO
+     C*
+     C                     Z-ADDSXRTNU    EXMN3   50
+     C                     MOVELSXETTY    EXMNT3  1
+     C           EXMNT3    IFEQ '1'
+     C                     SETOF                     89
+     C           EXMN3     CHAINSTCMST               89
+     C  N89                DO
+     C                     CALL 'SST508'
+     C                     PARM           STFNAM 12
+     C                     PARM           STLNAM 16
+     C                     PARM           STONAM 16
+     C                     PARM           TNAME  40
+     C                     MOVELTNAME     ENAME3 40
+     C                     ENDDO
+     C   89                MOVEL*BLANKS   ENAME3
+     C                     ELSE
+     C                     SETOF                     93
+     C           EXMN3     CHAINSXMTCH               93
+     C  N93                DO
+     C                     CALL 'SST508'
+     C                     PARM           SXFNAM 12
+     C                     PARM           SXLNAM 16
+     C                     PARM           SXONAM 16
+     C                     PARM           TNAME
+     C                     MOVELTNAME     ENAME3
+     C                     ENDDO
+     C   93                MOVEL*BLANKS   ENAME3
+     C                     ENDIF
+     C                     ENDDO
+     C*
+     C*                    WRITEBYEX
+     C                     ENDSR                           PRTDTA
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** Retrieve Schedule Deatil and Candidate                      **
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           RTRCAN    BEGSR
+     C*
+     C           SBTCH     SETLLSXMSDD
+     C           DETAI1    TAG
+     C           SBTCH     READESXMSDD                   84
+     C  N84                DO
+     C*
+     C           SXDSTS    IFNE 'C'
+     C                     GOTO DETAI1
+     C                     ENDIF
+     C*
+     C*To print all school
+     C*
+     C                     SETOF                     86
+     C           SXDAP#    CHAINSXMEAP               86
+     C  N86                DO
+     C*
+     C*Insert records to work file
+     C*
+15104C           SXSCAT    IFEQ 'LG'
+  |  C                     Z-ADD0         QXRDAT  80
+  |  C           SXEPER    MULT 100       QXRDAT
+  |  C                     ADD  1         QXRDAT
+  |  C                     MOVEL*BLANK    WXRFRS  1
+  |  C                     CALL 'SXM695'
+  |  C                     PARM SXSCAT    QXRCAT  2
+  |  C                     PARM SXEORS    QXRORS  1
+  |  C                     PARM           QXRDAT  80
+  |  C                     PARM SXEAP#    QXEAP#  80
+  |  C                     PARM ' '       QXRFRS  1
+  |  C                     PARM ' '       QXRODS 40
+  |  C                     PARM 'N'       QSTS    1
+  |  C           QSTS      IFEQ 'Y'
+  |  C                     MOVELQXRFRS    SXEORS
+  |  C                     ELSE
+  |  C                     MOVEL*BLANK    SXEORS
+  |  C                     ENDIF
+15104C                     ENDIF
+     C*
+     C           ENER      CHAINWRKEANL2             67
+     C  N67                DO
+     C                     ADD  1         WCAN#
+     C           SXEORS    IFEQ 'D'
+     C                     ADD  1         WXRDIC
+     C                     ENDIF
+     C           SXEORS    IFEQ 'P'
+     C                     ADD  1         WXRPAS
+     C                     ENDIF
+     C           SXEORS    IFEQ 'F'
+     C                     ADD  1         WXRFAI
+     C                     ENDIF
+     C           SXEORS    IFEQ *BLANK
+     C                     ADD  1         WXROTH
+     C                     ENDIF
+     C                     UPDATRWRKEAN
+     C                     ENDDO
+     C   67                DO
+     C                     Z-ADD0         WCAN#
+     C                     Z-ADD0         WXRDIC
+     C                     Z-ADD0         WXRPAS
+     C                     Z-ADD0         WXRFAI
+     C                     Z-ADD0         WXROTH
+     C                     Z-ADDSTRNO     WXSSTR
+     C                     Z-ADDEXMNUM    WXEXMN
+     C                     Z-ADDPERIOD    SXEPER
+     C                     Z-ADDSXGRDN    WXGRDN
+     C                     Z-ADDSXSDTE    WXSDTE
+     C                     Z-ADDENER      WXENR1
+     C                     Z-ADD1         WCAN#
+     C           SXEORS    IFEQ 'D'
+     C                     Z-ADD1         WXRDIC
+     C                     ENDIF
+     C           SXEORS    IFEQ 'P'
+     C                     Z-ADD1         WXRPAS
+     C                     ENDIF
+     C           SXEORS    IFEQ 'F'
+     C                     Z-ADD1         WXRFAI
+     C                     ENDIF
+     C           SXEORS    IFEQ *BLANK
+     C                     Z-ADD1         WXROTH
+     C                     ENDIF
+     C                     WRITERWRKEAN
+     C                     ENDDO
+     C*
+     C                     ENDDO
+     C                     GOTO DETAI1
+     C                     ENDDO
+     C                     ENDSR                           PRTDTA
+     C*
+     O* T A B L E S
+     O*=====================================================================
+**
+All Schools Combined                                        01

@@ -1,0 +1,260 @@
+     F*****************************************************************
+     F*                                                               *
+     F*  GIRO DEDUCTION DATES ENQUIRY
+     F*                                                               *
+     F* Created By   : Tee Chong Hong                                 *
+     F* Date Modified: 06/07/2004                                     *
+     F* Notes        : GIRO Deduction Dates Enquiry                   *
+     F*---------------------------------------------------------------*
+     F* Modified By  : Tee Chong Hong                                 *
+     F* Date Modified: 14/07/2004                                     *
+     F* Description  : Add in Actual Submission/Deduction Date        *
+     F*---------------------------------------------------------------*
+     F* Modified By  : Tee Chong Hong                                 *
+     F* Date Modified: 11/08/2006                                     *
+     F* Description  : To fetch dates from SPMGOH instead of SPTGOH   *
+     F*****************************************************************
+      FSPM791FMCF  E                    WORKSTN      KINFDS INFDS
+      F                                        RRN   KSFILE SCRN2
+      FMENUCTL IF  E                    DISK                           UC
+      FSPTGSH  IF  E           K        DISK
+      FSPTGOH  IF  E           K        DISK
+      FSPMGOHL1IF  E           K        DISK
+      FMENUPRL2IF  E           K        DISK
+      F*
+     F*****************************************************************
+      E                    ERR     1  15 60               ERROR MESSAGE
+     E*****************************************************************
+      IINFDS       DS
+      I                                    B 378 3790SFLLOC
+     I** DATE - YYYYMMDD
+      I            DS
+      I                                        1   80TEMDAT
+      I                                        1   40TEMYR
+      I                                        5   80TEMMD
+      C*****************************************************************
+      C           *ENTRY    PLIST
+      C                     PARM           INNUMB  50
+      C*
+      C                     Z-ADD13        SCRNSZ  30
+      C*
+      C                     OPEN MENUCTL
+      C           1         CHAINMENUCTL              99
+      C                     CLOSEMENUCTL
+      C***
+     C* Get the screen system date with the century inclusive
+      C                     CALL 'DATE10'
+      C                     PARM           SCDATE           With Century
+      C*
+      C                     CALL 'DAT507'
+      C                     PARM SCDATE    INDATE  80
+      C                     PARM 'DMY'     INFORM  3
+      C                     PARM 'YMD'     OTFORM  3
+      C                     PARM           OTDATE  80
+      C                     Z-ADDOTDATE    CURDTE  80       System Date
+      C*
+      C                     MOVELCURDTE    YEAR
+      C*
+      C                     EXSR NEWOPT
+      C*
+      C           START     TAG
+      C                     WRITESCRN3
+      C                     EXFMTSCRN1                      SCRN1
+      C   KA                GOTO END
+      C*
+      C                     Z-ADDSFLLOC    SFSTRT
+      C*
+      C*TO Validate Year Input
+     C*
+      C           YEAR      IFEQ *ZERO
+      C                     MOVELERR,1     ERROR
+      C                     SETON                     21
+      C                     GOTO START
+      C                     ELSE
+      C                     Z-ADD0         TEMDAT
+      C                     Z-ADD0         TEMMD
+      C                     Z-ADDYEAR      TEMYR
+      C                     Z-ADD0101      TEMMD
+      C                     Z-ADDTEMDAT    XYYMM   80        YMD
+      C                     Z-ADD0         ZYYMM   80        DMY
+      C                     CALL 'DAT507'
+      C                     PARM XYYMM     INDATE  80
+      C                     PARM 'YMD'     INFORM  3
+      C                     PARM 'DMY'     OTFORM  3
+      C           ZYYMM     PARM           OTDATE  80        DMY
+      C*
+     C*  In valid DDMMYYYY format
+      C                     MOVEL*BLANKS   ERRFDT
+      C                     CALL 'SGM525'
+      C                     PARM ZYYMM     INDATE  80       DMY
+      C                     PARM           ERRFDT  1
+      C           ERRFDT    IFEQ 'Y'
+      C                     MOVELERR,2     ERROR
+      C                     SETON                     21
+      C                     GOTO START
+      C                     ENDIF
+     C*  in valid year range
+      C                     MOVEL*BLANKS   ERRFDT
+      C                     CALL 'DAT506'
+      C                     PARM ZYYMM     INDATE  80       DMY
+      C                     PARM           ERRFDT  1
+      C                     PARM           ERROR
+      C           ERRFDT    IFEQ 'Y'
+      C                     SETON                     21
+      C                     GOTO START
+      C                     ENDIF
+      C                     ENDIF                           WFRMTH<>0
+      C*----------------------------------------------------------------
+      C* NEW SEARCH FIELD ENTERED?
+      C*
+      C   02                DO                              02 = CHG ON SCR
+      C                     EXSR NEWOPT
+      C                     GOTO START
+      C                     END
+      C*----------------------------------------------------------------
+      C* ROLLUP KEY ACTIVATED, LOAD NEXT PAGE
+      C*
+      C   03                DO
+      C                     EXSR LDSFLE
+      C                     GOTO START
+      C                     END
+      C*
+      C*----------------------------------------------------------------
+      C* SEE IF THERE WAS A SELECTION (IF SUBFILE NOT EMPTY)
+      C*
+      C  N51                GOTO START                       NO DETAIL
+      C*                                                     RECORDS
+      C*----------------------------------------------------------------
+      C* PROCESS DETAIL RECORDS - FIND OUT IF ANY WERE SELECTED
+      C*
+      C                     SETOF                     99
+      C                     READCSCRN2                    99
+      C           *IN,99    DOWEQ'0'
+      C*
+      C                     READCSCRN2                    99
+      C                     ENDDO                           END DO 99
+      C*
+      C*----------------------------------------------------------------
+      C*
+      C                     GOTO START
+      C*
+      C           END       TAG
+      C                     SETON                     LR
+      C                     RETRN
+      C*****************************************************************
+      C* A NEW SELECTION OPTION WAS SPECIFIED SO GO AND REDISPLAY THE
+      C* SUBFILE
+      C*
+      C           NEWOPT    BEGSR
+      C*
+      C                     MOVELYEAR      INCDEF  80
+      C*
+      C           INCDEF    SETLLSPTGSH
+      C                     Z-ADD0         RRN     50
+      C                     Z-ADD0         SAVRRN  50
+      C                     SETON                     50
+      C                     WRITESCRN1
+      C                     SETOF                     505155
+      C                     EXSR LDSFLE
+      C*
+      C                     ENDSR
+      C********************************************************************
+      C* LDSFLE - LOAD ONE PAGE OF SUBFILE.                               *
+      C********************************************************************
+      C           LDSFLE    BEGSR
+      C*
+      C                     Z-ADDSAVRRN    RRN
+      C           1         DO   SCRNSZ
+      C*
+      C           READER    TAG
+      C                     SETOF                     55
+      C                     READ SPTGSH                   55
+      C  N55                DO
+      C*
+      C                     CALL 'DAT507'
+      C                     PARM SGSBDT    INDATE  80
+      C                     PARM 'YMD'     INFORM  3
+      C                     PARM 'DMY'     OTFORM  3
+      C                     PARM           UPDDTD  80
+      C                     Z-ADDUPDDTD    SUBDTE
+      C*
+      C                     CALL 'DAT507'
+      C                     PARM SGSVDT    INDATE  80
+      C                     PARM 'YMD'     INFORM  3
+      C                     PARM 'DMY'     OTFORM  3
+      C                     PARM           UPDDTD  80
+      C                     Z-ADDUPDDTD    VALDTE
+      C*
+      C                     CALL 'DAT507'
+      C                     PARM SGRCDT    INDATE  80
+      C                     PARM 'YMD'     INFORM  3
+      C                     PARM 'DMY'     OTFORM  3
+      C                     PARM           UPDDTD  80
+      C                     Z-ADDUPDDTD    CREDTE
+      C*
+      C*To retrieve actual submit /value date
+      C*
+      C           SGSBDT    CHAINSPTGOH               88
+      C  N88                DO
+      C*
+      C                     CALL 'DAT507'
+      C                     PARM SGHCDT    INDATE  80
+      C                     PARM 'YMD'     INFORM  3
+      C                     PARM 'DMY'     OTFORM  3
+      C                     PARM           UPDDTD  80
+      C                     Z-ADDUPDDTD    ASDTE
+      C*
+      C                     CALL 'DAT507'
+      C                     PARM SGHUDT    INDATE  80
+      C                     PARM 'YMD'     INFORM  3
+      C                     PARM 'DMY'     OTFORM  3
+      C                     PARM           UPDDTD  80
+      C                     Z-ADDUPDDTD    AVDTE
+      C                     ENDDO
+      C   88                DO
+      C*
+      C*To retrieve records from SPMGOH
+      C*
+      C           SGSBDT    CHAINSPMGOHL1             94
+      C  N94                DO
+      C                     CALL 'DAT507'
+      C                     PARM SGHCDT    INDATE  80
+      C                     PARM 'YMD'     INFORM  3
+      C                     PARM 'DMY'     OTFORM  3
+      C                     PARM           UPDDTD  80
+      C                     Z-ADDUPDDTD    ASDTE
+      C*
+      C                     CALL 'DAT507'
+      C                     PARM SGHUDT    INDATE  80
+      C                     PARM 'YMD'     INFORM  3
+      C                     PARM 'DMY'     OTFORM  3
+      C                     PARM           UPDDTD  80
+      C                     Z-ADDUPDDTD    AVDTE
+      C                     ENDDO
+      C   94                DO
+      C                     Z-ADD0         ASDTE
+      C                     Z-ADD0         AVDTE
+      C                     ENDDO
+      C                     ENDDO
+      C*
+      C           SGRCID    CHAINMENUPRL2             87
+      C  N87                MOVELMENPRF    CRENAM
+      C   87                MOVEL*BLANKS   CRENAM
+      C*
+      C  N51                SETON                     51
+      C                     ADD  1         RRN
+      C*
+      C                     WRITESCRN2
+      C                     END
+      C  N55                END
+      C*
+      C                     Z-ADDRRN       SFSTRT
+      C                     Z-ADDRRN       SAVRRN
+      C*
+      C                     ENDSR
+      C*****************************************************************
+      O* T A B L E S
+      O*=====================================================================
+     **
+      Year must not be blanks !                                 01
+   Year keyed in is Invalid !                                   02

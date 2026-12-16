@@ -1,0 +1,580 @@
+     F*****************************************************************
+     F*****************************************************************
+     F*                                                               *
+     F*  PROGRAM DOES THE FOLLOWING:                                  *
+     F*                                                               *
+     F*                                                               *
+    F* Created By   : Tee Chong Hong                                 *
+    F* Date Modified: 18/10/2005                                     *
+    F* Description  : Manual Update eDDA GIRO Account                *
+    F*---------------------------------------------------------------*
+    F* Modified By  : Tee Chong Hong                                 *
+    F* Date Modified: 25/11/2005                                     *
+    F* Description  : To validate against SSTWGH/SSTWGD              *
+    F*---------------------------------------------------------------*
+    F* Modified By  : Tee Chong Hong                                 *
+    F* Date Modified: 11/01/2006                                     *
+    F* Description  : To release records lock from file SPEGID       *
+    F*****************************************************************
+    H*---------------------------------------------------------------*
+    H* Date    Name   Description                                    *
+    H* 160118  TAYLH  Allow user to view waiting rec                 *
+    H* 180118  TAYLH  Amend reading bugs for SPDESQ                  *
+    H* 040322  TAYLH  Chg Display to more clear info to user         *
+    H* 230322  TAYLH  Chk for Waiting list Acc# same as DBS download *
+    H* 240322  TAYLH  Only check waiting list acc# non blank         *
+    H*---------------------------------------------------------------*
+     FSPM890FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN2
+     FMENUCTL IF  E                    DISK                           UC
+04032FSCHTEML1IF  E           K        DISK
+  |  FPOSTEM  IF  E           K        DISK
+  |  FTBLSTR  IF  E           K        DISK
+  |  F*STWGHL1IF  E           K        DISK
+04032F** 16018    RSSTWGH                           KRENAMEWSTWGH1
+     FSSTWGHL6IF  E           K        DISK
+     FSPEGIHL1IF  E           K        DISK
+     F            RSPEGIH                           KRENAMEGIHF
+     FSPEGID  UF  E           K        DISK
+     FSPEGIH  UF  E           K        DISK
+    F*****************************************************************
+     E                    ERR     1  15 60               ERROR MESSAGE
+    E*****************************************************************
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+    I** Year/Month
+     I            DS
+     I                                        1   80SXSDTE
+     I                                        1   40XYY
+     I                                        5   60XMM
+     I                                        7   80XDD
+    I** DATE - YYYYMMDD
+     I            DS
+     I                                        1   80TEMDAT
+     I                                        1   60TEMMM
+     I                                        7   80TEMDD
+     C*
+     C*****************************************************************
+     C           *ENTRY    PLIST
+     C                     PARM           INNUMB  50
+     C*
+     C                     Z-ADD11        SCRNSZ  30
+16018C                     SETOF                     1415
+     C*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+     C***
+    C* Get the screen system date with the century inclusive
+     C                     CALL 'DATE10'
+     C                     PARM           SCDATE           With Century
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM SCDATE    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C                     Z-ADDOTDATE    CURDTE  80       System Date
+     C*
+     C           KSCHTM    KLIST
+     C                     KFLD           WCHPPG  8
+     C                     KFLD           WPNETS 10
+     C*
+     C                     MOVEL*BLANK    WCHPPG
+     C                     MOVEL'SPM885'  WCHPPG
+     C*
+     C           KEYFDS    KLIST
+     C                     KFLD           TBLNAM  6
+     C                     KFLD           TBLVAL  6
+     C*
+     C           KEYWGH    KLIST
+     C                     KFLD           STD#
+     C                     KFLD           STYPE
+18018C***                  KFLD           SPNETS
+18018C                     KFLD           YPNETS
+     C                     KFLD           EDATEX
+16018C                     MOVEL'1'       STYPE   1
+     C*
+16018C           KWGH1     KLIST
+  |  C                     KFLD           STD#
+16018C                     KFLD           STYPE
+     C*
+     C                     EXSR NEWOPT
+     C*
+     C           START     TAG
+     C                     WRITESCRN3
+     C                     EXFMTSCRN1                      SCRN1
+     C                     MOVEA'000000'  *IN,21
+     C                     MOVEL*BLANKS   ERROR
+     C*
+     C   KA                GOTO END
+     C*
+     C                     Z-ADDSFLLOC    SFSTRT
+     C*
+     C*=============================================================
+      *CMD 06 = SELECT ALL
+     C*=============================================================
+     C   KF                DO
+     C*
+     C           1         DO   SAVRRN    XRRN    50
+     C           XRRN      CHAINSCRN2                98
+     C*
+     C           *IN98     IFEQ '0'
+18018C           YPDESQ    IFNE 0
+18018C***        SPDESQ    IFNE 0
+     C*
+     C                     MOVEL'X'       SEL
+     C                     ENDIF
+     C                     ENDIF
+     C                     UPDATSCRN2
+     C                     ENDDO
+     C*
+     C                     ENDDO
+     *
+     C*--------------------Validate Input
+     C*                                                     RECORDS
+     C           EDATE     IFEQ *ZERO
+     C                     MOVELERR,3     ERROR
+     C                     SETON                     21
+16018C****                 EXSR LDNULL
+     C                     GOTO START
+     C                     ELSE
+     C                     MOVEL*BLANK    FLG     1
+     C                     CALL 'SGM525'
+     C                     PARM           EDATE
+     C                     PARM           FLG
+     C           FLG       IFEQ 'Y'
+     C                     MOVELERR,1     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ELSE
+     C                     MOVEL*BLANK    FLG1    1
+     C                     CALL 'SST510'
+     C                     PARM           EDATE
+     C                     PARM           FLG1
+     C                     PARM           ERRMSG 40
+     C           FLG1      IFEQ 'Y'
+     C                     MOVELERRMSG    ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDIF
+     C                     ENDIF
+     C                     ENDIF                           WFRMTH<>0
+     C*
+     C*-------------------------------------------------------
+     C* NEW SEARCH FIELD ENTERED?
+     C*
+     C   02                DO                              02 = CHG ON SCR
+     C                     EXSR NEWOPT
+     C                     GOTO START
+     C                     END
+     C*
+     C*-------------------------------------------------------
+     C* ROLLUP KEY ACTIVATED, LOAD NEXT PAGE
+     C*
+     C   03                DO
+     C                     EXSR LDSFLE
+     C                     GOTO START
+     C                     END
+     C*
+     C*-------------------------------------------------------
+     C* SEE IF THERE WAS A SELECTION (IF SUBFILE NOT EMPTY)
+     C*
+     C  N51                GOTO START                       NO DETAIL
+     C*                                                     RECORDS
+     C*----------------------------------------------------------------
+     C* PROCESS DETAIL RECORDS - FIND OUT IF ANY WERE SELECTED
+     C*
+     C                     SETOF                     99
+16018C***                  READCSCRN2                    99
+  |  C*
+  |  C***        *IN,99    DOWEQ'0'
+  |  C*Validate existence of SSTWGH/SSTWGD
+  |  C*
+  |  C*
+  |  C*                    READCSCRN2                    99
+16018C***                  ENDDO
+     C*
+     C                     EXSR VALDAT
+     C*
+     C*
+     C* NKG                GOTO START
+     C  NKGNKH             GOTO START
+     C*
+     C*--------------------<F8 = CONFIRM VOID>
+     C*
+     C           KEYGID    KLIST
+     C                     KFLD           BTCH#
+18018C                     KFLD           YPDESQ
+18018C***                  KFLD           SPDESQ
+     C*--------------------<F7 = ACCEPT> confirm
+     C*
+     C   KG                DO
+     C*
+     C           1         DO   SAVRRN    XRRN    50
+     C*
+     C           XRRN      CHAINSCRN2                98
+     C           *IN98     IFEQ '0'
+     C           SEL       IFEQ 'X'
+     C*
+     C*--------------------SUBROUTINE TO SPM517
+     C*
+     C                     MOVEL*BLANK    ADDFLG  1
+     C                     Z-ADD0         SEQNO   20
+     C                     Z-ADD0         BATCH#  80
+     C                     CALL 'SPM517'
+     C                     PARM           STD#
+     C                     PARM           SEQNO
+     C                     PARM           INNUMB
+     C                     PARM           BATCH#
+     C                     PARM           ADDFLG
+     C                     PARM           BTCH#
+18018C                     PARM           YPDESQ
+23032C                     EXSR UPDGIH
+     C*
+     C                     ENDIF
+     C*
+     C                     ENDIF
+     C*
+     C                     ENDDO
+04032C                     EXSR NEWOPT
+04032C                     GOTO START
+     C                     ENDDO
+     C*
+     C   KH                DO
+     C*
+     C           1         DO   SAVRRN    XRRN    50
+     C*
+     C                     SETOF                     98
+     C*
+     C           XRRN      CHAINSCRN2                98
+     C           *IN98     IFEQ '0'
+     C           SEL       IFEQ 'V'
+     C           KEYGID    CHAINSPEGID               96
+     C  N96                DO
+     C                     MOVEL'V'       SPDSTS
+     C                     UPDATRSPEGID
+     C                     EXSR UPDGIH
+     C                     ENDDO
+     C*
+     C                     ENDIF
+     C                     ENDIF
+     C*
+     C                     ENDDO
+     C                     GOTO END
+     C                     ENDDO                           END DO KF
+     C*
+     C*
+     C                     GOTO END
+     C*
+     C           END       TAG
+     C*
+     C*
+     C                     SETON                     LR
+     C                     RETRN
+     C*****************************************************************
+     C* A NEW SELECTION OPTION WAS SPECIFIED SO GO AND REDISPLAY THE
+     C* SUBFILE
+     C*
+     C           NEWOPT    BEGSR
+     C*
+     C           EDATE     IFNE 0
+     C                     CALL 'DAT507'
+     C                     PARM EDATE     INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C                     Z-ADDOTDATE    EDATEX  80       System Date
+     C                     ENDIF
+     C*
+04032C           EDATE     IFEQ 0
+  |  C                     Z-ADD0         EDATEX
+  |  C           *HIVAL    SETGTSPEGIH
+  |  C                     READPSPEGIH              N    91
+  |  C           *IN91     DOWEQ'0'
+  |  C           SPESTS    IFEQ 'W'
+  |  C                     Z-ADDSPEDTE    EDATEX
+  |  C                     CALL 'DAT507'
+  |  C                     PARM SPEDTE    INDATE  80
+  |  C                     PARM 'YMD'     INFORM  3
+  |  C                     PARM 'DMY'     OTFORM  3
+  |  C           EDATE     PARM           OTDATE  80
+  |  C                     LEAVE
+  |  C                     ENDIF
+  |  C                     READPSPEGIH              N    91
+  |  C                     ENDDO
+04032C                     ENDIF
+     C*
+     C           EDATEX    CHAINGIHF                 97
+     C   97                DO
+     C                     MOVELERR,2     ERROR
+     C*
+     C                     Z-ADD0         RRN     50
+     C                     Z-ADD0         SAVRRN  50
+     C                     SETON                     50
+     C                     WRITESCRN1
+     C                     SETOF                     505155
+16018C****                 EXSR LDNULL
+     C                     GOTO START
+     C                     ENDDO
+     C                     Z-ADDSPEBT#    BTCH#   80
+     C*
+     C           BTCH#     SETLLSPEGID
+     C*
+     C                     Z-ADD0         RRN     50
+     C                     Z-ADD0         SAVRRN  50
+     C                     SETON                     50
+     C                     WRITESCRN1
+     C                     SETOF                     505155
+16018C                     SETOF                     15
+     C                     EXSR LDSFLE
+     C*
+     C                     ENDSR
+     C********************************************************************
+     C* LDSFLE - LOAD ONE PAGE OF SUBFILE.                               *
+     C********************************************************************
+     C           LDSFLE    BEGSR
+     C*
+     C                     Z-ADDSAVRRN    RRN
+     C                     SETOF                     14
+     C*
+     C           1         DO   SCRNSZ
+     C*
+     C           READER    TAG
+     C                     SETOF                     55
+     C*
+     C*--------------------Beginning Of retrieve records
+     C*
+     C           BTCH#     READESPEGID              N    55
+     C*
+     C  N55                DO
+     C                     MOVE SPDRF#    STD#
+     C                     SETOF                     14
+16018C***        SPDSTS    IFNE 'W'
+16018C           SPDSTS    IFEQ 'W'
+     C                     SETON                     1415
+     C                     ENDIF
+     C*
+18018C                     Z-ADDSPDESQ    YPDESQ
+18018C                     MOVELSPNETS    YPNETS
+04032C                     MOVEL*BLANK    WPNETS
+  |  C                     MOVELSPNETS    WPNETS
+  |  C                     MOVEL*BLANK    YPDACM
+  |  C                     MOVELSPDACM    YPDACM
+  |  C                     MOVEL*BLANK    YPDBRC
+  |  C                     MOVELSPDBRC    YPDBRC
+  |  C                     MOVEL*BLANK    YPDACN
+  |  C                     MOVELSPDACN    YPDACN
+  |  C                     MOVELSPDSTS    YPDSTS
+  |  C                     Z-ADD0         YTRNUM
+  |  C                     MOVEL*BLANK    YTSHRT
+  |  C           KSCHTM    CHAINSCHTEML1             61
+  |  C  N61                DO
+  |  C           SCHTID    CHAINPOSTEM               62
+  |  C  N62                DO
+  |  C                     Z-ADDPOSSTR    YTRNUM
+  |  C           YTRNUM    CHAINTBLSTR               63
+  |  C  N63                MOVELSTSHRT    YTSHRT
+  |  C                     ENDDO                              Do N62
+04032C                     ENDDO                              Do N61
+     C*
+     C  N51                SETON                     51
+     C                     ADD  1         RRN
+     C*
+     C                     MOVE *BLANK    SEL
+     C                     WRITESCRN2
+     C                     ENDDO
+     C*
+     C  N55                END
+     C*
+     C                     Z-ADDRRN       SFSTRT
+     C                     Z-ADDRRN       SAVRRN
+    C*
+     C                     ENDSR
+     C********************************************************************
+     C* LDNULL - LOAD Blank Records                                      *
+     C********************************************************************
+     C           LDNULL    BEGSR
+     C*
+     C                     Z-ADDSAVRRN    RRN
+     C*
+     C           1         DO   SCRNSZ
+     C*
+     C                     SETOF                     55
+     C*
+     C*--------------------Beginning Of retrieve records
+     C*
+     C  N51                SETON                     51
+     C                     ADD  1         RRN
+18018C***                  Z-ADD0         SPDESQ
+18018C                     Z-ADD0         YPDESQ
+     C                     Z-ADD0         STD#
+     C                     MOVEL*BLANKS   SPDACM
+     C                     MOVEL*BLANKS   SPDBRC
+     C                     MOVEL*BLANKS   SPDACN
+18018C***                  MOVEL*BLANKS   SPNETS
+18018C                     MOVEL*BLANKS   YPNETS
+     C                     Z-ADD*ZERO     SPTTIM
+     C                     MOVEL*BLANKS   SPDSTS
+     C*
+     C                     MOVE *BLANK    SEL
+     C                     WRITESCRN2
+     C  N55                END
+     C*
+     C                     Z-ADDRRN       SFSTRT
+     C                     Z-ADDRRN       SAVRRN
+    C*
+     C                     ENDSR
+     C********************************************************************
+     C* UPDATE HEADER, SPEGIH IF ALL RECORDS BEING UPDATED               *
+     C********************************************************************
+     C           UPDGIH    BEGSR
+     C*
+23032C                     TIME           TTIME   60
+     C*
+     C                     MOVEL*BLANK    DFLG    1
+23032C***        *LOVAL    SETLLSPEGID
+23032C           BTCH#     SETLLSPEGID
+     C           NXTGID    TAG
+     C           BTCH#     READESPEGID              N    95
+     C  N95                DO
+     C           SPDSTS    IFEQ 'W'
+     C                     MOVEL'Y'       DFLG
+     C                     GOTO OUTGID
+     C                     ENDIF
+     C                     GOTO NXTGID
+     C                     ENDDO
+     C*
+     C           OUTGID    TAG
+     C           DFLG      IFEQ *BLANK
+     C           BTCH#     CHAINSPEGIH               94
+     C  N94                DO
+     C                     MOVEL'C'       SPESTS
+23032C                     Z-ADDTTIME     SPEUTI
+  |  C                     Z-ADDCURDTE    SPEUDT
+23032C                     Z-ADDINNUMB    SPEUID
+     C                     UPDATRSPEGIH
+     C                     ENDDO
+     C                     ENDIF
+     C                     ENDSR
+     C********************************************************************
+     C********************************************************************
+     C* VALIDATE SUBFILE SELECTION                                       *
+     C********************************************************************
+     C           VALDAT    BEGSR
+     C                     MOVEL'1'       STYPE   1
+     C*
+     C           1         DO   SAVRRN    XRRN    50
+     C           XRRN      CHAINSCRN2                93
+     C*
+     C           *IN93     IFEQ '0'
+     C*
+     C                     SETOF                     14
+16018C***        SPDSTS    IFNE 'W'
+04032C*** 16018  SPDSTS    IFEQ 'W'
+04032C           YPDSTS    IFEQ 'W'
+     C                     SETON                     14
+     C                     ENDIF
+     C*
+     C*--------------------Validate key in value
+     C*
+     C           SEL       IFNE 'X'
+     C           SEL       ANDNE'V'
+16018C           SEL       ANDNE'I'
+04032C           SEL       ANDNE'S'
+     C           SEL       ANDNE*BLANK
+     C                     MOVELERR,4     ERROR
+     C                     SETON                     23
+     C                     Z-ADDRRN       SFSTRT           sfl start
+     C                     UPDATSCRN2
+     C                     GOTO START
+     C                     ENDIF
+     C*
+16018C           SEL       IFEQ 'I'
+04032C** 16018   KWGH1     SETLLSSTWGHL1
+  |  C*          KWGH1     READESSTWGHL1                 61
+  |  C*          *IN61     DOWEQ'0'
+  |  C*  16018   SWGSTS    IFNE 'C'
+  |  C*  16018   SWGSTS    ANDNE'V'
+04032C*          SWGSTS    IFEQ 'E'
+  |  C*
+  |  C           KEYWGH    CHAINSSTWGHL6             98
+  |  C           *IN98     IFEQ '0'
+  |  C           SWGSTS    ANDEQ'E'
+16018C                     CALL 'SPM775'
+  |  C                     PARM SWBNUM    ZWBNUM  80
+  |  C                     SETON                     14
+  |  C                     MOVEL*BLANK    SEL
+  |  C                     UPDATSCRN2
+16081C                     GOTO NXTSEL
+04032C                     ELSE
+04032C                     SETON                     98    ErrorMsg
+16018C                     ENDIF
+04032C*** 16018  KWGH1     READESSTWGHL1                 61
+  |  C*** 16018            ENDDO
+04032C           *IN98     IFEQ '1'
+16018C                     MOVELERR,7     ERROR
+  |  C                     SETON                     14
+  |  C                     UPDATSCRN2
+  |  C                     ENDIF
+  |  C                     ENDIF
+16018C           NXTSEL    TAG
+     C*
+     C*Check existence of SSTWGH
+     C*
+     C           SEL       IFEQ 'X'
+     C           KEYWGH    CHAINSSTWGHL6             98
+     C   98                DO
+     C                     MOVELERR,5     ERROR
+     C                     SETON                     23
+     C                     Z-ADDRRN       SFSTRT           sfl start
+     C                     UPDATSCRN2
+     C                     GOTO START
+     C                     ENDDO
+     C  N98                DO
+     C           SWGSTS    IFNE 'E'
+     C                     MOVELERR,6     ERROR
+     C                     SETON                     23
+     C                     UPDATSCRN2
+     C                     GOTO START
+     C                     ENDIF
+23032C           SWGACC    IFNE YPDACN
+24032C           SWGACC    ANDNE*BLANK
+23032C                     MOVELERR,8     ERROR
+  |  C                     SETON                     23
+  |  C                     UPDATSCRN2
+  |  C                     GOTO START
+23032C                     ENDIF
+     C                     ENDDO
+     C                     ENDIF
+     C*
+04032C           SEL       IFEQ 'S'
+  |  C                     CALL 'SST604'
+  |  C                     PARM STD#      XXSTD#  80
+  |  C                     PARM 0         XXCLS#  80
+  |  C                     PARM 0         XXSTDT  80
+  |  C                     PARM ' '       XXFLG   1
+  |  C                     SETON                     14
+  |  C                     MOVEL*BLANK    SEL
+  |  C                     UPDATSCRN2
+04032C                     ENDIF
+     C                     ENDIF
+    C*
+     C           ENDVAL    TAG
+     C                     ENDDO                           1 To SAVRRN
+    C*
+     C                     ENDSR
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C*
+     O* T A B L E S
+     O*=====================================================================
+     O*89012345678901234567890123456789012345678901234567890 **
+**
+                  Invalid Date keyed in !                    1
+         eDDA Batch Not Exist For the date specified !        2
+          Please specify the eDDA creation Date !             3
+    Please SEL by 'X','I','S' or 'V' only.                    4
+ GIRO Wtg A/C with same eDDA CrtDt/TermID/Student# not found. 5
+ GIRO Waiting Account not CONFIRMED/not exist, pls check !    6
+ GIRO eDDA Confirm record not found.Pls check.                7
+ GIRO eDDA Confirm rec Acc# <>Downloded Acc#                  8

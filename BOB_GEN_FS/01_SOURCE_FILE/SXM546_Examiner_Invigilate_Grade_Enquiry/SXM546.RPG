@@ -1,0 +1,382 @@
+     F*****************************************************************
+     F*                                                               *
+     F*  PROGRAM DOES THE FOLLOWING:                                  *
+     F*                                                               *
+     F*  Examiner Id  Search                                          *
+     F*                                                               *
+     F*****************************************************************
+     F* Created By   : Janice Tay                                     *
+     F* Date Created : 11/08/2003                                     *
+     F* Date Modified:                                                *
+     F* Yamaha Req.  :                                                *
+     F* Notes        : Examiner Id Search                             *
+    šH*--------------------------------------------------------------*
+    šH* Modified On  : 18 Feb 2011                                   *
+    šH* Modified By  : TeeCH                                         *
+    šH* Description  : Compilation due to change in address fields   *
+    šH*                in SXMTCH, from 30 characters to 40 characters*
+     F*****************************************************************
+     FSXM546FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN2
+     FMENUCTL IF  E                    DISK                           UC
+     FSXMENR  IF  E           K        DISK
+     FSXMIVG  IF  E           K        DISK
+     FSGMGRD  IF  E           K        DISK
+     FSTCMST  IF  E           K        DISK
+     FSXMTCH  IF  E           K        DISK
+     FSCHUSR  IF  E           K        DISK
+    šE***** Array Specification ***************************************
+     E                    ERR     1   4 60               Error Messages
+    šI***** Input Specification ***************************************
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+     C*****************************************************************
+     C           *ENTRY    PLIST
+     C                     PARM           YIRNUM  80       ExaminerId
+     C                     PARM           YXIGNU  60       Grade#
+     C                     PARM           YXISDT  80       StartDate
+     C*
+     C           YIRNUM    IFEQ 99999999
+     C           YXIGNU    OREQ 999999
+     C                     SETOF                     72
+     C                     Z-ADD0         WIRNUM
+     C                     Z-ADD0         YIRNUM
+     C                     Z-ADD0         YXIGNU
+     C                     ELSE
+     C                     SETON                     72
+     C                     ENDIF
+     C*
+     C           YIRNUM    IFNE 0
+     C                     Z-ADDYIRNUM    WIRNUM
+     C                     ENDIF
+     C*
+     C                     Z-ADD12        SCRNSZ  30
+     C*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+     C***
+    šC* Get the screen system date with the century inclusive
+     C                     CALL 'DAT508'
+     C                     PARM           SCDATE           With Century
+     C*
+     C                     Z-ADD0         WSYSD   80
+     C                     CALL 'DAT507'
+     C                     PARM SCDATE    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C           WSYSD     PARM           OTDATE  80       YYYYMMDD    d
+     C*
+     C                     MOVEL'A'       WSTS
+     C                     EXSR NEWOPT
+     C*
+    ˜C           START     TAG
+     C                     WRITESCRN3
+     C                     EXFMTSCRN1                      SCRN1
+     C*
+    šC*
+    šC* Cmd 01 = Return
+     C   KA                GOTO END
+     C*
+     C                     Z-ADDSFLLOC    SFSTRT
+    šC*
+    šC* Cmd 02 = Search examiner id
+     C   KB                DO
+     C                     Z-ADD0         OUTNM1
+     C                     CALL 'SXM543CL'
+     C                     PARM WIRNUM    OUTNM1  80       Examiner#
+     C           OUTNM1    CABEQ*ZEROS    START
+     C                     Z-ADDOUTNM1    WIRNUM
+     C                     MOVEL*BLANK    WIRNAM
+     C           WIRNUM    CHAINSXMENR               99
+     C  N99                DO
+     C           SXETTY    IFEQ '1'
+     C           SXRTNU    CHAINSTCMST               97
+     C  N97                EXSR GTTNAM
+     C                     ELSE
+     C           SXRTNU    CHAINSXMTCH               97
+     C  N97                EXSR GTNNAM
+     C                     ENDIF
+     C                     ENDDO                           Do 99
+     C                     SETON                     02
+     C                     ENDDO
+    šC*
+    šC*    Validate rec status
+    šC*
+     C           WSTS      IFEQ '?'
+     C                     MOVEL'SZSTSF'  TBLNAM
+     C                     MOVEL*BLANK    TBLVAL
+     C                     CALL 'TBLF03'
+     C                     PARM           TBLNAM  6
+     C                     PARM           TBLVAL  6
+     C                     MOVELTBLVAL    WSTS
+     C                     ENDIF
+     C*
+     C           WSTS      IFNE *BLANK
+     C                     MOVEL'SZSTSF'  TBLNAM
+     C                     MOVEL*BLANK    TBLVAL
+     C                     MOVELWSTS      TBLVAL
+     C                     CALL 'TBLF04'
+     C                     PARM           TBLNAM  6
+     C                     PARM           TBLVAL  6
+     C                     PARM           TBLDSC 35
+     C                     PARM           TBLYN   1
+     C           TBLYN     IFNE 'Y'
+     C                     MOVELERR,1     ERROR
+     C                     SETON                     22
+     C                     GOTO START
+     C                     ENDIF                           tblyn <>'y'
+     C                     ENDIF                           WTCSTS<>' '
+     C*-------------------------------------------------------
+     C* NEW SEARCH FIELD ENTERED?
+     C*
+     C   02                DO                              02 = CHG ON SCR
+     C                     EXSR NEWOPT
+     C                     GOTO START
+     C                     END
+     C*
+     C*-------------------------------------------------------
+     C* ROLLUP KEY ACTIVATED, LOAD NEXT PAGE
+     C*
+     C   03                DO
+     C                     EXSR LDSFLE
+     C                     GOTO START
+     C                     END
+     C*
+     C*-------------------------------------------------------
+     C* SEE IF THERE WAS A SELECTION (IF SUBFILE NOT EMPTY)
+     C*
+     C  N51                GOTO START                       NO DETAIL
+     C*                                                     RECORDS
+     C*----------------------------------------------------------------
+     C* PROCESS DETAIL RECORDS - FIND OUT IF ANY WERE SELECTED
+     C*
+     C                     SETOF                     99
+     C                     READCSCRN2                    99
+     C           *IN,99    DOWEQ'0'
+    šC*
+     C           SEL       IFEQ 'X'
+     C                     MOVE *BLANK    SEL
+     C                     UPDATSCRN2
+     C           *IN72     IFEQ '1'
+     C                     Z-ADDXIRNUM    YIRNUM
+     C                     Z-ADDXXIGNU    YXIGNU
+     C                     Z-ADDXXISDT    YXISDT
+     C                     GOTO END
+     C                     ENDIF
+     C                     ENDIF
+     C           SEL       IFEQ 'I'
+     C                     MOVE *BLANK    SEL
+     C                     UPDATSCRN2
+     C                     EXSR DSPDTL
+     C                     GOTO START
+     C                     ENDIF
+    šC*
+     C           SEL       IFNE *BLANK
+     C                     MOVE *BLANK    SEL
+     C                     UPDATSCRN2
+     C                     ENDIF
+     C*
+     C                     READCSCRN2                    99
+     C                     END                             END DO 99
+     C*
+     C*-------------------------------------------------------
+     C*
+     C                     GOTO START
+     C*
+    ˜C           END       TAG
+     C                     SETON                     LR
+     C                     RETRN
+     C*****************************************************************
+     C* A NEW SELECTION OPTION WAS SPECIFIED SO GO AND REDISPLAY THE
+     C* SUBFILE
+     C           NEWOPT    BEGSR
+     C*
+     C                     MOVEL*BLANKS   WIRNAM
+     C           WIRNUM    CHAINSXMENR               91
+     C  N91                DO
+     C           SXETTY    IFEQ '1'
+     C           SXRTNU    CHAINSTCMST               97
+     C  N97                DO
+     C                     MOVEL*BLANK    NAME1
+     C                     MOVEL*BLANK    WIRNAM
+     C                     CALL 'ARR004'
+     C                     PARM           STFNAM
+     C                     PARM           STLNAM
+     C                     PARM           STONAM
+     C                     PARM           NAME1  44
+     C                     MOVELNAME1     WIRNAM
+     C                     ENDDO
+     C                     ELSE
+     C           SXRTNU    CHAINSXMTCH               97
+     C  N97                DO
+     C                     MOVEL*BLANK    NAME1
+     C                     MOVEL*BLANK    WIRNAM
+     C                     CALL 'ARR004'
+     C                     PARM           SXFNAM
+     C                     PARM           SXLNAM
+     C                     PARM           SXONAM
+     C                     PARM           NAME1  44
+     C                     MOVELNAME1     WIRNAM
+     C                     ENDDO
+     C                     ENDIF
+     C                     ENDDO                            Do 91
+     C*
+     C           WIRNUM    SETLLSXMIVG
+     C                     Z-ADD0         RRN     50
+     C                     Z-ADD0         SAVRRN  50
+     C                     SETON                     50
+     C                     WRITESCRN1
+     C                     SETOF                     505155
+     C                     EXSR LDSFLE
+     C*
+     C                     ENDSR
+     C********************************************************************
+     C* LDSFLE - LOAD ONE PAGE OF SUBFILE.                               *
+     C********************************************************************
+     C           LDSFLE    BEGSR
+     C*
+     C                     Z-ADDSAVRRN    RRN
+     C           1         DO   SCRNSZ
+     C*
+    ˜C           READER    TAG
+     C                     SETOF                     55
+     C                     READ SXMIVG                   55
+     C  N55                DO
+     C           WSTS      IFEQ 'A'
+     C           SXIEDT    IFNE 0
+     C           SXIEDT    ANDLTWSYSD
+     C                     GOTO READER
+     C                     ENDIF
+     C                     ENDIF
+     C           WSTS      IFEQ 'I'
+     C           SXIEDT    IFEQ 0
+     C           SXIEDT    ORGE WSYSD
+     C                     GOTO READER
+     C                     ENDIF
+     C                     ENDIF
+     C*
+     C  N51                SETON                     51
+     C                     ADD  1         RRN
+     C*
+     C                     MOVE *BLANK    SEL
+     C                     Z-ADDSXIRNM    XIRNUM
+     C                     Z-ADD0         XXRTNU
+     C                     MOVEL*BLANK    XXETTY
+     C           XIRNUM    CHAINSXMENR               91
+     C  N91                DO
+     C                     Z-ADDSXRTNU    XXRTNU
+     C                     MOVELSXETTY    XXETTY
+     C                     ENDDO
+     C*
+     C                     Z-ADDSXIGNU    XXIGNU
+     C                     MOVEL*BLANK    XXMGDS
+     C                     MOVEL*BLANK    XXMGNM
+     C           SXIGNU    CHAINSGMGRD               92
+     C  N92                MOVELSXMGDS    XXMGDS
+     C  N92                MOVELSXMGNM    XXMGNM
+     C*
+     C                     Z-ADDSXISDT    XXISDT
+     C                     Z-ADD*ZEROS    VXISDT
+     C                     CALL 'DAT507'
+     C                     PARM SXISDT    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           VXISDT    PARM           OTDATE  80
+     C*
+     C                     Z-ADD*ZEROS    VXIEDT
+     C                     CALL 'DAT507'
+     C                     PARM SXIEDT    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           VXIEDT    PARM           OTDATE  80
+     C                     WRITESCRN2
+     C                     END
+     C  N55                END
+     C*
+     C                     Z-ADDRRN       SFSTRT
+     C                     Z-ADDRRN       SAVRRN
+     C*
+     C                     ENDSR
+     C********************************************************************
+     C* DSPDTL - Display Details                                         *
+     C********************************************************************
+     C           DSPDTL    BEGSR
+     C*
+     C           KEYS1     KLIST
+     C                     KFLD           XIRNUM
+     C                     KFLD           XXIGNU
+     C                     KFLD           XXISDT
+     C*
+     C                     Z-ADD0         VXIUDT
+     C                     Z-ADD0         XXIUTI
+     C                     Z-ADD0         XXIUID
+     C                     MOVEL*BLANK    XXIUIT
+     C                     MOVEL*BLANK    XIRNAM
+     C           XXETTY    IFEQ '1'
+     C           XXRTNU    CHAINSTCMST               97
+     C  N97                EXSR GTTNAM
+     C                     ELSE
+     C           XXRTNU    CHAINSXMTCH               97
+     C  N97                EXSR GTNNAM
+     C                     ENDIF
+     C*
+     C                     MOVEL*BLANK    XXETYT
+     C                     MOVEL'STCTTY'  TBLNAM  6
+     C                     MOVEL*BLANKS   TBLVAL  6
+     C                     MOVELXXETTY    TBLVAL
+     C                     CALL 'TBLF04'
+     C                     PARM           TBLNAM
+     C                     PARM           TBLVAL
+     C                     PARM           TBLDSC 35
+     C                     PARM           TBLYN   1
+     C                     MOVELTBLDSC    XXETYT
+     C*
+     C                     MOVEL*BLANK    XXIGDS
+     C           XXIGNU    CHAINSGMGRD               92
+     C  N92                MOVELSXMGDS    XXIGDS
+     C*
+     C           KEYS1     CHAINSXMIVG               92
+     C  N92                DO
+     C                     CALL 'DAT507'
+     C                     PARM SXIUDT    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           VXIUDT    PARM           OTDATE  80
+     C                     Z-ADDSXIUTI    XXIUTI
+     C                     Z-ADDSXIUID    XXIUID
+     C           XXIUID    CHAINSCHUSR               96
+     C  N96                MOVELSCHNAM    XXIUIT
+     C                     ENDDO
+     C*
+     C                     EXFMTSCRN4
+     C                     ENDSR
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** GTTNAM - Get Teacher Name                                   **
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           GTTNAM    BEGSR
+     C                     MOVEL*BLANK    NAME1
+     C                     MOVEL*BLANK    XIRNAM
+     C                     CALL 'ARR004'
+     C                     PARM           STFNAM
+     C                     PARM           STLNAM
+     C                     PARM           STONAM
+     C                     PARM           NAME1  44
+     C                     MOVELNAME1     XIRNAM
+     C                     ENDSR                           init
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** GTNNAM - Get Non-Teacher Name                               **
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           GTNNAM    BEGSR
+     C                     MOVEL*BLANK    NAME1
+     C                     MOVEL*BLANK    XIRNAM
+     C                     CALL 'ARR004'
+     C                     PARM           SXFNAM
+     C                     PARM           SXLNAM
+     C                     PARM           SXONAM
+     C                     PARM           NAME1  44
+     C                     MOVELNAME1     XIRNAM
+     C                     ENDSR                           init
+     C*****************************************************************
+** ERR 8901234567890123456789012345678901234567890123456
+    Please enter valid status code.                               01

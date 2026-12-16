@@ -1,0 +1,190 @@
+     F*****************************************************************
+     H* Program Name : SPM102                                         *
+     H* Written By   : TAYLH                                          *
+     H* Created On   : 04 Sep 2012                                    *
+     H* Note         : School Cheque Refund Enquiry-By Student#       *
+     F*****************************************************************
+     F* Date     Name     Description                                 *
+     F* 210213   TAYLH    Add cmd 03=Search Payer#                    *
+     F*****************************************************************
+     FSPM102FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN2
+     FMENUCTL IF  E                    DISK                           UC
+     FSPMRFHL2IF  E           K        DISK
+     FSPMRFW  IF  E           K        DISK
+     FSPMRFQ  IF  E           K        DISK
+    I**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+     C*****************************************************************
+     C*
+      *
+     C*
+     C                     Z-ADD12        SCRNSZ  30
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+     C***
+    C* Get the screen system date with the century inclusive
+     C***
+     C                     CALL 'DAT508'
+     C                     PARM           SCDATE           With Century
+     C*
+    C           START     TAG
+     C                     EXSR NEWOPT
+     C*
+    C           SCR01     TAG
+     C                     WRITESCRN3
+     C                     EXFMTSCRN1                      SCRN1
+     C                     MOVEL*BLANK    ERROR
+    C*
+    C*  Cmd 01 = Return
+     C   KA                GOTO END
+    C*
+    C*
+    C** Cmd 02 = Search Student
+     C   KB                DO                              CMD 02
+     C                     CALL 'SST501'
+     C                     PARM WTNUMB    XTNUMB  80
+     C           XTNUMB    CABEQ*ZEROS    SCR01
+     C                     Z-ADDXTNUMB    WTNUMB
+21023C                     EXSR NEWOPT
+     C                     GOTO SCR01
+     C                     ENDDO                           Do KB
+    C*
+    C** Cmd 03 = Search Payer#
+21023C   KC                DO                              CMD 02
+   |  C                     CALL 'SPM512'
+   |  C                     PARM WTNUMB    XTNUMB  80
+   |  C                     PARM           SURNAM 12
+   |  C                     PARM           FIRSTN 16
+   |  C                     PARM           OTHERN 16
+   |  C           XTNUMB    CABEQ*ZEROS    SCR01
+   |  C                     Z-ADDXTNUMB    WTNUMB
+21023C                     EXSR NEWOPT
+   |  C                     GOTO SCR01
+21023C                     ENDDO                           Do KC
+     C*
+     C* change search
+     C   02                DO                              02 = CHG ON SCR
+     C                     EXSR NEWOPT
+     C                     GOTO SCR01
+     C                     ENDDO
+     C*
+     C* load next page
+     C   03                DO                              02 = CHG ON SCR
+     C                     EXSR LDSFLE
+     C                     GOTO SCR01
+     C                     ENDDO
+     C*
+     C  N51                GOTO SCR01                       NO DETAIL
+    C*
+    C* Process details records
+     C*
+     C                     SETOF                     99
+     C                     READCSCRN2                    99
+     C           *IN,99    DOWEQ'0'
+     C           SEL       IFEQ 'I'
+     C                     CALL 'SPM957'
+     C                     PARM           YPFNUM
+     C                     ENDIF
+     C           SEL       IFNE *BLANK
+     C                     MOVEL*BLANK    SEL
+     C                     UPDATSCRN2
+     C                     ENDIF
+     C                     READCSCRN2                    99
+     C                     ENDDO                           END DO 99
+     C*
+     C                     GOTO SCR01
+    C           END       TAG
+     C                     SETON                     LR
+     C                     RETRN
+     C*****************************************************************
+     C* A NEW SELECTION OPTION WAS SPECIFIED SO GO AND REDISPLAY THE
+     C* SUBFILE
+     C********************************************************************
+     C           NEWOPT    BEGSR
+     C                     Z-ADD0         RRN     50
+     C                     Z-ADD0         SAVRRN  50
+     C                     SETON                     50
+     C                     WRITESCRN1
+     C                     SETOF                     505155
+     C*
+     C           WTNUMB    SETLLSPMRFHL2
+     C                     EXSR LDSFLE
+     C                     ENDSR
+     C********************************************************************
+     C* LDSFLE - LOAD ONE PAGE OF SUBFILE.                               *
+     C********************************************************************
+     C           LDSFLE    BEGSR
+     C*
+     C                     Z-ADDSAVRRN    RRN
+     C                     Z-ADD0         YCNT    20
+     C                     Z-ADD0         YPFQAM
+     C                     READ SPMRFHL2                 94
+     C           *IN94     DOWEQ'0'
+     C*
+     C* Only completedd cheque refund,
+     C           SPFTXN    IFNE 'Q'
+     C                     GOTO NXTRFH
+     C                     ENDIF
+     C*
+     C                     Z-ADDSPFNUM    YPFNUM
+     C                     Z-ADDSTNUMB    YTNUMB
+     C                     MOVE STTYPE    YTTYPE
+     C                     MOVELSPFPNM    YPFPNM
+     C                     MOVELSPFSTF    YPFSTF
+     C*
+     C           SPFNUM    CHAINSPMRFQ               93
+     C  N93                DO
+     C                     Z-ADDSPFQAM    YPFQAM
+     C                     MOVELSPFCHQ    YPFCHQ
+     C                     Z-ADD0         YPFQDT  80
+     C                     CALL 'DAT507'
+     C                     PARM SPFQDT    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           YPFQDT    PARM           OTDATE  80
+     C                     ENDDO
+     C*
+     C           SPFNUM    CHAINSPMRFW               93
+     C  N93                DO
+     C                     Z-ADD0         YPWQSD  80
+     C                     CALL 'DAT507'
+     C                     PARM SPWQSD    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           YPWQSD    PARM           OTDATE  80
+     C                     ENDDO
+     C*
+     C  N51                SETON                     51
+     C                     ADD  1         RRN
+     C                     ADD  1         YCNT
+     C                     MOVE *BLANK    SEL
+     C                     WRITESCRN2
+     C                     EXSR INTDTL
+     C*
+     C           YCNT      CABEQSCRNSZ    ENDRFH
+    C           NXTRFH    TAG
+     C                     READ SPMRFHL2                 94
+     C                     ENDDO
+     C*
+    C           ENDRFH    TAG
+     C                     Z-ADDRRN       SAVRRN
+     C                     Z-ADDRRN       SFSTRT
+     C                     ENDSR
+     C********************************************************************
+     C* INTDTL - Initialise browse list                                  *
+     C********************************************************************
+     C           INTDTL    BEGSR
+     C                     MOVEL*BLANK    SEL
+     C                     MOVEL*BLANK    YPFCHQ
+     C                     Z-ADD0         YPFQDT
+     C                     Z-ADD0         YPWQSD
+     C                     Z-ADD0         YTNUMB
+     C                     MOVEL*BLANK    YTTYPE
+     C                     MOVEL*BLANK    YPFPNM
+     C                     Z-ADD0         YPFNUM
+     C                     MOVEL*BLANK    YPFSTF
+     C                     ENDSR
+     C*****************************************************************

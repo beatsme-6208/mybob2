@@ -1,0 +1,264 @@
+    šH****************************************************************
+    šH* Program Name : SXM701                                        *
+    šH* Written By   : TAYLH                                         *
+    šH* Created On   :  6 Apr 2026                                   *
+    šH* Description  : Merge to Adjust Batch after exam grade        *
+    šH*                incentive generated                           *
+    šH*--------------------------------------------------------------*
+     FSXM701FMCF  E                    WORKSTN
+     FMENUCTL IF  E                    DISK
+     FMENUPRF IF  E           K        DISK
+     FSGMTRD  IF  E           K        DISK
+     FSTCPRH  IF  E           K        DISK
+     FSTCPRHL1IF  E           K        DISK
+     F            RSTCPRH                           KRENAMEWTCPRHL1
+     FSCHUAL  IF  E           K        DISK
+     FSCHUALL1IF  E           K        DISK
+     F            RSCHUAL                           KRENAMEWCHUALL1
+     FSXMGIDL2IF  E           K        DISK
+    šF****************************************************************
+     E                    ERR     1  15 60               ERROR MESSAGE
+    šE****************************************************************
+     I           SDS
+     I*           PROGRAM DATA STRUCTURE
+     I                                     *PROGRAM QPROG                 Screen
+     I                                     *PARMS   QPARMS                Number
+     I                                      244 253 QJOBN                 System
+     I                                      254 263 QUSER                 System
+     I*=====================================================================
+      *
+     C           KUAL1     KLIST
+     C                     KFLD           INUSR#  50
+     C                     KFLD           ZCHDFS  1
+     C                     MOVEL'Y'       ZCHDFS
+      *
+     C           KPRH      KLIST
+     C                     KFLD           PYYMM
+     C                     KFLD           WTRNUM
+      *
+     C           KGID2     KLIST
+     C                     KFLD           WGIPYM  60
+     C                     Z-ADD0         WGIPYM
+     C*
+     C           QUSER     CHAINMENUPRF              97
+     C  N97                Z-ADDMENUSR    INUSR#  50
+     C   97                Z-ADD0         INUSR#
+     C*
+     C                     Z-ADD0         WTRNUM  30
+     C           KUAL1     CHAINSCHUALL1             97
+     C  N97                Z-ADDSTRNUM    WTRNUM  30
+     C*
+     C           1         CHAINMENUCTL              99
+     C*
+    šC* Get the screen system date with the century inclusive
+     C***
+     C                     CALL 'DAT508'
+     C                     PARM           SCDATE           With Century
+     C                     TIME           TTIME   60
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM SCDATE    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C                     Z-ADDOTDATE    CURDTE  80       System Date
+     C*
+     C                     MOVELINDATE    DAY     20
+     C*
+     C                     MOVELCURDTE    CURYM   60
+     C*
+     C           CURYM     CHAINSGMTRD               87
+     C  N87                Z-ADDSGMPRD    PDAY    20
+     C   87                DO
+     C                     MOVELERR,4     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDDO
+     C*
+     C                     Z-ADDCURYM     PYYMM
+     C*
+     C           DAY       IFGE PDAY
+     C           PYYMM     ADD  1         PYYMM
+     C                     MOVE PYYMM     MTH     20
+     C           MTH       IFGT 12
+     C           PYYMM     ADD  88        PYYMM
+     C                     ENDIF
+     C                     ENDIF
+     C*
+     C                     SETOF                     11
+     C           KPRH      SETLLSTCPRHL1
+     C           KPRH      READESTCPRHL1                 55
+     C           *IN55     DOWEQ'0'
+     C           STPBAM    IFEQ 0
+     C           STPCID    ANDEQINUSR#
+     C           STPSTS    ANDEQ'N'
+     C           STPTYP    ANDEQ'7'
+     C                     Z-ADDSTPNUM    PBTH#
+     C                     SETON                     11
+     C                     LEAVE
+     C                     ENDIF
+     C           KPRH      READESTCPRHL1                 55
+     C                     ENDDO
+     C*
+     C                     Z-ADD0         EYYMM   60
+     C           KGID2     CHAINSXMGIDL2             99
+     C  N99                Z-ADDSGIEYM    EYYMM
+ ˆ   C*
+     C*
+     C                     Z-ADDPYYMM     WYYMM   60
+     C*
+     C                     TIME           STIME   60
+     C*
+ ˆ   C           START     TAG
+     C                     EXFMTSCRN1
+     C                     MOVEA'0000000' *IN,21
+     C                     MOVEL*BLANKS   ERROR
+     C*
+    šC* Cmd 01 = Return                                              *
+     C   KA                GOTO END                        CMD 01
+     C*
+     C*
+    šC* Cmd 03 = Search Batch #                                      *
+     C   KC                DO
+     C                     MOVELCURDTE    CURYM   60
+     C                     Z-ADD0         ZBTH#
+     C                     Z-ADD0         ZCURYM
+     C                     CALL 'STC544'
+     C                     PARM PBTH#     ZBTH#   80
+     C                     PARM CURYM     ZCURYM  60
+     C                     PARM           INUSR#
+     C*
+     C           ZBTH#     IFNE 0
+     C                     Z-ADDZBTH#     PBTH#
+     C                     ENDIF
+     C                     ENDDO
+     C*
+    šC* Cmd 09 = Add Batch#                                       *
+     C   KI                DO
+     C*
+     C   11                DO
+     C                     MOVELERR,9     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDDO
+     C*
+     C                     Z-ADD0         EYYMM   60
+     C           KGID2     CHAINSXMGIDL2             99
+     C   99                DO
+     C                     MOVELERR,7     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDDO
+     C  N99                Z-ADDSGIEYM    EYYMM
+     C*
+     C                     Z-ADD*ZERO     PBTH#
+     C                     MOVEL'A'       NEWFLG  1
+     C                     MOVEL*BLANK    CMDKEY  2
+     C                     MOVEL'7'       ADJTYP  1
+     C*
+     C                     CALL 'STC543'
+     C                     PARM           INUSR#
+     C                     PARM           WTRNUM
+     C           PBTH#     PARM           ZBTH#
+     C                     PARM           PYYMM
+     C                     PARM           ASTS    1
+     C                     PARM           NEWFLG
+     C                     PARM           CMDKEY
+     C                     PARM           ADJTYP
+     C*
+     C           CMDKEY    IFNE 'KG'
+     C                     Z-ADD0         PBTH#
+     C                     MOVELERR,8     ERROR
+     C                     GOTO START
+     C*
+ ˆ   C           SCR02     TAG
+     C                     EXFMTSCRN2
+     C                     ENDIF
+     C*
+     C                     ENDDO
+     C*
+    šC* Validate Payroll Payment Month                               *
+     C           CURYM     CHAINSGMTRD               87
+     C   87                DO
+     C                     MOVELERR,4     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDDO
+     C*
+    šC* Validate Payroll Batch#                                      *
+     C           PBTH#     IFEQ 0
+     C                     MOVELERR,1     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDIF
+     C           PBTH#     CHAINSTCPRH               99
+     C   99                DO
+     C                     MOVELERR,2     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDDO                           Do 99
+     C*
+     C  N99                DO
+     C           STPSTS    IFNE 'N'
+     C                     MOVELERR,3     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C           STPMTH    IFNE WYYMM
+     C                     MOVELERR,5     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDIF
+     C                     ENDDO                           Do N99
+     C*
+     C           STPTYP    IFNE '7'
+     C                     MOVELERR,6     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C           KEYSTR    KLIST
+     C                     KFLD           INUSR#
+     C                     KFLD           STRNUM
+     C*
+     C           KEYSTR    CHAINSCHUAL               98
+     C   98                DO
+     C                     MOVELERR,8     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDDO
+     C*
+     C  NKG                GOTO START
+     C*
+     C           PBTH#     IFEQ 0
+     C                     MOVELERR,1     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDIF
+ ˆ   C*
+     C  NKG                GOTO START
+ ˆ   C*
+     C                     CALL 'SXM702'
+     C                     PARM           PYYMM
+     C                     PARM           EYYMM
+     C                     PARM           PBTH#
+     C*
+     C                     GOTO START
+     C*
+ ˆ   C           END       TAG
+     C                     SETON                     LR
+     C*
+     O*=====================================================================
+     O* T A B L E S
+     O*=====================================================================
+**
+     Payroll Batch# must not be BLANK.                      01
+     Payroll Batch# is not EXIST, please check.             02
+Batch# is not 'NEW Adjustment Batch', access not allowed.   03
+Payroll payment date for current month not found.           04
+Payroll Batch selected is not for current Payroll period.   05
+Payroll Batch is NOT for Student leave relief payment.      06
+Exam grade incentive record not found for payment.          07
+Payroll Batch# is creation is cancelled.                    08
+Payroll Batch# created by you and zero amt exist.           09

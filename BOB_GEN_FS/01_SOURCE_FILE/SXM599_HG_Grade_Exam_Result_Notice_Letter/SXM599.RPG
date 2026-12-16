@@ -1,0 +1,560 @@
+     F*****************************************************************
+     F*****************************************************************
+     F*                                                               *
+     F*  PROGRAM DOES THE FOLLOWING:                                  *
+     F*                                                               *
+     F*  Select Exam Candidates to print certificates
+     F*                                                               *
+    ›F* Created By   : Tee Chong Hong                                 *
+    ›F* Date Modified: 06/12/2004                                     *
+    ›F* Notes        : To notify candidates to collect exam result.   *
+    ›F*                And at the same time, enclosed exam rules.     *
+    ›F*---------------------------------------------------------------*
+    ›F* Created By   : Tee Chong Hong                                 *
+    ›F* Date Modified: 02/08/2007                                     *
+    ›F* Description  : Fixed bug. Cannot select batch to print.       *
+    ›F*                To allow printing of notice by individual      *
+    ›F*                candidate.                                     *
+    ›F*---------------------------------------------------------------*
+    ›F* Created By   : Tee Chong Hong                                 *
+    ›F* Date Modified: 23/10/2007                                     *
+    ›F* Description  : To validate if select 'I' for individual       *
+    ›F*                printing, the date of collection must be keyed.*
+    ›F*                                                               *
+    ›F*****************************************************************
+     FSXM599FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN2
+     FSXMSDHL2IF  E           K        DISK
+     FSXMSDD  IF  E           K        DISK
+     FSXMECA  IF  E           K        DISK
+     FSGMEXML1IF  E           K        DISK
+     FTBLSTR  IF  E           K        DISK
+     FMENUCTL IF  E                    DISK                           UC
+     F*
+    šF*******************************************************
+     E                    ERR     1  15 60               ERROR MESSAGE
+     E*                   MTH     1  12 10               Month Array
+     E                    AR         40  1
+     E                    OUT        40  1
+     E                    TEE        40  1
+     E                    GRD     1  12  2               Exam Categoru
+    šE*******************************************************
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+    šI** Year/Month
+     I            DS
+     I                                        1   80SXSDTE
+     I                                        1   40XYY
+     I                                        5   60XMM
+     I                                        7   80XDD
+    šI** DATE - YYYYMMDD
+     I            DS
+     I                                        1   80TEMDAT
+     I                                        1   60TEMMM
+     I                                        7   80TEMDD
+     C*
+     C*****************************************************************
+     C           *ENTRY    PLIST
+     C                     PARM           SXSBCH
+     C                     PARM           FRDTE
+     C                     PARM           TODTE
+     C*
+     C                     Z-ADD11        SCRNSZ  30
+     C*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+     C***
+    šC* Get the screen system date with the century inclusive
+     C                     CALL 'DATE10'
+     C                     PARM           SCDATE           With Century
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM SCDATE    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C                     Z-ADDOTDATE    CURDTE  80       System Date
+     C*
+     C           KEYFDS    KLIST
+     C                     KFLD           TBLNAM  6
+     C                     KFLD           TBLVAL  6
+     C*
+     C                     EXSR NEWOPT
+     C*
+     C           START     TAG
+     C                     WRITESCRN3
+     C                     EXFMTSCRN1                      SCRN1
+     C                     MOVEA'000000'  *IN,21
+     C                     MOVEL*BLANKS   ERROR
+     C*
+     C   KA                GOTO END
+     C*
+     C                     Z-ADDSFLLOC    SFSTRT
+     C*
+     C*=============================================================
+      *CMD 03 = SEARCH Exam Code
+     C*=============================================================
+     C   KC                DO
+     C*
+     C                     CALL 'SXM505'
+     C                     PARM           EXAM
+     C*
+     C           EXAM      IFEQ *BLANK
+     C                     MOVEL*BLANK    ENAME
+     C                     GOTO START
+     C                     ENDIF
+     C                     SETOF                     95
+     C           EXAM      CHAINSGMEXML1             95
+     C  N95                DO
+     C                     Z-ADDSXMNUM    EXAMNO
+     C                     MOVELSXMNAM    ENAME
+     C                     ENDDO
+     C*
+     C                     EXSR NEWOPT
+     C*                    EXSR LDSFLE
+     C                     GOTO START
+     C                     ENDDO
+     C*
+     C*=============================================================
+      *CMD 04 = Print By Candidate#
+     C*=============================================================
+     C   KD                DO
+     C*
+     C                     CALL 'SXM592'
+     C                     ENDDO
+     C*
+     C*=============================================================
+      *CMD 05 = Print By School
+     C*=============================================================
+     C   KE                DO
+     C*
+     C                     CALL 'SXM593'
+     C                     ENDDO
+     C*
+     C*=============================================================
+      *CMD 06 = SELECT ALL
+     C*=============================================================
+     C   KF                DO
+     C*
+     C           1         DO   SAVRRN    XRRN    50
+     C           XRRN      CHAINSCRN2                98
+     C*
+     C           *IN98     IFEQ '0'
+     C           SXSBCH    IFNE 0
+     C*
+     C                     MOVEL'X'       SEL
+     C                     ENDIF
+     C                     ENDIF
+     C                     UPDATSCRN2
+     C                     ENDDO
+     C*
+     C                     ENDDO
+ ˆ    *
+     C*--------------------Validate Input
+     C*                                                     RECORDS
+     C           EXAM      IFEQ *BLANKS
+     C                     MOVEL*BLANKS   ENAME
+     C                     MOVELERR,1     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ELSE
+     C           EXAM      CHAINSGMEXML1             90
+     C   90                DO
+     C                     MOVEL*BLANKS   ENAME
+     C                     MOVELERR,2     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDDO
+     C  N90                DO
+     C                     Z-ADDSXMNUM    EXAMNO  60
+     C                     MOVELSXMNAM    ENAME
+     C                     ENDDO
+     C                     ENDIF
+     C*
+     C           EXAMNO    CHAINSXMECA               93
+     C   93                DO
+     C                     MOVELERR,8     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDDO
+     C  N93                DO
+     C                     MOVELSXECAT    EXMCAT  2
+     C                     ENDDO
+     C*
+     C                     MOVELGRD,1     GRD1    2
+     C*                    MOVELGRD,2     GRD2    2
+     C           EXMCAT    IFNE GRD1
+     C*          EXMCAT    ANDNEGRD2
+     C                     MOVELERR,11    ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C*Validate Exam Period
+    šC*
+     C           PERIOD    IFEQ *ZERO
+     C                     MOVELERR,3     ERROR
+     C                     SETON                     22
+     C                     GOTO START
+     C                     ELSE
+     C                     Z-ADD0         TEMDAT
+     C                     Z-ADD0         TEMMM
+     C                     Z-ADD0         TEMDD
+     C                     Z-ADDPERIOD    TEMMM
+     C                     Z-ADD01        TEMDD
+     C                     Z-ADDTEMDAT    XYYMM   80        YMD
+     C                     Z-ADD0         ZYYMM   80        DMY
+     C                     CALL 'DAT507'
+     C                     PARM XYYMM     INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           ZYYMM     PARM           OTDATE  80        DMY
+     C*
+    šC*  In valid DDMMYYYY format
+     C                     MOVEL*BLANKS   ERRFDT
+     C                     CALL 'SGM525'
+     C                     PARM ZYYMM     INDATE  80       DMY
+     C                     PARM           ERRFDT  1
+     C           ERRFDT    IFEQ 'Y'
+     C                     MOVELERR,4     ERROR
+     C                     SETON                     22
+     C                     GOTO START
+     C                     ENDIF
+    šC*  in valid year range
+     C                     MOVEL*BLANKS   ERRFDT
+     C                     CALL 'DAT506'
+     C                     PARM ZYYMM     INDATE  80       DMY
+     C                     PARM           ERRFDT  1
+     C                     PARM           ERROR
+     C           ERRFDT    IFEQ 'Y'
+     C                     SETON                     22
+     C                     GOTO START
+     C                     ENDIF
+     C                     ENDIF                           WFRMTH<>0
+     C*
+     C*-------------------------------------------------------
+     C* NEW SEARCH FIELD ENTERED?
+     C*
+     C   02                DO                              02 = CHG ON SCR
+     C                     EXSR NEWOPT
+     C                     GOTO START
+     C                     END
+     C*
+     C*-------------------------------------------------------
+     C* ROLLUP KEY ACTIVATED, LOAD NEXT PAGE
+     C*
+     C   03                DO
+     C                     EXSR LDSFLE
+     C                     GOTO START
+     C                     END
+     C*
+     C*-------------------------------------------------------
+     C* SEE IF THERE WAS A SELECTION (IF SUBFILE NOT EMPTY)
+     C*
+     C  N51                GOTO START                       NO DETAIL
+     C*                                                     RECORDS
+     C*----------------------------------------------------------------
+     C* PROCESS DETAIL RECORDS - FIND OUT IF ANY WERE SELECTED
+     C*
+     C                     EXSR VALIDP
+     C*
+     C  NKG                GOTO START
+     C*
+     C*--------------------<F7 = ACCEPT> confirm
+     C*
+     C   KG                DO
+     C*
+     C           1         DO   SAVRRN    XRRN    50
+     C*
+     C           XRRN      CHAINSCRN2                98
+     C*
+     C           SEL       IFEQ 'I'
+     C                     CALL 'SXM606'
+     C                     PARM           SXSBCH
+     C                     PARM           FRDTE
+     C                     PARM           TODTE
+     C*
+     C                     MOVEL*BLANK    SEL
+     C                     UPDATSCRN2
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C           *IN98     IFEQ '0'
+     C           SEL       IFEQ 'X'
+     C*
+     C                     CALL 'SXM605CL'
+     C                     PARM           SXSBCH
+     C                     PARM           FRDTE
+     C                     PARM           TODTE
+     C*
+     C                     ENDIF
+     C*
+     C                     ENDIF
+     C*
+     C                     ENDDO                           END DO KG
+     C                     ENDDO                           END DO KG
+     C*
+     C                     GOTO END
+     C*
+     C           END       TAG
+     C                     SETON                     LR
+     C                     RETRN
+     C*****************************************************************
+     C* A NEW SELECTION OPTION WAS SPECIFIED SO GO AND REDISPLAY THE
+     C* SUBFILE
+     C*
+     C           NEWOPT    BEGSR
+     C*
+     C           EXAMNO    SETLLSXMSDHL2
+     C*
+     C                     Z-ADD0         RRN     50
+     C                     Z-ADD0         SAVRRN  50
+     C                     SETON                     50
+     C                     WRITESCRN1
+     C                     SETOF                     505155
+     C                     EXSR LDSFLE
+     C*
+     C                     ENDSR
+     C********************************************************************
+     C* LDSFLE - LOAD ONE PAGE OF SUBFILE.                               *
+     C********************************************************************
+     C           LDSFLE    BEGSR
+     C*
+     C                     Z-ADDSAVRRN    RRN
+     C*
+     C           1         DO   SCRNSZ
+     C*
+     C           READER    TAG
+     C                     SETOF                     55
+     C*
+     C*--------------------Beginning Of retrieve records
+     C*
+     C           EXAMNO    READESXMSDHL2                 55
+     C*
+     C  N55                DO
+     C*
+     C                     Z-ADDSXSBCH    B#      80
+     C*
+     C           SXSSTS    IFNE 'C'
+     C                     GOTO READER
+     C                     ENDIF
+     C*
+     C                     MOVELSXSDTE    MYM     60
+     C*
+     C           MYM       IFNE PERIOD
+     C                     GOTO READER
+     C                     ENDIF
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM SXSDTE    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C                     Z-ADDOTDATE    EXMDTE
+     C*
+     C           SXSSTR    CHAINTBLSTR               91
+     C  N91                MOVELSTSHRT    CENTRE
+     C   91                MOVEL*BLANKS   CENTRE
+     C*
+     C*Count Number of candidates
+     C*
+     C                     Z-ADD0         CAND#
+     C*
+     C           B#        SETLLSXMSDD
+     C           NXTDET    TAG
+     C           B#        READESXMSDD                   92
+     C  N92                DO
+     C           SXDSTS    IFEQ 'C'
+     C                     ADD  1         CAND#
+     C                     ENDIF
+     C                     GOTO NXTDET
+     C                     ENDDO
+     C*
+     C  N51                SETON                     51
+     C                     ADD  1         RRN
+     C*
+     C                     MOVE *BLANK    SEL
+     C                     WRITESCRN2
+     C                     ENDDO
+     C*
+     C  N55                END
+     C*
+     C                     Z-ADDRRN       SFSTRT
+     C                     Z-ADDRRN       SAVRRN
+    šC*
+     C                     ENDSR
+     C********************************************************************
+     C* VALIDATE INPUT KEYING                                            *
+     C********************************************************************
+     C           VALIDP    BEGSR
+     C*
+     C           1         DO   SAVRRN    XRRN    50
+     C           XRRN      CHAINSCRN2                98
+     C           *IN98     IFEQ '0'
+    šC*
+     C           SEL       IFNE ' '
+     C           SEL       ANDNE'X'
+     C           SEL       ANDNE'I'
+     C                     MOVELERR,9     ERROR
+     C                     SETON                     23
+     C                     Z-ADDRRN       SFSTRT           sfl start
+     C                     UPDATSCRN2
+     C                     GOTO START
+     C                     ENDIF
+    šC*
+     C           SEL       IFEQ 'X'
+     C           SEL       OREQ 'I'
+ ˆ   C*
+     C           FRDTE     IFEQ 0
+     C                     MOVELERR,12    ERROR
+     C                     SETON                     24
+     C                     Z-ADDRRN       SFSTRT           sfl start
+     C                     UPDATSCRN2
+     C                     GOTO START
+     C                     ELSE
+     C                     MOVEL*BLANK    FLG     1
+     C                     CALL 'SGM525'
+     C                     PARM           FRDTE
+     C                     PARM           FLG
+     C           FLG       IFEQ 'Y'
+     C                     MOVELERR,14    ERROR
+     C                     SETON                     24
+     C                     Z-ADDRRN       SFSTRT           sfl start
+     C                     UPDATSCRN2
+     C                     GOTO START
+     C                     ELSE
+     C*
+     C                     MOVEL*BLANK    FLG1    1
+     C                     CALL 'SST510'
+     C                     PARM           FRDTE
+     C                     PARM           FLG1
+     C                     PARM           ERRMSG 40
+     C           FLG1      IFEQ 'Y'
+     C                     MOVELERRMSG    ERROR
+     C                     SETON                     24
+     C                     Z-ADDRRN       SFSTRT           sfl start
+     C                     UPDATSCRN2
+     C                     GOTO START
+     C                     ENDIF
+     C                     ENDIF
+     C                     ENDIF
+     C*
+    šC*  in valid year range
+     C                     MOVE FRDTE     TYYMM   40
+     C                     MOVEL*BLANKS   ERRFDT
+     C                     CALL 'DAT506'
+     C                     PARM TYYMM     INDATE  80       DMY
+     C                     PARM           ERRFDT  1
+     C                     PARM           ERROR
+     C           ERRFDT    IFEQ 'Y'
+     C                     SETON                     24
+     C                     Z-ADDRRN       SFSTRT           sfl start
+     C                     UPDATSCRN2
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM FRDTE     INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C                     MOVELOTDATE    FRDAT1  80
+    šC*
+     C*--------------------To validate todate input
+ ˆ   C*
+     C           TODTE     IFEQ 0
+     C                     MOVELERR,13    ERROR
+     C                     SETON                     25
+     C                     Z-ADDRRN       SFSTRT           sfl start
+     C                     UPDATSCRN2
+     C                     GOTO START
+     C                     ELSE
+     C                     MOVEL*BLANK    FLG     1
+     C                     CALL 'SGM525'
+     C                     PARM           TODTE
+     C                     PARM           FLG
+     C           FLG       IFEQ 'Y'
+     C                     MOVELERR,14    ERROR
+     C                     SETON                     25
+     C                     Z-ADDRRN       SFSTRT           sfl start
+     C                     UPDATSCRN2
+     C                     GOTO START
+     C                     ELSE
+     C*
+     C                     MOVEL*BLANK    FLG1    1
+     C                     CALL 'SST510'
+     C                     PARM           TODTE
+     C                     PARM           FLG1
+     C                     PARM           ERRMSG 40
+     C           FLG1      IFEQ 'Y'
+     C                     MOVELERRMSG    ERROR
+     C                     SETON                     25
+     C                     Z-ADDRRN       SFSTRT           sfl start
+     C                     UPDATSCRN2
+     C                     GOTO START
+     C                     ENDIF
+     C                     ENDIF
+     C                     ENDIF
+     C*
+    šC*  in valid year range
+     C                     MOVE TODTE     TYYMM   40
+     C                     MOVEL*BLANKS   ERRFDT
+     C                     CALL 'DAT506'
+     C                     PARM TYYMM     INDATE  80       DMY
+     C                     PARM           ERRFDT  1
+     C                     PARM           ERROR
+     C           ERRFDT    IFEQ 'Y'
+     C                     SETON                     25
+     C                     Z-ADDRRN       SFSTRT           sfl start
+     C                     UPDATSCRN2
+     C                     GOTO START
+     C                     ENDIF
+    šC*
+     C                     CALL 'DAT507'
+     C                     PARM TODTE     INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C                     MOVELOTDATE    TODAT1  80
+    šC*
+     C           FRDAT1    IFGT TODAT1
+     C                     SETON                     24
+     C                     MOVELERR,15    ERROR
+     C                     Z-ADDRRN       SFSTRT           sfl start
+     C                     UPDATSCRN2
+     C                     GOTO START
+     C                     ENDIF
+    šC*
+     C                     UPDATSCRN2
+     C*                    GOTO START
+     C                     ENDIF
+     C                     ENDIF
+     C*
+     C                     ENDDO
+     C*
+     C           OUTS      TAG
+     C                     ENDSR
+     C********************************************************************
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C*
+     O* T A B L E S
+     O*=====================================================================
+**
+       Exam Code must not be blanks !                        1
+       Exam Code does not exist, please check !              2
+       Exam Period must not be blank !                       3
+       Exam Period not valid, please check !                 4
+       Please key in X=SELECT and I=VIEW Detail only !       5
+     No Records available for select, please check !         6
+            Reporting Time must not be blanks !              7
+        You have not select any item to print !              8
+             Please key in 'X' to SELECT !                   9
+    Reporting Time must not be longer than 60 minutes !     10
+Printing is only allowed for Yamaha Higher Grade Exam !     11
+            Payment From Date cannot be blank !             12
+                Payment To Date cannot be blank !           13
+                Invalid Date keyed in !                     14
+            Payment From Date must be earlier than To Date !15
+** GRD
+HG                                       01

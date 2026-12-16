@@ -1,0 +1,280 @@
+    šH*****************************************************************
+    šH* Program Name : STC873                                        *
+    šH* Written By   : TAYLH                                         *
+    šH* Created On   : 29 Mar 2021                                   *
+    šH* Description  : Fixed Pay Teacher Incentive Enquiry           *
+    šH*--------------------------------------------------------------*
+    šH* Date     Name      Description                               *
+    šH*--------------------------------------------------------------*
+     FSTC873FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN2
+     FMENUCTL IF  E                    DISK                           UC
+     FSTCMST  IF  E           K        DISK
+     FSTCFIH  IF  E           K        DISK
+     FSTCFID  IF  E           K        DISK
+     FSTCPRD  IF  E           K        DISK
+     F*=====================================================================
+     E                    ERR     1   5 60               ERROR MESSAGES
+     F*=====================================================================
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+    šI** DATE - YYYYMMDD
+     I            DS
+     I                                        1   80TEMDAT
+     I                                        1   60TEMMM
+     I                                        7   80TEMDD
+     C*****************************************************************
+     C           *ENTRY    PLIST
+     C                     PARM           WTCNUM  50
+     C                     PARM           WTFPYM  60
+     C                     PARM           WTFIYM  60
+     C*
+     C* If call by other program, allow user to sel rec
+     C                     SETOF                     61
+     C           WTFPYM    IFNE 999999
+     C                     SETON                     61
+     C                     ELSE
+     C                     Z-ADD0         WTFPYM
+     C                     ENDIF
+     C*
+     C                     Z-ADD13        SCRNSZ  30
+     C*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+     C***
+    šC* Get the screen system date with the century inclusive
+     C                     CALL 'DAT508'
+     C                     PARM           SCDATE           With Century
+     C*
+     C                     Z-ADD0         WSYSDT  80
+     C                     CALL 'DAT507'
+     C                     PARM SCDATE    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C           WSYSDT    PARM           OTDATE  80
+     C*
+     C                     Z-ADD0         WSYSYM  60
+     C           WSYSDT    DIV  100       WSYSYM  60
+     C*
+     C* If Payment Month not zeros,
+     C   61                DO
+     C           WTFPYM    SETGTSTCFIH
+     C           WTFPYM    REDPESTCFIH                   91
+     C  N91                Z-ADDSTFIYM    WTFIYM  60
+     C   91                Z-ADD0         WTFIYM
+     C                     ENDDO
+     C*
+     C* If Payment Month is zeros,
+     C  N61                DO
+     C           *HIVAL    SETGTSTCFIH
+     C                     READPSTCFIH                   91
+     C  N91                Z-ADDSTFPYM    WTFPYM  60
+     C  N91                Z-ADDSTFIYM    WTFIYM  60
+     C   91                Z-ADD0         WTFPYM
+     C   91                Z-ADD0         WTFIYM
+     C                     ENDDO
+     C*
+     C                     EXSR NEWOPT
+     C*
+    ˜C           START     TAG
+     C                     WRITESCRN3
+     C                     EXFMTSCRN1                      SCRN1
+     C                     MOVEA'00'      *IN,21
+     C                     MOVEL*BLANK    ERROR
+    šC*  Cmd 01 = Return
+     C   KA                GOTO END
+     C*
+    šC*  Cmd 02 = Enq Details By Teacher #
+     C   KB                DO
+     C                     CALL 'STC875'
+     C                     PARM 99999     QTCNUM  50
+     C                     PARM WTFPYM    QTFPYM  60
+     C                     ENDDO
+     C*
+    šC* Validate Payment Yr/Mth
+     C           WTFPYM    IFNE 0
+     C                     Z-ADD0         TEMDAT
+     C                     Z-ADD0         TEMMM
+     C                     Z-ADD0         TEMDD
+     C                     Z-ADDWTFPYM    TEMMM
+     C                     Z-ADD01        TEMDD
+     C                     Z-ADDTEMDAT    XYMD    80        YMD
+     C                     Z-ADD0         ZDMY    80        DMY
+     C                     CALL 'DAT507'
+     C                     PARM XYMD      INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           ZDMY      PARM           OTDATE  80        DMY
+     C*
+    šC*  In valid DDMMYYYY format
+     C                     MOVEL*BLANKS   ERRFDT
+     C                     CALL 'SGM525'
+     C                     PARM ZDMY      INDATE  80       DMY
+     C                     PARM           ERRFDT  1
+     C           ERRFDT    IFEQ 'Y'
+     C                     MOVELERR,1     ERROR
+     C                     SETON                     22
+     C                     GOTO START
+     C                     ENDIF
+    šC*  in valid year range
+     C                     MOVEL*BLANKS   ERRFDT
+     C                     CALL 'DAT506'
+     C                     PARM ZDMY      INDATE  80       DMY
+     C                     PARM           ERRFDT  1
+     C                     PARM           ERROR
+     C           ERRFDT    IFEQ 'Y'
+     C                     SETON                     22
+     C                     GOTO START
+     C                     ENDIF
+     C                     ENDIF
+     C*
+     C*-------------------------------------------------------
+     C* NEW SEARCH FIELD ENTERED?
+     C                     Z-ADDSFLLOC    SFSTRT
+     C*
+     C   02                DO                              02 = CHG ON SCR
+     C                     EXSR NEWOPT
+     C                     GOTO START
+     C                     END
+     C*
+     C*-------------------------------------------------------
+     C* ROLLUP KEY ACTIVATED, LOAD NEXT PAGE
+     C*
+     C   03                DO
+     C                     EXSR LDSFLE
+     C                     GOTO START
+     C                     END
+     C*
+     C*-------------------------------------------------------
+     C* SEE IF THERE WAS A SELECTION (IF SUBFILE NOT EMPTY)
+     C*
+     C  N51                GOTO START                       NO DETAIL
+     C*                                                     RECORDS
+     C*----------------------------------------------------------------
+     C* PROCESS DETAIL RECORDS - FIND OUT IF ANY WERE SELECTED
+     C*
+     C                     SETOF                     99
+     C                     READCSCRN2                    99
+     C           *IN,99    DOWEQ'0'
+     C*
+     C           SEL       IFEQ 'I'
+     C                     MOVEL*BLANK    SEL
+     C                     UPDATSCRN2
+     C                     CALL 'STC874'
+     C                     PARM YTFTCH    QTCNUM  50
+     C                     PARM YTFPYM    QTFPYM  60
+     C                     PARM YTFIYM    QTFIYM  60
+     C                     ENDIF
+     C           SEL       IFNE *BLANK
+     C                     MOVEL*BLANK    SEL
+     C                     UPDATSCRN2
+     C                     ENDIF
+     C                     READCSCRN2                    99
+     C                     ENDDO                           END DO 99
+     C*
+     C*-------------------------------------------------------
+     C*
+     C                     GOTO START
+     C*
+    ˜C           END       TAG
+     C                     SETON                     LR
+     C                     RETRN
+     C*****************************************************************
+     C* A NEW SELECTION OPTION WAS SPECIFIED SO GO AND REDISPLAY THE
+     C* SUBFILE
+     C*****************************************************************
+     C           NEWOPT    BEGSR
+     C*
+     C           WTFPYM    SETLLSTCFIH
+     C                     Z-ADD0         RRN     50
+     C                     Z-ADD0         SAVRRN  50
+     C                     SETON                     50
+     C                     WRITESCRN1
+     C                     SETOF                     505155
+     C                     EXSR LDSFLE
+     C*
+     C                     ENDSR
+     C********************************************************************
+     C* LDSFLE - LOAD ONE PAGE OF SUBFILE.                               *
+     C********************************************************************
+     C           LDSFLE    BEGSR
+     C*
+     C           KFID      KLIST
+     C                     KFLD           YTFPYM
+     C                     KFLD           YTFIYM
+     C                     KFLD           YTFTCH
+     C*
+     C           KPRD      KLIST
+     C                     KFLD           STFBTH
+     C                     KFLD           STFBSQ
+     C*
+     C                     Z-ADDSAVRRN    RRN
+     C                     Z-ADD0         SCRCTR  20
+     C*
+     C                     READ STCFIH                   55
+     C           *IN55     DOWEQ'0'
+     C                     Z-ADD*ZERO     YTFTCH
+     C                     Z-ADD*ZERO     YTFPYM
+     C                     Z-ADD*ZERO     YTFIYM
+     C                     MOVEL*BLANK    YTCNAM
+     C                     Z-ADD*ZERO     YTFLAH
+     C                     Z-ADD*ZERO     YTFTHR
+     C                     Z-ADD*ZERO     YTFFPA
+     C                     Z-ADD*ZERO     YTFCMA
+     C                     Z-ADD*ZERO     YTFTPA
+     C                     Z-ADD0         YTFPAD
+     C                     MOVEL*BLANK    TNAME1
+     C*
+     C           STFTCH    CHAINSTCMST               90
+     C  N90                DO
+     C                     CALL 'ARR004'
+     C                     PARM           STFNAM 12
+     C                     PARM           STLNAM 16
+     C                     PARM           STONAM 16
+     C                     PARM           TNAME1 40
+     C                     MOVELTNAME1    YTCNAM
+     C                     ENDDO
+     C*
+     C                     Z-ADDSTFTCH    YTFTCH
+     C                     Z-ADDSTFPYM    YTFPYM
+     C                     Z-ADDSTFIYM    YTFIYM
+     C                     Z-ADDSTFLAH    YTFLAH
+     C                     Z-ADDSTFTHR    YTFTHR
+     C                     Z-ADDSTFFPA    YTFFPA
+     C                     Z-ADDSTFCMA    YTFCMA
+     C                     Z-ADDSTFTPA    YTFTPA
+     C*
+     C                     Z-ADD0         YTFPAD
+     C           KFID      SETLLSTCFID                   65
+     C           KFID      READESTCFID                   65
+     C           *IN65     DOWEQ'0'
+     C           KPRD      CHAINSTCPRD               95
+     C  N95                DO
+     C           STPPCF    IFEQ 'M'
+     C                     ADD  STPAMT    YTFPAD
+     C                     ENDIF
+     C                     ENDDO
+     C           KFID      READESTCFID                   65
+     C                     ENDDO
+     C*
+     C  N51                SETON                     51
+     C                     ADD  1         RRN
+     C                     ADD  1         SCRCTR
+     C*
+     C                     MOVE *BLANK    SEL
+     C                     WRITESCRN2
+     C*
+     C           SCRCTR    CABGESCRNSZ    ENDSCR
+    ˜C           READER    TAG
+     C                     READ STCFIH                   55
+     C                     ENDDO
+     C*
+    ˜C           ENDSCR    TAG
+     C                     Z-ADDRRN       SFSTRT
+     C                     Z-ADDRRN       SAVRRN
+     C*
+     C                     ENDSR
+     C**===============================================================
+**   ERROR MESSAGES TABLE........60 LENGTH..................
+Payment month must be in YYYYMM format.                       01

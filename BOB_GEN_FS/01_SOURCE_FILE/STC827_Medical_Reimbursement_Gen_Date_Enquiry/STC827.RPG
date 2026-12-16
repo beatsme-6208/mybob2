@@ -1,0 +1,169 @@
+     F*****************************************************************
+     F* Created By   : Janice Tay                                     *
+     F* Date Created : 20/04/2017                                     *
+     F* Yamaha Req.  :                                                *
+     F* Notes        : Teacher Medical Reimbursement Table Enquiry    *
+     F*****************************************************************
+     F*****************************************************************
+     FSTC827FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN2
+     FMENUCTL IF  E                    DISK                           UC
+     FSCHUSR  IF  E           K        DISK
+     FSTCMRT  IF  E           K        DISK
+     F*=====================================================================
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+     C*****************************************************************
+     C           *ENTRY    PLIST
+     C                     PARM           XMTPYM  60
+     C*
+    šC* Check if program call by STC827CL, only enquiry function
+     C                     SETOF                     61
+     C           XMTPYM    IFNE 999999
+     C                     Z-ADDXMTPYM    WMTPYM
+     C                     SETON                     61
+     C                     ENDIF
+     C*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+     C***
+    šC* Get the screen system date with the century inclusive
+     C                     CALL 'DAT508'
+     C                     PARM           SCDATE           With Century
+     C*
+     C                     EXSR NEWOPT
+     C*
+    ˜C           START     TAG
+     C                     WRITESCRN3
+     C                     EXFMTSCRN1                      SCRN1
+      *
+    šC* Cmd 01 = Return
+     C   KA                GOTO END
+     C*
+     C                     Z-ADDSFLLOC    SFSTRT
+     C*
+    šC* Cmd 02 = Search Key Fields
+     C   02                DO                              02 = CHG ON SCR
+     C                     EXSR NEWOPT
+     C                     GOTO START
+     C                     END
+     C*
+     C*-------------------------------------------------------
+     C* SEE IF THERE WAS A SELECTION (IF SUBFILE NOT EMPTY)
+     C*
+     C  N51                GOTO START                       NO DETAIL
+     C*                                                     RECORDS
+     C*----------------------------------------------------------------
+     C* PROCESS DETAIL RECORDS - FIND OUT IF ANY WERE SELECTED
+     C*
+     C                     SETOF                     99
+     C                     READCSCRN2                    99
+     C           *IN,99    DOWEQ'0'
+     C           SEL       IFEQ 'X'
+     C           *IN61     IFEQ '1'
+     C                     Z-ADDZMTPYM    XMTPYM
+     C                     GOTO END
+     C                     ELSE
+     C                     MOVEL*BLANK    SEL
+     C                     UPDATSCRN2
+     C                     ENDIF
+     C                     ENDIF
+     C           SEL       IFEQ 'I'
+     C                     MOVEL*BLANK    SEL
+     C                     UPDATSCRN2
+     C                     EXSR DSPDTL
+     C                     ENDIF
+     C                     READCSCRN2                    99
+     C                     END                             END DO 99
+     C*
+     C                     GOTO START
+     C*
+    ˜C           END       TAG
+     C                     SETON                     LR
+     C                     RETRN
+    šC*****************************************************************
+    šC*****  SUBROUTINE  :  NEWOPT                                *****
+    šC*****  DESCRIPTION :  New Selection Option Specified so     *****
+    šC*****                 Re-display the Subfile                *****
+    šC*****************************************************************
+     C           NEWOPT    BEGSR
+     C*
+     C           WMTPYM    SETLLSTCMRT
+     C                     Z-ADD0         RRN     50
+     C                     SETON                     50
+     C                     WRITESCRN1
+     C                     SETOF                     505155
+     C                     EXSR LDSFLE
+     C                     ENDSR
+     C********************************************************************
+     C* LDSFLE - LOAD ONE PAGE OF SUBFILE.                               *
+     C********************************************************************
+     C           LDSFLE    BEGSR
+     C*
+     C                     SETOF                     55
+     C                     READ STCMRT                   55
+     C           *IN55     DOWEQ'0'
+     C                     MOVE *BLANK    SEL
+     C                     Z-ADDSMTPYM    ZMTPYM
+     C                     Z-ADDSMTPDY    ZMTPDY
+     C                     Z-ADD0         VMTESD
+     C                     CALL 'DAT507'
+     C                     PARM SMTESD    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           VMTESD    PARM           OTDATE  80        DMY
+     C                     Z-ADD0         VMTEED
+     C                     CALL 'DAT507'
+     C                     PARM SMTEED    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           VMTEED    PARM           OTDATE  80        DMY
+     C                     Z-ADDSMTHSM    ZMTHSM
+     C                     Z-ADDSMTHEM    ZMTHEM
+     C                     Z-ADD0         VMTCTD
+     C                     CALL 'DAT507'
+     C                     PARM SMTCTD    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           VMTCTD    PARM           OTDATE  80        DMY
+     C                     Z-ADD0         VMTUDT
+     C                     CALL 'DAT507'
+     C                     PARM SMTUDT    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           VMTUDT    PARM           OTDATE  80        DMY
+     C                     Z-ADDSMTUID    ZMTUID
+     C                     Z-ADDSMTUTI    ZMTUTI
+     C                     Z-ADDSMTUDT    ZMTUDT
+     C**                   MOVELSMTEML    ZMTEML
+     C  N51                SETON                     51
+     C                     ADD  1         RRN
+     C                     WRITESCRN2
+     C                     READ STCMRT                   55
+     C                     ENDDO
+     C*
+     C                     Z-ADD1         SFSTRT
+     C*
+     C                     ENDSR
+    šC*****************************************************************
+    šC*****  SUBROUTINE  :  DSPDTL                                *****
+    šC*****  DESCRIPTION :  Display course unit details           *****
+    šC*****************************************************************
+     C           DSPDTL    BEGSR
+     C           ZMTUID    CHAINSCHUSR               97
+     C  N97                MOVELSCHNAM    ZMTUIT
+     C                     Z-ADD0         VMTUDT
+     C                     CALL 'DAT507'
+     C                     PARM ZMTUDT    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           VMTUDT    PARM           OTDATE  80        DMY
+     C*
+    ˜C           SCR04     TAG
+     C                     EXFMTSCRN4
+     C*
+    šC* Cmd 01 = Return
+     C   KA                GOTO ENDDSP
+     C*
+     C           ENDDSP    ENDSR

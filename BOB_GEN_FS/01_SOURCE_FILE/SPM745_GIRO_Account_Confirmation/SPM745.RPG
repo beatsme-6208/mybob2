@@ -1,0 +1,214 @@
+     F*****************************************************************
+     F*****************************************************************
+     F*                                                               *
+     F*  PROGRAM DOES THE FOLLOWING:                                  *
+     F*                                                               *
+     F*  Confirm Student GIRO Account
+     F*                                                               *
+    F* Created By   : Tee Chong Hong                                 *
+    F* Date Modified: 15/04/2004                                     *
+    F* Notes        : To Confirm Student GIRO Account when bank      *
+    F*                Approved the Application.                      *
+    F*****************************************************************
+    F* Modified By  : Tee Chong Hong                                 *
+    F* Date Modified: 04/06/2004                                     *
+    F* Description  : To add in Bank Submit Batch # in the Subfile   *
+    F*****************************************************************
+    F* Modified By  : Tee Chong Hong                                 *
+    F* Date Modified: 24/10/2005                                     *
+    F* Description  : eDDA implementatopn changes                    *
+    F*****************************************************************
+     FSPM745FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN2
+     FMENUCTL IF  E                    DISK                           UC
+     FSSTWGHL1IF  E           K        DISK
+     FSSTWGHL2IF  E           K        DISK
+     F            RSSTWGH                           KRENAMESSTACC
+     FSSTMST  IF  E           K        DISK
+     F*
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+     C*****************************************************************
+     C           *ENTRY    PLIST
+     C                     PARM           INNUMB  50
+     C*
+     C                     Z-ADD7         SCRNSZ  30
+     C                     Z-ADD0         INCDE
+     C*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+     C***
+    C* Get the screen system date with the century inclusive
+     C***
+     C                     CALL 'DATE10'
+     C                     PARM           SCDATE           With Century
+     C*
+     C                     EXSR NEWOPT
+     C*
+     C                     Z-ADD1         SFSTRT
+     C*
+     C           START     TAG
+     C                     WRITESCRN3
+     C                     EXFMTSCRN1                      SCRN1
+     C*
+     C   KA                DO
+     C*          CMDKEY    IFEQ '2'
+     C*                    Z-ADDSTUDN     INCDE
+     C*                    ENDIF
+     C                     Z-ADD*ZERO     INCDE
+     C                     GOTO END
+     C                     ENDDO
+     C*
+     C                     Z-ADDSFLLOC    SFSTRT
+     C*
+     C*-------------------------------------------------------
+     C* NEW SEARCH FIELD ENTERED?
+     C*
+     C   02                DO                              02 = CHG ON SCR
+     C                     EXSR NEWOPT
+     C                     GOTO START
+     C                     END
+     C*
+     C*-------------------------------------------------------
+     C* ROLLUP KEY ACTIVATED, LOAD NEXT PAGE
+     C*
+     C   03                DO
+     C                     EXSR LDSFLE
+     C                     GOTO START
+     C                     END
+     C*
+     C*-------------------------------------------------------
+     C* SEE IF THERE WAS A SELECTION (IF SUBFILE NOT EMPTY)
+     C*
+     C  N51                GOTO START                       NO DETAIL
+     C*                                                     RECORDS
+     C*----------------------------------------------------------------
+     C* PROCESS DETAIL RECORDS - FIND OUT IF ANY WERE SELECTED
+     C*
+     C   KG                DO
+     C                     SETOF                     99
+     C                     READCSCRN2                    99
+     C           *IN,99    DOWEQ'0'
+     C*
+     C           SEL       IFEQ 'X'
+     C                     Z-ADDSWGNUM    INCDE
+     C                     MOVEL'A'       ADDFLG  1
+     C                     Z-ADD0         EBTCH#  80
+     C                     Z-ADD0         ESEQ#   40
+     C                     CALL 'SPM517'
+     C                     PARM           INCDE
+     C                     PARM           SEQNO   20
+     C                     PARM           INNUMB
+     C                     PARM           SWBNUM
+     C                     PARM           ADDFLG
+     C                     PARM           EBTCH#
+     C                     PARM           ESEQ#
+     C                     ENDIF
+     C*
+     C                     MOVEL*BLANK    SEL
+     C                     UPDATSCRN2
+     C                     READCSCRN2                    99
+     C                     ENDDO                           END DO 99
+     C                     Z-ADD0         INCDE
+     C                     EXSR NEWOPT
+     C                     EXSR LDSFLE
+     C                     ENDDO
+     C*
+     C*-------------------------------------------------------
+     C*
+     C                     GOTO START
+     C*
+     C           END       TAG
+     C                     SETON                     LR
+     C                     RETRN
+     C*****************************************************************
+     C* A NEW SELECTION OPTION WAS SPECIFIED SO GO AND REDISPLAY THE
+     C* SUBFILE
+     C*
+     C           NEWOPT    BEGSR
+     C*
+     C           ACC#      IFNE *BLANKS
+     C           ACC#      SETLLSSTACC                   55
+     C                     ELSE
+     C           INCDE     SETLLSSTWGHL1                 55
+     C                     ENDIF
+     C*
+     C                     Z-ADD0         RRN     50
+     C                     Z-ADD0         SAVRRN  50
+     C                     SETON                     50
+     C                     WRITESCRN1
+     C                     SETOF                     505155
+     C                     EXSR LDSFLE
+     C*
+     C                     ENDSR
+     C********************************************************************
+     C* LDSFLE - LOAD ONE PAGE OF SUBFILE.                               *
+     C********************************************************************
+     C           LDSFLE    BEGSR
+     C*
+     C                     Z-ADDSAVRRN    RRN
+     C           1         DO   SCRNSZ
+     C*
+     C           READER    TAG
+     C                     SETOF                     55
+     C           INCDE     IFNE *ZERO
+     C*          INCDE     READESSTWGH                   55
+     C                     READ SSTWGHL1                 55
+     C                     ENDIF
+     C*
+     C           ACC#      IFNE *BLANKS
+     C*          ACC#      READESSTWGHL1                 55
+     C                     READ SSTACC                   55
+     C                     ENDIF
+     C*
+     C           INCDE     IFEQ *ZERO
+     C           ACC#      ANDEQ*BLANKS
+     C                     READ SSTWGHL1                 55
+     C                     ENDIF
+     C*
+     C  N55                DO
+     C*
+     C           SWGSTS    IFNE 'S'
+     C                     GOTO READER
+     C                     ENDIF
+     C*
+     C           BATCH     IFNE *ZERO
+     C           BATCH     ANDNESWGSB#
+     C                     GOTO READER
+     C                     ENDIF
+     C*
+     C                     MOVELSWGACC    SACC
+     C                     MOVELSWGNAM    HLDNAM
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM SWGCDT    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C                     Z-ADDOTDATE    CRTDTE  80       System Date
+     C*
+     C           SWGNUM    CHAINSSTMST               98
+     C  N98                DO
+     C                     CALL 'SST508'
+     C                     PARM           SSFNAM
+     C                     PARM           SSLNAM
+     C                     PARM           SSONAM
+     C                     PARM           STDNAM 40
+     C                     MOVELSTDNAM    SNAME
+     C                     ENDDO
+     C   98                MOVEL*BLANKS   SNAME
+     C*
+     C  N51                SETON                     51
+     C                     ADD  1         RRN
+     C*
+     C                     MOVE *BLANK    SEL
+     C                     WRITESCRN2
+     C                     END
+     C  N55                END
+     C*
+     C                     Z-ADDRRN       SFSTRT
+     C                     Z-ADDRRN       SAVRRN
+     C*
+     C                     ENDSR
+     C*****************************************************************

@@ -1,0 +1,395 @@
+    F**++++++++++++++++++++++++++++++++++++++++++**++++++++++++++****
+    F* Created By   : Tay Lai Hoon Janice                          **
+    H* Created On   : 24/08/2011                                   **
+    H* Created By   : Janice Tay                                   **
+    H* Yamaha Req   : Print School Auto-Cheque                     **
+    H*                                                             **
+     F*****************************************************************
+     FSPM088FMCF  E                    WORKSTN
+     FMENUCTL IF  E                    DISK                           UC
+     FMENUPRF IF  E           K        DISK
+     FGLCNTL  IF  E           K        DISK
+     FAPBANK  IF  E           K        DISK
+     FOPTIONS IF  E           K        DISK
+     FSPMRFH  IF  E           K        DISK
+     FSPMRFQ  IF  E           K        DISK
+     FSPMRFW  IF  E           K        DISK
+     F            RSPMRFW                           KRENAMERPMRFW0
+     FSPMRFWL5IF  E           K        DISK
+     FWRKOPN  IF  E                    DISK
+    F**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     E                    MSG     1  14 68
+     E                    ERR     1   1 68
+    I*****************************************************************
+    I** user id
+     I           SDS
+     I                                      254 263 USERID
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+     I            DS
+     I                                        1   40WPWMAJ
+     I                                        5   70WPWMIN
+     I                                        8  100WPWSCC
+     I                                        1  100WBANK1
+    I** Member Error Msg
+     I            DS
+     I                                        1  68 ERRMS2
+     I                                       10  16 ERRBCH
+     I                                       36  68 ERRFIL
+     C*****************************************************************
+     C           *ENTRY    PLIST
+     C                     PARM           CANCOD  2        Student#
+     C                     PARM           FAPCQ#  60       First Chq#
+     C                     PARM           LAPCQ#  60       Last Chq#
+     C*
+     C           KEYBNK    KLIST
+     C                     KFLD           WCMP#
+     C                     KFLD           WAPBK#
+     C*
+     C           KRFW5     KLIST
+     C                     KFLD           WSTS
+     C                     KFLD           WTYP
+     C*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+     C*
+     C                     MOVEL*BLANK    CANCOD
+     C                     Z-ADD0         WCMP#   30
+     C           *LOVAL    SETLLGLCNTL
+     C                     READ GLCNTL                   92
+     C   92                MOVEL'KA'      CANCOD
+     C   92                GOTO END
+     C  N92                Z-ADDGLCMP#    WCMP#
+     C*
+    C* Get the default bank account for auto-cheque
+     C                     MOVE *BLANK    DEFACT 100
+     C           1004      CHAINOPTIONS              99
+     C  N99                MOVE CTLQNV    DEFACT 100
+     C*
+     C                     Z-ADDDEFACT    WAPBK# 100       DEFAULT
+     C*
+     C           FAPCQ#    IFEQ 0
+     C           LAPCQ#    ANDEQ0
+     C                     MOVELMSG,14    ERR1             error msg
+     C                     MOVELMSG,2     ERR2             error msg
+     C                     EXFMTSCRN2
+     C                     MOVEL'KA'      CANCOD
+     C                     GOTO END
+     C                     ENDIF
+     C*
+     C                     Z-ADD0         WAPCQ#  60
+     C                     Z-ADD0         QAPCQ#  60
+     C           KEYBNK    CHAINAPBANK               99
+     C  N99                DO
+     C                     Z-ADD0         WAPCQ#
+     C           APCQ#     ADD  1         WAPCQ#
+     C*
+     C           WAPCQ#    IFNE FAPCQ#
+     C                     MOVELMSG,4     ERR1             error msg
+     C                     MOVELMSG,2     ERR2             error msg
+     C                     EXFMTSCRN2
+     C                     MOVEL'KA'      CANCOD
+     C                     GOTO END
+     C                     ENDIF
+     C*
+     C                     MOVEL*BLANK    WAPCQA 16
+     C                     Z-ADDWAPCQ#    CLSN   284
+     C                     MOVEL*BLANK    XALPHA 30
+     C                     CALL 'GETALP'
+     C                     PARM           CLSN             Input
+     C           WAPCQA    PARM           XALPHA           Output
+     C                     PARM 'L'       JUST    1        'R'ight/'L'eft
+     C                     ENDDO
+     C*
+    C* Is Bank Reconciliation is in used ?
+     C                     SETOF                     60
+     C           8120      CHAINOPTIONS              99
+    -C  N99      CTLQST    IFEQ 'Y'
+   | C                     SETON                     60
+    -C                     ENDIF
+     C***
+    C* Get the screen system date with the century inclusive
+     C                     CALL 'DAT508'
+     C                     PARM           SCDATE  80       With Century
+     C*
+     C                     Z-ADD0         CURDTE  80       System Date
+     C                     CALL 'DAT507'
+     C                     PARM SCDATE    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C                     Z-ADDOTDATE    CURDTE  80       System Date
+     C*
+     C           USERID    CHAINMENUPRF              97
+     C  N97                Z-ADDMENUSR    INUSR#  50
+     C   97                Z-ADD0         INUSR#
+     C*
+    C           START     TAG
+     C*
+     C* Check auto cheque pending for updating ?
+     C*
+     C                     MOVEL'P'       WSTS    1
+     C                     MOVEL'A'       WTYP    1
+     C                     MOVEL*BLANK    ERR1             error msg
+     C                     MOVEL*BLANK    ERR2             error msg
+     C*
+     C           KRFW5     CHAINSPMRFWL5             91
+     C  N91                DO
+     C                     MOVELMSG,1     ERR1             error msg
+     C                     MOVELMSG,2     ERR2             error msg
+     C                     EXFMTSCRN2
+     C                     MOVEL'KA'      CANCOD
+     C                     GOTO END
+     C                     ENDDO
+     C*
+     C* Check auto cheque Trial Run done?
+     C*
+     C                     MOVEL'R'       WSTS    1
+     C                     MOVEL'A'       WTYP    1
+     C                     MOVEL*BLANK    ERR1             error msg
+     C                     MOVEL*BLANK    ERR2             error msg
+     C*
+     C           KRFW5     CHAINSPMRFWL5             91
+     C  N91                DO
+     C                     MOVELMSG,8     ERR1             error msg
+     C                     MOVELMSG,2     ERR2             error msg
+     C                     EXFMTSCRN2
+     C                     MOVEL'KA'      CANCOD
+     C                     GOTO END
+     C                     ENDDO
+     C*
+     C* Check Cheque no. in sequence or issue date < system date
+     C                     MOVEL'W'       WSTS    1
+     C                     MOVEL'A'       WTYP    1
+     C                     MOVEL*BLANK    ERR1             error msg
+     C                     MOVEL*BLANK    ERR2             error msg
+     C                     Z-ADD0         WPWMAJ  40
+     C                     Z-ADD0         WPWMIN  30
+     C                     Z-ADD0         WPWSCC  30
+     C                     Z-ADD0         WPWQDT  80
+     C                     MOVEL*BLANK    WPWCHQ 16
+     C                     MOVEL*BLANK    WFRCQ#
+     C                     MOVEL*BLANK    WTOCQ#
+     C                     MOVEL*BLANK    WPWBNK  4
+     C                     MOVEL*BLANK    WPWBRN  3
+     C                     SETOF                     20
+     C           KRFW5     CHAINSPMRFWL5             91
+     C  N91                DO
+     C                     Z-ADDSPWMAJ    WPWMAJ
+     C                     Z-ADDSPWMIN    WPWMIN
+     C                     Z-ADDSPWSCC    WPWSCC
+     C                     Z-ADDSPWQDT    WPWQDT
+     C                     MOVELSPWCHQ    WPWCHQ
+     C                     MOVELSPWCHQ    WFRCQ#
+     C                     MOVELSPWCHQ    WTOCQ#
+     C                     MOVELSPWBNK    WPWBNK
+     C                     MOVELSPWBRN    WPWBRN
+     C*
+     C                     Z-ADD0         WPWQDT  80
+     C                     CALL 'DAT507'
+     C                     PARM SPWQDT    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C                     Z-ADDOTDATE    WPWQDT  80
+     C*
+     C                     MOVEL*BLANK    WPBNAM
+     C                     Z-ADDWBANK1    WAPBK#
+     C           KEYBNK    CHAINAPBANK               99
+     C  N99                MOVELAPBNAM    WPBNAM
+     C*
+     C                     ENDDO                           Do N91
+     C*
+     C* Check first Cheque no. same as first cheque# in AP Bank
+     C           WPWCHQ    IFNE WAPCQA
+     C                     MOVELMSG,4     ERR1             error msg
+     C                     MOVELMSG,2     ERR2             error msg
+     C                     EXFMTSCRN2
+     C                     MOVEL'KA'      CANCOD
+     C                     GOTO END
+     C                     ENDIF
+     C*
+     C* Check cheque details generated,
+     C                     SETOF                     12    rec found?
+     C                     READ WRKOPN                   91
+     C           *IN91     DOWEQ'0'
+     C*
+     C           AIPONO    CHAINSPMRFW               93
+     C   93                DO
+     C                     SETON                     20
+     C                     MOVEL*BLANK    ERRMS2           error msg
+     C                     MOVELMSG,9     ERRMS2           error msg
+     C                     Z-ADDSPWNUM    CLSN   284
+     C                     MOVEL*BLANK    XALPHA 30
+     C                     CALL 'GETALP'
+     C                     PARM           CLSN             Input
+     C           ERRBCH    PARM           XALPHA           Output
+     C                     PARM 'L'       JUST    1        'R'ight/'L'eft
+     C                     MOVELMSG,12    ERRFIL
+     C*
+     C                     MOVELERRMS2    ERR1
+     C                     MOVEL*BLANK    ERR2
+     C                     LEAVE
+     C                     ENDDO
+     C*
+     C* Check refund request header exist,
+     C           SPWNUM    CHAINSPMRFH               92
+     C   92                DO
+     C                     SETON                     20
+     C                     MOVEL*BLANK    ERRMS2           error msg
+     C                     MOVELMSG,9     ERRMS2           error msg
+     C                     Z-ADDSPWNUM    CLSN   284
+     C                     MOVEL*BLANK    XALPHA 30
+     C                     CALL 'GETALP'
+     C                     PARM           CLSN             Input
+     C           ERRBCH    PARM           XALPHA           Output
+     C                     PARM 'L'       JUST    1        'R'ight/'L'eft
+     C                     MOVELMSG,10    ERRFIL
+     C*
+     C                     MOVELERRMS2    ERR1
+     C                     MOVEL*BLANK    ERR2
+     C                     LEAVE
+     C                     ENDDO                           Do 92
+     C*
+     C* Check refund request address file exist,
+     C*
+     C           SPWNUM    CHAINSPMRFQ               93
+     C   93                DO
+     C                     SETON                     20
+     C                     MOVEL*BLANK    ERRMS2           error msg
+     C                     MOVELMSG,9     ERRMS2           error msg
+     C                     Z-ADDSPWNUM    CLSN   284
+     C                     MOVEL*BLANK    XALPHA 30
+     C                     CALL 'GETALP'
+     C                     PARM           CLSN             Input
+     C           ERRBCH    PARM           XALPHA           Output
+     C                     PARM 'L'       JUST    1        'R'ight/'L'eft
+     C                     MOVELMSG,11    ERRFIL
+     C*
+     C                     MOVELERRMS2    ERR1
+     C                     MOVEL*BLANK    ERR2
+     C                     LEAVE
+     C                     ENDDO                           Do 93
+     C                     SETON                     12    rec found
+     C*
+     C* Check Cheque no. in sequence or not
+     C* Check working cheque = cheque# generated
+     C           QAPCQ#    IFEQ 0
+     C                     Z-ADDWAPCQ#    QAPCQ#  60
+     C                     MOVELWAPCQA    QAPCQA
+     C                     ELSE
+     C           QAPCQ#    ADD  1         QAPCQ#
+     C                     Z-ADDQAPCQ#    LAPCQ#
+     C                     MOVEL*BLANK    QAPCQA 16
+     C                     Z-ADDQAPCQ#    CLSN   284
+     C                     MOVEL*BLANK    XALPHA 30
+     C                     CALL 'GETALP'
+     C                     PARM           CLSN             Input
+     C           QAPCQA    PARM           XALPHA           Output
+     C                     PARM 'L'       JUST    1        'R'ight/'L'eft
+     C                     ENDIF
+     C*
+     C* If generated cheque not in seq as working cheque
+     C           SPWCHQ    IFNE QAPCQA
+     C                     SETON                     20
+     C                     MOVELMSG,3     ERR1             error msg
+     C                     LEAVE
+     C                     ENDIF
+     C                     MOVELSPWCHQ    WTOCQ#
+     C*
+     C* Cheque Date <  System Date ?
+     C           SPWQDT    IFLT CURDTE
+     C                     SETON                     20
+     C                     MOVELMSG,5     ERR1
+     C                     LEAVE
+     C                     ENDIF
+     C*
+     C* Bank/Branch all the same ?
+     C           SPWBNK    IFNE WPWBNK
+     C           SPWBRN    ORNE WPWBRN
+     C                     SETON                     20
+     C                     MOVELMSG,6     ERR1
+     C                     LEAVE
+     C                     ENDIF
+     C*
+     C* Major/Minor/Store all the same ?
+     C           SPWMAJ    IFNE WPWMAJ
+     C           SPWMIN    ORNE WPWMIN
+     C           SPWSCC    ORNE WPWSCC
+     C                     SETON                     20
+     C                     MOVELMSG,7     ERR1
+     C                     LEAVE
+     C                     ENDIF
+     C                     READ WRKOPN                   91
+     C                     ENDDO
+     C*
+     C* If rec not found,
+     C  N12                DO
+     C                     SETON                     20
+     C                     MOVELMSG,14    ERR2             error msg
+     C                     ENDDO
+     C   12                DO
+     C           QAPCQ#    IFNE LAPCQ#
+     C                     SETON                     20
+     C                     MOVELMSG,13    ERR2             error msg
+     C                     ENDIF
+     C                     ENDDO
+     C*
+    C           SCR01     TAG
+     C* If there is error,
+     C   20                DO
+     C                     MOVELMSG,2     ERR2             error msg
+     C                     EXFMTSCRN2
+     C                     MOVEL'KA'      CANCOD
+     C                     GOTO END
+     C                     ENDDO
+     C*
+    C******************   Main Screen    ************************
+     C                     EXFMTSCRN1                      SCRN1
+     C*
+    C* Cmd 01 = Return
+     C   KA                DO                                          T
+     C                     MOVEL'KA'      CANCOD
+     C                     GOTO END                        CMD 01 - EXIT
+     C                     ENDDO
+     C*
+    C* Validate Confirm status
+     C           WYN       IFNE 'N'
+     C           WYN       ANDNE'Y'
+     C                     SETON                     21
+     C                     MOVELERR,1     ERROR            error msg
+     C                     GOTO SCR01
+     C                     ENDIF
+     C*
+     C* If user decide not to run
+     C           WYN       IFEQ 'N'
+     C                     MOVEL'KA'      CANCOD
+     C                     GOTO END
+     C                     ENDIF
+    C*
+    C*  Cmd 07 = Accept
+     C  NKG                GOTO SCR01
+     C                     MOVEL'OK'      CANCOD
+     C*
+    C           END       TAG
+     C                     SETON                     LR
+     C                     RETRN
+     C*=====================================================================
+**   MESSAGES TABLE..............60 LENGTH..................
+           Auto-cheque is pending for updating.                      01
+           Not allow to run actual run.                              02
+           Cheque number is not in sequence.                         03
+Bank last cheque no. not same as first cheque no. generated.         04
+            Cheque issue date < system date.                         05
+     Bank or branch not the same as others in the list.              06
+   Major/Minor/Store not the same as others in the list.             07
+           Auto-cheque is waiting for trial run.                     08
+Batch #          does not exist in                                   09
+refund header file.                                                  10
+refund cheque address file.                                          11
+refund cheque request file.                                          12
+Last cheque no. generated not same as last cheque no. pass in.       13
+There is no record for actual run process. Pls check.                14
+**   MESSAGES TABLE..............60 LENGTH..................
+Please enter 'Y'-Yes or 'N'-No.                                      01

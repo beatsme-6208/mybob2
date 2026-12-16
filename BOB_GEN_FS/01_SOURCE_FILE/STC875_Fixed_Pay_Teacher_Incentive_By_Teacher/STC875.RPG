@@ -1,0 +1,269 @@
+    šH*****************************************************************
+    šH* Program Name : STC875                                        *
+    šH* Written By   : TAYLH                                         *
+    šH* Created On   : 30 Mar 2021                                   *
+    šH* Description  : Fixed Pay Teacher Incentive Dtl Enq - By Tchr *
+    šH*--------------------------------------------------------------*
+    šH* Date     Name      Description                               *
+    šH* 040924   TAYLH     Chg scrn position                         *
+    šH*--------------------------------------------------------------*
+     FSTC875FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN2
+     FMENUCTL IF  E                    DISK                           UC
+     FSTCMST  IF  E           K        DISK
+     FTBLSTR  IF  E           K        DISK
+     FSFCSTR  IF  E           K        DISK
+     FSTCFID  IF  E           K        DISK
+     FSTCFIDL2IF  E           K        DISK
+     F            RSTCFID                           KRENAMEWTFIDL2
+     FSTCPRD  IF  E           K        DISK
+     F*=====================================================================
+     E                    ERR     1   5 60               ERROR MESSAGES
+     F*=====================================================================
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+    šI** DATE - YYYYMMDD
+     I            DS
+     I                                        1   80TEMDAT
+     I                                        1   60TEMMM
+     I                                        7   80TEMDD
+     C*****************************************************************
+     C           *ENTRY    PLIST
+     C                     PARM           WTCNUM  50
+     C                     PARM           WTFPYM  60
+     C*
+     C* If call by other program, allow user to sel rec
+     C                     SETOF                     61
+     C           WTCNUM    IFNE 99999
+     C                     SETON                     61
+     C                     ELSE
+     C                     Z-ADD0         WTCNUM
+     C                     ENDIF
+     C*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+     C***
+    šC* Get the screen system date with the century inclusive
+     C                     CALL 'DAT508'
+     C                     PARM           SCDATE           With Century
+     C*
+     C                     Z-ADD0         WSYSDT  80
+     C                     CALL 'DAT507'
+     C                     PARM SCDATE    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C           WSYSDT    PARM           OTDATE  80
+     C*
+     C                     Z-ADD0         WSYSYM  60
+     C           WSYSDT    DIV  100       WSYSYM  60
+     C*
+     C* If Teacher # not zeros,
+     C   61                DO
+     C                     MOVEL*BLANK    WTCNAM
+     C           WTCNUM    CHAINSTCMST               89
+     C  N89                DO
+     C                     CALL 'SST508'
+     C                     PARM           STFNAM
+     C                     PARM           STLNAM
+     C                     PARM           STONAM
+     C                     PARM           WTCNAM
+     C                     ENDDO
+     C                     EXSR NEWOPT
+     C                     ENDDO
+     C*
+     C* If Payment Month is zeros,
+     C  N61                DO
+     C           *HIVAL    SETGTSTCFID
+     C                     READPSTCFID                   91
+     C  N91                Z-ADDSTFPYM    WTFPYM  60
+     C   91                Z-ADD0         WTFPYM
+     C                     ENDDO
+     C*
+    ˜C           START     TAG
+     C                     WRITESCRN3
+     C                     EXFMTSCRN1                      SCRN1
+     C                     MOVEA'00'      *IN,21
+     C                     MOVEL*BLANK    ERROR
+    šC*  Cmd 01 = Return
+     C   KA                GOTO END
+     C*
+    šC* Valida Teacher #                                             *
+     C                     MOVEL*BLANK    WTCNAM
+     C           WTCNUM    IFEQ 0
+     C                     MOVELERR,2     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C           WTCNUM    CHAINSTCMST               89
+     C   89                DO
+     C                     MOVELERR,3     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDDO
+     C  N89                DO
+     C                     CALL 'SST508'
+     C                     PARM           STFNAM
+     C                     PARM           STLNAM
+     C                     PARM           STONAM
+     C                     PARM           WTCNAM
+     C                     ENDDO
+     C*
+     C*
+    šC* Validate Payment Yr/Mth
+     C           WTFPYM    IFNE 0
+     C                     Z-ADD0         TEMDAT
+     C                     Z-ADD0         TEMMM
+     C                     Z-ADD0         TEMDD
+     C                     Z-ADDWTFPYM    TEMMM
+     C                     Z-ADD01        TEMDD
+     C                     Z-ADDTEMDAT    XYMD    80        YMD
+     C                     Z-ADD0         ZDMY    80        DMY
+     C                     CALL 'DAT507'
+     C                     PARM XYMD      INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           ZDMY      PARM           OTDATE  80        DMY
+     C*
+    šC*  In valid DDMMYYYY format
+     C                     MOVEL*BLANKS   ERRFDT
+     C                     CALL 'SGM525'
+     C                     PARM ZDMY      INDATE  80       DMY
+     C                     PARM           ERRFDT  1
+     C           ERRFDT    IFEQ 'Y'
+     C                     MOVELERR,1     ERROR
+     C                     SETON                     22
+     C                     GOTO START
+     C                     ENDIF
+    šC*  in valid year range
+     C                     MOVEL*BLANKS   ERRFDT
+     C                     CALL 'DAT506'
+     C                     PARM ZDMY      INDATE  80       DMY
+     C                     PARM           ERRFDT  1
+     C                     PARM           ERROR
+     C           ERRFDT    IFEQ 'Y'
+     C                     SETON                     22
+     C                     GOTO START
+     C                     ENDIF
+     C                     ENDIF
+     C*
+     C*-------------------------------------------------------
+     C* NEW SEARCH FIELD ENTERED?
+     C                     Z-ADDSFLLOC    SFSTRT
+     C*
+     C   02                DO                              02 = CHG ON SCR
+     C                     EXSR NEWOPT
+     C                     GOTO START
+     C                     END
+     C*
+     C*-------------------------------------------------------
+     C* ROLLUP KEY ACTIVATED, LOAD NEXT PAGE
+     C*
+     C   03                DO
+     C                     EXSR LDSFLE
+     C                     GOTO START
+     C                     END
+     C*
+     C*-------------------------------------------------------
+     C* SEE IF THERE WAS A SELECTION (IF SUBFILE NOT EMPTY)
+     C*
+     C  N51                GOTO START                       NO DETAIL
+     C*                                                     RECORDS
+     C*-------------------------------------------------------
+     C*
+     C                     GOTO START
+     C*
+    ˜C           END       TAG
+     C                     SETON                     LR
+     C                     RETRN
+     C*****************************************************************
+     C* A NEW SELECTION OPTION WAS SPECIFIED SO GO AND REDISPLAY THE
+     C* SUBFILE
+     C*****************************************************************
+     C           NEWOPT    BEGSR
+     C*
+     C           KFID      KLIST
+     C                     KFLD           WTCNUM
+     C                     KFLD           WTFPYM
+     C*
+     C           KFID      SETLLSTCFIDL2
+     C                     Z-ADD0         RRN     50
+     C                     Z-ADD0         SAVRRN  50
+     C                     SETON                     50
+     C                     WRITESCRN1
+     C                     SETOF                     505155
+     C                     EXSR LDSFLE
+     C*
+     C                     ENDSR
+     C********************************************************************
+     C* LDSFLE - LOAD ONE PAGE OF SUBFILE.                               *
+     C********************************************************************
+     C           LDSFLE    BEGSR
+     C*
+     C           KFSTR     KLIST
+     C                     KFLD           STFLID
+     C                     KFLD           STFSTR
+     C*
+     C           KPRD      KLIST
+     C                     KFLD           STFBTH
+     C                     KFLD           STFBSQ
+     C*
+     C*
+     C                     Z-ADDSAVRRN    RRN
+     C*
+     C           WTCNUM    READESTCFIDL2                 55
+     C           *IN55     DOWEQ'0'
+     C                     Z-ADD*ZERO     YTFPYM
+     C                     Z-ADD*ZERO     YTFIYM
+     C                     Z-ADD*ZERO     YTFLID
+     C                     Z-ADD*ZERO     YTFSTR
+     C                     Z-ADD*ZERO     YTFBTH
+     C                     Z-ADD*ZERO     YTFBSQ
+     C                     Z-ADD*ZERO     YTFSFP
+     C                     Z-ADD*ZERO     YTFSPA
+     C                     Z-ADD*ZERO     YTFPAD
+     C                     MOVEL*BLANK    YTSHRT
+     C*
+     C                     Z-ADDSTFPYM    YTFPYM
+     C                     Z-ADDSTFIYM    YTFIYM
+     C                     Z-ADDSTFLID    YTFLID
+     C                     Z-ADDSTFSTR    YTFSTR
+     C                     Z-ADDSTFBTH    YTFBTH
+     C                     Z-ADDSTFBSQ    YTFBSQ
+     C                     Z-ADDSTFSFP    YTFSFP
+     C                     Z-ADDSTFSPA    YTFSPA
+     C           STFLID    IFEQ 0
+     C           STFSTR    CHAINTBLSTR               97
+     C  N97                MOVELSTSHRT    YTSHRT
+     C                     ELSE
+     C           KFSTR     CHAINSFCSTR               97
+     C  N97                MOVELSFLOSN    YTSHRT
+     C                     ENDIF
+     C           KPRD      CHAINSTCPRD               95
+     C  N95                DO
+     C           STPPCF    IFEQ 'M'
+     C                     ADD  STPAMT    YTFPAD
+     C                     ENDIF
+     C                     ENDDO                           Do N95
+     C*
+     C  N51                SETON                     51
+     C                     ADD  1         RRN
+     C*
+     C                     WRITESCRN2
+     C*
+    ˜C           READER    TAG
+     C           WTCNUM    READESTCFIDL2                 55
+     C                     ENDDO
+     C*
+    ˜C           ENDSCR    TAG
+04094C***                  Z-ADDRRN       SFSTRT
+     C                     Z-ADD1         SFSTRT
+     C                     Z-ADDRRN       SAVRRN
+     C*
+     C                     ENDSR
+     C**===============================================================
+**   ERROR MESSAGES TABLE........60 LENGTH..................
+Payment month must be in YYYYMM format.                       01
+              Teacher Number must not be blank.               02
+ Teacher Number is not valid. Please check.                   03

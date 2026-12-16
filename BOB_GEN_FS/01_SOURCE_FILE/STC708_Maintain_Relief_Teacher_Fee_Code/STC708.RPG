@@ -1,0 +1,403 @@
+    šH****************************************************************
+     H* Program Name : STC708
+     H* Written By   : TEECH
+    šH* MODIFIED ON  : 31 Jan 2013                                   *
+    šH* Description  : Relief Teacher Fee Maintenance                *
+    šH*==============================================================*
+    šH* Date     Name     Description                                *
+    šH* 071014   TAYLH    Remove Add Cmd for relief fee code         *
+    šH*                   New rec will add from fee code mtd prog    *
+    šH****************************************************************
+     FSTC708FMCF  E                    WORKSTN
+     FMENUCTL IF  E                    DISK
+     FSTCRTF  IF  E           K        DISK
+     FSTCMST  IF  E           K        DISK
+     FSGMCCT  IF  E           K        DISK
+     FSGMCCTL1IF  E           K        DISK
+     F            RSGMCCT                           KRENAMECRSTBL
+     FTBLFLD  IF  E           K        DISK
+    šF*******************************************************
+     E                    ERR     1  15 60               ERROR MESSAGE
+    šE*******************************************************
+     I           SDS
+     I*           PROGRAM DATA STRUCTURE
+     I                                     *PROGRAM QPROG                 Screen
+     I                                     *PARMS   QPARMS                Number
+     I                                      244 253 QJOBN                 System
+     I                                      254 263 QUSER                 System
+     I*=====================================================================
+     C           *ENTRY    PLIST
+     C                     PARM           INNUMB  50
+     C*
+     C                     Z-ADD0         TCHNUM
+     C                     Z-ADD0         CRSNUM
+     C                     MOVEL*BLANK    CRSTYP
+     C                     MOVEL*BLANK    CCODE
+     C                     Z-ADD0         EFFDTE
+     C*
+     C           1         CHAINMENUCTL              99
+     C***
+    šC* Get the screen system date with the century inclusive
+     C***
+     C                     CALL 'DATE10'
+     C                     PARM           SCDATE           With Century
+     C                     TIME           TTIME   60
+     C***
+ ˆ   C*Define key to access file
+     C***
+     C           KEYCDE    KLIST
+     C                     KFLD           TCHNUM
+     C                     KFLD           CRSNUM
+     C                     KFLD           CRSTYP
+     C                     KFLD           EFDTE1  80
+ ˆ   C*
+     C           START     TAG
+     C           TCHNUM    IFEQ *ZERO
+     C                     MOVEL*BLANK    TCHNAM
+     C                     ENDIF
+     C                     EXFMTSCRN1
+     C                     MOVEA'0000000' *IN,21
+     C                     MOVEL*BLANKS   ERROR
+ ˆ   C*
+     C   KA                GOTO END                        CMD 01
+ ˆ   C*
+    šC*Print Listing
+ ˆ   C*
+     C   KE                DO
+     C*                    CALL 'STC671CL'
+     C                     GOTO START
+     C                     ENDDO
+ ˆ   C*
+     C*CMD 03 = SEARCH FILE TEACHER Fee Code
+ ˆ   C*
+     C   KC                DO
+     C*
+     C                     Z-ADDOTDATE    EFDTE1
+     C*
+     C                     CALL 'STC710'
+     C                     PARM           TCHNUM
+     C                     PARM           CRSNUM
+     C                     PARM           CRSTYP
+     C*                    PARM           COMCDE
+     C                     PARM           EFDTE1
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM EFDTE1    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C                     Z-ADDOTDATE    EFFDTE
+     C*
+     C           TCHNUM    IFNE 0
+     C                     GOTO NEXTRC
+     C                     ELSE
+     C                     Z-ADD0         TCHNUM
+     C                     MOVEL*BLANK    TCHNAM
+     C                     GOTO START
+     C                     ENDIF
+     C                     ENDDO
+     C*
+     C*CMD 04 = SEARCH FILE TEACHER MASTER
+     C*
+     C   KD                DO
+     C                     CALL 'STC501'
+     C                     PARM           TCHNUM
+     C           TCHNUM    IFNE 0
+     C                     GOTO START
+     C                     ENDIF
+     C                     END
+     C*
+     C*CMD 06 = SEARCH FILE COURSE
+     C*
+     C   KF                DO
+     C                     CALL 'SGM507'
+     C                     PARM           CCODE
+     C                     PARM           CRSNUM
+     C           CCODE     IFNE *BLANK
+     C           CCODE     CHAINCRSTBL               96
+     C  N96                MOVELSGCDSC    CRSNAM
+     C                     GOTO START
+     C                     ENDIF
+     C                     END
+     C*
+07104 *CMD 09 = ADD RECORDE TEACHER Fee Code
+  |  C*
+  |  C***KI                DO
+  |  C**                   MOVEL'A'       ADDFLG  1
+  |  C**                   Z-ADD0         TCHNUM
+  |  C**                   Z-ADD0         CRSNUM
+  |  C**                   MOVEL*BLANK    CRSTYP
+  |  C**                   MOVEL*BLANK    CCODE
+  |  C**                   Z-ADD0         COMCDE
+  |  C**                   Z-ADD0         EFFDTE
+  |  C**                   GOTO NEXTRC
+07104C*****                ENDDO
+     C*
+     C   88                DO
+     C                     SETOF                     55
+     C                     READ STCRTF                   55
+     C   55                Z-ADD0         TCHNUM
+     C   55      KEYCDE    SETLLSTCRTF
+     C   55                READ STCRTF                   55
+     C                     Z-ADDSTRTC#    TCHNUM
+     C                     Z-ADDSTCNUM    CRSNUM
+     C                     MOVELSTCTYP    CRSTYP
+     C*                    Z-ADDSTCCDE    COMCDE
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM STRSDT    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C                     Z-ADDOTDATE    EFFDTE
+     C*
+     C                     EXSR RNAME
+     C                     MOVELSTCCDE    CCODE
+     C                     EXSR RCRSE
+     C*
+     C           CRSTYP    IFNE *BLANK
+     C                     MOVEL'SGUTYP'  TBLNAM
+     C                     MOVE *BLANKS   TBLVAL
+     C                     MOVELCRSTYP    TBLVAL
+     C           KEYFDS    CHAINTBLFLD               99
+     C  N99                MOVELTBLDSC    DESC
+     C   99                MOVEL*BLANK    DESC
+     C                     ENDIF
+     C*
+     C                     ENDDO
+     C*
+     C   89                DO
+     C                     SETOF                     55
+     C                     READPSTCRTF                   55
+     C   55                Z-ADD*HIVAL    TCHNUM
+     C   55      TCHNUM    SETGTSTCRTF
+     C   55                READPSTCRTF                   55
+     C                     Z-ADDSTRTC#    TCHNUM
+     C                     Z-ADDSTRCRS    CRSNUM
+     C                     MOVELSTCTYP    CRSTYP
+     C*                    Z-ADDSTCCDE    COMCDE
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM STRSDT    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C                     Z-ADDOTDATE    EFFDTE
+     C*
+     C                     EXSR RNAME
+     C                     MOVELSTCCDE    CCODE
+     C                     EXSR RCRSE
+     C                     MOVEL'SGUTYP'  TBLNAM
+     C                     MOVE *BLANKS   TBLVAL
+     C                     MOVELCRSTYP    TBLVAL
+     C           KEYFDS    CHAINTBLFLD               99
+     C  N99                MOVELTBLDSC    DESC
+     C   99                MOVEL*BLANK    DESC
+     C*
+     C                     GOTO START
+     C                     ENDDO
+     C*
+     C           TCHNUM    IFEQ 0
+     C                     MOVELERR,1     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C           TCHNUM    IFNE 0
+     C           TCHNUM    CHAINSTCMST               99
+     C  N99                DO
+     C                     CALL 'SST508'
+     C                     PARM           STFNAM 12
+     C                     PARM           STLNAM 16
+     C                     PARM           STONAM 16
+     C                     PARM           TCHNAM
+     C                     ENDDO
+     C   99                DO
+     C                     MOVELERR,2     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDDO
+     C                     ENDIF
+     C*
+     C           CCODE     IFEQ *BLANK
+     C                     MOVELERR,4     ERROR
+     C                     SETON                     22
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C           CCODE     IFNE *BLANK
+     C           CCODE     CHAINCRSTBL               99
+     C  N99                MOVELSGCDSC    CRSNAM
+     C  N99                Z-ADDSGCNUM    CRSNUM
+     C   99                DO
+     C                     MOVELERR,12    ERROR
+     C                     SETON                     22
+     C                     GOTO START
+     C                     ENDDO
+     C                     ENDIF
+     C*
+     C                     EXSR RCRSE
+     C*
+     C           CRSTYP    IFEQ *BLANK
+     C                     MOVELERR,5     ERROR
+     C                     SETON                     23
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C           CRSTYP    IFNE *BLANK
+     C           CRSTYP    ANDNE'?'
+     C                     MOVE *BLANK    TBLVAL
+     C                     MOVEL'SGUTYP'  TBLNAM
+     C                     MOVELCRSTYP    TBLVAL
+     C           KEYFDS    CHAINTBLFLD               99
+     C  N99                MOVELTBLDSC    DESC
+     C   99                DO
+     C                     MOVEL*BLANK    DESC
+     C                     MOVELERR,10    ERROR
+     C                     SETON                     23
+     C                     GOTO START
+     C                     ENDDO
+     C                     ENDIF
+     C*
+     C           KEYFDS    KLIST
+     C                     KFLD           TBLNAM  6
+     C                     KFLD           TBLVAL  6
+     C*
+     C           TBLF03    PLIST
+     C                     PARM           TBLNAM  6
+     C                     PARM           TBLVAL  6
+     C           TBLF04    PLIST
+     C                     PARM           TBLNAM
+     C                     PARM           TBLVAL
+     C                     PARM           TBLDSC 35
+     C                     PARM           TBLYN   1
+     C*
+     C           CRSTYP    IFEQ '?'
+     C                     MOVEL'SGUTYP'  TBLNAM
+     C                     MOVE *BLANKS   TBLVAL
+     C                     CALL 'TBLF03'  TBLF03
+     C                     MOVELTBLVAL    CRSTYP
+     C                     ENDIF
+     C*
+     C                     MOVEL'SGUTYP'  TBLNAM
+     C                     MOVE *BLANKS   TBLVAL
+     C                     MOVELCRSTYP    TBLVAL
+     C                     CALL 'TBLF04'  TBLF04
+     C                     MOVELTBLDSC    DESC
+     C*
+     C           TBLYN     IFNE 'Y'
+     C                     MOVELERR,10    ERROR
+     C                     SETON                     23
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C           EFFDTE    IFEQ *ZERO
+     C                     MOVELERR,6     ERROR
+     C                     SETON                     25
+     C                     GOTO START
+     C                     ELSE
+     C*
+     C*To validate date
+     C*
+     C                     MOVEL*BLANK    FLG     1
+     C                     CALL 'SGM525'
+     C                     PARM           EFFDTE
+     C                     PARM           FLG
+     C           FLG       IFEQ 'Y'
+     C                     MOVELERR,07    ERROR
+     C                     SETON                     25
+     C                     GOTO START
+     C                     ENDIF
+     C                     ENDIF
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM EFFDTE    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C                     Z-ADDOTDATE    EFDTE1
+     C*
+     C           KEYCDE    CHAINSTCRTF               99
+     C   99                DO
+     C                     MOVELERR,3     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDDO
+     C*
+     C  NKG                GOTO START
+    šC*
+     C           NEXTRC    TAG
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM EFFDTE    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C                     Z-ADDOTDATE    EFDTE1
+     C*
+     C                     CALL 'STC709'
+     C                     PARM           INNUMB
+     C                     PARM           TCHNUM
+     C                     PARM           CRSNUM
+     C                     PARM           CRSTYP
+     C*                    PARM           COMCDE
+     C                     PARM           EFDTE1
+     C                     PARM           ADDFLG  1
+     C*
+     C                     Z-ADD*ZERO     TCHNUM
+     C                     Z-ADD*ZERO     CRSNUM
+     C                     MOVEL*BLANK    CRSTYP
+     C                     Z-ADD*ZERO     EFFDTE
+     C                     MOVEL*BLANK    ADDFLG
+     C                     MOVEL*BLANK    CRSNAM
+     C                     MOVEL*BLANK    DESC
+     C                     MOVEL*BLANK    CCODE
+     C                     GOTO START
+     C*
+     C   KA                GOTO END
+     C*
+     C           END       TAG
+     C                     SETON                     LR
+     C*
+     C*================================================================
+     C*RETRIEVE TCHR NAME
+     C*================================================================
+     C*
+     C           RNAME     BEGSR
+     C           TCHNUM    CHAINSTCMST               97
+     C  N97                DO
+     C                     CALL 'SST508'
+     C                     PARM           STFNAM 12
+     C                     PARM           STLNAM 16
+     C                     PARM           STONAM 16
+     C                     PARM           NAME   40
+     C                     MOVELNAME      TCHNAM 40
+     C                     ENDDO
+     C                     ENDSR
+     C*
+     C*================================================================
+     C*RETRIEVE COURSE NAME
+     C*================================================================
+     C*
+     C           RCRSE     BEGSR
+     C           CRSNUM    CHAINSGMCCT               97
+     C  N97                MOVELSGCDSC    CRSNAM
+     C   97                MOVEL*BLANK    CRSNAM
+     C                     ENDSR
+     C*
+     C*================================================================
+     O* T A B L E S
+     O*=====================================================================
+**
+              Teacher Number cannot be zero !               01
+              Teacher not exist, please check !             02
+          Teacher Fee Code not exist, please check !        03
+              Course Short Name cannot be blank !           04
+              Course Type cannot be blank !                 05
+           Effective Date cannot be blank !                 06
+               Invalid Date, please check !                 07
+             Commission Code cannot be blank !              08
+        Commission Code not exist, please check !           09
+             Course Type not exist, please check !          10
+    Teacher Teaching Course record not exist, please check !11
+         Course Short Name not exist, please check !        12

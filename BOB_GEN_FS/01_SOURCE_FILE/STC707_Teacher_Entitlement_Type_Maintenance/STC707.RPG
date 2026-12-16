@@ -1,0 +1,396 @@
+    šF**++++++++++++++++++++++++++++++++++++++++++**++++++++++++++****
+     F* Created By   : Tee Chong Hong                                 *
+     F* Created Date : 28/01/2013                                     *
+     F* Description  : Maintain Teacher Entitlement Master            *
+    šH*---------------------------------------------------------------*
+    šH* Date     Name   Description                                   *
+    šH* 190914   TAYLH  Remove search teacher text from screen 2      *
+    šH* 060115   TAYLH  chg program logic                             *
+    šF**++++++++++++++++++++++++++++++++++++++++++**++++++++++++++****
+     FSTC707FMCF  E                    WORKSTN
+     FMENUCTL IF  E                    DISK
+     FSCHUSR  IF  E           K        DISK
+     FSTCMST  IF  E           K        DISK
+     FSTCMSX  IF  E           K        DISK
+     F*PTIONS IF  E           K        DISK                           UC
+     FSTCEMT  UF  E           K        DISK
+     F*=====================================================================
+     E                    ERR     1  30 60               ERROR MESSAGES
+     F*=====================================================================
+     I            DS
+     I                                        1  60 ERMSG
+     I                                       33  38 EFRNM
+     I                                       44  49 ETONM
+     I           SDS
+     I*           PROGRAM DATA STRUCTURE
+     I                                     *PROGRAM QPROG                 Screen
+     I                                     *PARMS   QPARMS                Number
+     I                                      244 253 QJOBN                 System
+     I                                      254 263 QUSER                 System
+     I            DS
+     I                                        1   80TEMDAT
+     I                                        1   60TEMMM
+     I                                        7   80TEMDD
+     I*=====================================================================
+     C           *ENTRY    PLIST
+     C                     PARM           INNUMB  50
+      *
+     C           1         CHAINMENUCTL              99
+     C*
+    šC* Get the screen system date with the century inclusive
+     C                     CALL 'DAT508'
+     C                     PARM           SCDATE  80       With Century
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM SCDATE    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C                     Z-ADDOTDATE    CURDTE  80
+    šC*
+     C                     TIME           TTIME   60
+     C*
+     C                     SETOF                     14
+     C                     EXSR INITS2                     Init Scr 2
+     C*
+    ˜C           START     TAG
+     C                     MOVEL*BLANK    ADDFLG  1
+     C                     EXFMTSCRN1
+     C                     MOVEA'00000'   *IN,21
+     C                     MOVEL*BLANKS   ERROR
+    šC*
+    šC*  Cmd 01 = Return
+     C   KA                SETOF                     14                T
+     C   KA                GOTO END                        CMD 01 - EXIT
+    šC*--------------------------------------------------------------
+    šC*  Cmd KB = Search Teacher
+    šC*--------------------------------------------------------------
+     C   KB                DO
+     C                     CALL 'STC501'
+     C                     PARM           TCHR#
+     C           TCHR#     IFEQ *ZERO
+     C                     GOTO START
+     C                     ELSE
+     C           TCHR#     CHAINSTCMSX              N96
+     C  N96                MOVELSTASNM    TCHNAM
+     C   96                MOVEL*BLANKS   TCHNAM
+     C                     GOTO START
+     C                     ENDIF
+     C                     ENDDO
+    šC*--------------------------------------------------------------
+    šC*  Cmd KC = Search RECORD
+    šC*--------------------------------------------------------------
+     C   KC                DO
+     C                     CALL 'STC717'
+     C                     PARM           TCHR#
+     C                     PARM           ETYPE
+06014C                     PARM           SYMDX   80
+06014C****                 PARM           SDMYX   80
+     C*
+     C           TCHR#     IFNE 0
+     C           TCHR#     CHAINSTCMSX              N96
+     C  N96                MOVELSTASNM    TCHNAM
+     C   96                MOVEL*BLANKS   TCHNAM
+     C                     ENDIF
+06014C                     Z-ADDSYMDX     YMD8
+     C                     GOTO GETREC
+     C*                    GOTO START
+     C                     ENDDO
+    šC*
+    šC*  Cmd 05 = Print File
+     C   KE                DO                              CMD 05
+     C                     EXSR PRINT
+     C                     GOTO START
+     C                     END
+    šC*
+    šC*  Cmd 09 = Add Rec
+     C   KI                DO                              CMD 09
+     C                     CALL 'STC733'
+     C                     PARM           INNUMB
+     C                     GOTO START
+     C                     ENDDO
+    šC*
+    šC*  Rollup/RollDown Processing
+     C   88                DO
+     C                     SETOF                     55
+     C                     READ STCEMT              N    55
+     C   55                Z-ADD0         TCHR#
+     C   55      TCHR#     SETLLSTCEMT
+     C   55                READ STCEMT                   55
+     C                     Z-ADDSTETC#    TCHR#
+     C                     MOVELSTETYP    ETYPE
+     C                     Z-ADDSTESDT    YMD8
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM STESDT    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C                     Z-ADDOTDATE    SYMT
+     C*
+     C           TCHR#     CHAINSTCMSX               96
+     C  N96                MOVELSTASNM    TCHNAM
+     C   96                MOVEL*BLANKS   TCHNAM
+     C                     GOTO START
+     C                     ENDDO
+     C*
+     C   89                DO
+     C                     SETOF                     55
+     C                     READPSTCEMT              N    55
+     C   55                Z-ADD0         TCHR#
+     C   55      TCHR#     SETGTSTCEMT
+     C   55                READPSTCEMT              N    55
+     C                     Z-ADDSTETC#    TCHR#
+     C                     MOVELSTETYP    ETYPE
+     C                     Z-ADDSTESDT    YMD8
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM STESDT    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C                     Z-ADDOTDATE    SYMT
+     C*
+     C           TCHR#     CHAINSTCMSX               94
+     C  N94                MOVELSTASNM    TCHNAM
+     C   94                MOVEL*BLANKS   TCHNAM
+     C                     GOTO START
+     C                     ENDDO
+     C*
+    šC*    Validate the course unit short name
+     C           TCHR#     IFEQ 0
+     C                     MOVELERR,1     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ELSE
+     C           TCHR#     CHAINSTCMST               95
+     C   95                DO
+     C                     MOVELERR,2     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDDO
+     C  N95                DO
+     C           STQDAT    IFNE 0
+     C                     MOVELERR,3     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDIF
+     C           TCHR#     CHAINSTCMSX              N96
+     C  N96                MOVELSTASNM    TCHNAM
+     C   96                MOVEL*BLANKS   TCHNAM
+     C                     ENDDO
+     C                     ENDIF
+     C*
+     C           SYMT      IFEQ 0
+     C                     MOVELERR,5     ERROR
+     C                     SETON                     23
+     C                     GOTO START
+     C                     ELSE
+     C                     MOVEL*BLANK    FLG     1
+     C                     CALL 'SGM525'
+     C                     PARM           SYMT
+     C                     PARM           FLG
+     C           FLG       IFEQ 'Y'
+     C                     MOVELERR,6     ERROR
+     C                     SETON                     23
+     C                     GOTO START
+     C                     ELSE
+     C                     MOVEL*BLANK    FLG1    1
+     C                     CALL 'SST510'
+     C                     PARM           SYMT
+     C                     PARM           FLG1
+     C                     PARM           ERRMSG 40
+     C           FLG1      IFEQ 'Y'
+     C                     MOVELERRMSG    ERROR
+     C                     SETON                     23
+     C                     GOTO START
+     C                     ENDIF
+     C                     ENDIF
+     C                     ENDIF
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM SYMT      INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C                     Z-ADDOTDATE    YMD8    80       AS AT DATE
+    šC*
+     C           KEYCD     KLIST
+     C                     KFLD           TCHR#
+     C                     KFLD           ETYPE
+     C                     KFLD           YMD8
+     C*
+     C           KEYCD     CHAINSTCEMT              N93
+     C   93                DO
+     C                     MOVELERR,8     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDDO
+    šC*
+     C  NKG                GOTO START
+     C*
+    ˜C           GETREC    TAG
+     C           KEYCD     CHAINSTCEMT               98
+    šC*  If rec was found, then
+     C  N98                DO                              EXIST
+     C                     MOVELSTETYP    ETYPE
+     C                     MOVELSTESDT    SYM
+     C                     MOVELSTEEDT    EYM
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM STESDT    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C                     PARM           SDMY
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM STEEDT    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C                     PARM           EDMY
+     C*
+     C                     MOVEL*BLANKS   CRTNAM
+     C                     MOVEL*BLANKS   UPDNAM
+     C*
+     C           STEECM    CHAINSCHUSR               97
+     C  N97                MOVELSCHNAM    CRTNAM
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM STEECD    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C                     PARM           CRTDTE
+     C*
+     C           STEEUM    CHAINSCHUSR               92
+     C  N92                MOVELSCHNAM    UPDNAM
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM STEEUD    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C                     PARM           UPDDTE
+     C                     ENDDO
+     C*
+    ˜C           SCR02     TAG
+     C                     EXFMTSCRN2
+     C                     MOVEA'00000000'*IN,22
+     C                     MOVEA'000'     *IN,30
+     C                     MOVEL*BLANKS   ERROR
+    šC*
+     C   KA                MOVEL*BLANK    ADDFLG
+     C   KA                SETOF                     14
+     C   KA                GOTO START
+    šC*
+     C           EYM       IFEQ 0
+     C                     ELSE
+     C                     Z-ADD0         TEMDAT
+     C                     Z-ADD0         TEMMM
+     C                     Z-ADD0         TEMDD
+     C                     Z-ADDEYM       TEMMM
+     C                     Z-ADD01        TEMDD
+     C                     Z-ADDTEMDAT    XYYMM   80        YMD
+     C                     Z-ADD0         ZYYMM   80        DMY
+     C                     CALL 'DAT507'
+     C                     PARM XYYMM     INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           ZYYMM     PARM           OTDATE  80        DMY
+     C*
+    šC*  In valid DDMMYYYY format
+     C                     MOVEL*BLANKS   ERRFDT
+     C                     CALL 'SGM525'
+     C                     PARM ZYYMM     INDATE  80       DMY
+     C                     PARM           ERRFDT  1
+     C           ERRFDT    IFEQ 'Y'
+     C                     MOVELERR,07    ERROR
+     C                     SETON                     24
+     C                     GOTO SCR02
+     C                     ENDIF
+    šC*  in valid year range
+     C                     MOVEL*BLANKS   ERRFDT
+     C                     CALL 'DAT506'
+     C                     PARM ZYYMM     INDATE  80       DMY
+     C                     PARM           ERRFDT  1
+     C                     PARM           ERROR
+     C           ERRFDT    IFEQ 'Y'
+     C                     SETON                     24
+     C                     GOTO SCR02
+     C                     ENDIF
+     C           EYM       IFLT SYM
+     C                     MOVELERR,6     ERROR
+     C                     SETON                     2324
+     C                     GOTO SCR02
+     C                     ENDIF
+     C                     ENDIF
+    šC*
+     C  NKG                GOTO SCR02
+    šC*
+     C           EYM       IFEQ 0
+     C                     Z-ADD0         EYMD
+     C                     ELSE
+     C                     MOVEL*BLANKS   WEYM    8
+     C                     MOVELEYM       EYMC    6
+     C                     MOVE EYM       CMM     20
+     C           CMM       IFEQ 2
+     C           EYMC      CAT  '28':0    WEYM
+     C                     ENDIF
+     C           CMM       IFEQ 1
+     C           CMM       OREQ 3
+     C           CMM       OREQ 5
+     C           CMM       OREQ 7
+     C           CMM       OREQ 8
+     C           CMM       OREQ 10
+     C           CMM       OREQ 12
+     C           EYMC      CAT  '31':0    WEYM
+     C                     ENDIF
+     C           CMM       IFEQ 4
+     C           CMM       OREQ 6
+     C           CMM       OREQ 9
+     C           CMM       OREQ 11
+     C           EYMC      CAT  '30':0    WEYM
+     C                     ENDIF
+     C                     MOVELWEYM      EYMD    80
+     C                     ENDIF
+    šC*
+     C                     Z-ADDEYMD      STEEDT
+     C                     Z-ADDCURDTE    STEEUD
+     C                     Z-ADDTTIME     STEEUH
+     C                     Z-ADDINNUMB    STEEUM
+     C                     UPDATRSTCEMT
+     C*
+     C                     GOTO START
+     C*
+    ˜C           END       TAG
+     C                     SETON                     LR
+     C**===============================================================
+     C           PRINT     BEGSR
+     C                     CALL 'SBMPGM'
+     C                     PARM 'SGM532'  PGNAME 10        Pgm Name
+     C                     ENDSR
+     C**===============================================================
+     C           INITS2    BEGSR
+     C* Initialise Scr 2 variables
+     C**===============================================================
+     C                     MOVEL*BLANKS   TCHNAM
+     C                     Z-ADD0         TCHR#
+     C                     MOVEL*BLANK    ETYPE
+     C                     Z-ADD0         SYM
+     C                     Z-ADD0         SDMY
+     C                     Z-ADD0         SYMT
+     C                     Z-ADD0         EYM
+     C                     Z-ADD0         EDMY
+     C                     MOVEL*BLANKS   CRTNAM
+     C                     Z-ADD0         CRTDTE
+     C                     MOVEL*BLANKS   UPDNAM
+     C                     Z-ADD0         UPDDTE
+     C                     ENDSR
+     C**===============================================================
+**   ERROR MESSAGES TABLE........60 LENGTH..................
+     Teacher# must not be blank !                               01
+     Teacher not exist, please check !                          02
+     Teacher is not ACTIVE, please check !                      03
+     Teacher Entitlement must be 'D=Days' or 'H=Hours' !        04
+     Effective Date must not be blank !                         05
+                 Invalid Date keyed in !                        06
+     Please key in YYYYMM format !                              07
+     Teacher Entitlement Record not exist, please check !       08

@@ -1,0 +1,155 @@
+     F*****************************************************************
+     F*                                                               *
+     F*  PROGRAM DOES THE FOLLOWING:                                  *
+     F*                                                               *
+     F*  Extract records to Work File WRKDBT                          *
+     F*  For print School Dropout Reports                             *
+     F*                                                               *
+     F* Created By   : Janice Tay                                     *
+     F* Date Modified: 12/04/2017                                     *
+     F* Yamaha Req.  :                                                *
+     F* Program      : SST973                                         *
+     F* Notes        :                                                *
+     F*****************************************************************
+     F*  Date   Name   Description                                    *
+     F*****************************************************************
+     FMENUPRF IF  E           K        DISK
+     FSGMCLSL1IF  E           K        DISK
+     FTBLSTR  IF  E           K        DISK
+     FSGMBSE  IF  E           K        DISK
+     FSGMCCTL3IF  E           K        DISK
+     FSGMCCU  IF  E           K        DISK
+     FWRKDLC  UF  E           K        DISK                      A
+     FWRKDPT  UF  E           K        DISK                      A
+     FWRKDBT  UF  E           K        DISK                      A
+    šE**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šI** User Id
+     I           SDS
+     I                                      254 263 USERID
+     C*****************************************************************
+     C           *ENTRY    PLIST
+     C                     PARM           MTRNUM  1        Sel Sch?
+     C                     PARM           MCRSCD  1        Sel Course?
+     C                     PARM           WFRYM   60       Mth As At
+     C                     PARM           WTOYM   60       Mth As At
+     C*
+     C                     Z-ADD0         WFRYMD  80
+     C                     Z-ADD0         WTOYMD  80
+     C           WFRYM     MULT 100       WFRYMD
+     C                     ADD  1         WFRYMD
+     C           WTOYM     MULT 100       WTOYMD
+     C                     ADD  31        WTOYMD
+ ˆ   C*
+    ˜C           START     TAG
+     C*
+     C* Delete recs before process new recs
+     C           *LOVAL    SETLLWRKDBT
+     C                     READ WRKDBT                   55
+     C           *IN55     DOWEQ'0'
+     C                     DELETWRKDBT
+     C                     READ WRKDBT                   55
+     C                     ENDDO
+     C*
+     C                     EXSR INTDTL
+     C*
+     C           USERID    CHAINMENUPRF              97
+     C  N97                Z-ADDMENUSR    INUSR#  50
+     C   97                Z-ADD0         INUSR#
+     C*
+     C           KEYSTR    KLIST
+     C                     KFLD           INUSR#
+     C                     KFLD           STRNUM
+     C*
+     C           MTRNUM    IFEQ 'N'
+     C           *LOVAL    SETLLTBLSTR
+     C                     READ TBLSTR                   98
+     C           *IN98     DOWEQ'0'
+     C                     MOVEL*BLANK    OUTCDA
+     C                     CALL 'SGM527'
+     C                     PARM INUSR#    QNUSR#  50        User#
+     C                     PARM STRNUM    QTRNUM  30        SchoolCde
+     C                     PARM           OUTCDA  1         Y-OK,N-Err
+     C           OUTCDA    IFEQ 'Y'
+     C           STRNUM    CHAINWRKDLC               99
+     C           *IN99     IFEQ '1'
+     C                     Z-ADDSTRNUM    WSTORE
+     C                     WRITERWRKDLC
+     C                     ENDIF
+     C                     ENDIF
+     C                     READ TBLSTR                   98
+     C                     ENDDO
+     C                     ENDIF
+     C*
+     C           KEY5      KLIST
+     C                     KFLD           INUSR#
+     C                     KFLD           SGBNUM
+     C*
+     C           MCRSCD    IFEQ 'N'
+     C           *LOVAL    SETLLSGMBSE
+     C           READER    TAG
+     C                     SETOF                     58
+     C                     READ SGMBSE                   58
+     C           *IN58     DOWEQ'0'
+     C           SGBMAJ    IFNE 0
+     C           SGBNUM    SETLLSGMCCTL3
+     C           SGBNUM    READESGMCCTL3                 98
+     C           *IN98     DOWEQ'0'
+     C                     Z-ADDSGCNUM    ASNUM
+     C                     Z-ADD0         IDEPT
+     C                     Z-ADD0         ISDEPT
+     C                     Z-ADD0         ICLAS
+     C                     Z-ADD0         ISCLAS
+     C                     WRITERWRKDPT
+     C           SGBNUM    READESGMCCTL3                 98
+     C                     ENDDO
+     C                     ENDIF                            SGBMAJ<>0
+     C                     READ SGMBSE                   58
+     C                     ENDDO                            Do 58
+     C                     ENDIF                            MCRSCD='N'
+     C*
+     C           *LOVAL    SETLLWRKDLC
+     C                     READ WRKDLC                   53
+     C           *IN53     DOWEQ'0'
+     C           WSTORE    SETLLSGMCLSL1
+     C           WSTORE    READESGMCLSL1                 55
+     C           *IN55     DOWEQ'0'
+     C*
+     C           SCLAED    IFLT WFRYMD
+     C                     GOTO NXTCLS
+     C                     ENDIF
+     C*
+     C           SCLASD    IFGT WTOYMD
+     C                     GOTO NXTCLS
+     C                     ENDIF
+     C*
+     C                     Z-ADD0         SGCNUM
+     C           SGUNUM    CHAINSGMCCU               91
+     C   91                GOTO NXTCLS
+     C           SGCNUM    CHAINWRKDPT               96
+     C   96                GOTO NXTCLS
+     C                     Z-ADDSTRNUM    WTRNUM
+     C                     Z-ADDSCLNUM    WCLNUM
+     C                     Z-ADDSCLASD    WSMCSD
+     C                     Z-ADDSGUNUM    WITEMN
+     C                     WRITERWRKDBT
+    ˜C           NXTCLS    TAG
+     C                     EXSR INTDTL
+     C           WSTORE    READESGMCLSL1                 55
+     C                     ENDDO
+     C                     READ WRKDLC                   53
+     C                     ENDDO
+     C*
+    ˜C           END       TAG
+     C                     SETON                     LR
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC* Initialise variables
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           INTDTL    BEGSR
+     C                     Z-ADD0         WTRNUM
+     C                     Z-ADD0         WCLNUM
+     C                     Z-ADD0         WCJTCH
+     C                     Z-ADD0         WSNUMB
+     C                     Z-ADD0         WSMCSD
+     C                     Z-ADD0         WITEMN
+     C                     ENDSR
+    šC*****************************************************************

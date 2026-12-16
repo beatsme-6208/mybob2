@@ -1,0 +1,299 @@
+     F*****************************************************************
+     F*****************************************************************
+     F*                                                               *
+     F*  PROGRAM DOES THE FOLLOWING:                                  *
+     F*                                                               *
+     F*  EXAMINATION FEE TABLE SEARCH PROGRAM
+     F*                                                               *
+    ›F* Created By   : Tee Chong Hong                                 *
+    ›F* Date Modified: 02/07/2002                                     *
+    ›F* Notes        : Examination Fee Enquiry                        *
+    ›F*---------------------------------------------------------------*
+    ›F* Modified By  : Tee Chong Hong                                 *
+    ›F* Date Modified: 25/01/2008                                     *
+    šH* Description  : To allow Fee Amount to be inclusive of GST    *
+    šH*                thus to eliminate cent collection for exam fee*
+    šH*                collection for external party.                *
+     F*---------------------------------------------------------------*
+     F* Modified By  : Tee Chong Hong                                 *
+     F* Date Modified: 19/03/2008                                     *
+     F* Description  : To show Exam fee amount correctly as SGMEXF    *
+     F*                added new fields,SXEGST,SXESTS, to reflect incl*
+     F*                GST and not inclusive.                         *
+     F*---------------------------------------------------------------*
+     F* Modified     : TEECH  14/11/2012                              *
+     F* Description  :.SSR - Added Examination collection with NO GST *
+     F*               eg. ABRSM examination where collection on behalf*
+     F*               for SSO.                                        *
+    šH*--------------------------------------------------------------*
+    šH* Date    Name    Description                                  *
+    šH* 091215  TAYLH   Set status as 'A' - load active rec first    *
+    šH* 210116  TAYLH   Recompile due to SGMEXF add fields           *
+    šH*--------------------------------------------------------------*
+     FSXM517FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN2
+     FMENUCTL IF  E                    DISK                           UC
+     FSGMEXF  IF  E           K        DISK
+     FSGMGRDL1IF  E           K        DISK
+     FOPTIONS IF  E           K        DISK
+     FINVDAT  IF  E                    DISK
+     F*
+    šF*******************************************************
+     E                    ERR     1  15 60               ERROR MESSAGE
+    šE*******************************************************
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+     C*****************************************************************
+     C           *ENTRY    PLIST
+     C                     PARM           INNBR   50
+     C*
+     C                     Z-ADD0         GRDNUM  60
+     C                     Z-ADD0         STRDTE  80
+     C                     Z-ADD14        SCRNSZ  30
+     C*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+     C***
+    šC* Get the screen system date with the century inclusive
+     C*
+     C                     CALL 'DAT508'
+     C                     PARM           SCDATE           With Century
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM SCDATE    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C                     Z-ADDOTDATE    SDATE   80       System Date
+     C*
+     C           7503      CHAINOPTIONS              99
+     C  N99                MOVELCTLQAL    VCODE   2
+     C   99                MOVEL*BLANK    VCODE
+     C*
+     C                     EXSR RTRGST
+     C*
+     C           GSTRAT    IFNE 0
+     C           GSTRAT    DIV  100       GST     52
+     C                     ELSE
+     C                     Z-ADD0         GST
+     C                     ENDIF
+     C*
+09125C                     MOVEL'A'       GSTS
+     C                     EXSR NEWOPT
+     C*
+     C           START     TAG
+     C                     Z-ADD1         SFSTRT
+     C                     WRITESCRN3
+     C                     EXFMTSCRN1                      SCRN1
+     C                     MOVEL*BLANKS   ERROR
+     C                     Z-ADDSFLLOC    SFSTRT
+     C*
+     C   KA                DO
+     C                     Z-ADD0         GRDNUM
+     C                     Z-ADD0         STRDTE
+     C                     GOTO END
+     C                     ENDDO
+     C*
+     C           GSTS      IFNE *BLANK
+     C           GSTS      ANDNE'A'
+     C           GSTS      ANDNE'I'
+     C                     MOVELERR,1     ERROR
+     C                     SETON                     22
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C*-------------------------------------------------------
+     C* NEW SEARCH FIELD ENTERED?
+     C*
+     C   02                DO                              02 = CHG ON SCR
+     C                     EXSR NEWOPT
+     C                     GOTO START
+     C                     END
+     C*
+     C*-------------------------------------------------------
+     C* ROLLUP KEY ACTIVATED, LOAD NEXT PAGE
+     C*
+     C   03                DO
+     C                     EXSR NEWOPT
+     C                     EXSR LDSFLE
+     C                     GOTO START
+     C                     END
+     C*
+     C*-------------------------------------------------------
+     C* SEE IF THERE WAS A SELECTION (IF SUBFILE NOT EMPTY)
+     C*
+     C  N51                GOTO START                       NO DETAIL
+     C*                                                     RECORDS
+     C*----------------------------------------------------------------
+     C* PROCESS DETAIL RECORDS - FIND OUT IF ANY WERE SELECTED
+     C*
+     C                     SETOF                     99
+     C                     READCSCRN2                    99
+     C*-------------------------------------------------------
+     C*
+     C                     GOTO START
+     C*
+     C           END       TAG
+     C                     SETON                     LR
+     C                     RETRN
+     C*****************************************************************
+     C* A NEW SELECTION OPTION WAS SPECIFIED SO GO AND REDISPLAY THE
+     C* SUBFILE
+     C*
+     C           NEWOPT    BEGSR
+     C*
+     C           GRDCDE    CHAINSGMGRDL1             99
+     C  N99                Z-ADDSXMGNU    INCDE
+     C   99                Z-ADD0         INCDE
+     C*
+     C           GRDCDE    SETLLSGMGRDL1
+     C                     Z-ADD0         RRN     50
+     C                     Z-ADD0         SAVRRN  50
+     C                     SETON                     50
+     C                     WRITESCRN1
+     C                     SETOF                     505155
+     C                     EXSR LDSFLE
+     C                     ENDSR
+     C********************************************************************
+     C* LDSFLE - LOAD ONE PAGE OF SUBFILE.                               *
+     C********************************************************************
+     C           LDSFLE    BEGSR
+     C*
+     C                     Z-ADDSAVRRN    RRN
+     C*****      1         DO   SCRNSZ
+     C*
+     C           READER    TAG
+     C                     SETOF                     55
+     C                     READ SGMGRDL1                 55
+     C           *IN55     DOWEQ'0'
+     C*
+     C                     Z-ADDSXMGNU    WXMGNU
+     C*
+     C                     MOVELSXMGDS    EXMDSC
+     C*
+     C           WXMGNU    SETLLSGMEXF
+     C           AGAIN     TAG
+     C           WXMGNU    READESGMEXF                   97
+     C  N97                DO
+     C*
+     C           GSTS      IFNE *BLANK
+     C*
+     C*If input A=active status
+     C*
+     C           GSTS      IFEQ 'A'
+     C           SXESTS    IFEQ 'I'
+     C                     GOTO AGAIN
+     C                     ENDIF
+     C           SXENDT    IFNE *ZERO
+     C           SXENDT    IFLT SDATE
+     C                     GOTO AGAIN
+     C                     ENDIF
+     C                     ENDIF
+     C                     ENDIF
+     C*
+     C*If input I=Inactive status
+     C*
+     C           GSTS      IFEQ 'I'
+     C*
+     C           SXESTS    IFEQ 'I'
+     C                     GOTO NEXT
+     C                     ENDIF
+     C           SXENDT    IFEQ *ZERO
+     C           SXENDT    ORGT SDATE
+     C                     GOTO AGAIN
+     C                     ENDIF
+     C                     ENDIF
+     C           NEXT      TAG
+     C*
+     C                     ENDIF
+     C*
+     C                     Z-ADD0         FEESDT
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM SXEEDT    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C                     PARM           FEESDT
+     C*
+     C                     Z-ADD0         ENDDTE
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM SXENDT    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C                     PARM           ENDDTE
+     C*
+     C           SXEEXM    ADD  SXEFAC    TOTAMT  72
+     C           SXEMIS    ADD  TOTAMT    TOTAMT
+     C           SXEEXR    ADD  TOTAMT    TOTAMT
+     C*
+     C           SXEGST    IFEQ 'N'
+     C           SXEGST    OREQ ' '
+     C*                    Z-ADDTOTAMT    ORIAMT  72
+     C           TOTAMT    MULT GST       XXXGST 155H
+     C                     Z-ADDXXXGST    WXXGST  72H
+     C*
+     C           WXXGST    ADD  TOTAMT    TOTFEE
+     C                     ENDIF
+     C*
+     C           SXEGST    IFEQ 'Y'
+     C                     Z-ADDTOTAMT    TOTFEE
+     C                     ENDIF
+     C*
+     C           SXEGST    IFEQ 'A'
+     C                     Z-ADDTOTAMT    TOTFEE
+     C                     ENDIF
+     C                     SETOF                     33
+     C*
+     C           SXENDT    IFNE *ZERO
+     C           SXENDT    IFLT SDATE
+     C                     SETON                     33
+     C                     ENDIF
+     C                     ENDIF
+     C*
+     C  N51                SETON                     51
+     C                     ADD  1         RRN
+     C*
+     C                     WRITESCRN2
+     C*          WXMGNU    READESGMEXF                   97
+     C                     GOTO AGAIN
+     C                     ENDDO
+     C*
+     C                     READ SGMGRDL1                 55
+     C  N55                ENDDO
+     C*
+     C                     Z-ADDRRN       SFSTRT
+     C                     Z-ADDRRN       SAVRRN
+     C*
+     C                     ENDSR
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** To retrieve GST rate - for advance payment only (no invoice)
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           RTRGST    BEGSR
+     C*
+     C                     Z-ADD0         QDATE
+     C                     Z-ADD0         ICENT
+     C*
+     C           1         CHAININVDAT               99
+     C  N99                Z-ADDDATCUR    QDATE   60       YMD
+     C  N99                Z-ADDDATCEN    ICENT   10       YMD-CENTRY
+     C*
+     C*--------------------fetch GST rate
+     C*
+     C                     CALL 'GETGST'
+     C                     PARM           VCODE
+     C                     PARM           ICENT
+     C                     PARM           QDATE
+     C                     PARM           IRATE   52
+     C                     PARM           IVALID  1
+     C*
+     C                     MOVE IRATE     GSTRAT  52
+     C                     ENDSR
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C*****************************************************************
+     O* T A B L E S
+     O*=====================================================================
+    šO**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+** ERR 8901234567890123456789012345678901234567890123456
+       Please key in A=Active, I-Inactive or Blank only !      01

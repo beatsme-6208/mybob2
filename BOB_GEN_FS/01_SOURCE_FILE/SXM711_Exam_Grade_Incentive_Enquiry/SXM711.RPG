@@ -1,0 +1,400 @@
+    šH*****************************************************************
+    šH* YAMAHA MUSIC (ASIA) PTE LTD, INFORMATION TECHNOLOGY DIVISION  *
+    šH*---------------------------------------------------------------*
+    šH** Program Name : SXM711                                       **
+    šH** Created On   : 09/04/2026                                   **
+    šH** Created By   : TAYLH                                        **
+    šH** Yamaha Req   : Teacher Exam Grade Incentive Enq By Tchr# or **
+    šH**                PayYM                                        **
+    šH*--------------------------------------------------------------*
+    šH* Date    Name    Description                                  *
+    šH*--------------------------------------------------------------*
+     FSXM711FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN2
+     FMENUCTL IF  E                    DISK                           UC
+     FMENUPRF IF  E           K        DISK
+     FSCHUALL1IF  E           K        DISK
+     FSTCMST  IF  E           K        DISK
+     FSXMGIDL2IF  E           K        DISK
+     FSXMGIDL3IF  E           K        DISK
+     F            RSXMGID                           KRENAMEXMGIDL3
+     FSTCPRD  IF  E           K        DISK
+     F*=====================================================================
+     E                    ERR     1   5 60               ERROR MESSAGES
+     F*=====================================================================
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+     I           SDS
+     I*           PROGRAM DATA STRUCTURE
+     I                                     *PROGRAM QPROG                 Screen
+     I                                     *PARMS   QPARMS                Number
+     I                                      244 253 QJOBN                 System
+     I                                      254 263 USERID                System
+    šI** DATE - YYYYMMDD
+     I            DS
+     I                                        1   80TEMDAT
+     I                                        1   60TEMMM
+     I                                        7   80TEMDD
+     C*****************************************************************
+     C*
+     C*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+     C*
+     C           USERID    CHAINMENUPRF              97
+     C  N97                Z-ADDMENUSR    INUSR#  50
+     C   97                Z-ADD0         INUSR#
+     C           INUSR#    CHAINSCHUALL1             99
+     C  N99                Z-ADDSTRNUM    DEFSCH  30
+     C***
+    šC* Get the screen system date with the century inclusive
+     C                     CALL 'DAT508'
+     C                     PARM           SCDATE           With Century
+     C*
+     C                     Z-ADD0         WSYSDT  80
+     C                     CALL 'DAT507'
+     C                     PARM SCDATE    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C           WSYSDT    PARM           OTDATE  80
+     C*
+     C                     Z-ADD0         WSYSYM  60
+     C           WSYSDT    DIV  100       WSYSYM  60
+     C*
+     C                     Z-ADD0         WGIPYM
+     C                     Z-ADD0         QGIPYM  60
+     C                     Z-ADD0         ZGIPYM  60
+     C                     Z-ADD*LOVAL    ZPAYYM  60
+     C           ZPAYYM    SETLLSXMGIDL2
+     C                     READ SXMGIDL2                 91
+     C  N91                DO
+     C                     Z-ADDSGIPYM    WGIPYM
+     C                     Z-ADDSGIPYM    ZGIPYM
+     C           SGIPYM    IFEQ 0
+     C                     Z-ADD999999    QGIPYM
+     C                     ELSE
+     C                     Z-ADDSGIPYM    QGIPYM
+     C                     ENDIF
+     C                     ENDDO
+     C                     Z-ADD0         WGITCH
+     C*
+     C                     EXSR NEWOPT
+     C*
+    ˜C           START     TAG
+     C                     WRITESCRN3
+     C                     EXFMTSCRN1                      SCRN1
+     C                     MOVEA'00'      *IN,21
+     C                     MOVEL*BLANK    ERROR
+     C*
+    šC*  Cmd 01 = Return
+     C   KA                GOTO END
+     C*
+    šC*  Cmd 02 = Search Teacher#
+     C   KB                DO
+     C                     Z-ADDWGITCH    XTCNUM  50
+     C                     CALL 'STC501'
+     C           WGITCH    PARM           QTCNUM  50
+     C           WGITCH    IFNE XTCNUM
+     C                     SETON                     02
+     C                     EXSR NEWOPT
+     C                     GOTO START
+     C                     ENDIF
+     C                     ENDDO
+     C*
+    šC* Validate Process Yr/Mth
+     C           WGITCH    IFEQ 0
+     C           WGIPYM    ANDEQ0
+     C           QGIPYM    ANDNE999999
+     C                     MOVELERR,2     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDIF
+     C           WGITCH    IFNE 0
+     C           WGIPYM    ANDNE0
+     C                     MOVELERR,3     ERROR
+     C                     SETON                     2122
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C           WGIPYM    IFNE 0
+     C                     Z-ADD0         TEMDAT
+     C                     Z-ADD0         TEMMM
+     C                     Z-ADD0         TEMDD
+     C                     Z-ADDWGIPYM    TEMMM
+     C                     Z-ADD01        TEMDD
+     C                     Z-ADDTEMDAT    XYMD    80        YMD
+     C                     Z-ADD0         ZDMY    80        DMY
+     C                     CALL 'DAT507'
+     C                     PARM XYMD      INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           ZDMY      PARM           OTDATE  80        DMY
+     C*
+    šC*  In valid DDMMYYYY format
+     C                     MOVEL*BLANKS   ERRFDT
+     C                     CALL 'SGM525'
+     C                     PARM ZDMY      INDATE  80       DMY
+     C                     PARM           ERRFDT  1
+     C           ERRFDT    IFEQ 'Y'
+     C                     MOVELERR,1     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDIF
+    šC*  in valid year range
+     C                     MOVEL*BLANKS   ERRFDT
+     C                     CALL 'DAT506'
+     C                     PARM ZDMY      INDATE  80       DMY
+     C                     PARM           ERRFDT  1
+     C                     PARM           ERROR
+     C           ERRFDT    IFEQ 'Y'
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDIF
+     C                     ENDIF
+     C           WGIPYM    IFNE ZGIPYM
+     C                     Z-ADDWGIPYM    ZGIPYM
+     C                     SETON                     02
+     C                     EXSR NEWOPT
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C*
+     C   02                DO                              02 = CHG ON SCR
+     C                     EXSR NEWOPT
+     C                     GOTO START
+     C                     END
+     C*
+     C*
+     C*-------------------------------------------------------
+     C* SEE IF THERE WAS A SELECTION (IF SUBFILE NOT EMPTY)
+     C*
+     C  N51                GOTO START                       NO DETAIL
+     C*                                                     RECORDS
+     C*----------------------------------------------------------------
+     C* PROCESS DETAIL RECORDS - FIND OUT IF ANY WERE SELECTED
+     C*
+     C           1         DO   SAVRRN    YRRN    50
+     C           YRRN      CHAINSCRN2                98
+     C           *IN98     IFEQ '0'
+     C*
+     C* Enq by Tchr#/PayYM/ExamYM/Exam
+     C           SEL       IFEQ 'P'
+     C                     CALL 'SXM712'
+     C                     PARM YGITCH    QTCNUM  50
+     C                     PARM YGIPYM    QTPYM   60
+     C                     MOVEL*BLANK    SEL
+     C                     UPDATSCRN2
+     C                     ENDIF
+     C*
+     C* Enq by Tchr#/PauYM/Candidates
+     C           SEL       IFEQ 'C'
+     C                     CALL 'SXM713'
+     C                     PARM YGITCH    QTCNUM  50
+     C                     PARM YGIPYM    QTPYM   60
+     C                     PARM 0         QGIBCH  80
+     C                     PARM 0         QGIBSQ  30
+     C                     MOVEL*BLANK    SEL
+     C                     UPDATSCRN2
+     C                     ENDIF
+     C           SEL       IFNE *BLANK
+     C                     MOVEL*BLANK    SEL
+     C                     UPDATSCRN2
+     C                     ENDIF
+     C                     ENDIF
+     C                     ENDDO                           Do 98
+     C*
+     C                     GOTO START
+     C*
+    ˜C           END       TAG
+     C                     SETON                     LR
+     C                     RETRN
+     C*****************************************************************
+     C* A NEW SELECTION OPTION WAS SPECIFIED SO GO AND REDISPLAY THE
+     C* SUBFILE
+     C*****************************************************************
+     C           NEWOPT    BEGSR
+     C*
+     C                     SETOF                     71
+     C           WGITCH    IFNE 0
+     C           WGITCH    SETLLSXMGIDL3
+     C                     ELSE
+     C           WGIPYM    SETLLSXMGIDL2
+     C                     SETON                     71
+     C                     ENDIF
+     C                     Z-ADD0         RRN     50
+     C                     Z-ADD0         SAVRRN  50
+     C                     Z-ADD0         GTTPAY
+     C                     Z-ADD0         GATPAY
+     C                     SETON                     50
+     C                     WRITESCRN1
+     C                     SETOF                     505155
+     C                     MOVEL'Y'       FIRST   1
+     C*
+     C                     EXSR LDSFLE
+     C*
+     C                     ENDSR
+     C********************************************************************
+     C* LDSFLE - LOAD ONE PAGE OF SUBFILE.                               *
+     C********************************************************************
+     C           LDSFLE    BEGSR
+     C*
+     C           KPRD      KLIST
+     C                     KFLD           XGIBCH  80
+     C                     KFLD           XGIBSQ  30
+     C*
+     C                     EXSR INTDAT
+     C*
+    ˜C           READER    TAG
+     C  N71      WGITCH    READESXMGIDL3                 55
+     C   71                READ SXMGIDL2                 55
+     C           *IN55     DOWEQ'0'
+     C*
+     C           SGISTS    IFEQ 'V'
+     C           SGITSC    OREQ 0
+     C                     GOTO READER
+     C                     ENDIF
+     C*
+     C           WGITCH    IFNE 0
+     C           WGITCH    ANDNESGITCH
+     C                     GOTO READER
+     C                     ENDIF
+     C*
+     C           WGIPYM    IFNE 0
+     C           WGIPYM    ANDNESGIPYM
+     C                     GOTO READER
+     C                     ENDIF
+     C*
+     C* Move from check before read teacher master to  after read
+     C* If user does not have sch access authority, not allow to view
+     C           SGITSC    IFEQ 150
+     C           DEFSCH    ANDEQ150
+     C                     ELSE
+     C                     MOVEL*BLANK    OUTCD1
+     C                     CALL 'SGM527'
+     C                     PARM INUSR#    OUTNM1  50       User#
+     C                     PARM SGITSC    OUTNM2  30       School#
+     C                     PARM           OUTCD1  1        StatusFlag
+     C           OUTCD1    IFNE 'Y'                        NotAuthorise
+     C                     GOTO READER
+     C                     ENDIF
+     C                     ENDIF
+     C*
+     C           FIRST     IFEQ 'Y'
+     C                     Z-ADDSGIPYM    XGIPYM  60
+     C                     Z-ADDSGITCH    XGITCH  50
+     C                     Z-ADDSGIBCH    XGIBCH  80
+     C                     Z-ADDSGIBSQ    XGIBSQ  30
+     C                     Z-ADD0         WTTPAY  72
+     C                     Z-ADD0         WTAPAY  72
+     C                     Z-ADD0         WPASSC  30
+     C                     MOVEL'N'       FIRST
+     C                     ENDIF
+     C*
+     C           XGIPYM    IFNE SGIPYM
+     C           XGITCH    ORNE SGITCH
+     C                     Z-ADDXGIPYM    YGIPYM
+     C                     Z-ADDXGITCH    YGITCH
+     C                     MOVEL*BLANK    YTCNAM
+     C                     MOVEL*BLANK    TCHNAX 44
+     C           XGITCH    CHAINSTCMST               92
+     C  N92                DO
+     C                     CALL 'SST508'
+     C                     PARM           STFNAM 12
+     C                     PARM           STLNAM 16
+     C                     PARM           STONAM 16
+     C                     PARM           TCHNAX
+     C                     MOVELTCHNAX    YTCNAM
+     C                     ENDDO
+     C*
+     C                     Z-ADDWPASSC    YPASSC
+     C                     Z-ADDWTTPAY    YTTPAY
+     C                     ADD  WTTPAY    GTTPAY
+     C*
+     C           KPRD      CHAINSTCPRD               99
+     C  N99                DO
+     C           STPPCF    IFEQ 'M'
+     C                     ADD  STPAMT    WTAPAY
+     C                     ENDIF
+     C                     ENDDO
+     C                     Z-ADDWTAPAY    YTAPAY
+     C                     ADD  WTAPAY    GATPAY
+     C*
+     C  N51                SETON                     51
+     C                     ADD  1         RRN
+     C                     MOVE *BLANK    SEL
+     C                     WRITESCRN2
+     C*
+     C                     Z-ADDSGITCH    XGITCH
+     C                     Z-ADDSGIPYM    XGIPYM
+     C                     Z-ADDSGIBCH    XGIBCH
+     C                     Z-ADDSGIBSQ    XGIBSQ
+     C                     Z-ADD0         WTTPAY
+     C                     Z-ADD0         WTAPAY
+     C                     Z-ADD0         WPASSC
+     C                     ENDIF
+     C*
+     C                     ADD  SGIPAM    WTTPAY
+     C                     ADD  1         WPASSC
+     C  N71      WGITCH    READESXMGIDL3                 55
+     C   71                READ SXMGIDL2                 55
+     C                     ENDDO
+     C*
+     C           WPASSC    IFNE 0
+     C           WGITCH    IFNE 0
+     C           WGITCH    ANDNEXGITCH
+     C                     ELSE
+     C                     Z-ADDXGIPYM    YGIPYM
+     C                     Z-ADDXGITCH    YGITCH
+     C                     MOVEL*BLANK    YTCNAM
+     C                     MOVEL*BLANK    TCHNAX 44
+     C           XGITCH    CHAINSTCMST               92
+     C  N92                DO
+     C                     CALL 'SST508'
+     C                     PARM           STFNAM 12
+     C                     PARM           STLNAM 16
+     C                     PARM           STONAM 16
+     C                     PARM           TCHNAX
+     C                     MOVELTCHNAX    YTCNAM
+     C                     ENDDO
+     C                     Z-ADDWPASSC    YPASSC
+     C                     Z-ADDWTTPAY    YTTPAY
+     C                     ADD  WTTPAY    GTTPAY
+     C*
+     C           KPRD      CHAINSTCPRD               99
+     C  N99                DO
+     C           STPPCF    IFEQ 'M'
+     C                     ADD  STPAMT    WTAPAY
+     C                     ENDIF
+     C                     ENDDO
+     C                     Z-ADDWTAPAY    YTAPAY
+     C                     ADD  WTAPAY    GATPAY
+     C*
+     C  N51                SETON                     51
+     C                     ADD  1         RRN
+     C                     MOVE *BLANK    SEL
+     C                     WRITESCRN2
+     C                     ENDIF
+     C                     ENDIF
+     C*
+     C                     Z-ADDRRN       SAVRRN
+     C                     Z-ADD1         SFSTRT
+     C*
+     C*
+     C                     ENDSR
+     C********************************************************************
+     C* INTDAT - Initialise  Browse list details                         *
+     C********************************************************************
+     C           INTDAT    BEGSR
+     C                     Z-ADD*ZERO     YGIPYM
+     C                     Z-ADD*ZERO     YGITCH
+     C                     MOVEL*BLANK    YTCNAM
+     C                     Z-ADD*ZERO     YPASSC
+     C                     Z-ADD*ZERO     YTTPAY
+     C                     Z-ADD*ZERO     YTAPAY
+     C                     ENDSR
+     C**===============================================================
+**   ERROR MESSAGES TABLE........60 LENGTH..................
+     Pay Month must be in YYYYMM format.                        01
+     Pay Month must be input if teacher # is blank.             02
+     Enter either Pay Month or Teacher#.                        03

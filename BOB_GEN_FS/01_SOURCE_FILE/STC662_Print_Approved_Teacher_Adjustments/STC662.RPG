@@ -1,0 +1,190 @@
+    šH*****************************************************************
+    šH*  PROGRAM NAME  :  STC662                                      *
+    šH*  DATE WRITTEN  :  21/04/2006                                  *
+    šH*  WRITTEN BY    :  TeeCH                                       *
+    šH*  DESCRIPTION   :  Adjustment Confirmation by HRD              *
+    šH*                                                               *
+    šH*****************************************************************
+     FSTC662FMCF  E                    WORKSTN
+     FMENUCTL IF  E                    DISK                           UC
+     FTBLFLD  IF  E           K        DISK
+     FHRDUSR  IF  E           K        DISK
+     FSTCPRHL1IF  E           K        DISK
+     C*
+    šF*****************************************************************
+    šF******Calculation Specifications*********************************
+    šF*****************************************************************
+     E                    ERR     1  15 60               ERROR MESSAGE
+    šE*******************************************************
+     I           SDS
+     I*           PROGRAM DATA STRUCTURE
+     I                                     *PROGRAM QPROG                 Screen
+     I                                     *PARMS   QPARMS                Number
+     I                                      244 253 QJOBN                 System
+     I                                      254 263 QUSER                 System
+     I*=====================================================================
+     C*
+     C           *ENTRY    PLIST
+     C                     PARM           INNUMB  50
+     C                     PARM           CMDKEY  2
+     C                     PARM           PYYMM
+     C                     PARM           ADJSTS
+     C*
+     C                     MOVEL'A'       ADJSTS
+     C*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+     C*
+    šC* Get the screen system date with the century inclusive
+     C*
+     C                     CALL 'DATE10'
+     C                     PARM           SYSDAT           With Century
+     C*
+     C                     TIME           TTIME   60
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM SYSDAT    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C                     Z-ADDOTDATE    CURDTE  80       System Date
+     C*
+     C*--------------------Current YYYYMM
+     C*
+     C                     MOVELCURDTE    CURYM   60
+     C*
+     C                     Z-ADDCURYM     PYYMM
+     C*
+     C*--------------------Check for HRD user
+     C*
+     C           INNUMB    CHAINHRDUSR               99
+     C   99                DO
+˜    C           TOP       TAG
+     C                     EXFMTSCRN1
+     C   KA                DO
+     C                     MOVEL'KA'      CMDKEY
+     C                     GOTO END
+     C                     ENDDO
+     C                     GOTO TOP
+     C                     ENDDO
+     C*
+     C                     MOVEL*BLANK    TBLVAL
+     C                     MOVEL'STPSTS'  TBLNAM
+     C                     MOVELADJSTS    TBLVAL
+     C*
+     C           KEYFDS    CHAINTBLFLD               99
+     C  N99                MOVELTBLDSC    ADJDSC
+     C*
+˜    C           START     TAG
+     C*
+     C                     EXFMTSCRN2
+     C                     MOVEA'000000'  *IN,21
+     C                     MOVEL*BLANKS   ERROR  60
+     C*
+    šC*--------------------Cmd 01 = Return
+     C*
+     C   KA                DO
+     C                     MOVEL'KA'      CMDKEY
+     C                     GOTO END
+     C                     ENDDO                           KA
+     C*
+     C*--------------------Check Payment Yr/Mth
+     C*
+     C           PYYMM     IFEQ 0
+     C                     MOVELERR,1     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C*--------------------'?' For Adjustment Status
+     C*
+     C           KEYFDS    KLIST
+     C                     KFLD           TBLNAM  6
+     C                     KFLD           TBLVAL  6
+ ˆ   C*
+     C*--------------------To be used for ? prompt
+ ˆ   C*
+     C           TBLF03    PLIST
+     C                     PARM           TBLNAM  6
+     C                     PARM           TBLVAL  6
+     C           TBLF04    PLIST
+     C                     PARM           TBLNAM
+     C                     PARM           TBLVAL
+     C                     PARM           TBLDSC 35
+     C                     PARM           TBLYN   1
+ ˆ   C*
+     C           ADJSTS    IFEQ *BLANK
+     C                     MOVEL*BLANKS   ADJDSC
+     C                     MOVELERR,2     ERROR
+     C                     SETON                     22
+     C                     GOTO START
+     C                     ELSE
+     C                     MOVEL*BLANK    TBLVAL
+     C                     MOVEL'STPSTS'  TBLNAM
+     C                     MOVELADJSTS    TBLVAL
+     C*
+     C           KEYFDS    CHAINTBLFLD               99
+     C  N99                MOVELTBLDSC    ADJDSC
+     C   99                DO
+     C*
+     C*--------------------IF CODE NOT VALID
+     C*
+     C           ADJSTS    IFEQ '?'
+     C                     MOVEL'STPSTS'  TBLNAM
+     C                     MOVE *BLANKS   TBLVAL
+     C                     CALL 'TBLF03'  TBLF03
+     C                     MOVELTBLVAL    ADJSTS
+     C*
+     C                     MOVEL'STPSTS'  TBLNAM
+     C                     MOVE *BLANKS   TBLVAL
+     C                     MOVELADJSTS    TBLVAL
+     C                     CALL 'TBLF04'  TBLF04
+     C                     MOVELTBLDSC    ADJDSC
+     C                     MOVELTBLVAL    ADJSTS
+     C*
+     C           ADJDSC    IFEQ *BLANK
+     C                     MOVEL*BLANKS   ADJDSC
+     C                     MOVELERR,3     ERROR
+     C                     SETON                     22
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C*--------------------IF NOT ?
+     C*
+     C                     ELSE
+     C                     MOVEL*BLANKS   ADJDSC
+     C                     MOVELERR,3     ERROR
+     C                     SETON                     22
+     C                     GOTO START
+     C                     ENDIF
+     C                     ENDDO
+     C                     ENDIF
+     C*
+     C*--------------------To Check valid Payroll YYYYMM
+     C*
+     C           PYYMM     CHAINSTCPRHL1             99
+     C*
+     C   99                DO
+     C                     MOVELERR,5     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDDO
+     C*
+     C  NKG                GOTO START
+     C*
+     C                     MOVEL'KG'      CMDKEY
+     C*
+˜    C           END       TAG
+     C                     SETON                     LR
+     C                     RETRN
+     C*
+     O* T A B L E S
+     O*=====================================================================
+**
+            Payment Yr/Mth must not be blank !              01
+            Adjustment Status must not be blank !           02
+            Adjustment Status not exist, please check !     03
+          Adjustment not available for future month !       04
+          Payment Yr/Mth has no records, please check !     05
+    š *****************************************************************

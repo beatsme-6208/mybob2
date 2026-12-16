@@ -1,0 +1,1164 @@
+     H** Program Name : SST641                                       **
+    šH** Created On   : 10/03/2003                                   **
+    šH** Created By   : TAYLH                                        **
+    šH** Yamaha Req   : Print Enrolment Student/Class Count          **
+    šH**                                                             **
+    šH** Date   Name    Description                                  **
+    šH** 290104 TAYLH   Amend prev mth computation                   **
+    šH** 010206 TAYLH   Include 'COV' class in New Class count       **
+    šH** 260506 TAYLH   Lookup base access level before printing     **
+    šH** 111011 TAYLH   Change 'NEW STU' to 'NEW/COV' 'RJN STU'-'RJN'**
+    šH**                for report & report2                         **
+    šH* 220212  TAYLH  Include check for sales team/staff file for    *
+    šH*                user access stores                             *
+    šH* 170212  TAYLH  Add level 10,11,12 for report 1,2,3,4          *
+    šF**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     FMENUCTL IF  E                    DISK                           UC
+     FSENENR  IF  E                    DISK
+     FTBLSTR  IF  E           K        DISK
+     FMENUPRF IF  E           K        DISK
+     FSGMBSE  IF  E           K        DISK
+22022F*SCHUAL IF  E           K        DISK
+     FSCHUCT  IF  E           K        DISK
+     FSCHCPD  IF  E           K        DISK
+     FSENENRL1IF  E           K        DISK
+     F            RSENENR                           KRENAMEXENENRL1
+     FSST641RPO   E             01     PRINTER
+     FSST641R2O   E             02     PRINTER
+     FSST641R3O   E             03     PRINTER
+     FSST641R4O   E             04     PRINTER
+    šI*===  Input Specifications  ====================================*
+     IXENENRL1
+     I              SFEYMN                          YFEYMN
+     I              SFEREG                          YFEREG
+     I              SFEDST                          YFEDST
+     I              SFELID                          YFELID
+     I              SFEBSE                          YFEBSE
+     I              SFESBS                          YFESBS
+     I              SFECAT                          YFECAT
+     I              SFESCT                          YFESCT
+     I              SFECSN                          YFECSN
+     I              SFELVL                          YFELVL
+     I              SFETYP                          YFETYP
+     I              SFESTS                          YFESTS
+     I              SFESIO                          YFESIO
+     I              SFEAGC                          YFEAGC
+     I              SFESCN                          YFESCN
+     I              SFECCN                          YFECCN
+    šI**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šI** user id
+     I           SDS
+     I                                      254 263 USERID
+    šI** DATE - DDMMYYYY
+     I            DS
+     I                                        1   60TEMYM
+     I                                        1   40TEMYY
+     I                                        5   60TEMMM
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC*
+     C           *ENTRY    PLIST
+     C                     PARM           PYYMM   60       YYYYMM
+     C*
+     C           KEYS1     KLIST
+     C                     KFLD           WFEYMN  60
+     C                     KFLD           WFESTS  3
+     C                     KFLD           XFELID
+     C                     KFLD           WFEAGC  8
+     C                     KFLD           XFECSN
+     C                     MOVEL*BLANK    WFEAGC
+     C*
+     C           KEYS2     KLIST
+     C                     KFLD           INUSR#
+     C                     KFLD           SFEBSE
+     C*
+     C           KEYS3     KLIST
+     C                     KFLD           INUSR#
+     C                     KFLD           SFELID
+     C*
+     C* Compute previous month
+     C           PYYMM     SUB  1         WPREYM  60       Prev Month
+     C                     Z-ADD0         TEMYM
+     C                     Z-ADDWPREYM    TEMYM
+     C                     Z-ADDTEMMM     WMM     20       MM
+     C           WMM       IFGT 12
+     C           WMM       ORLT 1
+     C           WPREYM    SUB  88        WPREYM
+     C                     ENDIF
+     C*
+     C                     Z-ADDPYYMM     TEMYM
+     C                     Z-ADDTEMMM     WMM     20
+     C                     MOVEL*BLANK    WMMDSC 10
+     C                     CALL 'DAT509'
+     C                     PARM           WMM
+     C                     PARM           WMMDSC
+     C*
+     C                     MOVEL*BLANK    WDATED
+     C                     MOVELWMMDSC    WDATED
+     C                     MOVELTEMYY     WYYD    4
+     C           WDATED    CAT  WYYD:1    WDATED
+    šC*
+    šC**++++++++++   m  a  i  n     r  o  u  t  i  n  e   +++++++++++**
+    šC*
+     C                     EXSR INIT                       initialise
+     C                     EXSR INDTL
+     C                     EXSR INBSE
+     C                     EXSR INSCH
+     C                     EXSR PRTDTA
+     C                     EXSR GETBSE
+     C*  Student Count
+     C                     EXSR WRTD01
+     C                     EXSR WRTB21
+     C                     EXSR WRSSTT
+     C                     EXSR OVRFLW                     chk pg ovrfw
+     C                     WRITEFOOTER                     rpt detail
+     C                     EXSR OVRFL2                     chk pg ovrfw
+     C                     WRITEFOOTR2                     rpt detail
+     C*  Class Count
+     C                     EXSR WRTD31
+     C                     EXSR WRTB41
+     C                     EXSR WRSCTT
+     C                     EXSR OVRFL3                     chk pg ovrfw
+     C                     WRITEFOOTR3                     rpt detail
+     C                     EXSR OVRFL4                     chk pg ovrfw
+     C                     WRITEFOOTR4                     rpt detail
+    šC*
+    ˜C           END       TAG
+     C                     SETON                     LR
+     C                     RETRN
+    šC*
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** init -- initialise program variables                        **
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           INIT      BEGSR
+    šC*
+    šC*--------------------menu control file
+    šC*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+    šC*
+    šC* Get the screen system date with the century inclusive
+    šC*
+     C                     CALL 'DATE10'
+     C                     PARM           SCDATE  80       With Century
+     C                     SETON                     01
+     C                     SETON                     02
+     C                     SETON                     03
+     C                     SETON                     04
+    šC*
+     C           USERID    CHAINMENUPRF              95
+     C  N95                Z-ADDMENUSR    INUSR#  50
+     C   95                Z-ADD0         INUSR#
+    šC*
+     C           INUSR#    CHAINSCHUCT               97
+     C   97                DO
+     C                     EXSR OVRFLW                     chk pg ovrfw
+     C                     WRITEFOOTER                     rpt detail
+     C                     EXSR OVRFL2                     chk pg ovrfw
+     C                     WRITEFOOTR2                     rpt detail
+     C                     EXSR OVRFL3                     chk pg ovrfw
+     C                     WRITEFOOTR3                     rpt detail
+     C                     EXSR OVRFL4                     chk pg ovrfw
+     C                     WRITEFOOTR4                     rpt detail
+     C                     GOTO END
+     C                     ENDDO                           Do 97
+     C  N97                DO
+     C           SUSBSL    IFEQ 'A'
+     C                     SETOF                     51
+     C                     ELSE
+     C                     SETON                     51
+     C                     ENDIF
+     C                     ENDDO                           Do N97
+     C                     ENDSR                           init
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** OVRFLW -- check for page overflow                           **
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC*
+     C           OVRFLW    BEGSR
+    šC*
+     C           *IN01     IFEQ '1'
+     C                     WRITEHDR
+     C                     WRITEHDR2
+     C                     WRITEHDR3
+     C                     SETOF                     01
+     C                     ENDIF
+     C                     ENDSR                           ovrflw
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** PRTDTA -- Get data to be printed on the report              **
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC*
+     C           PRTDTA    BEGSR
+     C                     Z-ADD0         XFELID  30
+     C                     Z-ADD0         XFEBSE  30
+     C                     MOVEL*BLANK    XFECSN  8
+     C                     MOVEL*BLANK    FIRST   1
+    šC*
+     C                     READ SENENR                   55
+     C           *IN55     DOWEQ'0'
+     C*
+     C* If user has sch access limit, check sch access authority
+22022C***        KEYS3     CHAINSCHUAL               91
+  |  C***91                GOTO NXTREC
+  |  C                     MOVEL*BLANK    OUTCDA
+  |  C                     CALL 'SGM527'
+  |  C                     PARM INUSR#    QNUSR#  50        User#
+  |  C                     PARM SFELID    QTRNUM  30        SchoolCde
+  |  C                     PARM           OUTCDA  1         Y-OK,N-Err
+  |  C           OUTCDA    IFNE 'Y'
+  |  C                     GOTO NXTREC
+22022C                     ENDIF
+     C*
+     C* If user has base access limit, check base access authority
+     C   51                DO
+     C           KEYS2     CHAINSCHCPD               91
+     C   91                GOTO NXTREC
+     C                     ENDDO                           Do 51
+     C           FIRST     IFEQ *BLANK
+     C                     SETON                     01
+     C                     SETON                     02
+     C                     SETON                     03
+     C                     SETON                     04
+     C                     EXSR GETSTR
+     C                     Z-ADDSFELID    XFELID
+     C                     Z-ADDSFEBSE    XFEBSE
+     C                     MOVELSFECSN    XFECSN
+     C                     MOVEL'N'       FIRST
+     C                     ENDIF
+     C*
+     C           SFELID    IFNE XFELID
+     C                     EXSR STRSUM
+     C                     Z-ADDSFELID    XFELID
+     C                     Z-ADDSFEBSE    XFEBSE
+     C                     MOVELSFECSN    XFECSN
+     C                     ENDIF
+     C*
+     C           SFEBSE    IFNE XFEBSE
+     C                     EXSR BSESUM
+     C                     Z-ADDSFEBSE    XFEBSE
+     C                     MOVELSFECSN    XFECSN
+     C                     ENDIF
+     C*
+     C           SFECSN    IFNE XFECSN
+     C                     EXSR WRTD01                     report 1
+     C                     EXSR WRTD31                     report 3
+     C                     EXSR INDTL
+     C                     MOVELSFECSN    XFECSN
+     C                     ENDIF                           Course Chg
+     C*
+     C*
+     C           SFELVL    IFEQ 0
+     C                     ADD  SFESCN    STU00
+     C                     ADD  SFESCN    TOT00
+     C                     ADD  SFECCN    CLA00
+     C                     ADD  SFECCN    CTT00
+     C                     ENDIF
+     C           SFELVL    IFEQ 1
+     C                     ADD  SFESCN    STU01
+     C                     ADD  SFESCN    TOT01
+     C                     ADD  SFECCN    CLA01
+     C                     ADD  SFECCN    CTT01
+     C                     ENDIF
+     C           SFELVL    IFEQ 2
+     C                     ADD  SFESCN    STU02
+     C                     ADD  SFESCN    TOT02
+     C                     ADD  SFECCN    CLA02
+     C                     ADD  SFECCN    CTT02
+     C                     ENDIF
+     C           SFELVL    IFEQ 3
+     C                     ADD  SFESCN    STU03
+     C                     ADD  SFESCN    TOT03
+     C                     ADD  SFECCN    CLA03
+     C                     ADD  SFECCN    CTT03
+     C                     ENDIF
+     C           SFELVL    IFEQ 4
+     C                     ADD  SFESCN    STU04
+     C                     ADD  SFESCN    TOT04
+     C                     ADD  SFECCN    CLA04
+     C                     ADD  SFECCN    CTT04
+     C                     ENDIF
+     C           SFELVL    IFEQ 5
+     C                     ADD  SFESCN    STU05
+     C                     ADD  SFESCN    TOT05
+     C                     ADD  SFECCN    CLA05
+     C                     ADD  SFECCN    CTT05
+     C                     ENDIF
+     C           SFELVL    IFEQ 6
+     C                     ADD  SFESCN    STU06
+     C                     ADD  SFESCN    TOT06
+     C                     ADD  SFECCN    CLA06
+     C                     ADD  SFECCN    CTT06
+     C                     ENDIF
+     C           SFELVL    IFEQ 7
+     C                     ADD  SFESCN    STU07
+     C                     ADD  SFESCN    TOT07
+     C                     ADD  SFECCN    CLA07
+     C                     ADD  SFECCN    CTT07
+     C                     ENDIF
+     C           SFELVL    IFEQ 8
+     C                     ADD  SFESCN    STU08
+     C                     ADD  SFESCN    TOT08
+     C                     ADD  SFECCN    CLA08
+     C                     ADD  SFECCN    CTT08
+     C                     ENDIF
+17072C****       SFELVL    IFGE 9
+17072C           SFELVL    IFEQ 9
+     C                     ADD  SFESCN    STU09
+     C                     ADD  SFESCN    TOT09
+     C                     ADD  SFECCN    CLA09
+     C                     ADD  SFECCN    CTT09
+     C                     ENDIF
+17072C           SFELVL    IFEQ 10
+  |  C                     ADD  SFESCN    STU10
+  |  C                     ADD  SFESCN    TOT10
+  |  C                     ADD  SFECCN    CLA10
+  |  C                     ADD  SFECCN    CTT10
+  |  C                     ENDIF
+  |  C           SFELVL    IFEQ 11
+  |  C                     ADD  SFESCN    STU11
+  |  C                     ADD  SFESCN    TOT11
+  |  C                     ADD  SFECCN    CLA11
+  |  C                     ADD  SFECCN    CTT11
+  |  C                     ENDIF
+  |  C           SFELVL    IFGE 12
+  |  C                     ADD  SFESCN    STU12
+  |  C                     ADD  SFESCN    TOT12
+  |  C                     ADD  SFECCN    CLA12
+  |  C                     ADD  SFECCN    CTT12
+  |  C                     ENDIF
+17072C*
+     C                     ADD  SFESCN    ZCURR
+     C                     ADD  SFESCN    TCURR
+     C                     ADD  SFECCN    ZCCUR
+     C                     ADD  SFECCN    CTCUR
+    ˜C           NXTREC    TAG
+     C                     READ SENENR                   55
+     C                     ENDDO                           *IN55 ='0'
+    šC*
+     C                     ENDSR                           PRTDTA
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** Retrieve School Name                                       ***
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           GETSTR    BEGSR
+     C                     MOVEL*BLANK    WTRNAM
+     C                     Z-ADDSFELID    WTRNUM
+     C           WTRNUM    CHAINTBLSTR               99
+     C  N99                MOVELSTRNAM    WTRNAM
+     C*
+     C                     ENDSR                           PRTDTA
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** Print School Summary                                       ***
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           STRSUM    BEGSR
+    šC*
+     C                     EXSR GETBSE
+     C** Student Count
+     C                     EXSR WRTD01
+     C                     EXSR WRTB21
+     C                     EXSR WRSSTT
+     C** Class Count
+     C                     EXSR WRTD31
+     C                     EXSR WRTB41
+     C                     EXSR WRSCTT
+     C*
+     C                     EXSR INDTL
+     C                     EXSR INBSE
+     C                     EXSR INSCH
+     C*
+     C                     EXSR GETSTR
+     C                     SETON                     01
+     C                     SETON                     02
+     C                     SETON                     03
+     C                     SETON                     04
+     C                     ENDSR
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** Retrieve Base Description                                  ***
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           GETBSE    BEGSR
+     C                     MOVEL*BLANK    WGBBSD
+     C           XFEBSE    CHAINSGMBSE               99
+     C  N99                MOVELSGBBSD    WGBBSD
+     C                     ENDSR
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** Retrieve Base Description and print base total             ***
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           BSESUM    BEGSR
+     C                     EXSR GETBSE
+     C                     EXSR WRTD01                     by student
+     C                     EXSR WRTB21                     by student
+     C                     EXSR WRTD31                     by class
+     C                     EXSR WRTB41                     by class
+     C                     EXSR INDTL
+     C                     EXSR INBSE
+     C                     ENDSR
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** Write detail line DET01 - Student count  Report 1          ***
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           WRTD01    BEGSR
+     C           ZCURR     IFNE 0
+     C                     Z-ADD0         WPCT
+     C           STU00     DIV  ZCURR     WPCT    83
+     C           WPCT      MULT 100       PCT00     H
+     C*
+     C                     Z-ADD0         WPCT
+     C           STU01     DIV  ZCURR     WPCT
+     C           WPCT      MULT 100       PCT01     H
+     C*
+     C                     Z-ADD0         WPCT
+     C           STU02     DIV  ZCURR     WPCT
+     C           WPCT      MULT 100       PCT02     H
+     C*
+     C                     Z-ADD0         WPCT
+     C           STU03     DIV  ZCURR     WPCT
+     C           WPCT      MULT 100       PCT03     H
+     C*
+     C                     Z-ADD0         WPCT
+     C           STU04     DIV  ZCURR     WPCT
+     C           WPCT      MULT 100       PCT04     H
+     C*
+     C                     Z-ADD0         WPCT
+     C           STU05     DIV  ZCURR     WPCT
+     C           WPCT      MULT 100       PCT05     H
+     C*
+     C                     Z-ADD0         WPCT
+     C           STU06     DIV  ZCURR     WPCT
+     C           WPCT      MULT 100       PCT06     H
+     C*
+     C                     Z-ADD0         WPCT
+     C           STU07     DIV  ZCURR     WPCT
+     C           WPCT      MULT 100       PCT07     H
+     C*
+     C                     Z-ADD0         WPCT
+     C           STU08     DIV  ZCURR     WPCT
+     C           WPCT      MULT 100       PCT08     H
+     C*
+     C                     Z-ADD0         WPCT
+     C           STU09     DIV  ZCURR     WPCT
+     C           WPCT      MULT 100       PCT09     H
+     C*
+17072C                     Z-ADD0         WPCT
+  |  C           STU10     DIV  ZCURR     WPCT
+  |  C           WPCT      MULT 100       PCT10     H
+  |  C*
+  |  C                     Z-ADD0         WPCT
+  |  C           STU11     DIV  ZCURR     WPCT
+  |  C           WPCT      MULT 100       PCT11     H
+  |  C*
+  |  C                     Z-ADD0         WPCT
+  |  C           STU12     DIV  ZCURR     WPCT
+17072C           WPCT      MULT 100       PCT12     H
+     C                     ENDIF
+     C*
+     C* Previous month student count
+     C                     Z-ADDWPREYM    WFEYMN
+     C                     MOVEL'ACT'     WFESTS
+     C           KEYS1     SETLLXENENRL1
+     C           KEYS1     READEXENENRL1                 58
+     C           *IN58     DOWEQ'0'
+     C           YFEAGC    IFEQ *BLANK
+     C                     ADD  YFESCN    ZPREV
+     C                     ADD  YFESCN    TPREV
+     C                     ENDIF
+     C           KEYS1     READEXENENRL1                 58
+     C                     ENDDO
+     C*
+     C* Current month NWI intake student count (NWI,COV)
+     C                     Z-ADDPYYMM     WFEYMN
+     C                     MOVEL'NWI'     WFESTS
+     C           KEYS1     SETLLXENENRL1
+     C           KEYS1     READEXENENRL1                 58
+     C           *IN58     DOWEQ'0'
+     C           YFEAGC    IFEQ *BLANK
+     C                     ADD  YFESCN    ZNEW
+     C                     ADD  YFESCN    ZNRJ
+     C                     ADD  YFESCN    TNEW
+     C                     ADD  YFESCN    TNRJ
+     C                     ENDIF
+     C           KEYS1     READEXENENRL1                 58
+     C                     ENDDO
+     C*
+     C                     MOVEL'COV'     WFESTS
+     C           KEYS1     SETLLXENENRL1
+     C           KEYS1     READEXENENRL1                 58
+     C           *IN58     DOWEQ'0'
+     C           YFEAGC    IFEQ *BLANK
+     C           YFESIO    ANDEQ'I'
+     C                     ADD  YFESCN    ZNEW
+     C                     ADD  YFESCN    ZNRJ
+     C                     ADD  YFESCN    TNEW
+     C                     ADD  YFESCN    TNRJ
+     C                     ENDIF
+     C           KEYS1     READEXENENRL1                 58
+     C                     ENDDO
+     C*
+     C* Current month RJN intake student count
+     C                     Z-ADDPYYMM     WFEYMN
+     C                     MOVEL'RJN'     WFESTS
+     C           KEYS1     SETLLXENENRL1
+     C           KEYS1     READEXENENRL1                 58
+     C           *IN58     DOWEQ'0'
+     C           YFEAGC    IFEQ *BLANK
+     C                     ADD  YFESCN    ZRJN
+     C                     ADD  YFESCN    ZNRJ
+     C                     ADD  YFESCN    TRJN
+     C                     ADD  YFESCN    TNRJ
+     C                     ENDIF
+     C           KEYS1     READEXENENRL1                 58
+     C                     ENDDO
+     C*
+     C                     EXSR OVRFLW                     chk pg ovrfw
+     C                     WRITEDET01                      rpt detail
+     C                     ENDSR
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** Write  Base Total-Student Count  Report 2                  ***
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           WRTB21    BEGSR
+     C*
+     C                     ADD  TOT00     STT00
+     C                     ADD  TOT01     STT01
+     C                     ADD  TOT02     STT02
+     C                     ADD  TOT03     STT03
+     C                     ADD  TOT04     STT04
+     C                     ADD  TOT05     STT05
+     C                     ADD  TOT06     STT06
+     C                     ADD  TOT07     STT07
+     C                     ADD  TOT08     STT08
+     C                     ADD  TOT09     STT09
+17072C                     ADD  TOT10     STT10
+  |  C                     ADD  TOT11     STT11
+17072C                     ADD  TOT12     STT12
+     C                     ADD  TPREV     SPREV
+     C                     ADD  TCURR     SCURR
+     C                     ADD  TNEW      SNEW
+     C                     ADD  TRJN      SRJN
+     C                     ADD  TNRJ      SNRJ
+     C*
+     C           TCURR     IFNE 0
+     C                     Z-ADD0         WPCT
+     C           TOT00     DIV  TCURR     WPCT
+     C           WPCT      MULT 100       TPCT00    H
+     C*
+     C                     Z-ADD0         WPCT
+     C           TOT01     DIV  TCURR     WPCT
+     C           WPCT      MULT 100       TPCT01    H
+     C*
+     C                     Z-ADD0         WPCT
+     C           TOT02     DIV  TCURR     WPCT
+     C           WPCT      MULT 100       TPCT02    H
+     C*
+     C                     Z-ADD0         WPCT
+     C           TOT03     DIV  TCURR     WPCT
+     C           WPCT      MULT 100       TPCT03    H
+     C*
+     C                     Z-ADD0         WPCT
+     C           TOT04     DIV  TCURR     WPCT
+     C           WPCT      MULT 100       TPCT04    H
+     C*
+     C                     Z-ADD0         WPCT
+     C           TOT05     DIV  TCURR     WPCT
+     C           WPCT      MULT 100       TPCT05    H
+     C*
+     C                     Z-ADD0         WPCT
+     C           TOT06     DIV  TCURR     WPCT
+     C           WPCT      MULT 100       TPCT06    H
+     C*
+     C                     Z-ADD0         WPCT
+     C           TOT07     DIV  TCURR     WPCT
+     C           WPCT      MULT 100       TPCT07    H
+     C*
+     C                     Z-ADD0         WPCT
+     C           TOT08     DIV  TCURR     WPCT
+     C           WPCT      MULT 100       TPCT08    H
+     C*
+     C                     Z-ADD0         WPCT
+     C           TOT09     DIV  TCURR     WPCT
+     C           WPCT      MULT 100       TPCT09    H
+     C*
+17072C                     Z-ADD0         WPCT
+  |  C           TOT10     DIV  TCURR     WPCT
+  |  C           WPCT      MULT 100       TPCT10    H
+  |  C*
+  |  C                     Z-ADD0         WPCT
+  |  C           TOT11     DIV  TCURR     WPCT
+  |  C           WPCT      MULT 100       TPCT11    H
+  |  C*
+  |  C                     Z-ADD0         WPCT
+  |  C           TOT12     DIV  TCURR     WPCT
+17072C           WPCT      MULT 100       TPCT12    H
+     C                     ENDIF
+     C                     EXSR OVRFL2
+     C                     WRITEBSETT2
+     C                     ENDSR
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** Write  School Total - Student Count Report 1/2             ***
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           WRSSTT    BEGSR
+     C*
+     C           SCURR     IFNE 0
+     C                     Z-ADD0         WPCT
+     C           STT00     DIV  SCURR     WPCT
+     C           WPCT      MULT 100       SPCT00    H
+     C*
+     C                     Z-ADD0         WPCT
+     C           STT01     DIV  SCURR     WPCT
+     C           WPCT      MULT 100       SPCT01    H
+     C*
+     C                     Z-ADD0         WPCT
+     C           STT02     DIV  SCURR     WPCT
+     C           WPCT      MULT 100       SPCT02    H
+     C*
+     C                     Z-ADD0         WPCT
+     C           STT03     DIV  SCURR     WPCT
+     C           WPCT      MULT 100       SPCT03    H
+     C*
+     C                     Z-ADD0         WPCT
+     C           STT04     DIV  SCURR     WPCT
+     C           WPCT      MULT 100       SPCT04    H
+     C*
+     C                     Z-ADD0         WPCT
+     C           STT05     DIV  SCURR     WPCT
+     C           WPCT      MULT 100       SPCT05    H
+     C*
+     C                     Z-ADD0         WPCT
+     C           STT06     DIV  SCURR     WPCT
+     C           WPCT      MULT 100       SPCT06    H
+     C*
+     C                     Z-ADD0         WPCT
+     C           STT07     DIV  SCURR     WPCT
+     C           WPCT      MULT 100       SPCT07    H
+     C*
+     C                     Z-ADD0         WPCT
+     C           STT08     DIV  SCURR     WPCT
+     C           WPCT      MULT 100       SPCT08    H
+     C*
+     C                     Z-ADD0         WPCT
+     C           STT09     DIV  SCURR     WPCT
+     C           WPCT      MULT 100       SPCT09    H
+     C*
+17072C                     Z-ADD0         WPCT
+  |  C           STT10     DIV  SCURR     WPCT
+  |  C           WPCT      MULT 100       SPCT10    H
+  |  C*
+  |  C                     Z-ADD0         WPCT
+  |  C           STT11     DIV  SCURR     WPCT
+  |  C           WPCT      MULT 100       SPCT11    H
+  |  C*
+  |  C                     Z-ADD0         WPCT
+  |  C           STT12     DIV  SCURR     WPCT
+17072C           WPCT      MULT 100       SPCT12    H
+     C                     ENDIF
+     C                     EXSR OVRFLW                     chk pg ovrfw
+     C                     WRITESCHTOT                     rpt SchToT
+     C                     EXSR OVRFL2                     chk pg ovrfw
+     C                     WRITESCHTT2                     rpt SchToT
+     C                     ENDSR
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** OVRFL2 -- check for page overflow for report 2              **
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           OVRFL2    BEGSR
+    šC*
+     C           *IN02     IFEQ '1'
+     C                     WRITEHDR21
+     C                     WRITEHDR22
+     C                     WRITEHDR23
+     C                     SETOF                     02
+     C                     ENDIF
+     C                     ENDSR                           ovrflw
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** OVRFL3 -- check for page overflow for report 3              **
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           OVRFL3    BEGSR
+    šC*
+     C           *IN03     IFEQ '1'
+     C                     WRITEHDR31
+     C                     WRITEHDR32
+     C                     WRITEHDR33
+     C                     SETOF                     03
+     C                     ENDIF
+     C                     ENDSR                           ovrflw
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** Write detail line DET31 for Report 3                       ***
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           WRTD31    BEGSR
+     C           ZCCUR     IFNE 0
+     C                     Z-ADD0         WPCT
+     C           CLA00     DIV  ZCCUR     WPCT    83
+     C           WPCT      MULT 100       CPC00     H
+     C*
+     C                     Z-ADD0         WPCT
+     C           CLA01     DIV  ZCCUR     WPCT
+     C           WPCT      MULT 100       CPC01     H
+     C*
+     C                     Z-ADD0         WPCT
+     C           CLA02     DIV  ZCCUR     WPCT
+     C           WPCT      MULT 100       CPC02     H
+     C*
+     C                     Z-ADD0         WPCT
+     C           CLA03     DIV  ZCCUR     WPCT
+     C           WPCT      MULT 100       CPC03     H
+     C*
+     C                     Z-ADD0         WPCT
+     C           CLA04     DIV  ZCCUR     WPCT
+     C           WPCT      MULT 100       CPC04     H
+     C*
+     C                     Z-ADD0         WPCT
+     C           CLA05     DIV  ZCCUR     WPCT
+     C           WPCT      MULT 100       CPC05     H
+     C*
+     C                     Z-ADD0         WPCT
+     C           CLA06     DIV  ZCCUR     WPCT
+     C           WPCT      MULT 100       CPC06     H
+     C*
+     C                     Z-ADD0         WPCT
+     C           CLA07     DIV  ZCCUR     WPCT
+     C           WPCT      MULT 100       CPC07     H
+     C*
+     C                     Z-ADD0         WPCT
+     C           CLA08     DIV  ZCCUR     WPCT
+     C           WPCT      MULT 100       CPC08     H
+     C*
+     C                     Z-ADD0         WPCT
+     C           CLA09     DIV  ZCCUR     WPCT
+     C           WPCT      MULT 100       CPC09     H
+     C*
+17072C                     Z-ADD0         WPCT
+  |  C           CLA10     DIV  ZCCUR     WPCT
+  |  C           WPCT      MULT 100       CPC10     H
+  |  C*
+  |  C                     Z-ADD0         WPCT
+  |  C           CLA11     DIV  ZCCUR     WPCT
+  |  C           WPCT      MULT 100       CPC11     H
+  |  C*
+  |  C                     Z-ADD0         WPCT
+  |  C           CLA12     DIV  ZCCUR     WPCT
+17072C           WPCT      MULT 100       CPC12     H
+     C                     ENDIF
+     C*
+     C* Previous month Class  count
+     C                     Z-ADDWPREYM    WFEYMN
+     C                     MOVEL'ACT'     WFESTS
+     C           KEYS1     SETLLXENENRL1
+     C           KEYS1     READEXENENRL1                 58
+     C           *IN58     DOWEQ'0'
+     C           YFEAGC    IFEQ *BLANK
+     C                     ADD  YFECCN    ZCPRE
+     C                     ADD  YFECCN    CTPRE
+     C                     ENDIF
+     C           KEYS1     READEXENENRL1                 58
+     C                     ENDDO
+     C*
+     C* Current month Individual Class count (IND)
+     C                     Z-ADDPYYMM     WFEYMN
+     C                     MOVEL'ACT'     WFESTS
+     C           KEYS1     SETLLXENENRL1
+     C           KEYS1     READEXENENRL1                 58
+     C           *IN58     DOWEQ'0'
+     C           YFEAGC    IFEQ *BLANK
+     C           YFETYP    IFEQ 'I'
+     C                     ADD  YFECCN    ZCIND
+     C                     ADD  YFECCN    CTIND
+     C                     ELSE
+     C                     ADD  YFECCN    ZCGRP
+     C                     ADD  YFECCN    CTGRP
+     C                     ENDIF
+     C                     ENDIF
+     C           KEYS1     READEXENENRL1                 58
+     C                     ENDDO
+     C*
+     C                     MOVEL'NWI'     WFESTS
+     C           KEYS1     SETLLXENENRL1
+     C           KEYS1     READEXENENRL1                 58
+     C           *IN58     DOWEQ'0'
+     C           YFEAGC    IFEQ *BLANK
+     C           YFESIO    ANDEQ'I'
+     C                     ADD  YFECCN    ZCNEW
+     C                     ADD  YFECCN    CTNEW
+     C                     ENDIF
+     C           KEYS1     READEXENENRL1                 58
+     C                     ENDDO
+     C*
+tlh--C                     MOVEL'COV'     WFESTS
+     C           KEYS1     SETLLXENENRL1
+     C           KEYS1     READEXENENRL1                 58
+     C           *IN58     DOWEQ'0'
+     C           YFEAGC    IFEQ *BLANK
+     C           YFESIO    ANDEQ'I'
+     C                     ADD  YFECCN    ZCNEW
+     C                     ADD  YFECCN    CTNEW
+     C                     ENDIF
+     C           KEYS1     READEXENENRL1                 58
+tlh--C                     ENDDO
+     C*
+     C                     EXSR OVRFL3                     chk pg ovrfw
+     C                     WRITEDET31                      rpt detail
+     C                     ENDSR
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** OVRFL4 -- check for page overflow for report 4              **
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           OVRFL4    BEGSR
+    šC*
+     C           *IN04     IFEQ '1'
+     C                     WRITEHDR41
+     C                     WRITEHDR42
+     C                     WRITEHDR43
+     C                     SETOF                     04
+     C                     ENDIF
+     C                     ENDSR                           ovrflw
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** Write  Base Total-Class Count  Report 4                    ***
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           WRTB41    BEGSR
+     C*
+     C                     ADD  CTT00     SCT00
+     C                     ADD  CTT01     SCT01
+     C                     ADD  CTT02     SCT02
+     C                     ADD  CTT03     SCT03
+     C                     ADD  CTT04     SCT04
+     C                     ADD  CTT05     SCT05
+     C                     ADD  CTT06     SCT06
+     C                     ADD  CTT07     SCT07
+     C                     ADD  CTT08     SCT08
+     C                     ADD  CTT09     SCT09
+     C                     ADD  CTT10     SCT10
+     C                     ADD  CTT11     SCT11
+     C                     ADD  CTT12     SCT12
+     C                     ADD  CTPRE     SCPRE
+     C                     ADD  CTCUR     SCCUR
+     C                     ADD  CTIND     SCIND
+     C                     ADD  CTGRP     SCGRP
+     C                     ADD  CTNEW     SCNEW
+     C*
+     C           CTCUR     IFNE 0
+     C                     Z-ADD0         WPCT
+     C           CTT00     DIV  CTCUR     WPCT
+     C           WPCT      MULT 100       CTPC00    H
+     C*
+     C                     Z-ADD0         WPCT
+     C           CTT01     DIV  CTCUR     WPCT
+     C           WPCT      MULT 100       CTPC01    H
+     C*
+     C                     Z-ADD0         WPCT
+     C           CTT02     DIV  CTCUR     WPCT
+     C           WPCT      MULT 100       CTPC02    H
+     C*
+     C                     Z-ADD0         WPCT
+     C           CTT03     DIV  CTCUR     WPCT
+     C           WPCT      MULT 100       CTPC03    H
+     C*
+     C                     Z-ADD0         WPCT
+     C           CTT04     DIV  CTCUR     WPCT
+     C           WPCT      MULT 100       CTPC04    H
+     C*
+     C                     Z-ADD0         WPCT
+     C           CTT05     DIV  CTCUR     WPCT
+     C           WPCT      MULT 100       CTPC05    H
+     C*
+     C                     Z-ADD0         WPCT
+     C           CTT06     DIV  CTCUR     WPCT
+     C           WPCT      MULT 100       CTPC06    H
+     C*
+     C                     Z-ADD0         WPCT
+     C           CTT07     DIV  CTCUR     WPCT
+     C           WPCT      MULT 100       CTPC07    H
+     C*
+     C                     Z-ADD0         WPCT
+     C           CTT08     DIV  CTCUR     WPCT
+     C           WPCT      MULT 100       CTPC08    H
+     C*
+     C                     Z-ADD0         WPCT
+     C           CTT09     DIV  CTCUR     WPCT
+     C           WPCT      MULT 100       CTPC09    H
+     C*
+17072C                     Z-ADD0         WPCT
+  |  C           CTT10     DIV  CTCUR     WPCT
+  |  C           WPCT      MULT 100       CTPC10    H
+  |  C*
+  |  C                     Z-ADD0         WPCT
+  |  C           CTT11     DIV  CTCUR     WPCT
+  |  C           WPCT      MULT 100       CTPC11    H
+  |  C*
+  |  C                     Z-ADD0         WPCT
+  |  C           CTT12     DIV  CTCUR     WPCT
+17072C           WPCT      MULT 100       CTPC12    H
+     C                     ENDIF
+     C                     EXSR OVRFL4
+     C                     WRITEBSETT4
+     C                     ENDSR
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** Write  School Total - Class Count Report 3/4             ***
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           WRSCTT    BEGSR
+     C*
+     C           SCCUR     IFNE 0
+     C                     Z-ADD0         WPCT
+     C           SCT00     DIV  SCCUR     WPCT
+     C           WPCT      MULT 100       STPC00    H
+     C*
+     C                     Z-ADD0         WPCT
+     C           SCT01     DIV  SCCUR     WPCT
+     C           WPCT      MULT 100       STPC01    H
+     C*
+     C                     Z-ADD0         WPCT
+     C           SCT02     DIV  SCCUR     WPCT
+     C           WPCT      MULT 100       STPC02    H
+     C*
+     C                     Z-ADD0         WPCT
+     C           SCT03     DIV  SCCUR     WPCT
+     C           WPCT      MULT 100       STPC03    H
+     C*
+     C                     Z-ADD0         WPCT
+     C           SCT04     DIV  SCCUR     WPCT
+     C           WPCT      MULT 100       STPC04    H
+     C*
+     C                     Z-ADD0         WPCT
+     C           SCT05     DIV  SCCUR     WPCT
+     C           WPCT      MULT 100       STPC05    H
+     C*
+     C                     Z-ADD0         WPCT
+     C           SCT06     DIV  SCCUR     WPCT
+     C           WPCT      MULT 100       STPC06    H
+     C*
+     C                     Z-ADD0         WPCT
+     C           SCT07     DIV  SCCUR     WPCT
+     C           WPCT      MULT 100       STPC07    H
+     C*
+     C                     Z-ADD0         WPCT
+     C           SCT08     DIV  SCCUR     WPCT
+     C           WPCT      MULT 100       STPC08    H
+     C*
+     C                     Z-ADD0         WPCT
+     C           SCT09     DIV  SCCUR     WPCT
+     C           WPCT      MULT 100       STPC09    H
+     C*
+17072C                     Z-ADD0         WPCT
+  |  C           SCT10     DIV  SCCUR     WPCT
+  |  C           WPCT      MULT 100       STPC10    H
+  |  C*
+  |  C                     Z-ADD0         WPCT
+  |  C           SCT11     DIV  SCCUR     WPCT
+  |  C           WPCT      MULT 100       STPC11    H
+  |  C*
+  |  C                     Z-ADD0         WPCT
+  |  C           SCT12     DIV  SCCUR     WPCT
+17072C           WPCT      MULT 100       STPC12    H
+     C*
+     C                     ENDIF
+     C                     EXSR OVRFL3                     chk pg ovrfw
+     C                     WRITESCHTT3                     rpt SchToT
+     C                     EXSR OVRFL4                     chk pg ovrfw
+     C                     WRITESCHTT4                     rpt SchToT
+     C                     ENDSR
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** init -- initialise DET01                                    **
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           INDTL     BEGSR
+     C*
+     C* Student Count by Course
+     C                     Z-ADD0         STU00
+     C                     Z-ADD0         STU01
+     C                     Z-ADD0         STU02
+     C                     Z-ADD0         STU03
+     C                     Z-ADD0         STU04
+     C                     Z-ADD0         STU05
+     C                     Z-ADD0         STU06
+     C                     Z-ADD0         STU07
+     C                     Z-ADD0         STU08
+     C                     Z-ADD0         STU09
+17072C                     Z-ADD0         STU10
+  |  C                     Z-ADD0         STU11
+17072C                     Z-ADD0         STU12
+     C                     Z-ADD0         PCT00
+     C                     Z-ADD0         PCT01
+     C                     Z-ADD0         PCT02
+     C                     Z-ADD0         PCT03
+     C                     Z-ADD0         PCT04
+     C                     Z-ADD0         PCT05
+     C                     Z-ADD0         PCT06
+     C                     Z-ADD0         PCT07
+     C                     Z-ADD0         PCT08
+     C                     Z-ADD0         PCT09
+17072C                     Z-ADD0         PCT10
+  |  C                     Z-ADD0         PCT11
+17072C                     Z-ADD0         PCT12
+     C                     Z-ADD0         ZPREV
+     C                     Z-ADD0         ZCURR
+     C                     Z-ADD0         ZNEW
+     C                     Z-ADD0         ZRJN
+     C                     Z-ADD0         ZNRJ
+     C*
+     C* Class Count by Course
+     C                     Z-ADD0         CLA00
+     C                     Z-ADD0         CLA01
+     C                     Z-ADD0         CLA02
+     C                     Z-ADD0         CLA03
+     C                     Z-ADD0         CLA04
+     C                     Z-ADD0         CLA05
+     C                     Z-ADD0         CLA06
+     C                     Z-ADD0         CLA07
+     C                     Z-ADD0         CLA08
+     C                     Z-ADD0         CLA09
+17072C                     Z-ADD0         CLA10
+  |  C                     Z-ADD0         CLA11
+17072C                     Z-ADD0         CLA12
+     C                     Z-ADD0         CPC00
+     C                     Z-ADD0         CPC01
+     C                     Z-ADD0         CPC02
+     C                     Z-ADD0         CPC03
+     C                     Z-ADD0         CPC04
+     C                     Z-ADD0         CPC05
+     C                     Z-ADD0         CPC06
+     C                     Z-ADD0         CPC07
+     C                     Z-ADD0         CPC08
+     C                     Z-ADD0         CPC09
+17072C                     Z-ADD0         CPC10
+  |  C                     Z-ADD0         CPC11
+17072C                     Z-ADD0         CPC12
+     C                     Z-ADD0         ZCPRE
+     C                     Z-ADD0         ZCCUR
+     C                     Z-ADD0         ZCIND
+     C                     Z-ADD0         ZCGRP
+     C                     Z-ADD0         ZCNEW
+     C                     ENDSR
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC* Initialise Base Total variables
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           INBSE     BEGSR
+     C*
+     C* Student Count by Base
+     C                     Z-ADD0         TOT00
+     C                     Z-ADD0         TOT01
+     C                     Z-ADD0         TOT02
+     C                     Z-ADD0         TOT03
+     C                     Z-ADD0         TOT04
+     C                     Z-ADD0         TOT05
+     C                     Z-ADD0         TOT06
+     C                     Z-ADD0         TOT07
+     C                     Z-ADD0         TOT08
+     C                     Z-ADD0         TOT09
+17072C                     Z-ADD0         TOT10
+  |  C                     Z-ADD0         TOT11
+17072C                     Z-ADD0         TOT12
+     C                     Z-ADD0         TPCT00
+     C                     Z-ADD0         TPCT01
+     C                     Z-ADD0         TPCT02
+     C                     Z-ADD0         TPCT03
+     C                     Z-ADD0         TPCT04
+     C                     Z-ADD0         TPCT05
+     C                     Z-ADD0         TPCT06
+     C                     Z-ADD0         TPCT07
+     C                     Z-ADD0         TPCT08
+     C                     Z-ADD0         TPCT09
+17072C                     Z-ADD0         TPCT10
+  |  C                     Z-ADD0         TPCT11
+17072C                     Z-ADD0         TPCT12
+     C                     Z-ADD0         TPREV
+     C                     Z-ADD0         TCURR
+     C                     Z-ADD0         TNEW
+     C                     Z-ADD0         TRJN
+     C                     Z-ADD0         TNRJ
+     C*
+     C* Class Count by Base
+     C                     Z-ADD0         CTT00
+     C                     Z-ADD0         CTT01
+     C                     Z-ADD0         CTT02
+     C                     Z-ADD0         CTT03
+     C                     Z-ADD0         CTT04
+     C                     Z-ADD0         CTT05
+     C                     Z-ADD0         CTT06
+     C                     Z-ADD0         CTT07
+     C                     Z-ADD0         CTT08
+     C                     Z-ADD0         CTT09
+17072C                     Z-ADD0         CTT10
+  |  C                     Z-ADD0         CTT11
+17072C                     Z-ADD0         CTT12
+     C                     Z-ADD0         CTPC00
+     C                     Z-ADD0         CTPC01
+     C                     Z-ADD0         CTPC02
+     C                     Z-ADD0         CTPC03
+     C                     Z-ADD0         CTPC04
+     C                     Z-ADD0         CTPC05
+     C                     Z-ADD0         CTPC06
+     C                     Z-ADD0         CTPC07
+     C                     Z-ADD0         CTPC08
+     C                     Z-ADD0         CTPC09
+17072C                     Z-ADD0         CTPC10
+  |  C                     Z-ADD0         CTPC11
+17072C                     Z-ADD0         CTPC12
+     C                     Z-ADD0         CTPRE
+     C                     Z-ADD0         CTCUR
+     C                     Z-ADD0         CTIND
+     C                     Z-ADD0         CTGRP
+     C                     Z-ADD0         CTNEW
+     C                     ENDSR
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC* Initialise Base Total variables
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           INSCH     BEGSR
+     C*
+     C* Student Count by School
+     C                     Z-ADD0         STT00
+     C                     Z-ADD0         STT01
+     C                     Z-ADD0         STT02
+     C                     Z-ADD0         STT03
+     C                     Z-ADD0         STT04
+     C                     Z-ADD0         STT05
+     C                     Z-ADD0         STT06
+     C                     Z-ADD0         STT07
+     C                     Z-ADD0         STT08
+     C                     Z-ADD0         STT09
+17072C                     Z-ADD0         STT10
+  |  C                     Z-ADD0         STT11
+17072C                     Z-ADD0         STT12
+     C                     Z-ADD0         SPCT00
+     C                     Z-ADD0         SPCT01
+     C                     Z-ADD0         SPCT02
+     C                     Z-ADD0         SPCT03
+     C                     Z-ADD0         SPCT04
+     C                     Z-ADD0         SPCT05
+     C                     Z-ADD0         SPCT06
+     C                     Z-ADD0         SPCT07
+     C                     Z-ADD0         SPCT08
+     C                     Z-ADD0         SPCT09
+17072C                     Z-ADD0         SPCT10
+  |  C                     Z-ADD0         SPCT11
+17072C                     Z-ADD0         SPCT12
+     C                     Z-ADD0         SPREV
+     C                     Z-ADD0         SCURR
+     C                     Z-ADD0         SNEW
+     C                     Z-ADD0         SRJN
+     C                     Z-ADD0         SNRJ
+     C*
+     C* Class Count by School
+     C                     Z-ADD0         SCT00
+     C                     Z-ADD0         SCT01
+     C                     Z-ADD0         SCT02
+     C                     Z-ADD0         SCT03
+     C                     Z-ADD0         SCT04
+     C                     Z-ADD0         SCT05
+     C                     Z-ADD0         SCT06
+     C                     Z-ADD0         SCT07
+     C                     Z-ADD0         SCT08
+     C                     Z-ADD0         SCT09
+17072C                     Z-ADD0         SCT10
+  |  C                     Z-ADD0         SCT11
+17072C                     Z-ADD0         SCT12
+     C                     Z-ADD0         STPC00
+     C                     Z-ADD0         STPC01
+     C                     Z-ADD0         STPC02
+     C                     Z-ADD0         STPC03
+     C                     Z-ADD0         STPC04
+     C                     Z-ADD0         STPC05
+     C                     Z-ADD0         STPC06
+     C                     Z-ADD0         STPC07
+     C                     Z-ADD0         STPC08
+     C                     Z-ADD0         STPC09
+17072C                     Z-ADD0         STPC10
+  |  C                     Z-ADD0         STPC11
+17072C                     Z-ADD0         STPC12
+     C                     Z-ADD0         SCPRE
+     C                     Z-ADD0         SCCUR
+     C                     Z-ADD0         SCIND
+     C                     Z-ADD0         SCGRP
+     C                     Z-ADD0         SCNEW
+     C                     ENDSR
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     O*=====================================================================

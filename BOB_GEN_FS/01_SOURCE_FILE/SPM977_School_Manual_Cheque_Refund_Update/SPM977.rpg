@@ -1,0 +1,381 @@
+     F*****************************************************************
+     F*****************************************************************
+     F*                                                               *
+     F*  PROGRAM DOES THE FOLLOWING:                                  *
+     F*  < TO PARTIAL CONFIRM ONLY AS STATUS ='P' >                   *
+    F* Created By   : Tee Chong Hong                                 *
+    F* Date Created : 08/10/2007                                     *
+    F* Notes        : CONFIRM Cheque Refund Update Records           *
+    F*---------------------------------------------------------------*
+    F* Modified By  : Tee Chong Hong                                 *
+    F* Date Modified: 21/11/2007                                     *
+    F* Description  : To sort Subfile records by Cheque Number       *
+    F*                                                               *
+    F*---------------------------------------------------------------*
+    F* Modified By  : Tee Chong Hong                                 *
+    F* Date Modified: 22/11/2007                                     *
+    F* Description  : To display only records with 'W'=status,records*
+    F*                with 'P'-initial Confirmation will be displayed*
+    F*                in another screen.                             *
+    F*---------------------------------------------------------------*
+    F* Modified By  : Tee Chong Hong                                 *
+    F* Modified Date: 13/04/2009                                     *
+    F* Description  : Compilation due to new fields added to SPMRFH  *
+    F*---------------------------------------------------------------*
+    F* Modified On  : 14 Oct 2011                                   *
+    F* Modified By  : Janice Tay                                    *
+    F* Description  : Recompile due to add fields in SPMRFW         *
+    F*                Only allow to process for manual cheque       *
+    F*                Update confirmed info when process            *
+    F*--------------------------------------------------------------*
+     FSPM977FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN2
+     FMENUCTL IF  E                    DISK                           UC
+     FSPMRFWL3IF  E           K        DISK
+     F            RSPMRFW                           KRENAMELOGL3
+     FSPMRFH  IF  E           K        DISK
+     FSPMRFW  UF  E           K        DISK
+     F*
+    E**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     E                    ERR     1  20 70               error messages
+    I**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+     C*****************************************************************
+     C           *ENTRY    PLIST
+     C                     PARM           INNUMB  50
+     C*
+     C***
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+     C***
+    C* Get the screen system date with the century inclusive
+     C***
+     C                     CALL 'DAT508'
+     C                     PARM           SCDATE           With Century
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM SCDATE    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C                     Z-ADDOTDATE    CURDTE  80
+     C*
+     C*--------------------Load Empty screen
+     C*
+     C                     Z-ADD16        SCRNSZ  30
+     C                     Z-ADDSAVRRN    RRN
+     C*Record update status
+     C                     MOVEL*BLANK    UPDSTS
+     C*
+     C                     SETOF                     14
+     C*
+     C                     EXSR NEWOPT
+     C*
+     C                     Z-ADD1         SFSTRT
+     C                     Z-ADD1         XRRN
+     C                     Z-ADD0         PRTCNT  30
+     C*
+     C           START     TAG
+     C                     WRITESCRN3
+     C                     EXFMTSCRN1                      SCRN1
+     C                     MOVEA'000000'  *IN,21
+     C                     MOVEL*BLANKS   ERROR  60
+     C*
+      *Cmd 01 = Return
+     C   KA                GOTO END
+    C*
+      *Cmd 04 = Print Listing
+    C*
+     C   KD                DO
+     C                     CALL 'SPM984'
+     C                     PARM           CURDTE
+     C                     PARM           XCMDKY  2
+     C*issued message
+     C           XCMDKY    IFEQ 'KG'
+     C                     MOVELERR,5     ERROR
+     C                     ENDIF
+     C                     GOTO START
+     C                     ENDDO
+     C*
+     C*=============================================================
+      *Cmd 05 = Confirmed
+     C*=============================================================
+     C   KE                DO
+     C                     CALL 'SPM982'
+     C                     PARM           INNUMB
+     C                     ENDDO
+     C*
+     C*
+     C*=============================================================
+      *Cmd 06 = SELECT ALL
+     C*=============================================================
+     C   KF                DO
+     C*
+     C           1         DO   SAVRRN    XRRN    50
+     C           XRRN      CHAINSCRN2                88
+     C*
+     C           *IN88     IFEQ '0'
+     C           SPWNUM    IFNE 0
+     C           UPDSTS    ANDEQ*BLANK
+     C*
+     C                     SETOF                     14
+     C                     MOVEL'X'       SEL
+     C                     ELSE
+     C                     SETON                     14
+     C                     ENDIF
+     C                     ENDIF
+     C*                    Z-ADDRRN       SFSTRT           sfl start
+     C                     UPDATSCRN2
+     C                     ENDDO
+     C*
+     C                     GOTO START
+     C                     ENDDO
+     C*
+     C*ADD NEW RECORD
+    C*
+     C                     Z-ADDSFLLOC    SFSTRT
+     C*
+    C***
+     C*-------------------------------------------------------
+     C* NEW SEARCH FIELD ENTERED?
+     C*
+     C   02                DO                              02 = CHG ON SCR
+     C                     EXSR NEWOPT
+     C                     GOTO START
+     C                     END
+     C*
+     C*-------------------------------------------------------
+     C* ROLLUP KEY ACTIVATED, LOAD NEXT PAGE
+     C   03                DO
+     C                     EXSR LDSFLE
+     C                     GOTO START
+     C                     END
+     C*
+     C*-------------------------------------------------------
+     C* SEE IF THERE WAS A SELECTION (IF SUBFILE NOT EMPTY)
+     C*
+     C  N51                GOTO START                       NO DETAIL
+     C*
+     C                     MOVEL*BLANK    ALLBLK  1
+     C*
+     C           1         DO   SAVRRN    XRRN    50
+     C           XRRN      CHAINSCRN2                98
+     C           *IN98     IFEQ '0'
+     C*
+     C           SEL       IFNE *BLANK
+     C                     MOVEL'Y'       ALLBLK
+     C                     ENDIF
+     C*
+     C           SEL       IFNE *BLANK
+     C           SEL       IFNE 'X'
+     C           SEL       ANDNE'C'
+     C           SEL       ANDNE'P'
+     C*                    MOVEL*BLANK    SEL
+     C                     MOVELERR,1     ERROR
+     C                     SETON                     21
+     C                     Z-ADDRRN       SFSTRT           sfl start
+     C                     UPDATSCRN2
+     C*                    EXSR LDSFLE
+     C                     GOTO START
+     C                     ENDIF
+     C                     ENDIF
+     C                     ENDIF
+     C                     ENDDO
+     C*
+     C           ALLBLK    IFEQ *BLANK
+     C                     MOVELERR,2     ERROR
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C*To change individual records
+     C   KG                DO
+     C*
+     C           1         DO   SAVRRN    XRRN    50
+     C                     SETOF                     97
+     C           XRRN      CHAINSCRN2                97
+     C           *IN97     IFEQ '0'
+     C*
+     C           SEL       IFEQ 'C'
+     C                     Z-ADDSPWNUM    BATCH#  80
+     C                     CALL 'SPM976'
+     C                     PARM           INNUMB
+     C                     PARM           BATCH#
+     C                     PARM           CMDKEY  2
+     C*
+     C           CMDKEY    IFEQ 'KG'
+     C                     MOVEL*BLANK    SEL
+     C                     MOVEL'Y'       UPDSTS
+     C                     ADD  1         PRTCNT
+     C                     SETON                     14
+     C*
+     C                     UPDATSCRN2
+     C                     EXSR LDSFLE
+     C                     Z-ADDXRRN      SFSTRT           sfl start
+     C                     GOTO START
+     C                     ELSE
+     C                     EXSR LDSFLE
+     C                     Z-ADDXRRN      SFSTRT           sfl start
+     C                     GOTO START
+     C                     ENDIF
+     C                     ELSE
+     C           SEL       IFNE *BLANK
+     C                     MOVELERR,4     ERROR
+     C                     UPDATSCRN2
+     C                     Z-ADDXRRN      SFSTRT           sfl start
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C                     ENDIF
+     C*
+     C                     ENDIF
+     C*
+     C                     ENDDO
+     C                     ENDDO
+     C*To update all marked records
+     C   KH                DO
+     C*
+     C           1         DO   SAVRRN    XRRN    50
+     C                     SETOF                     97
+     C           XRRN      CHAINSCRN2                97
+     C           *IN97     IFEQ '0'
+     C*
+     C           SEL       IFEQ 'X'
+     C                     Z-ADDSPWNUM    BATCH#  80
+     C           BATCH#    CHAINSPMRFW               96
+14101C  N96                DO
+     C                     MOVEL'P'       SPWSTS
+     C*
+     C                     Z-ADDCURDTE    SPWUDT
+     C                     TIME           SPWUTI
+     C                     Z-ADDINNUMB    SPWUID
+     C                     UPDATRSPMRFW
+14101C                     ENDDO                           Do N96
+     C*
+     C                     ADD  1         PRTCNT
+     C                     MOVEL*BLANK    SEL
+     C                     MOVEL'Y'       UPDSTS
+     C                     SETON                     14
+     C                     UPDATSCRN2
+     C                     Z-ADDXRRN      SFSTRT           sfl start
+     C*                    GOTO START
+     C*
+     C                     ELSE
+     C           SEL       IFNE *BLANK
+     C                     MOVELERR,3     ERROR
+     C                     Z-ADDRRN       SFSTRT           sfl start
+     C                     UPDATSCRN2
+     C                     Z-ADDXRRN      SFSTRT           sfl start
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C                     ENDIF
+     C*
+     C                     ENDIF
+     C                     ENDDO                           END DO 99
+     C*
+     C*                    GOTO END
+     C                     ENDDO                           END DO 99
+     C*                                                     RECORDS
+     C*----------------------------------------------------------------
+     C* PROCESS DETAIL RECORDS - FIND OUT IF ANY WERE SELECTED
+     C*
+     C                     GOTO START
+     C*
+     C           END       TAG
+     C*          PRTCNT    IFGT 0
+     C*                    CALL 'SPM980'
+     C*                    PARM           CURDTE
+     C*                    ENDIF
+     C                     SETON                     LR
+     C                     RETRN
+     C*****************************************************************
+     C* A NEW SELECTION OPTION WAS SPECIFIED SO GO AND REDISPLAY THE
+     C* SUBFILE
+     C*
+     C           NEWOPT    BEGSR
+     C*
+     C                     Z-ADD0         RRN     50
+     C                     Z-ADD0         SAVRRN  50
+     C                     SETON                     50
+     C                     WRITESCRN1
+     C                     SETOF                     505155
+     C*
+     C           *LOVAL    SETLLLOGL3
+     C                     EXSR LDSFLE
+     C*
+     C                     ENDSR
+     C********************************************************************
+     C* LDSFLE - LOAD ONE PAGE OF SUBFILE.                               *
+     C********************************************************************
+     C           LDSFLE    BEGSR
+     C*
+     C                     Z-ADDSAVRRN    RRN
+     C*
+     C           1         DO   SCRNSZ
+     C*
+     C                     SETOF                     55
+     C*
+     C           READER    TAG
+     C*
+     C                     READ LOGL3                    55
+     C  N55                DO
+     C*
+     C           SPWSTS    IFNE 'W'
+     C                     GOTO READER
+     C                     ENDIF
+     C*
+14101C           SPWTYP    IFNE 'M'
+  |  C                     GOTO READER
+14101C                     ENDIF
+     C*
+     C                     MOVEL*BLANKS   CHQ#
+     C                     MOVELSPWCHQ    CHQ#
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM SPWQDT    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C                     Z-ADDOTDATE    CHQDTE
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM SPWCDT    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C                     Z-ADDOTDATE    ENTDTE
+     C*
+     C                     Z-ADD0         TOTREF
+     C                     MOVEL*BLANKS   PAYEE
+     C           SPWNUM    CHAINSPMRFH               98
+     C  N98                DO
+     C*
+     C           SPFRDA    ADD  SPFGSA    TOTREF
+     C                     MOVELSPFPNM    PAYEE
+     C                     ENDDO
+     C*
+     C  N51                SETON                     51
+     C                     ADD  1         RRN
+     C*
+     C                     WRITESCRN2
+     C*
+     C                     GOTO READER
+     C*
+     C                     ENDDO
+     C  N55                END
+     C*
+     C                     Z-ADDRRN       SFSTRT
+     C                     Z-ADDRRN       SAVRRN
+     C*
+     C                     ENDSR
+     C*
+     C*****************************************************************
+    C*O*+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++*
+**  
+Please select by 'X', 'C', 'P' ONLY                                   1
+You've not make any selection !                                       2
+You've not select by 'X' !                                            3
+You've not select by 'C' !                                            4
+School Cheque Refund Confirmed Listing Printed....                    5

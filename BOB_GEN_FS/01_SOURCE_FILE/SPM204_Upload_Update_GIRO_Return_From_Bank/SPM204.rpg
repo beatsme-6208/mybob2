@@ -1,0 +1,366 @@
+     H*****************************************************************
+      H** Program Name : SPM204                                       **
+      H** Created On   : 11/12/2020                                   **
+      H** Created By   : Janice Tay                                   **
+      H** Description  : Upload Return GIRO Batch                     **
+     H*--------------------------------------------------------------**
+     H*  Date    Name    Description                                 **
+     H*  090621  TAYLH   Add Batch# in file name                     **
+     H*--------------------------------------------------------------**
+ 23061F*PM204FMCF  E                    WORKSTN
+ 23061FSPM204FMCF  E                    WORKSTN      KINFDS INFDS
+      F                                        RRN   KSFILE SCRN2
+      FMENUCTL IF  E                    DISK                           UC
+      FMENUPRF IF  E           K        DISK
+      FAPBANK  IF  E           K        DISK
+      FGLCNTL  IF  E           K        DISK
+      FSPMGRH  IF  E           K        DISK
+ 23061FSPMGRHL1IF  E           K        DISK
+ 23061F            RSPMGRH                           KRENAMEWPMGRHL1
+     E*****************************************************************
+      E                    ERR     1   7 60               error messages
+     I*****************************************************************
+      IINFDS       DS
+      I                                    B 378 3790SFLLOC
+     I** user id
+      I           SDS
+      I                                      254 263 USERID                System
+     C*****************************************************************
+      C*
+      C*
+      C                     OPEN MENUCTL
+      C           1         CHAINMENUCTL              99
+      C                     CLOSEMENUCTL
+     C*
+      C           USERID    CHAINMENUPRF              99
+      C  N99                Z-ADDMENUSR    INUSR#  50
+      C   99                Z-ADD0         INUSR#
+     C*
+     C** to retrieve current date
+     C*
+      C                     Z-ADD0         SYSDAT           current date
+      C                     CALL 'DAT508'
+      C                     PARM 0         SYSDAT           current date
+      C                     Z-ADDSYSDAT    SCDATE
+      C*
+      C                     Z-ADD0         WSYMD   80       System Date
+      C                     CALL 'DAT507'
+      C                     PARM SYSDAT    INDATE  80
+      C                     PARM 'DMY'     INFORM  3
+      C                     PARM 'YMD'     OTFORM  3
+      C                     PARM           OTDATE  80
+      C                     Z-ADDOTDATE    WSYMD   80       System Date
+     C*
+      C                     CALL 'DATGET'
+      C                     PARM           QDATE   60       current date
+     C*
+      C                     Z-ADD0         COMPNO  30       company #
+      C                     READ GLCNTL                   99
+      C  N99                Z-ADDGLCMP#    COMPNO           company #
+     C*
+      C           KEYBNK    KLIST
+      C                     KFLD           COMPNO           company #
+      C                     KFLD           SGRGL#           bank a/c #
+     C*
+      C                     Z-ADD0         WGRBCH
+      C                     Z-ADD0         VGRGVD
+      C                     Z-ADD0         VGRSBD
+      C                     Z-ADD0         WGRRFA
+      C                     SETOF                     10
+ 23061C***        *HIVAL    SETGTSPMGRH
+   |  C*                    READPSPMGRH              N    91
+   |  C*          *IN91     DOWEQ'0'
+      C*          SGRSTS    IFEQ 'U'
+      C*                    Z-ADDSGRBCH    WGRBCH
+      C*                    Z-ADD0         VGRGVD
+      C*                    CALL 'DAT507'
+      C*                    PARM SGRGVD    INDATE  80
+      C*                    PARM 'YMD'     INFORM  3
+      C*                    PARM 'DMY'     OTFORM  3
+      C*          VGRGVD    PARM           OTDATE  80
+      C*                    Z-ADD0         VGRSBD
+      C*                    CALL 'DAT507'
+      C*                    PARM SGRSBD    INDATE  80
+      C*                    PARM 'YMD'     INFORM  3
+      C*                    PARM 'DMY'     OTFORM  3
+      C*          VGRSBD    PARM           OTDATE  80
+      C*                    Z-ADDSGRRFA    WGRRFA
+      C*                    SETON                     10
+      C*                    LEAVE
+   |  C*                    ENDIF
+   |  C*                    READPSPMGRH              N    91
+ 23061C***                  ENDDO
+     C*
+ 23061C                     EXSR LDSFLE
+     C*
+     C* Uploaded batch not found
+      C  N10                DO
+      C                     MOVELERR,1     ERROR
+      C                     ENDDO
+      C*
+     C           SCR0      TAG
+      C                     WRITESCRN3
+      C                     EXFMTSCRN1                      SCRN1
+      C                     MOVEA'000000'  *IN,21
+      C                     MOVEL*BLANKS   ERROR  60
+      C*
+      C   KA                GOTO END
+      C*
+      C*
+      C  N51                GOTO SCR0                        NO DETAIL
+      C*                                                     RECORDS
+      C*----------------------------------------------------------------
+      C* PROCESS DETAIL RECORDS - FIND OUT IF ANY WERE SELECTED
+      C*
+      C                     SETOF                     99
+      C                     READCSCRN2                    99
+      C           *IN,99    DOWEQ'0'
+      C           SEL       IFEQ 'X'
+      C                     Z-ADD0         WGRBCH
+      C                     Z-ADDYGRBCH    WGRBCH
+      C                     EXSR PRCBCH
+      C                     GOTO END
+      C                     ENDIF
+      C           SEL       IFEQ 'H'
+      C                     CALL 'SPM211'
+      C                     PARM YGRBCH    ZGRBCH  80       With Century
+      C                     MOVEL*BLANK    SEL
+      C                     UPDATSCRN2
+      C                     GOTO SCR0
+      C                     ENDIF
+      C           SEL       IFEQ 'D'
+      C                     CALL 'SPM210'
+      C                     PARM YGRBCH    ZGRBCH  80       With Century
+      C                     MOVEL*BLANK    SEL
+      C                     UPDATSCRN2
+      C                     GOTO SCR0
+      C                     ENDIF
+      C           SEL       IFNE ' '
+      C                     MOVEL*BLANK    SEL
+      C                     UPDATSCRN2
+      C                     ENDIF
+      C                     READCSCRN2                    99
+      C                     ENDDO                           END DO 99
+      C*
+     C*
+     C           END       TAG
+      C                     SETON                     LR
+     C*
+      C*
+      C********************************************************************
+ 23061C* PRCBCH - Process Select Batch#                                   *
+      C********************************************************************
+      C           PRCBCH    BEGSR
+      C*
+      C                     SETOF                     11
+      C           WGRBCH    CHAINSPMGRH               91
+      C   91                GOTO ENDPRC
+      C  N91                DO
+      C           SGRSTS    IFNE 'U'
+      C                     GOTO ENDPRC
+      C                     ENDIF
+      C  N11                SETON                     11
+      C                     Z-ADDSGRBCH    WGRBCH
+      C                     Z-ADD0         VGRGVD
+      C                     CALL 'DAT507'
+      C                     PARM SGRGVD    INDATE  80
+      C                     PARM 'YMD'     INFORM  3
+      C                     PARM 'DMY'     OTFORM  3
+      C           VGRGVD    PARM           OTDATE  80
+      C                     Z-ADD0         VGRSBD
+      C                     CALL 'DAT507'
+      C                     PARM SGRSBD    INDATE  80
+      C                     PARM 'YMD'     INFORM  3
+      C                     PARM 'DMY'     OTFORM  3
+      C           VGRSBD    PARM           OTDATE  80
+      C                     Z-ADDSGRRFA    WGRRFA
+      C                     ENDDO
+     C           START     TAG
+ 23061C***                  EXFMTSCRN1
+ 23061C                     EXFMTSCRN4
+      C                     MOVEL*BLANK    ERROR
+      C                     MOVEA'0'       *IN,21
+     C*
+     C** cmd 01 = return
+     C*
+      C   KA                GOTO END
+     C*
+     C* Uploaded batch not found
+ 23061C**N11                DO
+   |  C*                    MOVELERR,1     ERROR
+   |  C*                    GOTO START
+ 23061C**                   ENDDO
+     C*
+     C** to validate batch no.
+     C*
+      C           WGRBCH    CHAINSPMGRH              N9198
+      C   98                DO
+      C                     SETON                     21
+      C                     MOVELERR,2     ERROR
+      C                     GOTO START
+      C                     ENDDO                           98
+      C   91                DO
+      C                     SETON                     21
+      C                     MOVELERR,3     ERROR
+      C                     GOTO START
+      C                     ENDDO                           91
+      C  N91                DO
+      C           SGRSTS    IFEQ 'U'
+      C                     Z-ADD0         VGRGVD
+      C                     Z-ADD0         VGRSBD
+      C                     Z-ADD0         WGRGL#
+      C                     Z-ADD0         WGRCCN
+      C                     Z-ADD0         WGRRFA
+      C                     MOVEL*BLANK    WFILE  23
+      C                     MOVELSGRGVD    WFILE
+ 09061C                     MOVEL*BLANK    XALPHA 30
+   |  C                     Z-ADDWGRBCH    XGRBCH 284
+   |  C                     CALL 'GETALP'
+   |  C                     PARM           XGRBCH           Input
+   |  C                     PARM           XALPHA           Output
+   |  C                     PARM 'L'       JUST    1        'R'ight/'L'eft
+   |  C                     MOVEL*BLANK    QGRBCH  8
+   |  C                     MOVELXALPHA    QGRBCH  8
+ 09061C           WFILE     CAT  QGRBCH:0  WFILE
+      C           WFILE     CAT  '*':0     WFILE
+      C                     CALL 'DAT507'
+      C                     PARM SGRGVD    INDATE  80
+      C                     PARM 'YMD'     INFORM  3
+      C                     PARM 'DMY'     OTFORM  3
+      C           VGRGVD    PARM           OTDATE  80
+      C                     CALL 'DAT507'
+      C                     PARM SGRSBD    INDATE  80
+      C                     PARM 'YMD'     INFORM  3
+      C                     PARM 'DMY'     OTFORM  3
+      C           VGRSBD    PARM           OTDATE  80
+      C                     Z-ADDSGRGL#    WGRGL#
+      C                     Z-ADDSGRCCN    WGRCCN
+      C                     Z-ADDSGRRFA    WGRRFA
+      C                     MOVELSGRFRF    WGRFRF
+      C                     MOVELSGRLRF    WGRLRF
+      C                     MOVELSGRNAM    WGRNAM
+     C*
+     C*
+      C                     CALL 'SPM204CL'
+      C                     PARM           WGRBCH  80       batch #
+      C                     PARM           WFILE  23        text file
+      C                     PARM 'CHECK '  WCKUPD  6        check/upload
+      C                     PARM *BLANK    WFNDF   1        y/n?
+     C*
+      C           WFNDF     IFEQ 'N'
+      C                     SETON                     21
+      C                     MOVELERR,4     ERROR
+      C                     GOTO START
+      C                     ENDIF                           exist='n'
+     C*
+      C                     ENDIF                           SGRSTS='U'
+      C                     ENDDO                           Do N91
+     C*
+      C                     MOVEL*BLANK    WGRGLB           bank name
+      C           KEYBNK    CHAINAPBANK               99
+      C  N99                MOVELAPBNAM    WGRGLB
+     C*
+      C  NKG                GOTO START
+ 23061C  N11                GOTO ENDPRC
+      C*
+      C* If rec is 'U' status, allow to go scrn4
+      C   11                DO
+     C*
+     C           SCR02     TAG
+ 23061C***                  EXFMTSCRN2
+ 23061C                     EXFMTSCRN5
+     C*
+     C** Cmd 01 = Return
+     C*
+      C   KA                GOTO START
+     C*
+      C  NKH                GOTO SCR02                      nkg
+     C*
+     C** Cmd 08 = Accept & Upload
+     C*
+      C   KH                DO
+     C*
+     C** to call program to upload return giro batch from bank
+     C**   to workfile
+     C*
+      C                     CALL 'SPM204CL'
+      C                     PARM           WGRBCH           batch #
+      C                     PARM           WFILE            text file
+      C                     PARM 'UPLOAD'  WCKUPD           check/upload
+      C                     PARM *BLANK    WFNDF   1        Found y/n?
+      C*
+      C           WFNDF     IFEQ 'Y'
+      C                     MOVELERR,5     ERROR            Successful
+      C                     SETOF                     11
+      C                     ELSE
+      C                     MOVELERR,6     ERROR            Error in Dwnld
+      C                     ENDIF                           exist='n'
+      C*
+      C                     GOTO START
+      C                     ENDDO                            KH
+      C                     ENDDO                            11
+      C           ENDPRC    ENDSR
+      C********************************************************************
+ 23061C* LDSFLE - LOAD ONE PAGE OF SUBFILE.                               *
+      C********************************************************************
+      C           LDSFLE    BEGSR
+      C*
+      C                     Z-ADD0         RRN     50
+      C                     Z-ADD0         SAVRRN  50
+      C                     SETON                     50
+      C                     WRITESCRN1
+      C                     SETOF                     505155
+      C*
+      C                     MOVEL'U'       WGRSTS  1
+      C           WGRSTS    SETLLSPMGRHL1
+     C           READER    TAG
+      C                     SETOF                     55
+      C           WGRSTS    READESPMGRHL1                 55
+      C           *IN55     DOWEQ'0'
+      C*
+      C           SGRSTS    IFNE 'U'
+      C                     GOTO READER
+      C                     ENDIF
+      C*
+      C                     Z-ADDSGRBCH    YGRBCH
+      C                     MOVELSGRFRF    YGRFRF
+      C                     MOVELSGRLRF    YGRLRF
+      C                     Z-ADDSGRCCN    YGRCCN
+      C                     Z-ADDSGRRFA    YGRRFA
+      C                     MOVELSGRSTS    YGRSTS
+      C*
+      C                     Z-ADD0         YGRGVD
+      C                     CALL 'DAT507'
+      C                     PARM SGRGVD    INDATE  80
+      C                     PARM 'YMD'     INFORM  3
+      C                     PARM 'DMY'     OTFORM  3
+      C           YGRGVD    PARM           UPDDTD  80
+      C*
+      C                     Z-ADD0         YGRSBD
+      C                     CALL 'DAT507'
+      C                     PARM SGRSBD    INDATE  80
+      C                     PARM 'YMD'     INFORM  3
+      C                     PARM 'DMY'     OTFORM  3
+      C           YGRSBD    PARM           UPDDTD  80
+      C*
+      C*
+      C  N51                SETON                     51
+      C                     ADD  1         RRN
+      C                     MOVE *BLANK    SEL
+      C                     WRITESCRN2
+      C  N10                SETON                     10
+      C           WGRSTS    READESPMGRHL1                 55
+      C                     ENDDO
+      C*
+      C                     Z-ADDRRN       SFSTRT
+      C                     Z-ADDRRN       SAVRRN
+      C*
+      C                     ENDSR
+     C*****************************************************************
+** ERR 89012345678901234567890123456789012345678901234567890
+GIRO Refund Batch with uploaded status not found.                   01
+  The requested record is being maintained by another user.         02
+               Invalid Batch No. entered.                           03
+           Return File for this Batch does not exist.                04
+   Download completed.                                               05
+   Error in download data.                                           06

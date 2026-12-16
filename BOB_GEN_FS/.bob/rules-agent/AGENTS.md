@@ -10,6 +10,11 @@ This file provides guidance to agents when working with code in this repository.
 1. `operation:add` standalone with `rows` and `cols`
 2. Separate `operation:batch` with `set` per row using `c1`, `c2`, `c3` props
 
+**Table header cells must be styled per-cell, not per-row.** Setting `fill`/`bold`/`color` on `/body/tbl[N]/tr[1]` (the row element) is unsupported and will error. Style each header cell individually:
+```
+{"command":"set","path":"/body/tbl[N]/tr[1]/tc[1]","props":{"fill":"4472C4","bold":true,"color":"FFFFFF","size":"9pt"}}
+```
+
 **Mermaid node labels must never contain `?`.** Use `[found]`, `[not zero]`, `[valid]` etc. Question marks cause HTTP 404 from mermaid.ink. Round-paren nodes `(text)` also cause 404 — use `[text]` only.
 
 **Diagrams save as `.jpg` not `.png`.** mermaid.ink returns JPEG bytes. Using `.png` extension breaks `office_edit image embed`.
@@ -20,7 +25,7 @@ This file provides guidance to agents when working with code in this repository.
 
 **Use `read_member` for IBM i source** — not `read_file`. Members are in BIBASSRC library on the live AS/400. `01_SOURCE_FILE\` is staging-only — use live retrieval unless a file is confirmed already staged there.
 
-**`01_SOURCE_FILE\_SUBPROGRAMS\` placeholder rule.** This shared folder contains 78 sub-program files. Files with only a 3-line stub (IBM i path reference) are PLACEHOLDERS — the real source has NOT been downloaded. Call `read_member` live before documenting any sub-program whose file is a stub.
+**`01_SOURCE_FILE\_SUBPROGRAMS\` placeholder rule.** This shared folder contains 78 sub-program files. Only 4 have real source content (SGM504, SGM505, SGM549, SGM612). All other files are 3-line stubs — call `read_member` live before documenting any sub-program not in that confirmed-saved list.
 
 **Skills to load per session:**
 - `office-insights` — required before ANY `office_edit` call

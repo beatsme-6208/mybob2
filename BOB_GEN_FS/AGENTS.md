@@ -25,6 +25,8 @@ office_edit operation:add  query:"/body"  props:'{"type":"table","rows":4,"cols"
 
 **Bug 3 — Images must be saved as `.jpg`:** `mermaid.ink` returns JPEG regardless of URL extension. Saving as `.png` causes `office_edit` to reject with "magic bytes indicate JPEG" error.
 
+**Bug 4 — Table header cells styled per-cell, not per-row:** Setting `fill`/`bold`/`color` on `/body/tbl[N]/tr[1]` (the row) is unsupported and will error. Style each cell individually: `/body/tbl[N]/tr[1]/tc[M]` with `props:{"fill":"4472C4","bold":true,"color":"FFFFFF","size":"9pt"}`.
+
 ---
 
 ## Mermaid Diagram Rules (causes HTTP 404 if violated)
@@ -43,7 +45,7 @@ office_edit operation:add  query:"/body"  props:'{"type":"table","rows":4,"cols"
 - Shared utilities (DATE10, DAT507, DEV500, SBMPGM, MENUCTL): `BIBASSRC/CTLSRC` — these appear as "Missing" if only SCSRC is searched, but ARE available in CTLSRC
 - Use `read_member` (not `read_file`) for IBM i source members
 - `01_SOURCE_FILE\` is a staging folder for pre-downloaded files; it is NOT the source of truth — always use live `read_member` unless a file is confirmed staged there
-- `01_SOURCE_FILE\_SUBPROGRAMS\` is a shared sub-program folder — files with only a 3-line stub are PLACEHOLDERS (live `read_member` still required)
+- `01_SOURCE_FILE\_SUBPROGRAMS\` holds 78 sub-program files; only 4 have real content (SGM504, SGM505, SGM549, SGM612) — all other files are 3-line stubs; use live `read_member` for them
 
 ---
 
@@ -59,11 +61,11 @@ Programs in `BIBASSRC/CTLSRC` or `BIBASSRC/MMSRC` are **available** even though 
 | Not found | Searched all BIBASSRC source files — absent |
 
 Programs confirmed always-available in CTLSRC: DATE10, DAT507, DEV500, SBMPGM, MENUCTL, GETQJ, MSGJOBQ  
-Programs confirmed always-available in MMSRC: TBLF03, TBLF04, TBLFLD, GETGST
+Programs confirmed always-available in MMSRC: TBLF03, TBLF04, TBLFLD, GETGST  
 Library UNKNOWN (mark "Not found" until confirmed): `MBRGET`, `ADDMBR`, `ZAPMBR` — used by all batch-print CLPs (SGM679CL, SGM653CL, SPM854CL, SST943CL, SST946CL, SGM599CL)
 
-
-**Auth pattern variation:** Most CLPs use `SGM580` for auth. SGM672CL (and IU family) use `GETUSR` with `USRGRP=EDU, MINLVL=C` — a different pattern. Do not assume SGM580 is universal.
+**Auth pattern variation:** Most CLPs use `SGM580` for auth. SGM672CL (and IU family: SGM674, SGM676, SGM677, SGM679) use `GETUSR` with `USRGRP=EDU, MINLVL=C`. Always read the CLP to confirm.  
+**SGM664CL auth quirk:** passes `PRGNM='SWS556'` (not `'SGM664'`) to SGM580 — intentional, not a source error.
 
 ---
 
@@ -115,7 +117,7 @@ Business Rules Wiki MUST be generated in BOTH `.md` AND `.docx` formats before a
 | `prompts_to_remember.txt` | Session state — completed modules, next actions, bugs found (most authoritative) |
 | `GENERATION_HANDOVER.md` | Batch source download status (Batches 1-5 COMPLETE, 39 staged), known gaps, next steps |
 | `00_PROMPTS\GUIDED_WORKFLOW.md` | Master 3-phase workflow |
-| `YAMAHA_MODULE_REFERENCE.md` | Full module list — pick next module from here |
+| `00_PROMPTS\YAMAHA_MODULE_REFERENCE.md` | Full module list — pick next module from here (note: in 00_PROMPTS\, not workspace root) |
 | `00_PROMPTS\BUSINESS_VIEW_PROMPT.md` | v2 document standard (Business View) |
 | `BOB_WORKFLOW.md` | Tool replacement map and diagram rendering commands (output paths are outdated — see above) |
 | `01_SOURCE_FILE\_SUBPROGRAMS\README.md` | Master inventory of all 78 sub-programs with SAVED/placeholder status |

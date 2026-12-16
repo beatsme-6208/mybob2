@@ -1,0 +1,571 @@
+    šH****************************************************************
+    šH* Program Name : SXM659                                        *
+    šH* Written By   : TAYLH                                         *
+    šH* Modified On  : 02 Nov 2015                                   *
+    šH* Note         : Examiner Fee Rate Maintenance                 *
+    šH*--------------------------------------------------------------*
+    šH* Date     Name      Description                               *
+    šH* 280716   TAYLH     Update date - sys date                    *
+    šH*--------------------------------------------------------------*
+     FSXM659FMCF  E                    WORKSTN
+     FMENUCTL IF  E                    DISK
+     FMENUPRF IF  E           K        DISK
+     FSGMGRD  IF  E           K        DISK
+     FSGMGRDL1IF  E           K        DISK
+     F            RSGMGRD                           KRENAMEEXMGRD
+     FSCHUSR  IF  E           K        DISK
+     FSXMERF  UF  E           K        DISK                      A
+    šF*******************************************************
+     E                    ERR     1  20 60               ERROR MESSAGE
+    šE*******************************************************
+     I           SDS
+     I*           PROGRAM DATA STRUCTURE
+     I                                     *PROGRAM QPROG                 Screen
+     I                                     *PARMS   QPARMS                Number
+     I                                      244 253 QJOBN                 System
+     I                                      254 263 QUSER                 System
+     I*=====================================================================
+     C*
+     C           FEEKEY    KLIST
+     C                     KFLD           WXFGRN
+     C                     KFLD           WXFEDT
+     C*
+     C           1         CHAINMENUCTL              99
+     C*
+     C           QUSER     CHAINMENUPRF              97
+     C  N97                Z-ADDMENUSR    INUSR#  50
+     C   97                Z-ADD0         INUSR#
+     C*
+    šC* Get the screen system date with the century inclusive
+     C*
+     C                     CALL 'DAT508'
+     C                     PARM           SCDATE           With Century
+     C*
+     C                     Z-ADD0         WSYSDT  80       System Date
+     C                     CALL 'DAT507'
+     C                     PARM SCDATE    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C                     Z-ADDOTDATE    WSYSDT  80       System Date
+     C*
+     C                     SETOF                     131415
+     C                     MOVEL*BLANK    ADDFLG  1
+     C                     Z-ADD0         WXFGRN  60       Exam Grade
+     C                     Z-ADD0         WXFEDT  80       Eff Date
+     C                     Z-ADD0         VXFEDT  80       Eff Date
+     C*
+ ˆ   C           START     TAG
+     C                     MOVEL*BLANK    ADDFLG
+     C                     EXFMTSCRN1
+     C                     MOVEA'0000000' *IN,21
+     C                     MOVEL*BLANKS   ERROR
+     C*
+    šC* Cmd 01 = Return
+     C   KA                GOTO END                        CMD 01
+     C*
+    šC* Cmd 03 = Exam Fee Rate Search
+     C   KC                DO
+     C                     CALL 'SXM657'
+     C                     PARM 0         ZXFGRN  60
+     C                     PARM 0         ZXFEDT  80
+     C                     PARM 'M'       ZFLG    1
+     C*
+     C           ZXFGRN    IFEQ *ZERO
+     C                     Z-ADD0         WXFGRN
+     C                     MOVEL*BLANK    WXMGNM
+     C                     MOVEL*BLANK    WXMGDS
+     C                     Z-ADD*ZERO     WXFEDT
+     C                     Z-ADD*ZERO     VXFEDT
+     C                     GOTO START
+     C                     ELSE
+     C                     Z-ADDZXFGRN    WXFGRN
+     C                     Z-ADDZXFEDT    WXFEDT
+     C                     Z-ADD0         VXFEDT
+     C                     CALL 'DAT507'
+     C                     PARM WXFEDT    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C                     Z-ADDOTDATE    VXFEDT
+     C                     EXSR GETERF
+     C                     GOTO SCR02
+     C                     ENDIF
+     C                     ENDDO
+     C*
+    šC* Cmd 04 = Exam Grade Code Search
+     C   KD                DO
+     C                     CALL 'SXM508'
+     C                     PARM WXMGNM    QXMGNM  8
+     C*
+     C           QXMGNM    IFNE *BLANK
+     C           QXMGNM    CHAINEXMGRD               99
+     C  N99                MOVELQXMGNM    WXMGNM
+     C  N99                MOVELSXMGDS    WXMGDS
+     C  N99                Z-ADDSXMGNU    WXFGRN
+     C                     ENDIF
+     C                     ENDDO
+     C*
+    šC* Cmd 09 = Add Exam Fee Rate
+     C   KI                DO
+     C                     MOVEL'A'       ADDFLG
+     C                     SETON                     131415
+     C                     Z-ADD*ZERO     WXFGRN
+     C                     MOVEL*BLANK    WXMGDS
+     C                     MOVEL*BLANK    WXMGNM
+     C                     MOVEL*BLANK    WXFTYP
+     C                     MOVEL*BLANK    WXFTYT
+     C                     Z-ADD*ZERO     VXFEDT
+     C                     Z-ADD*ZERO     VXFNDT
+     C                     Z-ADD*ZERO     WXFEEA
+     C                     Z-ADD*ZERO     WXFCID
+     C                     Z-ADD*ZERO     WXFCTI
+     C                     Z-ADD*ZERO     VXFCDT
+     C                     Z-ADD*ZERO     WXFUID
+     C                     Z-ADD*ZERO     WXFUTI
+     C                     Z-ADD*ZERO     VXFUDT
+     C                     MOVEL*BLANK    WXFCIT
+     C                     MOVEL*BLANK    WXFUIT
+     C                     GOTO SCR02
+     C                     ENDDO
+     C*
+     C   88                DO
+     C                     SETOF                     55
+     C                     READ SXMERF              N    55
+     C   55                Z-ADD*ZERO     WXFGRN
+     C   55      FEEKEY    SETLLSXMERF
+     C   55                READ SXMERF              N    55
+     C                     Z-ADDSXFGRN    WXFGRN
+     C*
+     C           WXFGRN    CHAINSGMGRD               99
+     C  N99                MOVELSXMGNM    WXMGNM
+     C  N99                MOVELSXMGDS    WXMGDS
+     C  N99                Z-ADDSXMNUM    EXAMNO  60
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM SXFEDT    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C                     Z-ADDOTDATE    VXFEDT
+     C                     GOTO START
+     C                     ENDDO
+     C*
+     C   89                DO
+     C                     SETOF                     55
+     C                     READPSXMERF              N    55
+     C   55                MOVEL*HIVAL    WXFGRN
+     C   55      FEEKEY    SETGTSXMERF
+     C   55                READPSXMERF              N    55
+     C                     Z-ADDSXFGRN    WXFGRN
+     C*
+     C           WXFGRN    CHAINSGMGRD               99
+     C  N99                MOVELSXMGDS    WXMGDS
+     C  N99                MOVELSXMGNM    WXMGNM
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM SXFEDT    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C                     Z-ADDOTDATE    VXFEDT
+     C                     GOTO START
+     C                     ENDDO
+     C*
+    šC* Validate Exam Grade Code
+     C           WXMGNM    IFEQ *BLANK
+     C                     Z-ADD*ZERO     WXFGRN
+     C                     MOVEL*BLANK    WXMGDS
+     C                     MOVELERR,1     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C           WXMGNM    CHAINEXMGRD               97
+     C  N97                DO
+     C                     MOVELSXMGDS    WXMGDS
+     C                     Z-ADDSXMGNU    WXFGRN
+     C                     SETOF                     95
+     C                     ENDDO
+     C*
+     C   97                DO
+     C                     MOVELERR,8     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDDO
+     C*
+     C           VXFEDT    IFEQ *ZERO
+     C                     MOVELERR,2     ERROR
+     C                     SETON                     22
+     C                     GOTO START
+     C                     ELSE
+     C*
+    šC* Validate Exam Fee Rate Effective Date
+     C                     MOVEL*BLANK    FLG     1
+     C                     CALL 'SGM525'
+     C                     PARM           VXFEDT
+     C                     PARM           FLG
+     C           FLG       IFEQ 'Y'
+     C                     MOVELERR,6     ERROR
+     C                     SETON                     25
+     C                     GOTO START
+     C                     ENDIF
+     C                     ENDIF
+     C*
+     C                     Z-ADD0         WXFEDT
+     C                     CALL 'DAT507'
+     C                     PARM VXFEDT    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C                     Z-ADDOTDATE    WXFEDT
+     C*
+     C           WXMGNM    IFNE *BLANK
+     C*
+     C           WXMGNM    CHAINEXMGRD               99
+     C  N99                MOVELSXMGDS    WXMGDS
+     C  N99                Z-ADDSXMGNU    WXFGRN
+     C*
+     C           FEEKEY    CHAINSXMERF              N97
+     C   97                DO
+     C                     MOVELERR,3     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDDO
+     C                     ENDIF
+     C*
+     C  NKG                GOTO START
+     C*
+     C                     EXSR GETERF
+     C*
+ ˆ   C           SCR02     TAG
+     C*
+     C                     EXFMTSCRN2
+     C                     MOVEA'0000000' *IN,21
+     C                     MOVEA'000'     *IN,28
+     C                     MOVEL*BLANKS   ERROR
+     C*
+    šC* Cmd 01 = Return
+     C   KA                DO
+     C                     GOTO START                      CMD 01
+     C                     ENDDO
+     C*
+    šC* Cmd 24 = Delete Examiner Fee Rate
+     C*
+     C   KY 14N13          DO
+     C           FEEKEY    CHAINSXMERF               97
+     C  N97                DO
+     C           SXFEDT    IFGT WSYSDT
+     C                     DELETSXMERF
+     C                     ENDIF
+     C                     ENDDO                           Do N97
+     C                     GOTO START
+     C                     ENDDO                           Do KY
+ ˆ   C*
+     C           WXMGNM    IFEQ *BLANK
+     C                     Z-ADD*ZERO     WXFGRN
+     C                     MOVEL*BLANK    WXMGDS
+     C                     MOVELERR,1     ERROR
+     C                     SETON                     21
+     C                     GOTO SCR02
+     C                     ENDIF
+     C*
+     C           WXMGNM    CHAINEXMGRD               99
+     C  N99                Z-ADDSXMGNU    WXFGRN
+     C  N99                MOVELSXMGDS    WXMGDS
+     C   99                DO
+     C                     Z-ADD*ZERO     WXFGRN
+     C                     MOVEL*BLANK    WXMGDS
+     C                     MOVELERR,8     ERROR
+     C                     SETON                     21
+     C                     GOTO SCR02
+     C                     ENDDO
+     C*
+     C           VXFEDT    IFEQ *ZERO
+     C                     MOVELERR,2     ERROR
+     C                     SETON                     22
+     C                     GOTO SCR02
+     C                     ELSE
+     C*To validate date
+     C                     MOVEL*BLANK    FLG     1
+     C                     CALL 'SGM525'
+     C                     PARM           VXFEDT
+     C                     PARM           FLG
+     C           FLG       IFEQ 'Y'
+     C                     MOVELERR,4     ERROR
+     C                     SETON                     22
+     C                     GOTO SCR02
+     C                     ENDIF
+     C                     ENDIF
+     C*
+     C                     Z-ADD0         WXFEDT
+     C                     CALL 'DAT507'
+     C                     PARM VXFEDT    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C                     Z-ADDOTDATE    WXFEDT  80
+     C*
+     C           VXFNDT    IFNE *ZERO
+     C                     MOVEL*BLANK    FLG     1
+     C                     CALL 'SGM525'
+     C                     PARM           VXFNDT
+     C                     PARM           FLG
+     C           FLG       IFEQ 'Y'
+     C                     MOVELERR,4     ERROR
+     C                     SETON                     23
+     C                     GOTO SCR02
+     C                     ENDIF
+     C                     ENDIF
+     C*
+     C                     Z-ADD0         WXFNDT
+     C           VXFNDT    IFNE *ZERO
+     C                     CALL 'DAT507'
+     C                     PARM VXFNDT    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C                     Z-ADDOTDATE    WXFNDT  80
+     C*
+     C*End Date must be >= Current Date
+     C*
+22016C***        WXFNDT    IFLT WSYSDT
+  |  C*                    MOVELERR,9     ERROR
+  |  C*                    SETON                     23
+  |  C*                    GOTO SCR02
+22016C***                  ENDIF
+     C*
+     C*Fee Start Date must be <= End Date
+     C*
+     C           WXFNDT    IFLT WXFEDT
+     C                     MOVELERR,5     ERROR
+     C                     SETON                     23
+     C                     GOTO SCR02
+     C                     ENDIF
+     C                     ENDIF                           WXFNDT<>0
+     C*
+    šC* Validate Active Examiner Fee Amt exist for ADD mode
+     C   13                DO
+     C           WXFNDT    IFEQ 0
+     C                     Z-ADD99999999  YXFNDT  80
+     C                     ELSE
+     C                     Z-ADDWXFNDT    YXFNDT  80
+     C                     ENDIF
+     C*
+     C           WXFGRN    SETLLSXMERF
+     C           WXFGRN    READESXMERF                   10
+     C           *IN10     DOWEQ'0'
+     C           SXFNDT    IFEQ 0
+     C                     MOVELERR,11    ERROR
+     C                     SETON                     212223
+     C                     GOTO SCR02
+     C                     ENDIF
+     C           WXFEDT    IFGE SXFEDT
+     C           WXFEDT    ANDLESXFNDT
+     C           YXFNDT    ORGE SXFEDT
+     C           YXFNDT    ANDLESXFNDT
+     C           WXFEDT    ORLE SXFEDT
+     C           YXFNDT    ANDGESXFNDT
+     C                     MOVELERR,12    ERROR
+     C                     SETON                     212223
+     C                     GOTO SCR02
+     C                     ENDIF
+     C           WXFGRN    READESXMERF                   10
+     C                     ENDDO
+     C                     ENDDO                           Do 13
+     C*
+    šC* Validate type
+     C           WXFTYP    IFEQ *BLANK
+     C                     MOVELERR,10    ERROR
+     C                     SETON                     28
+     C                     GOTO SCR02
+     C                     ELSE
+     C           WXFTYP    IFEQ '?'
+     C                     MOVEL'SXFTYP'  TBLNAM
+     C                     MOVEL*BLANKS   TBLVAL
+     C                     CALL 'TBLF03'
+     C                     PARM           TBLNAM  6
+     C                     PARM           TBLVAL  6
+     C           TBLVAL    IFNE *BLANK
+     C                     MOVELTBLVAL    WXFTYP
+     C                     ENDIF
+     C                     ENDIF
+     C*
+     C                     MOVEL*BLANK    TBLYN
+     C                     MOVEL*BLANK    TBLVAL
+     C                     MOVEL*BLANK    TBLDSC
+     C                     MOVEL'SXFTYP'  TBLNAM
+     C                     MOVELWXFTYP    TBLVAL
+     C                     CALL 'TBLF04'
+     C                     PARM           TBLNAM
+     C                     PARM           TBLVAL
+     C                     PARM           TBLDSC 35
+     C                     PARM           TBLYN   1
+     C*
+     C           TBLYN     IFEQ 'Y'
+     C                     MOVELTBLDSC    WXFTYT
+     C                     ELSE
+     C                     MOVELERR,10    ERROR
+     C                     SETON                     28
+     C                     GOTO SCR02
+     C                     ENDIF
+     C                     ENDIF
+     C*
+    šC* Validate Examiner Fee Amt
+     C           WXFEEA    IFEQ *ZERO
+     C                     MOVELERR,7     ERROR
+     C                     SETON                     24
+     C                     GOTO SCR02
+     C                     ENDIF
+     C*
+     C  NKG                GOTO SCR02
+     C*
+     C                     TIME           TTIME   60
+     C*
+     C           FEEKEY    CHAINSXMERF               10
+     C  N10                DO
+     C                     Z-ADDWXFGRN    SXFGRN
+     C                     Z-ADDWXFEEA    SXFEEA
+     C                     MOVELWXFTYP    SXFTYP
+     C                     Z-ADDWXFEDT    SXFEDT
+     C                     Z-ADDWXFNDT    SXFNDT
+     C                     Z-ADDTTIME     SXFUTI
+28076C                     Z-ADDWSYSDT    SXFUDT
+28076C***                  Z-ADDOTDATE    SXFUDT
+     C                     Z-ADDINUSR#    SXFUID
+     C                     UPDATRSXMERF
+     C                     ENDDO
+     C*
+     C   10                DO
+     C                     Z-ADDWXFGRN    SXFGRN
+     C                     Z-ADDWXFEEA    SXFEEA
+     C                     MOVELWXFTYP    SXFTYP
+     C                     Z-ADDWXFEDT    SXFEDT
+     C                     Z-ADDWXFNDT    SXFNDT
+     C                     Z-ADDTTIME     SXFCTI
+     C                     Z-ADDWSYSDT    SXFCDT
+     C                     Z-ADDINUSR#    SXFCID
+     C                     Z-ADDTTIME     SXFUTI
+     C                     Z-ADDWSYSDT    SXFUDT
+     C                     Z-ADDINUSR#    SXFUID
+     C                     WRITERSXMERF
+     C*
+     C                     MOVEL*BLANK    ADDFLG
+     C                     Z-ADD*ZERO     WXFGRN
+     C                     MOVEL*BLANK    WXMGNM
+     C                     MOVEL*BLANK    WXMGDS
+     C                     Z-ADD*ZERO     VXFEDT
+     C                     Z-ADD*ZERO     VXFNDT
+     C                     Z-ADD*ZERO     WXFEDT
+     C                     Z-ADD*ZERO     WXFNDT
+     C                     MOVEL*BLANK    WXFTYP
+     C                     ENDDO
+     C*
+     C                     GOTO START                      If not CallByOt
+     C*
+ ˆ   C           END       TAG
+     C                     SETON                     LR
+     C********************************************************************
+     C* Get Examiner Fee Rate Rec                                        *
+     C********************************************************************
+     C           GETERF    BEGSR
+     C                     SETOF                     14    AlwDel?
+     C                     SETOF                     15    AlwChg?
+     C           FEEKEY    CHAINSXMERF               98
+     C  N98                DO
+     C                     SETOF                     13    Add?
+     C                     MOVEL*BLANK    ADDFLG
+     C           SXFEDT    IFGT WSYSDT
+     C                     SETON                     1415  AlwDelChg
+     C                     ENDIF
+     C           SXFNDT    IFGT WSYSDT
+     C           SXFNDT    OREQ 0
+     C                     SETON                     15    AlwChg
+     C                     ENDIF
+     C                     Z-ADDSXFEEA    WXFEEA
+     C                     MOVELSXFTYP    WXFTYP
+     C                     Z-ADDSXFEDT    WXFEDT
+     C                     Z-ADDSXFNDT    WXFNDT
+     C*
+     C                     MOVEL*BLANK    WXFTYT
+     C                     MOVEL*BLANK    TBLYN
+     C                     MOVEL*BLANK    TBLVAL
+     C                     MOVEL*BLANK    TBLDSC
+     C                     MOVEL'SXFTYP'  TBLNAM
+     C                     MOVELWXFTYP    TBLVAL
+     C                     CALL 'TBLF04'
+     C                     PARM           TBLNAM
+     C                     PARM           TBLVAL
+     C                     PARM           TBLDSC 35
+     C                     PARM           TBLYN   1
+     C*
+     C           TBLYN     IFEQ 'Y'
+     C                     MOVELTBLDSC    WXFTYT
+     C                     ENDIF
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM SXFEDT    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C                     Z-ADDOTDATE    VXFEDT
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM SXFNDT    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C                     Z-ADDOTDATE    VXFNDT
+     C*
+     C                     Z-ADDSXFCID    WXFCID
+     C                     MOVELSXFCTI    WXFCTI
+     C                     CALL 'DAT507'
+     C                     PARM SXFCDT    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C                     Z-ADDOTDATE    VXFCDT
+     C*
+     C                     Z-ADDSXFUID    WXFUID
+     C                     MOVELSXFUTI    WXFUTI
+     C                     CALL 'DAT507'
+     C                     PARM SXFUDT    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C                     Z-ADDOTDATE    VXFUDT
+     C                     ENDDO
+    šC*
+     C*To retrieve Exam Grade Master
+     C*
+     C           WXFGRN    CHAINSGMGRD               99
+     C  N99                MOVELSXMGDS    WXMGDS
+     C  N99                MOVELSXMGNM    WXMGNM
+     C   99                MOVEL*BLANK    WXMGDS
+     C   99                MOVEL*BLANK    WXMGNM
+     C*
+     C           SXFCID    CHAINSCHUSR               88
+     C  N88                MOVELSCHNAM    WXFCIT
+     C   88                MOVEL*BLANK    WXFCIT
+    šC*
+     C           SXFUID    CHAINSCHUSR               89
+     C  N89                MOVELSCHNAM    WXFUIT
+     C   89                MOVEL*BLANK    WXFUIT
+     C                     ENDSR
+     C*
+    šC*----------------------------------------------------------------
+     O* T A B L E S
+    šC*----------------------------------------------------------------
+**
+           Exam Grade Code must not be blank.               01
+    Examiner Fee Start Date must not be blank.              02
+    Examiner Fee Record not exist, please check.            03
+              Invalid Date key in, please check.            04
+    End Date must be later than Start Date, please check.   05
+Fee Record already exist, <ADD> is not allow, please check. 06
+Examiner Fee Amount must not be zero, please check.         07
+        Exam Grade Code is not exist, please check.         08
+        End Date must be current or future date.            09
+        Type is not valid.                                  10
+Active Examiner Fee Rate record exist.                      11
+New Examiner Fee Rate record clash with existing rec.       12

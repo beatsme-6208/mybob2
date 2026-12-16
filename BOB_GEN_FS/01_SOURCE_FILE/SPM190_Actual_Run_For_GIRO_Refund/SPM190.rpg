@@ -1,0 +1,201 @@
+     F**++++++++++++++++++++++++++++++++++++++++++**++++++++++++++****
+     F* Created By   : Janice Tay                                   **
+     H* Created On   : 14/09/2020                                   **
+     H* Created By   : Janice Tay                                   **
+     H* Yamaha Req   : Actual GIRO Refund & Download Data           **
+     H*                                                             **
+      F*****************************************************************
+      FSPM190FMCF  E                    WORKSTN
+      FMENUCTL IF  E                    DISK                           UC
+      FMENUPRF IF  E           K        DISK
+      FAPBANK  IF  E           K        DISK
+      FGLCNTL  IF  E           K        DISK
+      FOPTIONS IF  E           K        DISK
+      FSPMRFWL5IF  E           K        DISK
+     F**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+      E                    ERR     1  14 68
+     I*****************************************************************
+     I** user id
+      I           SDS
+      I                                      254 263 USERID
+      IINFDS       DS
+      I                                    B 378 3790SFLLOC
+      I            DS
+      I                                        1   40WPWMAJ
+      I                                        5   70WPWMIN
+      I                                        8  100WPWSCC
+      I                                        1  100WBANK1
+      C*****************************************************************
+      C           *ENTRY    PLIST
+      C                     PARM           CANCOD  2        OK/KA
+      C                     PARM           QPWQDT  80       Value Date
+      C*
+      C           KEYBNK    KLIST
+      C                     KFLD           WCMP#
+      C                     KFLD           WAPBK#
+      C*
+      C           KRFW5     KLIST
+      C                     KFLD           WSTS
+      C                     KFLD           WTYP
+      C*
+      C                     OPEN MENUCTL
+      C           1         CHAINMENUCTL              99
+      C                     CLOSEMENUCTL
+      C*
+      C                     MOVEL*BLANK    CANCOD
+      C                     Z-ADD0         WCMP#   30
+      C           *LOVAL    SETLLGLCNTL
+      C                     READ GLCNTL                   92
+      C   92                MOVEL'KA'      CANCOD
+      C   92                GOTO END
+      C  N92                Z-ADDGLCMP#    WCMP#
+      C*
+     C* Get the default bank account for GIRO Refund
+      C                     MOVE *BLANK    DEFACT 100
+      C           8162      CHAINOPTIONS             N99
+      C  N99                MOVE CTLQNV    DEFACT 100
+      C                     Z-ADDDEFACT    WAPBK# 100       DEFAULT
+      C                     MOVEL*BLANK    WBANK1
+      C                     Z-ADDWAPBK#    WBANK1
+      C                     Z-ADDWPWMAJ    QPWMAJ  40
+      C                     Z-ADDWPWMIN    QPWMIN  30
+      C                     Z-ADDWPWSCC    QPWSCC  30
+      C*
+     C* Get A/C Number Description
+      C                     MOVEL*BLANK    WPBNAM
+      C           KEYBNK    CHAINAPBANK               99
+      C  N99                MOVELAPBNAM    WPBNAM
+      C*
+      C***
+     C* Get the screen system date with the century inclusive
+      C                     CALL 'DAT508'
+      C                     PARM           SCDATE  80       With Century
+      C*
+      C                     Z-ADD0         CURDTE  80       System Date
+      C                     CALL 'DAT507'
+      C                     PARM SCDATE    INDATE  80
+      C                     PARM 'DMY'     INFORM  3
+      C                     PARM 'YMD'     OTFORM  3
+      C                     PARM           OTDATE  80
+      C                     Z-ADDOTDATE    CURDTE  80       System Date
+      C*
+      C           USERID    CHAINMENUPRF              97
+      C  N97                Z-ADDMENUSR    INUSR#  50
+      C   97                Z-ADD0         INUSR#
+      C*
+      C                     SETOF                     20
+     C           START     TAG
+      C*
+      C* Check GIRO Refund pending for updating ?
+      C*
+      C                     MOVEL'P'       WSTS    1
+      C                     MOVEL'G'       WTYP    1
+      C                     MOVEL*BLANK    ERR1             error msg
+      C                     MOVEL*BLANK    ERR2             error msg
+      C*
+      C           KRFW5     CHAINSPMRFWL5             91
+      C  N91                DO
+      C                     MOVELERR,1     ERR1             error msg
+      C                     MOVELERR,2     ERR2             error msg
+      C                     EXFMTSCRN2
+      C                     MOVEL'KA'      CANCOD
+      C                     GOTO END
+      C                     ENDDO
+      C*
+      C* Check GIRO Refund Trial Run done?
+      C*
+      C                     MOVEL'R'       WSTS    1
+      C                     MOVEL'G'       WTYP    1
+      C                     MOVEL*BLANK    ERR1             error msg
+      C                     MOVEL*BLANK    ERR2             error msg
+      C*
+      C           KRFW5     CHAINSPMRFWL5             91
+      C  N91                DO
+      C                     MOVELERR,3     ERR1             error msg
+      C                     MOVELERR,2     ERR2             error msg
+      C                     EXFMTSCRN2
+      C                     MOVEL'KA'      CANCOD
+      C                     GOTO END
+      C                     ENDDO
+      C*
+      C                     SETOF                     12
+      C                     MOVEL'W'       WSTS    1
+      C           KRFW5     SETLLSPMRFWL5
+      C           KRFW5     READESPMRFWL5                 91
+      C           *IN91     DOWEQ'0'
+      C*
+      C* Check value date < system date
+      C*
+      C           SPWQDT    IFLE CURDTE
+      C                     SETON                     20
+      C                     MOVELERR,4     ERR1
+      C                     LEAVE
+      C                     ENDIF
+      C                     SETON                     12
+      C*
+      C           KRFW5     READESPMRFWL5                 91
+      C                     ENDDO
+      C*
+      C*
+      C* If rec not found,
+      C  N12                DO
+      C                     SETON                     20
+      C                     MOVELERR,5     ERR2             error msg
+      C                     ENDDO
+      C*
+      C* If there is error,
+      C   20                DO
+      C                     MOVELERR,2     ERR2             error msg
+      C                     EXFMTSCRN2
+      C                     MOVEL'KA'      CANCOD
+      C                     GOTO END
+      C                     ENDDO
+      C*
+      C                     Z-ADD0         WPWQDT  80       System Date
+      C                     CALL 'DAT507'
+      C                     PARM SPWQDT    INDATE  80
+      C                     PARM 'YMD'     INFORM  3
+      C                     PARM 'DMY'     OTFORM  3
+      C           WPWQDT    PARM           OTDATE  80
+      C                     Z-ADDSPWQDT    QPWQDT
+      C*
+     C******************   Main Screen    ************************
+     C           SCR01     TAG
+      C                     EXFMTSCRN1                      SCRN1
+      C                     SETOF                     21
+      C*
+     C* Cmd 01 = Return
+      C   KA                DO                                          T
+      C                     MOVEL'KA'      CANCOD
+      C                     GOTO END                        CMD 01 - EXIT
+      C                     ENDDO
+      C*
+     C* Validate Confirm status
+      C           WYN       IFNE 'N'
+      C           WYN       ANDNE'Y'
+      C                     SETON                     21
+      C                     MOVELERR,6     ERROR            error msg
+      C                     GOTO SCR01
+      C                     ENDIF
+      C*
+      C* If user decide not to run
+      C           WYN       IFEQ 'N'
+      C                     MOVEL'KA'      CANCOD
+      C                     GOTO END
+      C                     ENDIF
+     C*
+     C*  Cmd 07 = Accept
+      C  NKG                GOTO SCR01
+      C                     MOVEL'OK'      CANCOD
+      C*
+     C           END       TAG
+      C                     SETON                     LR
+      C                     RETRN
+      C*=====================================================================
+**   MESSAGES TABLE..............60 LENGTH..................
+      GIRO refund is pending for update.                             01
+           Not allow to run actual run.                              02
+       GIRO Refund is waiting for trial run.                         03
+      GIRO Refund value date <= system date.                         04
+There is no record for actual run process. Pls check.                05
+Please enter 'Y'-Yes or 'N'-No.                                      06

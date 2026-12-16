@@ -1,0 +1,226 @@
+    šH**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šH** Program Name : SXM652                                       **
+    šH** Created On   : 15/10/2015                                   **
+    šH** Created By   : TAYLH                                        **
+    šH** Yamaha Req   : YMS Examiner Payment Report Generation       **
+    šH*--------------------------------------------------------------*
+    šH** Date     Name     Description                               **
+    šH** 171215   TAYLH   Add parameter for SXM651 - FID             **
+    šH*--------------------------------------------------------------*
+     FSXM652FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN2
+     FSGMEXM  IF  E           K        DISK
+     FSXMEPRL1IF  E           K        DISK
+     FMENUCTL IF  E                    DISK                           UC
+    šF*******************************************************
+     E                    ERR     1  15 60               ERROR MESSAGE
+    šE*******************************************************
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+    šI** Year/Month
+     I            DS
+     I                                        1   80SXSDTE
+     I                                        1   40XYY
+     I                                        5   60XMM
+     I                                        7   80XDD
+    šI** DATE - YYYYMMDD
+     I            DS
+     I                                        1   80TEMDAT
+     I                                        1   60TEMMM
+     I                                        7   80TEMDD
+     C*
+     C*****************************************************************
+     C*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+     C***
+    šC* Get the screen system date with the century inclusive
+     C                     CALL 'DATE10'
+     C                     PARM           SCDATE           With Century
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM SCDATE    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C                     Z-ADDOTDATE    CURDTE  80       System Date
+     C*
+    ˜C           START     TAG
+     C                     WRITESCRN3
+     C                     EXFMTSCRN1                      SCRN1
+     C                     MOVEA'000000'  *IN,21
+     C                     MOVEL*BLANKS   ERROR
+    šC*
+    šC*  Cmd 01 = Return
+     C   KA                GOTO END
+     C*
+     C                     Z-ADDSFLLOC    SFSTRT
+    šC*
+    šC*  Cmd 06 = Select All
+     C   KF                DO
+     C           1         DO   SAVRRN    YRRN    50
+     C           YRRN      CHAINSCRN2                98
+     C           *IN98     IFEQ '0'
+     C                     MOVEL'X'       SEL
+     C                     UPDATSCRN2
+     C                     ENDIF
+     C                     ENDDO
+     C                     ENDDO
+     C*
+    šC* Validate Exam Period
+    šC*
+     C           PERIOD    IFEQ *ZERO
+     C                     MOVELERR,1     ERROR
+     C                     SETON                     22
+     C                     GOTO START
+     C                     ELSE
+     C                     Z-ADD0         TEMDAT
+     C                     Z-ADD0         TEMMM
+     C                     Z-ADD0         TEMDD
+     C                     Z-ADDPERIOD    TEMMM
+     C                     Z-ADD01        TEMDD
+     C                     Z-ADDTEMDAT    XYYMM   80        YMD
+     C                     Z-ADD0         ZYYMM   80        DMY
+     C                     CALL 'DAT507'
+     C                     PARM XYYMM     INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           ZYYMM     PARM           OTDATE  80        DMY
+     C*
+    šC*  In valid DDMMYYYY format
+     C                     MOVEL*BLANKS   ERRFDT
+     C                     CALL 'SGM525'
+     C                     PARM ZYYMM     INDATE  80       DMY
+     C                     PARM           ERRFDT  1
+     C           ERRFDT    IFEQ 'Y'
+     C                     MOVELERR,2     ERROR
+     C                     SETON                     22
+     C                     GOTO START
+     C                     ENDIF
+    šC*  in valid year range
+     C                     MOVEL*BLANKS   ERRFDT
+     C                     CALL 'DAT506'
+     C                     PARM ZYYMM     INDATE  80       DMY
+     C                     PARM           ERRFDT  1
+     C                     PARM           ERROR
+     C           ERRFDT    IFEQ 'Y'
+     C                     SETON                     22
+     C                     GOTO START
+     C                     ENDIF
+     C                     ENDIF                           WFRMTH<>0
+     C*
+    šC* New Search Field Entered ?
+    šC*
+     C   02                DO                              02 = CHG ON SCR
+     C                     EXSR NEWOPT
+     C                     END
+     C*
+     C*-------------------------------------------------------
+     C* SEE IF THERE WAS A SELECTION (IF SUBFILE NOT EMPTY)
+     C*
+     C*
+     C* Issue error msg if no rec
+     C  N51                DO
+     C                     MOVELERR,4     ERROR
+     C                     GOTO START                       NO DETAIL
+     C                     ENDDO
+     C*                                                     RECORDS
+     C*----------------------------------------------------------------
+     C* PROCESS DETAIL RECORDS - FIND OUT IF ANY WERE SELECTED
+     C*
+     C                     SETOF                     99
+     C                     READCSCRN2                    99
+     C           *IN,99    DOWEQ'0'
+     C*
+     C           SEL       IFNE 'X'
+     C           SEL       ANDNE*BLANK
+     C                     MOVELERR,3     ERROR
+     C                     SETON                     23
+     C                     UPDATSCRN2
+     C                     GOTO START
+     C                     ENDIF
+     C                     READCSCRN2                    99
+     C                     ENDDO
+     C*
+     C  NKG                GOTO START
+     C*
+     C           1         DO   SAVRRN    YRRN    50
+     C           YRRN      CHAINSCRN2                98
+     C           *IN98     IFEQ '0'
+     C           SEL       IFEQ 'X'
+     C                     CALL 'SXM651CL'
+     C                     PARM YXPEXM    QXPEXM  60
+     C                     PARM PERIOD    QERIOD  60
+     C                     PARM 0         QFID    30
+     C                     ENDIF
+     C                     ENDIF
+     C                     ENDDO                           Do SAVRRN
+     C*
+    ˜C           END       TAG
+     C                     SETON                     LR
+     C                     RETRN
+     C*****************************************************************
+     C* A NEW SELECTION OPTION WAS SPECIFIED SO GO AND REDISPLAY THE
+     C* SUBFILE
+     C*
+     C           NEWOPT    BEGSR
+     C*
+     C           PERIOD    SETLLSXMEPRL1
+     C*
+     C                     Z-ADD0         RRN     50
+     C                     Z-ADD0         SAVRRN  50
+     C                     SETON                     50
+     C                     WRITESCRN1
+     C                     SETOF                     505155
+     C                     EXSR LDSFLE
+     C*
+     C                     ENDSR
+     C********************************************************************
+     C* LDSFLE - LOAD ONE PAGE OF SUBFILE.                               *
+     C********************************************************************
+     C           LDSFLE    BEGSR
+     C*
+     C                     SETOF                     55
+     C*
+     C*--------------------Beginning Of retrieve records
+     C*
+     C                     MOVEL*BLANK    XXPEXC
+    ˜C           NXTEPR    TAG
+     C           PERIOD    READESXMEPRL1                 55
+     C           *IN55     DOWEQ'0'
+     C           SXPFID    IFEQ 0
+     C*
+     C           SXPSTS    IFEQ 'V'
+     C                     GOTO NXTEPR
+     C                     ENDIF
+     C*
+     C           SXPEXC    IFNE XXPEXC
+     C                     Z-ADDSXPEXN    YXPEXM
+     C                     MOVELSXPEXC    YXPEXC
+     C                     MOVEL*BLANK    YXPEXD
+     C           SXPEXN    CHAINSGMEXM               96
+     C  N96                MOVELSXMNAM    YXPEXD
+     C*
+     C  N51                SETON                     51
+     C                     ADD  1         RRN
+     C                     MOVE *BLANK    SEL
+     C                     WRITESCRN2
+     C                     MOVELSXPEXC    XXPEXC  8
+     C                     ENDIF
+     C                     ENDIF
+     C           PERIOD    READESXMEPRL1                 55
+     C                     ENDDO
+     C*
+     C                     Z-ADDRRN       SFSTRT
+     C                     Z-ADDRRN       SAVRRN
+     C                     ENDSR
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C*
+     O* T A B L E S
+     O*=====================================================================
+**
+       Exam Period must not be blank.                        1
+       Exam Period not valid.                                2
+       Please key in 'X' to select exam code.                3
+     No Records available for select, please check.          4

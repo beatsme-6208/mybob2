@@ -1,0 +1,511 @@
+     F*****************************************************************
+     F*****************************************************************
+     F*                                                               *
+     F*  PROGRAM DOES THE FOLLOWING:                                  *
+     F*                                                               *
+     F*  Retrieve Record to Work File to be able to print retention   *
+     F*  Report by Active month, Teacher (Allow to user to sel active *
+     F*  or inactive teacher                                          *
+    ›F* Created By   : Janice Tay                                     *
+    ›F* Date Modified: 13/02/2006                                     *
+    ›F* Yamaha Req.  :                                                *
+    ›F* Program      : SST788                                         *
+    ›F* Notes        :                                                *
+    šH*****************************************************************
+    šH*                                                               *
+    šH* Date     Name    Description                                  *
+    šH*28/04/06  TAYLH   Check for student Trm/Tfr out of the class   *
+    šH*                  for the last month (especially individual)   *
+    šH*****************************************************************
+    šH* Note:                                                         *
+    šH*       1st month :  No dropout count (student trm in prev mth) *
+    šH*     >=2nd month :  dropout= last mth active - cur mth active  *
+    šH*     Student end date ym = class actual end ym, only TRM, TFR  *
+    šH*     students will be counted as dropout in next mth           *
+    šH*--------------------------------------------------------------*/
+    šH** Modified On  : 08/06/2011                                   */
+    šH** Modified By  : TEECH                                        */
+    šH** Description  : Recompile due to added new field, StudentType*/
+    šH**                to work file, WRKDBT                         */
+    šH*****************************************************************
+     FSSTMTML2IF  E           K        DISK
+     FSGMCLJL1IF  E           K        DISK
+     FSTCMST  IF  E           K        DISK
+     FSGMCCU  IF  E           K        DISK
+     FSGMCCT  IF  E           K        DISK
+     FWRKDLC  IF  E           K        DISK
+     FWRKDBT  IF  E           K        DISK
+     FWRKSSNL2UF  E           K        DISK                      A
+     F*
+    šE**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC*****************************************************************
+    šI** Description
+     I            DS
+     I                                        1   60XYM
+     I                                        1   40XYY
+     I                                        5   60XMM
+     C*
+     C*****************************************************************
+ ˆ   C*
+     C           *ENTRY    PLIST
+     C                     PARM           WFRYM   60       Mth From
+     C                     PARM           WTOYM   60       Mth To
+     C                     PARM           WTCHN   50       Tchr#
+     C                     PARM           WINACT  1        Incl iactTch
+     C*
+    ˜C           START     TAG
+     C*
+     C* Delete recs before process new recs
+     C           *LOVAL    SETLLWRKSSNL2
+     C                     READ WRKSSNL2                 55
+     C           *IN55     DOWEQ'0'
+     C                     DELETWRKSSNL2
+     C                     READ WRKSSNL2                 55
+     C                     ENDDO
+    šC* Get the screen system date with the century inclusive
+     C                     CALL 'DAT508'
+     C                     PARM           SCDATE  80       With Century
+     C*
+     C                     Z-ADD0         SYSDAT  80
+     C                     CALL 'DAT507'
+     C                     PARM SCDATE    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C           SYSDAT    PARM           OTDATE  80       YYYYMMDD    d
+     C*
+     C                     EXSR INTDTL
+     C                     Z-ADD0         WSTRD   80
+     C                     Z-ADD0         WENDD   80
+     C*
+     C           *LOVAL    SETLLWRKDBT
+     C                     READ WRKDBT                   55
+     C           *IN55     DOWEQ'0'
+     C                     SETOF                     2122
+     C           WSMCED    DIV  100       WENYM   60
+     C                     Z-ADDWENYM     WCLNYM  60
+28046C                     ADD  1         WENYM
+tlh--C                     Z-ADD0         XYM
+     C                     Z-ADDWENYM     XYM
+     C                     Z-ADDXMM       WMM     20
+     C           WMM       IFGT 12
+     C           WENYM     ADD  88        WENYM
+tlh--C                     ENDIF
+     C                     Z-ADDWFRYM     XFRYM   60
+     C                     Z-ADD0         N       20
+     C                     EXSR STREND
+     C*
+     C* Process student class recs
+     C           XFRYM     DOWLEWTOYM
+     C                     Z-ADD0         WSCN
+     C                     Z-ADD0         WDRP
+     C*
+     C* Check for student terminated in previous month,
+     C*
+     C           N         IFGE 2
+     C                     SETOF                     21
+     C           WCLNUM    SETLLSSTMTML2
+     C           WCLNUM    READESSTMTML2                 58
+     C           *IN58     DOWEQ'0'
+     C           SSMCED    IFEQ 0
+     C                     GOTO NXTSS2
+     C                     ENDIF
+     C           SSMCED    IFEQ SSMCSD
+     C                     GOTO NXTSS2
+     C                     ENDIF
+     C           SSMCSD    IFGT WENDD
+     C                     GOTO NXTSS2
+     C                     ENDIF
+     C                     Z-ADD0         WSSNYM  60
+     C           SSMCED    DIV  100       WSSNYM  60
+     C           WENYM     IFGE XFRYM
+     C           WXSTRD    ANDNE0
+     C           SSMCED    IFGE WXSTRD
+     C           SSMCED    ANDLEWXENDD
+     C*
+     C* If student end date ym = Class end date ym
+     C           WSSNYM    IFEQ WCLNYM
+     C           SMTXTX    IFNE 26
+     C           SMTXTX    ANDNE25
+     C                     GOTO NXTSS2
+     C                     ENDIF
+     C                     ENDIF
+     C* If teacher found,
+     C  N21                SETON                     21
+     C                     ADD  1         WDRP    90
+     C                     ENDIF
+     C                     ENDIF
+    ˜C           NXTSS2    TAG
+     C           WCLNUM    READESSTMTML2                 58
+     C                     ENDDO                            Do 58
+     C   21                DO
+     C                     EXSR GETCL2
+     C   52                EXSR WRTSSN
+     C                     ENDDO
+     C                     SETOF                     21
+     C                     ENDIF                            N>=2
+     C                     EXSR INTDTL
+     C*
+     C* For active student,
+     C                     SETOF                     22
+     C           WCLNUM    SETLLSSTMTML2
+     C           WCLNUM    READESSTMTML2                 58
+     C           *IN58     DOWEQ'0'
+     C           SSMCED    IFEQ 0
+     C                     Z-ADD99999999  SSMCED
+     C                     ENDIF
+     C           SSMCED    IFEQ SSMCSD
+     C                     GOTO NXTSST
+     C                     ENDIF
+     C           SSMCSD    IFGT WENDD
+     C                     GOTO NXTSST
+     C                     ENDIF
+     C*
+     C* Check for student active in current month,
+     C*
+     C           SSMCED    IFGE WSTRD
+     C           SSMCSD    ANDLEWENDD
+     C* If teacher found,
+     C  N22                SETON                     22
+     C                     ADD  1         WSCN    90
+     C                     ENDIF
+    ˜C           NXTSST    TAG
+     C           WCLNUM    READESSTMTML2                 58
+     C                     ENDDO                            Do 58
+     C   22                DO
+     C                     EXSR GETCLS
+     C   52                EXSR WRTSSN
+     C                     ENDDO
+     C                     SETOF                     2252
+     C*
+     C                     EXSR STREND
+     C                     ENDDO                            xfrym<=Toym
+    ˜C           NXTDBT    TAG
+     C                     EXSR INTDTL
+     C                     READ WRKDBT                   55
+     C                     ENDDO
+     C*
+    ˜C           END       TAG
+     C                     SETON                     LR
+     C*
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC* Get Class Information
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           GETCLS    BEGSR
+     C*
+     C* Get teacher information
+     C                     SETOF                     52
+     C           WCLNUM    SETLLSGMCLJL1
+     C           WCLNUM    READESGMCLJL1                 57
+     C           *IN57     DOWEQ'0'
+     C           SCJEDT    IFLT WDATE
+     C           SCJSDT    ORGT WDATE
+     C           SCJSDT    OREQ SCJEDT
+     C                     GOTO NXTSUB
+     C                     ENDIF
+     C           WTCHN     IFNE 0
+     C           SCJTCH    ANDEQWTCHN
+     C                     Z-ADD0         STCSTR
+     C           SCJTCH    CHAINSTCMST               91
+     C                     SETON                     52
+     C                     LEAVE
+     C                     ENDIF
+     C           WTCHN     IFEQ 0
+     C           SCJTCH    CHAINSTCMST               91
+     C   91                GOTO NXTSUB
+     C  N91                DO
+     C*
+     C* If user request NOT to include inactive teacher, then check for
+     C* teacher quit date
+     C           WINACT    IFEQ 'N'
+     C           STQDAT    IFGT 0
+     C           STQDAT    ANDLTSYSDAT
+     C                     GOTO NXTSUB
+     C                     ENDIF
+     C                     ENDIF
+     C           STCSTR    CHAINWRKDLC               92
+     C  N92                DO
+     C                     SETON                     52
+     C                     GOTO ENDSUB
+     C                     ENDDO                            Do N92
+     C                     ENDDO                            Do N91
+     C                     ENDIF                            WTCHN=0
+    ˜C           NXTSUB    TAG
+     C           WCLNUM    READESGMCLJL1                 57
+     C                     ENDDO
+    ˜C           ENDSUB    TAG
+     C                     Z-ADD0         ZCJTCH  50
+     C                     Z-ADD0         ZTCSTR  30
+     C*
+     C   52                Z-ADDSCJTCH    ZCJTCH
+     C   52                Z-ADDSTCSTR    ZTCSTR
+     C                     ENDSR
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC* Get Class Information for previous mth
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           GETCL2    BEGSR
+     C*
+     C* Get teacher information
+     C                     SETOF                     52
+     C           WCLNUM    SETLLSGMCLJL1
+     C           WCLNUM    READESGMCLJL1                 57
+     C           *IN57     DOWEQ'0'
+     C           SCJEDT    IFLT WDATE2
+     C           SCJSDT    ORGT WDATE2
+     C           SCJSDT    OREQ SCJEDT
+     C                     GOTO NXTSU2
+     C                     ENDIF
+     C           WTCHN     IFNE 0
+     C           SCJTCH    ANDEQWTCHN
+     C                     SETON                     52
+     C                     LEAVE
+     C                     ENDIF
+     C           WTCHN     IFEQ 0
+     C           SCJTCH    CHAINSTCMST               91
+     C   91                GOTO NXTSU2
+     C  N91                DO
+     C*
+     C* If user request NOT to include inactive teacher, then check for
+     C* teacher quit date
+     C           WINACT    IFEQ 'N'
+     C           STQDAT    IFGT 0
+     C           STQDAT    ANDLTSYSDAT
+     C                     GOTO NXTSU2
+     C                     ENDIF
+     C                     ENDIF
+     C           STCSTR    CHAINWRKDLC               92
+     C  N92                DO
+     C                     SETON                     52
+     C                     GOTO ENDSU2
+     C                     ENDDO                            Do N92
+     C                     ENDDO                            Do N91
+     C                     ENDIF                            WTCHN=0
+    ˜C           NXTSU2    TAG
+     C           WCLNUM    READESGMCLJL1                 57
+     C                     ENDDO
+    ˜C           ENDSU2    TAG
+     C                     Z-ADD0         ZCJTCH
+     C                     Z-ADD0         ZTCSTR  30
+     C*
+     C   52                Z-ADDSCJTCH    ZCJTCH
+     C   52                Z-ADDSTCSTR    ZTCSTR
+     C                     ENDSR
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC* Write/Update WRKSSN base on class#, teacher#
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           WRTSSN    BEGSR
+     C*
+     C           KEY1      KLIST
+     C                     KFLD           WTRNUM
+     C                     KFLD           QCLNUM 10
+     C                     KFLD           ZCJTCH
+     C*
+     C                     MOVEL*BLANK    QCLNUM
+     C                     MOVELWCLNUM    QCLNUM
+     C*
+     C           KEY1      CHAINWRKSSNL2             91
+     C  N91                DO
+     C                     Z-ADDSCJSDT    SSNSSD
+     C                     Z-ADDSCJSTI    SSNSTH
+     C                     MOVELSCJDAY    SSNDAY
+     C                     EXSR MOVVAL
+     C                     UPDATRWRKSSN
+     C                     ENDDO
+     C   91                DO
+     C                     Z-ADDWTRNUM    SSNSTR
+     C                     Z-ADDWCLNUM    SSNCLN
+     C                     MOVEL*BLANK    SSNTX1
+     C                     MOVELWCLNUM    SSNTX1
+     C           WSMCSD    DIV  100       SSNCMM            ClsActStrDt
+     C                     Z-ADDWSMCSD    SSNASD
+     C           WITEMN    CHAINSGMCCU               99
+     C  N99                DO
+     C                     Z-ADDSGUNUM    SSNUNM
+     C                     Z-ADDSGCNUM    SSNCNM
+     C                     MOVELSGUSNM    SSNUSM
+     C           SGCNUM    CHAINSGMCCT               96
+     C  N96                DO
+     C                     Z-ADDSGBNUM    SSNBNM
+     C                     Z-ADDSGBSBS    SSNSBS
+     C                     Z-ADDSGBCAT    SSNCAT
+     C                     Z-ADDZTCSTR    SSNSCT
+     C                     MOVELSGCSNM    SSNCSM
+     C                     ENDDO                           Do 96
+     C                     ENDDO                           Do 99
+     C*
+     C* Get teacher information
+     C                     Z-ADDSCJSDT    SSNSSD
+     C                     Z-ADDSCJSTI    SSNSTH
+     C                     MOVELSCJDAY    SSNDAY
+     C                     Z-ADDZCJTCH    SSNTCH
+     C                     EXSR MOVVAL
+     C                     WRITERWRKSSN
+     C                     ENDDO
+     C                     ENDSR
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC* Initialise variables
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           INTDTL    BEGSR
+     C                     Z-ADD0         SSNSTR
+     C                     Z-ADD0         SSNBNM
+     C                     Z-ADD0         SSNSBS
+     C                     Z-ADD0         SSNCAT
+     C                     Z-ADD0         SSNSCT
+     C                     Z-ADD0         SSNCNM
+     C                     MOVEL*BLANK    SSNCSM
+     C                     Z-ADD0         SSNUNM
+     C                     MOVEL*BLANK    SSNUSM
+     C                     Z-ADD0         SSNCLN
+     C                     Z-ADD0         SSNCMM
+     C                     Z-ADD0         SSNASD
+     C                     Z-ADD0         SSNSSD
+     C                     MOVEL*BLANK    SSNDAY
+     C                     Z-ADD0         SSNSTH
+     C                     Z-ADD0         SSNETH
+     C                     Z-ADD0         SSNTCH
+     C                     Z-ADD0         SSNSNM
+     C                     Z-ADD0         SSNCSD
+     C                     Z-ADD0         SSNCED
+     C                     Z-ADD0         SSNETX
+     C                     Z-ADD0         SSNXTX
+     C                     Z-ADD0         SSNRSN
+     C                     Z-ADD0         SSN001
+     C                     Z-ADD0         SSN002
+     C                     Z-ADD0         SSN001
+     C                     Z-ADD0         SSN002
+     C                     Z-ADD0         SSN003
+     C                     Z-ADD0         SSN004
+     C                     Z-ADD0         SSN005
+     C                     Z-ADD0         SSN006
+     C                     Z-ADD0         SSN007
+     C                     Z-ADD0         SSN008
+     C                     Z-ADD0         SSN009
+     C                     Z-ADD0         SSN010
+     C                     Z-ADD0         SSN011
+     C                     Z-ADD0         SSN012
+     C                     Z-ADD0         SSN013
+     C                     Z-ADD0         SSN014
+     C                     Z-ADD0         SSN015
+     C                     Z-ADD0         SSN016
+     C                     Z-ADD0         SSN017
+     C                     Z-ADD0         SSN018
+     C                     Z-ADD0         SSN019
+     C                     Z-ADD0         SSN020
+     C                     Z-ADD0         SSN021
+     C                     Z-ADD0         SSN022
+     C                     Z-ADD0         SSN023
+     C                     Z-ADD0         SSN024
+     C                     Z-ADD0         SSN025
+     C                     Z-ADD0         SSN026
+     C                     Z-ADD0         SSN027
+     C                     Z-ADD0         SSN028
+     C                     Z-ADD0         SSN029
+     C                     Z-ADD0         SSN030
+     C                     Z-ADD0         SSN031
+     C                     Z-ADD0         SSN032
+     C                     Z-ADD0         SSN033
+     C                     Z-ADD0         SSN034
+     C                     Z-ADD0         SSN035
+     C                     Z-ADD0         SSN036
+     C                     MOVEL*BLANK    SSNTX1
+     C                     ENDSR
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC* Compute period from and to
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           STREND    BEGSR
+     C*
+     C                     Z-ADD0         WXSTRD  80
+     C                     Z-ADD0         WXENDD  80
+     C*
+     C                     ADD  1         N
+     C*
+     C           N         IFGE 2
+     C                     Z-ADDWSTRD     WXSTRD
+     C                     Z-ADDWSTRD     WDATE2  80
+     C                     ADD  14        WDATE2
+     C                     Z-ADDWENDD     WXENDD
+     C                     Z-ADD0         WSTRD   80
+     C                     Z-ADD0         WENDD   80
+     C                     ADD  1         XFRYM
+     C                     Z-ADDXFRYM     XYM
+     C                     Z-ADDXMM       WMM     20
+     C           WMM       IFGT 12
+     C           XFRYM     ADD  88        XFRYM
+     C                     ENDIF
+     C                     ENDIF
+     C*
+     C           XFRYM     MULT 100       WSTRD
+     C                     ADD  1         WSTRD
+     C                     Z-ADDWSTRD     WDATE   80
+     C                     ADD  14        WDATE
+     C                     Z-ADDWSTRD     WENDD
+     C                     ADD  30        WENDD
+     C                     ENDSR
+     C*
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC* Move ACTIVE & DROPOUT to the right field
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           MOVVAL    BEGSR
+     C*
+     C           N         IFEQ 1
+     C   22                Z-ADDWSCN      SSN001
+     C   21                Z-ADDWDRP      SSN021
+     C                     ENDIF
+     C           N         IFEQ 2
+     C   22                Z-ADDWSCN      SSN002
+     C   21                Z-ADDWDRP      SSN022
+     C                     ENDIF
+     C           N         IFEQ 3
+     C   22                Z-ADDWSCN      SSN003
+     C   21                Z-ADDWDRP      SSN023
+     C                     ENDIF
+     C           N         IFEQ 4
+     C   22                Z-ADDWSCN      SSN004
+     C   21                Z-ADDWDRP      SSN024
+     C                     ENDIF
+     C           N         IFEQ 5
+     C   22                Z-ADDWSCN      SSN005
+     C   21                Z-ADDWDRP      SSN025
+     C                     ENDIF
+     C           N         IFEQ 6
+     C   22                Z-ADDWSCN      SSN006
+     C   21                Z-ADDWDRP      SSN026
+     C                     ENDIF
+     C           N         IFEQ 7
+     C   22                Z-ADDWSCN      SSN007
+     C   21                Z-ADDWDRP      SSN027
+     C                     ENDIF
+     C           N         IFEQ 8
+     C   22                Z-ADDWSCN      SSN008
+     C   21                Z-ADDWDRP      SSN028
+     C                     ENDIF
+     C           N         IFEQ 9
+     C   22                Z-ADDWSCN      SSN009
+     C   21                Z-ADDWDRP      SSN029
+     C                     ENDIF
+     C           N         IFEQ 10
+     C   22                Z-ADDWSCN      SSN010
+     C   21                Z-ADDWDRP      SSN030
+     C                     ENDIF
+     C           N         IFEQ 11
+     C   22                Z-ADDWSCN      SSN011
+     C   21                Z-ADDWDRP      SSN031
+     C                     ENDIF
+     C           N         IFEQ 12
+     C   22                Z-ADDWSCN      SSN012
+     C   21                Z-ADDWDRP      SSN032
+     C                     ENDIF
+     C           N         IFEQ 13
+     C   22                Z-ADDWSCN      SSN013
+     C   21                Z-ADDWDRP      SSN033
+     C                     ENDIF
+     C           N         IFEQ 14
+     C   22                Z-ADDWSCN      SSN014
+     C   21                Z-ADDWDRP      SSN034
+     C                     ENDIF
+     C           N         IFEQ 15
+     C   22                Z-ADDWSCN      SSN015
+     C   21                Z-ADDWDRP      SSN035
+     C                     ENDIF
+     C                     ENDSR
+     C*
+    šC*****************************************************************

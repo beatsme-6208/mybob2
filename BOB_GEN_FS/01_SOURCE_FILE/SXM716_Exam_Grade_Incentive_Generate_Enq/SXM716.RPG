@@ -1,0 +1,215 @@
+     F*****************************************************************
+    šH** Create Date  : 15/04/2026                                   */
+    šH** Modified By  : Janice Tay                                   */
+    šH** Description  : Exam Grade Incentive Generation Mth Enquiry  */
+    šH*--------------------------------------------------------------*
+    šH* Date    Name   Description                                   *
+    šH*--------------------------------------------------------------*
+     FSXM716FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN2
+     FMENUCTL IF  E                    DISK                           UC
+     FMENUPRF IF  E           K        DISK
+     FSGMEXML1IF  E           K        DISK
+     FSXMGIT  IF  E           K        DISK
+    šE**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     E                    TXT     1   1 60               Text
+     E                    ERR     1  10 60               Error
+    šI**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+     I           SDS
+     I                                      254 263 USERID                System
+    šI** DATE - YYMMDD
+     I                                        1   80TEMDAT
+     I                                        1   60TEMMM
+     I                                        7   80TEMDD
+     C*****************************************************************
+     C           TBLF04    PLIST
+     C                     PARM           TBLNAM  6
+     C                     PARM           TBLVAL  6
+     C                     PARM           TBLDSC 35
+     C                     PARM           TBLYN   1
+     C*
+     C           USERID    CHAINMENUPRF              97
+     C  N97                Z-ADDMENUSR    INUSR#  50
+     C   97                Z-ADD0         INUSR#
+     C*
+     C*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+     C***
+    šC* Get the screen system date with the century inclusive
+     C***
+     C                     CALL 'DAT508'
+     C                     PARM           SCDATE  80       With Century
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM SCDATE    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C                     Z-ADDOTDATE    CURDTE  80       System Date
+     C*
+     C                     MOVELCURDTE    CURYM   60
+     C*
+     C                     MOVEL*BLANK    WGTEXM
+     C                     MOVELTXT,1     WXMNAM
+     C*
+     C                     MOVEL'A'       WSTS
+     C                     MOVEL*BLANK    WSTT
+     C                     MOVEL'SZSTSF'  TBLNAM
+     C                     MOVELWSTS      TBLVAL
+     C                     CALL 'TBLF04'  TBLF04
+     C                     MOVELTBLDSC    WSTT
+     C*
+     C                     EXSR NEWOPT
+     C*
+    ˜C           START     TAG
+     C                     WRITESCRN3
+     C                     EXFMTSCRN1                      SCRN1
+     C                     MOVEA'00000'   *IN,21           INITIALIZE
+     C                     MOVEL*BLANKS   ERROR
+     C*
+    šC* Cmd 01 = Return
+     C   KA                GOTO END
+     C*
+     C                     Z-ADDSFLLOC    SFSTRT
+     C*
+    šC*  Validate Exam Code
+     C                     MOVEL*BLANK    WXMNAM
+     C           WGTEXM    IFEQ *BLANK
+     C                     MOVELTXT,1     WXMNAM
+     C                     ELSE
+     C           WGTEXM    CHAINSGMEXML1             99
+     C  N99                MOVELSXMNAM    WXMNAM
+     C   99                DO
+     C                     MOVELERR,1     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDDO
+     C                     ENDIF
+    šC*
+    šC*  Validate Rec Status
+     C           WSTS      IFEQ *BLANK
+     C                     MOVELTXT,1     WSTT
+     C                     ELSE
+     C           WSTS      IFEQ '?'
+     C                     MOVEL'SZSTSF'  TBLNAM
+     C                     MOVEL*BLANK    TBLVAL
+     C                     CALL 'TBLF03'
+     C                     PARM           TBLNAM  6
+     C                     PARM           TBLVAL  6
+     C           TBLVAL    IFNE *BLANK
+     C                     MOVELTBLVAL    WSTS
+     C                     ELSE
+     C                     MOVEL*BLANK    WSTS
+     C                     ENDIF
+     C                     ENDIF
+     C                     MOVEL*BLANK    WSTT
+     C                     MOVEL'SZSTSF'  TBLNAM
+     C                     MOVEL*BLANK    TBLVAL
+     C                     MOVELWSTS      TBLVAL
+     C                     CALL 'TBLF04'  TBLF04
+     C                     MOVELTBLDSC    WSTT
+     C                     ENDIF
+     C*
+     C*-------------------------------------------------------
+     C* NEW SEARCH FIELD ENTERED?
+     C*
+     C   02                DO                              02 = CHG ON SCR
+     C                     EXSR NEWOPT
+     C                     GOTO START
+     C                     ENDDO
+     C*
+     C*-------------------------------------------------------
+     C* ROLLUP KEY ACTIVATED, LOAD NEXT PAGE
+     C*
+     C* SEE IF THERE WAS A SELECTION (IF SUBFILE NOT EMPTY)
+     C*
+     C  N51                GOTO START                       NO DETAIL
+     C*
+     C                     GOTO START
+     C*
+    ˜C           END       TAG
+     C                     SETON                     LR
+     C                     RETRN
+     C*****************************************************************
+     C* A NEW SELECTION OPTION WAS SPECIFIED SO GO AND REDISPLAY THE
+     C* SUBFILE
+     C*
+     C           NEWOPT    BEGSR
+     C*
+     C           WGTEXM    SETLLSXMGIT
+     C                     Z-ADD0         RRN     50
+     C                     Z-ADD0         SAVRRN  50
+     C                     SETON                     50
+     C                     WRITESCRN1
+     C                     SETOF                     505155
+     C*
+     C                     EXSR LDSFLE
+     C*
+     C                     ENDSR
+     C********************************************************************
+     C* LDSFLE - LOAD ONE PAGE OF SUBFILE.                               *
+     C********************************************************************
+     C           LDSFLE    BEGSR
+     C*
+    ˜C           READER    TAG
+     C                     READ SXMGIT                   55
+     C           *IN55     DOWEQ'0'
+     C*
+     C           WGTEXM    IFNE *BLANK
+     C           WGTEXM    ANDNESGTEXM
+     C                     GOTO READER
+     C                     ENDIF
+     C*
+     C           WSTS      IFEQ 'A'
+     C           SGTEYM    IFLT CURYM
+     C           SGTEYM    ANDNE0
+     C           SGTSYM    ORGT CURYM
+     C                     GOTO READER
+     C                     ENDIF
+     C                     ENDIF
+     C*
+     C           WSTS      IFEQ 'I'
+     C           CURYM     IFLE SGTSYM
+     C           CURYM     ANDGESGTEYM
+     C           CURYM     ORLE SGTSYM
+     C           SGTEYM    ANDEQ0
+     C                     GOTO READER
+     C                     ENDIF
+     C                     ENDIF
+     C*
+     C                     MOVELSGTEXM    YGTEXM
+     C                     MOVEL*BLANK    YXMNAM
+     C           SGTEXM    CHAINSGMEXML1            N96
+     C  N96                MOVELSXMNAM    YXMNAM
+     C                     Z-ADDSGTSYM    YGTSYM
+     C                     Z-ADDSGTEYM    YGTEYM
+     C                     Z-ADDSGTPRA    YGTPRA
+     C                     Z-ADDSGTPSA    YGTPSA
+     C*
+     C                     Z-ADD0         VGTUDT
+     C                     CALL 'DAT507'
+     C                     PARM SGTUDT    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           VGTUDT    PARM           OTDATE  80
+     C*
+     C  N51                SETON                     51
+     C                     ADD  1         RRN
+     C                     WRITESCRN2
+     C                     READ SXMGIT                   55
+     C                     ENDDO
+     C*
+     C                     Z-ADD1         SFSTRT
+     C                     Z-ADDRRN       SAVRRN
+     C*
+     C                     ENDSR
+     O*=====================================================================
+**
+(Blank for all)                                             01
+**
+Status input is not VALID.                                  01
+From Exam Month must be in YYYYMM format.                   02
