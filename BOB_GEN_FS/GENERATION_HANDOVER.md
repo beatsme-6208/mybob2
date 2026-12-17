@@ -1718,3 +1718,85 @@ All 30 modules from S71-S100 have been documented. Each has all 4 .md files (Bus
 - **Next action: Continue with S No 101+ from the CSV manifest**
 
 ---
+
+## 6t. Session 39 Work Completed (December 2026)
+
+### S No 101-150 -- FULLY COMPLETE
+
+All 50 modules from S101-S150 have been documented. Each has all 4 .md files.
+
+**AS/400 Files Downloaded This Session:** NONE.
+
+### Module Summary
+
+| S No | Program | Menu Text | Type | Status |
+|---|---|---|---|---|
+| S101 | SST858CL | Cancel On Demand Course Registered | Interactive+Batch | COMPLETE |
+| S102 | SPM038CL | Book-a-Lesson (On Demand) | Interactive+Batch | COMPLETE |
+| S103 | SPM051CL | Print Lesson Plan | Interactive+Print | COMPLETE |
+| S104 | SPM052CL | Re-Print Registration Confirmation | Interactive+Print | COMPLETE |
+| S105 | SST885CL | Cancel On Demand Lesson & Send SMS | Interactive+SMS | COMPLETE |
+| S106 | SST873CL | Confirm On Demand Class Attendance | Interactive+Batch | COMPLETE |
+| S107 | SST911CL | Transfer On Demand Class To Other School | Interactive+Batch | COMPLETE |
+| S108 | SPM049CL | On Demand Student Enquiry (dup S85) | Enquiry | COMPLETE |
+| S109 | SST961 | On Demand Lesson Enquiry (dup S86) | Enquiry | COMPLETE |
+| S110 | SGM578CL | On Demand Course Unit Enquiry | Enquiry | COMPLETE |
+| S111 | SPM059CL | On Demand Course RIA Detail Report | Batch Report | COMPLETE |
+| S112 | SWS565CL | OnDemand Music Lesson Schedule Entry | Maintenance | COMPLETE |
+| S113 | SST521CL | Student Attendance Register | Batch Report | COMPLETE |
+| S114 | STC572CL | Active Student Listing | Batch Report | COMPLETE |
+| S115 | SST682CL | Active Student Information Listing | Batch Report | COMPLETE |
+| S116 | SST555CL | Extract Students By Postal District | Batch+Job Queue | COMPLETE |
+| S117 | SPM157CL | Active Student Other Member Expiry Date List | Batch Report | COMPLETE |
+| S118 | SST856CL | Print Student With Invalid Mobile List | Batch Report | COMPLETE |
+| S119 | SST543CL | New Intake Prospecting Listing | Batch Report | COMPLETE |
+| S120 | SST551CL | New Intake Ownership Survey Summary | Batch Report | COMPLETE |
+| S121 | SST734CL | Individual Student Card Label Printing | Interactive+Print | COMPLETE |
+| S122 | SST742CL | Re-print Class Confirmation Slip | Interactive+Print | COMPLETE |
+| S123 | SST828CL | List of Students Without Identity Number | Batch Report | COMPLETE |
+| S124 | SST834CL | Student Contact Purification List | Batch Report | COMPLETE |
+| S125 | SST843CL | Student Enrolment and Income Listing | Batch Report | COMPLETE |
+| S126 | SPM504CL | Misc. Charge Code Header Maintenance | Maintenance | COMPLETE |
+| S127 | SPM520CL | Misc. Charge Code Detail Maintenance | Maintenance | COMPLETE |
+| S128 | SGM608CL | Administration Charge Maintenance | Maintenance | COMPLETE |
+| S129 | SPM749 | General Payment Maintenance | Maintenance (no CLP) | COMPLETE |
+| S130 | SPM993CL | Waive School General Payment | Maintenance | COMPLETE |
+| S131 | SPM621CL | Update Bounced Cheque | Interactive+Batch | COMPLETE |
+| S132 | SPM949CL | Student Outstanding Comments Entry | Maintenance | COMPLETE |
+| S133 | SPM101CL | Void Old & Create New OS Deposit | Maintenance | COMPLETE |
+| S134 | SCHCOLCL | Payment Transaction | Interactive+GST Audit | COMPLETE |
+| S135 | ARR893 | Change Tender Type | Maintenance (no CLP) | COMPLETE |
+| S136 | ARR768 | Voucher No. Maintenance | Maintenance (no CLP) | COMPLETE |
+| S137 | ARR560 | Receipt Reference No. Maintenance | Maintenance (no CLP) | COMPLETE |
+| S138 | SGM631CL | Payment Statement Generation Date Mtd | Maintenance | COMPLETE |
+| S139 | SGM641CL | Payment Statement Message Maintenance | Maintenance | COMPLETE |
+| S140 | SGM693CL | Payment Due Date SMS Send Date Mtd | Maintenance | COMPLETE |
+| S141 | VOC502 | Yamaha Voucher Issue Entry | Maintenance (no CLP) | COMPLETE |
+| S142 | VOC504 | Yamaha Voucher Tracking Enquiry | Enquiry (no CLP) | COMPLETE |
+| S143 | BNK623CL | Setup Cash Deposit Bag Serial No. | Maintenance | COMPLETE |
+| S144 | BNK624CL (U) | Change Cash Deposit Bag Serial No. | Maintenance | COMPLETE |
+| S145 | BNK624CL (V) | Void Cash Deposit Bag Serial No. | Maintenance (same CLP, TYPE=V) | COMPLETE |
+| S146 | BNK627 | Cash Deposit Bag Serial No. Enquiry | Enquiry (no CLP) | COMPLETE |
+| S147 | SPM671CL | School AP Enquiry | Enquiry | COMPLETE |
+| S148 | SPM965CL | Students AP Comments Entry | Maintenance | COMPLETE |
+| S149 | SPM630CL | School AP Re-application | Maintenance | COMPLETE |
+| S150 | SPM727CL | CHQ/GIRO Refund Request Maintenance | Maintenance | COMPLETE |
+
+### Key Observations
+
+- **S105 SST885CL** uses SST887 for authentication (not SGM580) -- unusual auth pattern.
+- **S106 SST873CL** has NO authentication at all in the CLP.
+- **S108/S109** are duplicate menu entries of S85/S86 -- docs note the duplication.
+- **S144/S145** are the same BNK624CL called with different TYPE parameter ('U'=change, 'V'=void).
+- **S129 SPM749**, **S135 ARR893**, **S136 ARR768**, **S137 ARR560**, **S141 VOC502**, **S142 VOC504**, **S146 BNK627** have no CLP wrapper -- called directly as RPG programs.
+- **S134 SCHCOLCL** (Payment Transaction) calls SPM577CL for GST audit creation -- key integration point.
+- **ARR893** was reorganised in June 1998 -- one of the oldest programs in the system.
+
+### Current State as of Session 39
+
+- **S01-S150: ALL COMPLETE** (each has all 4 .md docs)
+- **S151 onwards: NOT YET STARTED** (source staged and ready)
+- **Total documented modules: 150**
+- **Next action: Continue with S No 151+ from the CSV manifest**
+
+---
