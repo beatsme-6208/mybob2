@@ -1800,3 +1800,175 @@ All 50 modules from S101-S150 have been documented. Each has all 4 .md files.
 - **Next action: Continue with S No 151+ from the CSV manifest**
 
 ---
+
+## 6u. Session 40 Work Completed (December 2026)
+
+### S No 151-300 -- FULLY COMPLETE
+
+#### Summary
+
+All programs S151-S300 have been documented. This session completed the final 8 pending programs (S293-S300, the STC Teacher family).
+
+#### S151-S200 (completed prior sessions)
+
+All 50 programs documented. Source staged and read from BIBASSRC/SCSRC.
+
+#### S201-S250 (completed prior sessions)
+
+All 50 slots processed:
+- S201-S250: 47 unique programs documented (3 skipped as dups of earlier S Nos)
+- Dups skipped: S201 SPM209dup-related entries confirmed removed
+
+#### S251-S300 (completed this session)
+
+All 50 slots processed:
+- 34 unique programs documented (4 docs each)
+- 16 skipped as duplicates of earlier S Nos
+
+**New programs documented (S251-S300):**
+
+| S No | Program | Title | Folder |
+|---|---|---|---|
+| S251 | SPM745 | GIRO Account Confirmation | 251_GIRO_Account_Confirmation |
+| S252 | SPM529 | Student Electronic Payment Maintenance | 252_Student_Electronic_Payment_Maint |
+| S253 | SPM536 | Confirm Student GIRO Class Payment | 253_Confirm_Student_GIRO_Class_Pymt |
+| S254 | SPM910 | Upload IDEAL GIRO Batch From Bank | 254_Upload_IDEAL_GIRO_Batch_From_Bank |
+| S255 | SPM906 | GIRO Payment Rejection Update | 255_GIRO_Payment_Rejection_Update |
+| S256 | SPM913 | Update GIRO Payment IDEAL | 256_Update_GIRO_Payment_IDEAL |
+| S257 | SPM851 | Re-Print GIRO Failure Letter and Create Deposit | 257_Reprint_GIRO_Failure_Letter |
+| S258 | BNK528 | Bank Address Detail Maintenance | 258_Bank_Address_Detail_Maintenance |
+| S259 | SPM750 | Print GIRO Application Forms | 259_Print_GIRO_Application_Forms |
+| S260 | SPM777 | GIRO Applications Waiting Listing | 260_GIRO_Applications_Waiting_Listing |
+| S261 | SPM771 | GIRO Applications Submission Check List | 261_GIRO_Applns_Submission_Chk_List |
+| S262 | SPM892 | eDDA Confirmed By School Listing | 262_eDDA_Confirmed_By_School_Listing |
+| S263 | SST728 | GIRO Waiting With No Active Class Listing | 263_GIRO_Waiting_No_Active_Cls_List |
+| S264 | SPM760 | GIRO Termination Form Printing | 264_GIRO_Termination_Form_Printing |
+| S265 | SST805 | Students With No GIRO or Deposit Listing | 265_Students_No_GIRO_Deposit_List |
+| S266 | SPM925 | GIRO Submission Detail Listing | 266_GIRO_Submission_Detail_Listing |
+| S267 | SPM920 | GIRO Submission Summary Listing | 267_GIRO_Submission_Summary_Listing |
+| S268 | SPM916 | GIRO Payment Rejection Listing | 268_GIRO_Payment_Rejection_Listing |
+| S269 | SPM945 | GIRO Payment Rejection Monitoring Listing | 269_GIRO_Rejection_Monitoring_Listing |
+| S270 | SPM915 | GIRO Successful Listing | 270_GIRO_Successful_Listing |
+| S271 | SPM918 | GIRO Payment Process Summary Report | 271_GIRO_Payment_Process_Summary_Rpt |
+| S272 | SPM896 | Print eDDA Payment Costing Summary | 272_Print_eDDA_Payment_Costing_Summary |
+| S273 | SPM940 | GIRO Account Confirmation Letter Re-Print | 273_GIRO_Acc_Conf_Letter_Reprint |
+| S275 | SGM710 | GIRO eDDA NETs Terminal ID Enquiry | 275_GIRO_eDDA_NETs_Terminal_ID_Enq |
+| S279 | SPM974 | GIRO Class Record Changed Enquiry | 279_GIRO_Class_Record_Changed_Enquiry |
+| S293 | STC500 | Teacher Master File Maintenance | 293_Teacher_Master_File_Maintenance |
+| S294 | STC508 | Teacher Qualification Maintenance | 294_Teacher_Qualification_Maintenance |
+| S295 | STC505 | Teacher Commission Rate Table | 295_Teacher_Commission_Rate_Table |
+| S296 | STC516 | Teacher Teaching Course | 296_Teacher_Teaching_Course |
+| S297 | STC503 | Teacher Teaching School Course | 297_Teacher_Teaching_School_Course |
+| S298 | STC756 | Teacher Fee Code Request | 298_Teacher_Fee_Code_Request |
+| S299 | STC760 | Teacher Fee Code Confirmation | 299_Teacher_Fee_Code_Confirmation |
+| S300 | STC535 | Teacher Fee Code Maintenance | 300_Teacher_Fee_Code_Maintenance |
+
+**Skipped as duplicates (S274, S276-S278, S280-S292):**
+
+| S No | Program | Duplicate of |
+|---|---|---|
+| S274 | SPM791CL | S203 |
+| S276 | SPM227CL | S205 |
+| S277 | SPM758CL | S204 |
+| S278 | SPM922CL | S206 |
+| S280 | SST853CL | S100 |
+| S281 | SST858CL | S101 |
+| S282 | SPM038CL | S102 |
+| S283 | SPM051CL | S103 |
+| S284 | SPM052CL | S104 |
+| S285 | SST885CL | S105 |
+| S286 | SST873CL | S106 |
+| S287 | SST911CL | S107 |
+| S288 | SPM049CL | S85 |
+| S289 | SST961 | S86 |
+| S290 | SGM578CL | S36 |
+| S291 | SPM059CL | S111 |
+| S292 | SWS565CL | S112 |
+
+#### Key Notes from Session 40
+
+- BNK528CL (S258) is in BIBASSRC/FASRC (not SCSRC) -- uses BNK500 auth, FLAG param
+- SPM851CL (S257) uses PRGNM='SST500' (not 'SPM851') -- intentional quirk
+- SPM910CL (S254) -- no auth, IFS file copy via CPYFRMIMPF to SIBGRT table
+- SGM710 (S275) -- no CLP wrapper, called directly as RPG from menu
+- STC500-STC535 family (S293-S300) -- all identical CLP pattern: SGM580 SCH min 1, call main(INNBR)
+
+### Current State as of Session 40
+
+- **S01-S300: ALL COMPLETE** (each unique program has all 4 .md docs)
+- **S301 onwards: Source staged and ready** (staging sessions 30b, 30c, 31, 32, 33 complete)
+- **Total documented unique programs: approximately 275** (300 slots minus 25+ duplicates)
+- **Next action: Continue with S No 301+ from the CSV manifest**
+
+---
+
+
+## 6v. Session 41 Work Completed (December 2026)
+
+### EBCDIC Source File Re-Staging -- FULLY COMPLETE
+
+#### Problem Identified
+
+91 files in `01_SOURCE_FILE\` were stored with EBCDIC encoding (CCSID 37) rather than ASCII/UTF-8. These files were unreadable as plain text from the local workspace, making them unusable for future source analysis without an IBM i connection.
+
+#### Root Cause
+
+The original staging process downloaded files from the IBM i IFS using CPYTOSTMF without specifying a target CCSID, resulting in files stored in CCSID 37 (EBCDIC) rather than UTF-8.
+
+#### Fix Applied
+
+1. **Detection** -- PowerShell byte-ratio scan across all files in `01_SOURCE_FILE\` flagged 91 files with >15% non-ASCII bytes.
+2. **Conversion on IBM i** -- Used PASE `iconv -f IBM-037 -t UTF-8` to convert each file in-place on the IFS staging area `/home/NCSBOB/stage_ascii/`.
+3. **Download** -- Packaged all 91 converted files into a single `tar` archive, downloaded via SCP to local machine.
+4. **Deployment** -- PowerShell mapping table copied each file from the tar extract to its correct `01_SOURCE_FILE\{program}\` subfolder.
+5. **Verification** -- Re-scan confirmed **0 EBCDIC files remain** in `01_SOURCE_FILE\`.
+
+#### Files Fixed (91 total -- 30 program families)
+
+| Source File on IBM i | Programs Fixed |
+|---|---|
+| BIBASSRC/FASRC | BNK528 (.RPG, .CLP, .DSPF) |
+| BIBASSRC/SCSRC | SGM710 (.DSPF only) |
+| BIBASSRC/SCSRC | SPM529, SPM536 (.RPG, .DSPF) |
+| BIBASSRC/SCSRC | SPM750, SPM760, SPM771, SPM777 (.RPG or .CLP, .DSPF) |
+| BIBASSRC/SCSRC | SPM851, SPM892, SPM896, SPM906, SPM910, SPM913 (.RPG, .CLP, .DSPF) |
+| BIBASSRC/SCSRC | SPM915, SPM916, SPM918, SPM920, SPM925, SPM940, SPM945, SPM974 (.RPG, .CLP, .DSPF) |
+| BIBASSRC/SCSRC | SST728, SST805 (.RPG, .CLP, .DSPF) |
+| BIBASSRC/SCSRC | STC500, STC503, STC505, STC508, STC516, STC535, STC756, STC760 (.RPG or .CLP, .DSPF) |
+| BIBASSRC/SCSRC | SPM896JQ (.CLP only -- batch job submit member) |
+
+#### Lesson Learned -- Correct CPYTOSTMF Command
+
+Always use `STMFCCSID(1208)` and follow with `iconv` to ensure UTF-8 output:
+
+```
+CPYTOSTMF FROMMBR('/QSYS.LIB/BIBASSRC.LIB/SCSRC.FILE/MEMBER.MBR')
+          TOSTMF('/home/NCSBOB/stage_ascii/MEMBER.EXT')
+          STMFOPT(*REPLACE) ENDLINFMT(*LF)
+```
+Then in PASE:
+```bash
+iconv -f IBM-037 -t UTF-8 file.EXT > file.EXT.tmp && mv file.EXT.tmp file.EXT
+```
+
+#### External Changes Noted
+
+The following `SPM209dup` files in `05_OUTPUT\` were deleted externally (confirmed intentional -- S201 dup cleanup):
+- `SPM209dup-Business-Rules-Wiki.md`
+- `SPM209dup-Complete-Functional-Specification.md`
+- `SPM209dup-User-Stories.md`
+- `SPM209dup-ERD.md`
+
+The following CLP files in `01_SOURCE_FILE\` were modified externally (re-staged from IBM i):
+- `BNK528CL.CLP`, `SPM851CL.CLP`, `SPM913CL.CLP`, `SPM906CL.CLP`, `SPM910CL.CLP`
+
+### Current State as of Session 41
+
+- **S01-S300: ALL COMPLETE** (each unique program has all 4 .md docs)
+- **01_SOURCE_FILE: ALL ASCII** -- 91 previously EBCDIC files re-staged as UTF-8
+- **S301 onwards: Source staged and ready** (staging sessions 30b, 30c, 31, 32, 33 complete)
+- **Next action: Continue with S No 301+ from the CSV manifest**
+
+---
+
+
