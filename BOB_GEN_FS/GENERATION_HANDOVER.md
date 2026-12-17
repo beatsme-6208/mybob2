@@ -1613,3 +1613,108 @@ The Mermaid code block in each document IS the diagram.
 *Next action: Continue with S No 61+ from the CSV manifest.*
 
 ---
+## 6r. Session 37 Work Completed (December 2026)
+
+### S No 1-50 Gap Closure -- FULLY COMPLETE
+
+All previously-partial modules from S No 1-50 have been completed. Full audit of S1-S50 confirmed only 3 modules were incomplete. All are now COMPLETE.
+
+**AS400 Files Downloaded This Session:** NONE. All source files were already staged locally.
+
+| Module | Missing Before | Generated This Session | Status |
+|---|---|---|---|
+| S3 KSC502CL (Upload KIOSK Schedule) | `KSC502-User-Stories.md` only | `KSC502-User-Stories.md` | COMPLETE |
+| S4 SGM544CL (Closing Hour Information) | All 4 .md docs | `SGM544-Business-Rules-Wiki.md`, `SGM544-User-Stories.md`, `SGM544-ERD.md`, `SGM544-Complete-Functional-Specification.md` | COMPLETE |
+| S17 SGM560CL (School Fee Term Code Maintenance) | ERD.md + Spec.md | `SGM560-ERD.md`, `SGM560-Complete-Functional-Specification.md` | COMPLETE |
+
+**Output Folder Structure:**
+
+| Module | Output Folder |
+|---|---|
+| KSC502 | `05_OUTPUT\01_Music_School_Administration\08_Kiosk_Course_Schedule\` |
+| SGM544 | `05_OUTPUT\01_Music_School_Administration\06_Closing_Hours_Administration\SGM544\` |
+| SGM560 | `05_OUTPUT\01_Music_School_Administration\04_School_Fee_Term_Table\` |
+
+**SGM544 Key Notes (new module documented this session):**
+
+- Two-screen maintenance: Screen 1 (closing code, start date, start time) + Screen 2 (end date, end time, closing type, remark).
+- No SGM580 authentication -- access via menu/job profile only.
+- Composite primary key on SGMCLD: SCLCOD + SCLSDT + SCLSTI (3A + 8,0 + 4,0).
+- Tentative-write pattern: record written to SGMCLD at end of Screen 1; deleted on Screen 2 Cmd 01 cancel.
+- 03/12/2015 amendment (TAYLH): Cmd 24 (Delete) only shown/active when start date is AFTER today (*IN71).
+- Source code has 2 error message typos: ERR,01 says "Opening" (should be "Closing"); ERR,02 says "Openign" (typo + wrong word).
+- *IN27 indicator defined in DDS for remark field highlight but never SET in RPG -- remark field never highlights.
+- DEV500 (record lock handler) is AVAILABLE in CTLSRC for this module.
+- DATE10, DAT507, DAT506 are NOT FOUND in BIBASSRC -- HIGH migration risk.
+- SGM550 search popup returns 4 parameters: OUTCD1 (code), OUTNM2 (start date 8,0), OUTNM3 (start time 4,0), OUTCD4 (1A flag).
+- DDS screen title has typo: "Closing Hours Informatin Maintenance" (missing 'o' in Information) -- verbatim.
+
+**Current State as of Session 37:**
+
+- **S01-S70: ALL COMPLETE** (each has 4 .md docs: Wiki + Stories + ERD + Spec)
+- **S71 onwards: NOT YET STARTED** (source is staged, ready for documentation generation)
+- **Total documented modules: S01-S70 = 70 modules**
+- **Next action: Continue with S No 71+ from the CSV manifest (SST613CL onwards)**
+
+---
+
+
+## 6s. Session 38 Work Completed (December 2026)
+
+### S No 71-100 -- FULLY COMPLETE
+
+All 30 modules from S71-S100 have been documented. Each has all 4 .md files (Business Rules Wiki, User Stories, ERD, Functional Specification with embedded rules and stories).
+
+**AS/400 Files Downloaded This Session:** NONE. All source files were staged locally.
+
+### Module Summary
+
+| S No | Program | Menu Text | Status |
+|---|---|---|---|
+| S71 | SST613CL | Student Special Discount Maint. | COMPLETE |
+| S72 | SST617CL | FOC/Discount Student Registration | COMPLETE |
+| S73 | SGM600CL | Class Master Maintenance | COMPLETE |
+| S74 | SST838CL | Student General Comments Entry | COMPLETE |
+| S75 | SST989 | Waiting List Maintenance | COMPLETE |
+| S76 | SST638CL | Student Movement Adjustment | COMPLETE |
+| S77 | SST512CL | New Student Referral Entry | COMPLETE |
+| S78 | SST517CL | Process Student Referral Payment | COMPLETE |
+| S79 | SST554CL | Student Master Change Name | COMPLETE |
+| S80 | ECM714CL | Update Customer Profile Name Only | COMPLETE |
+| S81 | SST645CL | Student Master Enquiry | COMPLETE |
+| S82 | SST825CL | Student Details Enquiry | COMPLETE |
+| S83 | SST604CL | Student Class Enquiry | COMPLETE |
+| S84 | SST710 | FOC/Disc Student Class Enquiry | COMPLETE |
+| S85 | SPM049CL | On Demand Student Enquiry | COMPLETE |
+| S86 | SST961 | On Demand Lesson Enquiry | COMPLETE |
+| S87 | CPD515CL | Student Course Product Discount Enq | COMPLETE |
+| S88 | SGM602CL | Class Master Enquiry | COMPLETE |
+| S89 | SGM611CL | Active Class End Date Enquiry | COMPLETE |
+| S90 | SGM688CL | Class Enquiry By End Month | COMPLETE |
+| S91 | SST516CL | New Student Referral Enquiry | COMPLETE |
+| S92 | SST205 | Student Leave Application Entry | COMPLETE |
+| S93 | SST206 | Student Leave Application Enquiry | COMPLETE |
+| S94 | SST210 | Void Student Leave Application | COMPLETE |
+| S95 | SST208 | Approve Student Leave Application | COMPLETE |
+| S96 | SST212 | Update Student Relief Details | COMPLETE |
+| S97 | SST214 | SH Authorise Payment Req/Confirm | COMPLETE |
+| S98 | SST216 | Merge Student Relief Pay To AdjPay | COMPLETE |
+| S99 | STC542CL | Teacher Adjustment | COMPLETE |
+| S100 | SST853CL | On Demand Course Registration | COMPLETE |
+
+### Key Observations
+
+- **S73 SGM600CL** is the largest single program (3751 lines, 23 years of amendments).
+- **S80 ECM714CL** has no SGM580 auth -- uses e-commerce activation check (MENU55 option 0185); triggers MQM810/MQM811 for WebSphere MQ sync.
+- **S84 SST710** and **S86 SST961** have no CLP -- called directly as RPG programs.
+- **S92-S98** (SST205-SST216) form the **Student Leave Application family** -- 7 programs all created Dec 2025 to Jan 2026 by TAYLH implementing a full leave workflow.
+- **S100 SST853CL** is complex: student locking, invoice (SPM037CL), card print (SST739CL), confirmation slip (SPM050CL), background batch (SEN501JQ), class creation (SGMCLM).
+
+### Current State as of Session 38
+
+- **S01-S100: ALL COMPLETE** (each has all 4 .md docs)
+- **S101 onwards: NOT YET STARTED** (source staged and ready)
+- **Total documented modules: 100**
+- **Next action: Continue with S No 101+ from the CSV manifest**
+
+---
