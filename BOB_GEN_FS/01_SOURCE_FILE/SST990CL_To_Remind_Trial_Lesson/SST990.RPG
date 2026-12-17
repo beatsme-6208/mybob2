@@ -1,0 +1,588 @@
+    šH*****************************************************************
+    šH*  PROGRAM NAME  :  SST990                                      *
+    šH*  DESCRIPTION   :  Send SMS To Remind Trial Lesson             *
+    šH*  DATE WRITTEN  :  14/10/2019                                  *
+    šH*  WRITTEN BY    :  JANICE TAY                                  *
+    šH*                                                               *
+    šH*****************************************************************
+    šH*  Date   Name   Description                                    *
+    šH*---------------------------------------------------------------*
+    šH* NOTE:  Hard code message template number 37                   *
+    šH*****************************************************************
+     FSST990FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN3
+     FMENUCTL IF  E                    DISK                           UC
+     FOPTIONE IF  E           K        DISK
+     FTBLSTR  IF  E           K        DISK
+     FINVCAL  IF  E           K        DISK
+     FSGMOPN  IF  E           K        DISK
+     FSGMOPD  IF  E           K        DISK
+     FMKTSMT  IF  E           K        DISK
+     FMKTSTE  IF  E           K        DISK
+     FWRKLBLL1UF  E           K        DISK                      A
+    šE**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     E                    ERR     1  20 68               error msg     E
+    šI**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+    šI** Date
+     I            DS
+     I                                        1   80XDMY
+     I                                        1   20XDD
+     I                                        3   40XMM
+     I                                        5   80XYY
+    šI** Time
+     I            DS
+     I                                        1   40ZHHMM
+     I                                        1   20ZHH
+     I                                        3   40ZMM
+    šI** Message Text
+     I            DS
+     I                                        1 256 MSG00
+     I                                        1 163 MSG01
+     I                                      164 165 MSGDD
+     I                                      166 166 MSGDS1
+     I                                      167 168 MSGMM
+     I                                      169 169 MSGDS2
+     I                                      170 173 MSGYY
+     I                                      175 177 MSGDY
+     I                                      179 180 MSGHR
+     I                                      181 181 MSGCL
+     I                                      182 183 MSGMI
+     I                                      195 202 TSCHM
+     I                                      204 211 MSGTEL
+     I*WORKSTATION TREMINAL ID
+     I                                      244 253 TERMID                System
+    šI**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           *ENTRY    PLIST
+     C                     PARM           INUSR#  50       User Id
+     C                     PARM           INSTR#  30       Def Str#
+     C                     PARM           WMHSRC  6        Msg Src
+     C                     PARM           WMHTYP  3        Msg Typ
+     C                     PARM           WMDSRC  1        Source Typ
+     C                     PARM           OUTSTR  30       Send Sch
+     C                     PARM           WMHTX1256        Msg Text
+     C                     PARM           WMHTX2203        Msg Text
+     C                     PARM           CANCOD  2        'OK'or'NK'
+    šC*
+     C                     MOVEL*BLANK    CANCOD
+     C                     MOVEL*BLANK    WMHTXT
+     C                     MOVEL'1 '      WMHSRC           By Class#
+     C                     MOVEL'SCH'     WMHTYP           Frm School
+     C                     MOVEL'C'       WMDSRC           C=Student
+    šC*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+    šC*
+     C           0183      CHAINOPTIONE              99
+     C  N99                Z-ADDCTLQNV    WBALN  103
+     C   99                Z-ADD0         WBALN
+     C***
+    šC* Get the screen system date with the century inclusive
+     C                     Z-ADD0         SCDATE
+     C                     CALL 'DATE10'
+     C                     PARM 0         SCDATE  80       DDMMYYYY
+     C*
+     C                     Z-ADD0         WSYSD   80
+     C                     CALL 'DAT507'
+     C                     PARM SCDATE    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C           WSYSD     PARM           OTDATE  80
+     C*
+    šC**+++++++++++++++ s  c  r  e  e  n     o  n  e +++++++++++++++**
+    šC*
+    ˜C           START     TAG
+     C***
+     C* If there is rec in WRKLBL, then delete it
+     C           *LOVAL    SETLLWRKLBLL1
+     C                     READ WRKLBLL1                 99
+     C           *IN99     DOWEQ'0'
+     C                     DELETRWRKLBL
+     C                     READ WRKLBLL1                 99
+     C                     ENDDO
+     C*
+     C                     SETOF                     81    Msg dsp off
+     C                     MOVEL'Y'       WFIRST  1
+     C                     Z-ADDINSTR#    YTRNUM  30
+     C           YTRNUM    CHAINTBLSTR               98
+     C   98                GOTO END
+     C**
+    šC*  Hard Code Message # 37 as default Message #
+     C**
+     C                     Z-ADD37        WMTNUM  80
+     C                     MOVEL*BLANK    WMHTXT
+     C                     MOVEL*BLANK    MSG00
+     C                     MOVEL*BLANK    MSG01
+     C           WMTNUM    CHAINMKTSMT               91
+     C  N91                MOVELSMTTXT    WMHTXT
+     C  N91                MOVELSMTTXT    MSG00
+     C*
+    ˜C           SCR01     TAG
+     C*
+     C                     EXFMTSCRN1
+     C                     MOVEA'000000'  *IN,21
+     C                     MOVEL*BLANK    ERROR
+    šC*
+    šC** Cmd 01 = Return
+    šC*
+     C   KA                DO
+     C                     MOVEL'NK'      CANCOD
+     C                     GOTO END
+     C                     ENDDO                           KA
+     C*
+    šC* Check emplate exist or not,
+     C           WMTNUM    CHAINMKTSMT               91
+     C   91                DO
+     C                     MOVELERR,1     ERROR
+     C                     SETON                     21
+     C                     GOTO SCR01
+     C                     ENDDO
+    šC* If template is not active not allow to send SMS
+     C  N91                DO
+     C           SMTSTS    IFNE 'A'
+     C                     MOVELERR,2     ERROR
+     C                     SETON                     21
+     C                     GOTO SCR01
+     C                     ENDIF
+     C                     ENDDO
+    šC*
+    šC** Cmd 03 = Search SMS school contact no.
+     C   KC                DO
+     C                     CALL 'SST862'
+     C                     PARM YTRNUM    OUTNM2  30       School#
+     C                     PARM ' '       INPHN  20
+     C                     PARM           TSNAMX  8
+     C           INPHN     IFNE *BLANK
+     C                     MOVELINPHN     WTEPHN
+     C                     MOVELTSNAMX    TSNAM
+     C                     ENDIF
+     C                     ENDDO
+    šC*
+    šC* Validate Date
+     C                     Z-ADD0         ZDATE8  80
+     C           WDATE8    IFEQ *ZERO
+     C                     MOVELERR,3     ERROR
+     C                     SETON                     23
+     C                     GOTO SCR01
+     C                     ENDIF
+     C                     CALL 'DAT507'
+     C                     PARM WDATE8    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C           ZDATE8    PARM           OTDATE  80        DMY
+     C*
+    šC*  In valid DDMMYYYY format
+     C                     MOVEL*BLANKS   ERRFDT
+     C                     CALL 'SGM525'
+     C                     PARM WDATE8    INDATE  80       DMY
+     C                     PARM           ERRFDT  1
+     C           ERRFDT    IFEQ 'Y'
+     C                     MOVELERR,4     ERROR
+     C                     SETON                     23
+     C                     GOTO SCR01
+     C                     ENDIF
+    šC*  in valid year range
+     C                     MOVEL*BLANKS   ERRFDT
+     C                     CALL 'DAT506'
+     C                     PARM WDATE8    INDATE  80       DMY
+     C                     PARM           ERRFDT  1
+     C                     PARM           ERROR
+     C           ERRFDT    IFEQ 'Y'
+     C                     SETON                     23
+     C                     GOTO SCR01
+     C                     ENDIF
+    šC*
+    šC* Validate Trial Lesson Date >= System Date
+     C           ZDATE8    IFLT WSYSD
+     C                     SETON                     23
+     C                     MOVELERR,5     ERROR
+     C                     GOTO SCR01
+     C                     ENDIF
+    šC*
+    šC* Get day code and desciption
+     C*
+     C                     Z-ADD0         ZDATEC  10
+     C                     Z-ADD0         ZDATE6  60
+     C                     Z-ADD0         OTCEN
+     C                     Z-ADD0         OTDAT6
+     C                     CALL 'DAT512'
+     C           ZDATEC    PARM           OTCEN   10       century
+     C           ZDATE6    PARM           OTDAT6  60       YYMMDD
+     C                     PARM ZDATE8    INDATE  80       YYYYMMDD
+     C*
+     C                     MOVEL*BLANK    XDAYC   1
+     C                     MOVEL*BLANK    WDAYC
+     C                     MOVEL*BLANK    WDAY
+     C           KEYCAL    CHAININVCAL               92
+     C  N92                DO
+     C                     MOVELDATDAY    XDAYC
+     C                     MOVEL'SZDAYC'  TBLNAM
+     C                     MOVELXDAYC     TBLVAL
+     C                     MOVEL*BLANK    TBLDSC
+     C*
+     C                     CALL 'TBLF04'
+     C                     PARM           TBLNAM  6
+     C                     PARM           TBLVAL  6
+     C                     PARM           TBLDSC 35
+     C                     PARM           TBLYN   1
+     C           TBLYN     IFEQ 'Y'
+     C                     MOVELTBLDSC    WDAYC   3
+     C                     MOVELTBLDSC    WDAY    3
+     C                     ENDIF
+     C                     ENDDO
+     C   92                DO
+     C                     MOVELERR,6     ERROR
+     C                     SETON                     23
+     C                     GOTO SCR01
+     C                     ENDDO
+    šC*
+    šC* Validate Time
+     C                     TIME           TTIME   60
+     C           TTIME     DIV  100       WSTIM   40
+     C*
+     C           WTIME     IFEQ 0
+     C                     SETON                     25
+     C                     MOVELERR,7     ERROR
+     C                     GOTO SCR01
+     C                     ENDIF
+     C           WTIME     IFLT 0
+     C           WTIME     ORGT 2359
+     C                     SETON                     25
+     C                     MOVELERR,8     ERROR
+     C                     GOTO SCR01
+     C                     ENDIF                           WTIME <0
+    šC*
+     C                     Z-ADDWTIME     XMINUT  20       minutes
+    šC*
+     C           XMINUT    IFGT 59
+     C                     SETON                     25
+     C                     MOVELERR,8     ERROR
+     C                     GOTO SCR01
+     C                     ENDIF                           xminut>59
+    šC*
+    šC* Validate Send Time >= Sys Time if Send Date=Sys Date
+     C           ZDATE8    IFEQ WSYSD
+     C           WTIME     IFLE WSTIM
+     C                     SETON                     2325
+     C                     MOVELERR,9     ERROR
+     C                     GOTO SCR01
+     C                     ENDIF                           Sys>=SendTim
+     C                     ENDIF
+    šC*
+    šC* Validate Trial Lesson Time within operation hour
+     C                     EXSR CHKOPN
+     C           *IN86     IFEQ '0'
+     C                     SETON                     25
+     C                     MOVELERR,10    ERROR
+     C                     GOTO SCR01
+     C                     ENDIF
+    šC*
+    šC* Validate Contact Phone
+     C           WFIRST    IFEQ 'Y'
+     C                     EXSR GETPHN
+     C*
+     C* if did not get default contact no. prompt user to select
+     C           WTEPHN    IFEQ *BLANK
+     C           TSNAM     OREQ *BLANK
+     C                     CALL 'SST862'
+     C                     PARM YTRNUM    OUTNM2  30       School#
+     C                     PARM ' '       INPHN  20
+     C                     PARM           TSNAMX
+     C           INPHN     IFNE *BLANK
+     C                     MOVELINPHN     WTEPHN
+     C                     MOVELTSNAMX    TSNAM
+     C                     ENDIF
+     C                     ENDIF                            Wtephn=' '
+     C                     MOVEL'N'       WFIRST
+     C                     ENDIF                            WFIRST='Y'
+     C*
+     C           WTEPHN    IFEQ *BLANK
+     C           WFIRST    ANDEQ'N'
+     C                     MOVELERR,15    ERROR
+     C                     SETON                     24
+     C                     GOTO SCR01
+     C                     ENDIF
+     C           TSNAM     IFEQ *BLANK
+     C                     MOVELERR,13    ERROR
+     C                     SETON                     2426
+     C                     GOTO SCR01
+     C                     ENDIF
+     C*
+     C  NKG                GOTO SCR01
+     C*
+     C                     Z-ADD0         XDMY
+     C                     Z-ADDWDATE8    XDMY
+     C                     MOVELXDD       MSGDD
+     C                     MOVEL'/'       MSGDS1
+     C                     MOVELXMM       MSGMM
+     C                     MOVEL'/'       MSGDS2
+     C                     MOVELXYY       MSGYY
+     C                     MOVELWDAYC     MSGDY
+     C                     Z-ADD0         ZHHMM
+     C                     Z-ADDWTIME     ZHHMM
+     C                     MOVELZHH       MSGHR
+     C                     MOVEL':'       MSGCL
+     C                     MOVELZMM       MSGMI
+     C                     MOVELWTEPHN    MSGTEL
+     C                     MOVEL*BLANKS   TSCHM
+     C                     MOVELTSNAM     TSCHM
+     C*
+     C                     MOVEL*BLANK    WMHTX1
+     C                     MOVELMSG00     WMHTX1
+     C                     MOVEL*BLANK    WMHTX2
+     C*
+     C                     MOVEL*BLANK    WMHTXT
+     C                     MOVELMSG00     WMHTXT
+     C                     SETON                     81    Msg dsp on
+     C*
+     C                     EXSR LDSFLE
+     C*
+     C* Prompt user if there is no student in the class,
+     C           WCNT      IFEQ 0
+     C                     MOVELERR,9     ERROR
+     C                     GOTO SCR01
+     C                     ENDIF
+     C*
+    ˜C           SCR02     TAG
+     C                     WRITESCRN4
+     C                     EXFMTSCRN2
+     C                     MOVEA'000000'  *IN,21
+     C                     MOVEL*BLANK    ERROR
+    šC*
+    šC** Cmd 01 = Return
+     C   KA                DO
+     C                     MOVEL'NK'      CANCOD
+     C                     GOTO SCR01
+     C                     ENDDO                           KA
+    šC*
+    šC** Cmd 09 = Add New Rec
+     C   KI                DO
+     C                     EXSR ADDREC
+     C                     EXSR LDSFLE
+     C                     GOTO SCR02
+     C                     ENDDO                           KA
+    šC*
+    šC* Process details records
+     C*
+     C                     Z-ADD0         RRN1    30
+     C           1         DO   SAVRRN    RRN1
+     C           RRN1      CHAINSCRN3                88
+     C           *IN,88    IFEQ '0'
+     C           SEL       ANDEQ'D'
+     C                     SETON                     02
+     C                     MOVEL*BLANK    KSPAGR 40
+     C                     MOVELYSPAGR    KSPAGR
+     C           *LOVAL    SETLLWRKLBLL1
+     C                     READ WRKLBLL1                 82
+     C           *IN82     DOWEQ'0'
+     C           KSPAGR    IFEQ WSADD1
+     C                     DELETRWRKLBL
+     C                     SETON                     02
+     C                     ENDIF
+     C                     READ WRKLBLL1                 82
+     C                     ENDDO
+     C                     ENDIF
+     C                     ENDDO                           Do SAVRRN
+     C*
+     C* Reload if deleted rec,
+     C   02                DO
+     C                     EXSR LDSFLE
+     C                     SETOF                     02
+     C                     GOTO SCR02
+     C                     ENDDO
+     C*
+     C  NKG                GOTO SCR02
+     C* if there is no record selected in the list,
+     C           WCNT      IFEQ 0
+     C                     MOVELERR,11    ERROR
+     C                     GOTO SCR02
+     C                     ENDIF
+     C                     MOVEL'OK'      CANCOD
+     C*
+     C                     MOVEL*BLANK    ZMHTX1
+     C                     MOVEL*BLANK    ZMHTX2
+     C                     MOVEL*BLANK    ZMHTX  50
+     C                     MOVELWMHTXT    ZMHTX1
+     C                     MOVEL*BLANK    ZMHTX2
+     C                     CALL 'MKT660'
+     C                     PARM '3'       ZMHSRC  6        Msg Src
+     C                     PARM 'SCH'     ZMHTYP  3        Msg Typ
+     C                     PARM YTRNUM    ZMHSTR  30       Send Sch
+     C                     PARM ' '       ZMDSRC  1        Source Typ
+     C                     PARM           ZMHTX1256        Msg Text
+     C                     PARM           ZMHTX2203        Msg Text
+     C*
+    ˜C           END       TAG
+     C                     SETON                     LR
+    šC*
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** Load student class sub-file                                 **
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           LDSFLE    BEGSR
+     C*
+    ˜C           RELOAD    TAG
+     C                     Z-ADD0         SAVRRN  50
+     C                     Z-ADD0         WCNT    50
+     C                     Z-ADD0         RRN     50
+     C                     SETON                     50
+     C                     WRITESCRN2
+     C                     SETOF                     505155
+     C*
+     C                     MOVEL*BLANKS   SEL
+     C                     MOVEL*BLANK    YSPAGR
+     C*
+     C           *LOVAL    SETLLWRKLBLL1
+     C                     READ WRKLBLL1                 55
+     C           *IN55     DOWEQ'0'
+     C                     MOVEL*BLANK    SEL
+     C                     MOVEL*BLANK    YSPAGR
+     C                     MOVELWSADD1    YSPAGR
+     C*
+     C                     SETON                     51
+     C                     ADD  1         RRN
+     C                     ADD  1         WCNT
+     C                     WRITESCRN3
+     C                     READ WRKLBLL1                 55
+     C                     ENDDO
+     C*
+     C           RRN       IFEQ 0
+     C                     EXSR ADDREC
+     C                     GOTO RELOAD
+     C                     ENDIF
+     C*
+     C                     Z-ADD1         SFSTRT
+     C                     Z-ADDRRN       SAVRRN
+     C*
+     C                     ENDSR
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** GETPHN -- Get School SMS contact phone no.                  **
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           GETPHN    BEGSR
+     C*
+     C                     Z-ADD0         YPHCNT  30
+     C                     MOVEL*BLANK    YTEPHN 20
+     C                     MOVEL*BLANK    YTENAM  8
+     C*
+     C           YTRNUM    SETLLMKTSTE
+     C           YTRNUM    READEMKTSTE                   59
+     C           *IN59     DOWEQ'0'
+     C           STETYP    IFEQ 'S'
+     C                     ADD  1         YPHCNT
+     C                     MOVELSTEPHN    YTEPHN 20
+     C                     MOVELSTENAM    YTENAM  8
+     C                     ENDIF
+     C           YTRNUM    READEMKTSTE                   59
+     C                     ENDDO
+     C*
+     C           YPHCNT    IFEQ 1
+     C                     MOVELYTEPHN    WTEPHN
+     C                     MOVELYTENAM    TSNAM
+     C                     ENDIF
+     C*
+     C                     ENDSR
+    šC*****************************************************************
+    šC** CHKOPN - Check time within school operation hours           **
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           CHKOPN    BEGSR
+     C*
+     C           KEYCAL    KLIST
+     C                     KFLD           ZDATEC
+     C                     KFLD           ZDATE6
+     C*
+     C           KEYOPN    KLIST
+     C                     KFLD           SOPCOD
+     C                     KFLD           XDAYC
+     C*
+     C                     SETOF                     86    OpnTimeNotFnd
+     C           YTRNUM    SETLLSGMOPN
+     C           YTRNUM    READESGMOPN                   59
+     C           *IN,59    DOWEQ'0'
+     C           STRNDT    IFEQ 0
+     C                     Z-ADD99999999  STRNDT
+     C                     ENDIF
+     C           ZDATE8    IFGE STREDT
+     C           ZDATE8    ANDLESTRNDT
+     C           KEYOPN    SETLLSGMOPD
+     C           KEYOPN    READESGMOPD                   58
+     C           *IN,58    DOWEQ'0'
+     C           WTIME     IFGE SOPSTI
+     C           WTIME     ANDLTSOPETI
+     C                     SETON                     86
+     C                     GOTO ENDOPN
+     C                     ENDIF
+     C           KEYOPN    READESGMOPD                   58
+     C                     ENDDO
+     C                     ENDIF
+     C           YTRNUM    READESGMOPN                   59
+     C                     ENDDO
+    ˜C           ENDOPN    TAG
+     C*
+     C                     ENDSR
+    šC*****************************************************************
+    šC** ADDREC - Add record                                         **
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           ADDREC    BEGSR
+     C*
+     C                     MOVEL*BLANK    WHPNO
+    ˜C           SCR05     TAG
+     C*
+     C                     Z-ADDWCNT      QCNT    50
+     C                     EXFMTSCRN5
+     C                     MOVEA'000000'  *IN,21
+     C                     MOVEL*BLANK    ERROR
+    šC*
+    šC** Cmd 01 = Return
+    šC*
+     C   KA                DO
+     C                     MOVEL'NK'      CANCOD
+     C                     GOTO END
+     C                     ENDDO                           KA
+     C*
+     C                     ADD  1         QCNT
+     C* Check sms balance count sufficient to send SMS
+     C           QCNT      IFGT WBALN
+     C                     MOVELERR,11    ERROR
+     C                     GOTO SCR05
+     C                     ENDIF
+     C*
+    šC* Validate Mobile phone
+     C                     MOVEL*BLANK    ZSPAGR
+     C                     MOVELWHPNO     ZSPAGR
+     C                     CALL 'CHKMBL'
+     C                     PARM           ZSPAGR 20
+     C                     PARM ' '       ERRHP#  1
+     C           ERRHP#    IFEQ 'Y'
+     C                     MOVELERR,16    ERROR
+     C                     SETON                     22
+     C                     GOTO SCR05
+     C                     ENDIF
+     C*
+     C  NKG                GOTO SCR05
+     C*
+     C                     MOVEL*BLANK    WSADD1
+     C                     MOVELWHPNO     WSADD1
+     C                     WRITERWRKLBL
+     C*
+     C                     ADD  1         WCNT
+     C*
+     C                     ENDSR                           init
+     C*--1---------2---------3---------4---------5---------6---------7
+** ERR 890123456789012345678901234567890123456789012345678901234567890
+Template Message is does not exist.                                 01
+Template Message is not active, not allow to send.                  02
+Trial Lesson Date must not be blank.                                03
+Trial Lesson Date must be in DDMMYYYY format.                       04
+Trial Lesson Date must be >= system date.                           05
+Trial Lesson Date not found in inventory calendar.                  06
+Trial Lesson Time must not be blank.                                07
+Invalid Trial Lesson Time entered.                                  08
+Time must be > system time, if Trial lesson date is today.          09
+Trial Lesson Time not within operation hour.                        10
+SMS bal qty is not sufficient for send message.                     11
+    There is no record selected for SMS to be sent.                 12
+Store Name is blank, check School Contac# !                         13
+Invalid mobile number.                                              14
+Contact phone number not found.Pls check SMS school contact file.   15
+Invalid mobile number entered.                                      16

@@ -1,0 +1,353 @@
+    šF**++++++++++++++++++++++++++++++++++++++++++**++++++++++++++****
+    šF*  Created By   : Tay Lai Hoon Janice                          **
+    šH** Created On   : 02/12/2010                                   **
+    šH** Created By   : Janice Tay                                   **
+    šH** Yamaha Req   : SMS Store Maintenance                        **
+    šH*                                                              **
+    šH*  Date   Name    Description                                  **
+    šF**++++++++++++++++++++++++++++++++++++++++++**++++++++++++++****
+     FSST902FMCF  E                    WORKSTN
+     FMENUCTL IF  E                    DISK                           UC
+     FTBLSTR  IF  E           K        DISK
+     FMKTSTE  UF  E           K        DISK                      A
+     F*=====================================================================
+     E                    ERR     1  20 60               ERROR MESSAGES
+     F*=====================================================================
+     I           SDS
+     I*           PROGRAM DATA STRUCTURE
+     I                                     *PROGRAM QPROG                 Screen
+     I                                     *PARMS   QPARMS                Number
+     I                                      244 253 QJOBN                 System
+     I                                      254 263 QUSER                 System
+     I*=====================================================================
+     C*
+     C           KEYSTR    KLIST
+     C                     KFLD           WTESTR
+     C                     KFLD           WTEPHN
+     C*
+     C           KEYST2    KLIST
+     C                     KFLD           WTESTR
+     C                     KFLD           XTEPHN
+    šC*
+    šC** menu control file
+    šC*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              91
+     C                     CLOSEMENUCTL
+      *
+     C*
+    šC* Get the screen system date with the century inclusive
+     C                     CALL 'DATE10'
+     C                     PARM           SCDATE  80       With Century
+    šC*
+     C                     TIME           TTIME   60
+    šC*
+    ˜C           START     TAG
+     C                     Z-ADD0         WTESTR
+     C                     MOVEL*BLANK    WTRNAM
+     C                     MOVEL*BLANK    WTEPHN
+     C                     MOVEL*BLANK    WTENAM
+    ˜C           SCR01     TAG
+     C                     EXFMTSCRN1
+     C                     MOVEA'000'     *IN,21
+     C                     SETOF                     515354
+     C                     MOVEL*BLANKS   ERROR
+    šC*
+    šC*  Cmd 01 = Return
+     C   KA                GOTO END                        CMD 01 - EXIT
+      *
+    šC*
+    šC*  Cmd 02 = Search SMS Store
+     C   KB                DO
+     C                     Z-ADD*ZEROS    ZTESTR
+     C                     CALL 'SST903'
+     C                     PARM           ZTESTR  30
+     C                     PARM           ZTEPHN 20
+     C                     PARM           ZTENAM  8
+     C           ZTESTR    CABEQ*ZEROS    SCR01
+     C                     Z-ADDZTESTR    WTESTR
+     C                     MOVELZTEPHN    WTEPHN
+     C                     SETOF                     51
+     C                     GOTO GETREC
+     C                     ENDDO
+    šC*
+    šC*  Cmd 09 = Add SMS Store Rec
+     C   KI                DO
+     C                     SETON                     51
+     C                     Z-ADD0         WTESTR
+     C                     MOVEL*BLANK    WTRNAM
+     C                     MOVEL*BLANK    WTEPHN
+     C                     MOVEL*BLANK    WTENAM
+     C                     MOVEL*BLANK    XTEPHN 20
+     C                     GOTO SCR02
+     C                     ENDDO
+    šC*
+    šC*  Rollup/RollDown Processing -----------------------
+     C   88                DO
+     C                     SETOF                     55
+     C                     READ MKTSTE              N    55
+     C   55                Z-ADD*ZEROS    WTESTR
+     C   55                MOVEL*BLANK    WTEPHN
+     C   55                MOVEL*BLANK    WTRNAM
+     C   55      KEYSTR    SETLLMKTSTE
+     C   55                READ MKTSTE              N    55
+     C  N55                Z-ADDSTESTR    WTESTR
+     C  N55                MOVELSTEPHN    WTEPHN
+     C           STESTR    CHAINTBLSTR               57
+     C  N57                MOVELSTRNAM    WTRNAM
+     C   57                MOVEL*BLANK    WTRNAM
+     C                     GOTO SCR01
+     C                     ENDDO
+     C*
+     C   89                DO
+     C                     SETOF                     55
+     C                     READPMKTSTE              N    55
+     C   55                Z-ADD*HIVAL    WTESTR
+     C   55                MOVEL*BLANK    WTEPHN
+     C   55                MOVEL*BLANK    WTRNAM
+     C   55      KEYSTR    SETGTMKTSTE
+     C   55                READPMKTSTE              N    55
+     C  N55                Z-ADDSTESTR    WTESTR
+     C  N55                MOVELSTEPHN    WTEPHN
+     C           STESTR    CHAINTBLSTR               57
+     C  N57                MOVELSTRNAM    WTRNAM
+     C   57                MOVEL*BLANK    WTRNAM
+     C                     GOTO SCR01
+     C                     ENDDO
+      *----------------------------------------------------
+    šC*
+    šC*    Validate the store#
+     C                     MOVEL*BLANK    WTRNAM
+     C           WTESTR    IFEQ *ZEROS
+     C                     MOVELERR,1     ERROR
+     C                     SETON                     21
+     C                     GOTO SCR01
+     C                     ELSE
+     C           WTESTR    CHAINTBLSTR               97
+     C  N97                MOVELSTRNAM    WTRNAM
+     C                     ENDIF
+    šC*
+    šC*    Validate SMS Store Contact No.
+     C           WTEPHN    IFEQ *BLANK
+     C                     MOVELERR,2     ERROR
+     C                     SETON                     23
+     C                     GOTO SCR01
+     C                     ENDIF
+     C*
+     C           KEYSTR    CHAINMKTSTE              N99
+     C   99                DO
+     C                     MOVELERR,4     ERROR
+     C                     SETON                     2123
+     C                     GOTO SCR01
+     C                     ENDDO
+     C*
+    šC*
+    šC*  If Not Cmd 07
+     C  NKG                GOTO SCR01
+     C*
+    ˜C           GETREC    TAG
+     C                     MOVEL*BLANK    WTENAM
+    ˜C           RETRY     TAG
+     C           KEYSTR    CHAINMKTSTE               9998
+     C   98                DO
+     C                     MOVE *BLANKS   PGMNAM
+     C                     MOVE *BLANKS   FILNAM
+     C                     MOVEL'SST902'  PGMNAM
+     C                     MOVEL'MKTSTE'  FILNAM
+     C                     MOVE 'Y'       CMD01
+     C                     MOVELERR,8     WRNMSG
+     C                     CALL 'DEV500'
+     C                     PARM           CMDKEY  1
+     C                     PARM           PGMNAM 10
+     C                     PARM           FILNAM 10
+     C                     PARM           CMD01   1
+     C                     PARM           WRNMSG 60
+     C           CMDKEY    IFEQ '1'
+     C                     GOTO SCR01
+     C                     ELSE
+     C                     GOTO RETRY
+     C                     ENDIF                           END IF CMDKY
+     C                     ENDDO                           END DO 98
+    šC*
+    šC*  If rec was found, then
+     C  N99                DO                              EXIST
+     C                     SETOF                     51
+     C                     SETON                     54
+     C                     MOVELSTENAM    WTENAM
+     C           STESTR    CHAINTBLSTR               57
+     C  N57                MOVELSTRNAM    WTRNAM
+     C   57                MOVEL*BLANK    WTRNAM
+     C                     MOVELSTEPHN    XTEPHN 20
+     C                     ENDDO
+      *
+     C* = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+     C*
+    ˜C           SCR02     TAG
+     C                     EXFMTSCRN2
+     C                     MOVEA'00000000'*IN,21
+     C                     MOVEA'00'      *IN,30
+     C                     MOVEL*BLANKS   ERROR
+    šC*
+    šC*  Cmd 01 = Return
+     C   KA                GOTO START
+    šC*
+    šC*  Cmd 24 = Delete SMS Store
+     C   KYN51 54          DO
+     C                     SETON                     53
+     C           KEYST2    CHAINMKTSTE               99
+     C  N99                DO
+     C                     EXSR WRTLOG
+     C                     DELETMKTSTE
+     C                     MOVELERR,6     ERROR
+     C                     GOTO SCR01
+     C                     ENDDO
+     C   99                DO
+     C                     MOVELERR,7     ERROR
+     C                     GOTO SCR01
+     C                     ENDDO                            Do 99
+     C                     ENDDO
+    šC*
+    šC* For New Rec,
+     C   51                DO
+    šC*
+    šC*  Validate the store#
+     C                     MOVEL*BLANK    WTRNAM
+     C           WTESTR    IFEQ *ZEROS
+     C                     MOVELERR,1     ERROR
+     C                     SETON                     21
+     C                     GOTO SCR02
+     C                     ELSE
+     C           WTESTR    CHAINTBLSTR               97
+     C  N97                MOVELSTRNAM    WTRNAM
+     C                     ENDIF
+    šC*
+    šC*    Validate SMS Store Contact No.
+     C           WTEPHN    IFEQ *BLANK
+     C                     MOVELERR,2     ERROR
+     C                     SETON                     23
+     C                     GOTO SCR02
+     C                     ENDIF
+     C*
+     C           KEYSTR    CHAINMKTSTE              N99
+     C  N99                DO
+     C                     MOVELERR,5     ERROR
+     C                     SETON                     2123
+     C                     GOTO SCR02
+     C                     ENDDO
+     C                     ENDDO                           Do 51
+    šC*
+    šC*    Validate Short Name
+     C           WTENAM    IFEQ *BLANKS
+     C                     MOVELERR,3     ERROR
+     C                     SETON                     22
+     C                     GOTO SCR02
+     C                     ENDIF
+    šC*
+    šC*
+    šC* For Existing Rec,
+     C  N51                DO
+    šC*   Validate duplicate rec exist if SMS Store Contact No. changed
+     C           WTEPHN    IFNE XTEPHN
+     C                     SETOF                     54
+     C           KEYSTR    CHAINMKTSTE              N99
+     C  N99                DO
+     C                     MOVELERR,5     ERROR
+     C                     SETON                     2123
+     C                     GOTO SCR02
+     C                     ENDDO
+     C                     ENDIF
+     C                     ENDDO
+      *
+     C*
+     C  NKG                GOTO SCR02
+    šC*
+    šC* If chg mode, read the rec again b/f update
+     C  N51                DO
+     C*
+     C*
+     C           KEYST2    CHAINMKTSTE               99
+     C  N99                DO
+     C                     EXSR WRTLOG
+     C                     MOVEL*BLANK    STEPHN
+     C                     MOVEL*BLANK    STENAM
+     C                     MOVELWTEPHN    STEPHN
+     C                     MOVELWTENAM    STENAM
+     C                     UPDATRMKTSTE
+     C                     ENDDO                           Do N99
+     C                     ENDDO                           Do N51
+     C*
+     C*  Add new record,
+     C   51                DO
+     C                     MOVEL'S'       STETYP
+     C                     Z-ADDWTESTR    STESTR
+     C                     MOVELWTEPHN    STEPHN
+     C                     MOVELWTENAM    STENAM
+     C                     WRITERMKTSTE
+     C                     EXSR WRTLOG
+     C                     ENDDO                           Do  51
+     C*
+     C                     GOTO SCR01
+     C*
+    ˜C           END       TAG
+     C                     SETON                     LR
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC* To create records to CHGLOG
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           WRTLOG    BEGSR
+     C*
+     C                     MOVE *BLANKS   LOGFIL 10
+     C                     MOVE *BLANKS   LOGKEY 15
+     C                     MOVE *BLANKS   LOGPGM 10
+     C                     MOVE *BLANKS   LOGBEF 40
+     C                     MOVE *BLANKS   LOGAFT 40
+     C                     MOVEL*BLANK    LBF    40
+     C                     MOVEL*BLANK    LAF    40
+     C*
+     C                     MOVEL'MKTSTE  'LOGFIL 10
+     C                     MOVELWTESTR    LOGKEY 15
+     C                     MOVEL'SST902'  LOGPGM 10
+     C* record deleted,
+     C*
+     C   53                MOVEL'*DEL  '  LOGFLD
+     C   51                MOVEL'*ADD  '  LOGFLD
+     C  N51N53             MOVEL'*CHG  '  LOGFLD
+     C                     MOVELSTESTR    LBF
+     C           LBF       CAT  STENAM:0  LBF
+     C           LBF       CAT  STEPHN:0  LBF
+     C*
+     C  N51N53             DO
+     C                     MOVELSTESTR    LAF
+     C           LAF       CAT  WTENAM:0  LAF
+     C           LAF       CAT  WTEPHN:0  LAF
+     C                     ENDDO
+     C*
+     C* If there is different between before and after
+     C           LBF       IFNE LAF
+     C                     CALL 'CHG001'
+     C                     PARM           LOGFIL
+     C                     PARM           LOGKEY
+     C                     PARM           LOGFLD
+     C                     PARM           LOGPGM
+     C                     PARM           LBF
+     C                     PARM           LAF
+     C*
+     C                     CALL 'CHG001'
+     C                     PARM '*END    'LOGFIL
+     C                     PARM           LOGKEY
+     C                     PARM '      '  LOGFLD  6
+     C                     PARM           LOGPGM
+     C                     PARM           LBF
+     C                     PARM           LAF
+     C                     ENDIF
+     C*
+     C                     ENDSR
+     C**===============================================================
+**   ERROR MESSAGES TABLE........60 LENGTH..................
+     SMS Store must be entered.                                 01
+     SMS Store Contact No. must be entered.                     02
+     SMS Store Name must be entered.                            03
+     SMS Store record does not exist.                           04
+     SMS Store rec with same store# and contact# exist!         05
+     SMS store record deleted successfully.                     06
+     SMS store record not found.                                07
+Determine who is using sms store rec before pressing Cmd 05     08

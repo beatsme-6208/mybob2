@@ -1,0 +1,482 @@
+    šF**++++++++++++++++++++++++++++++++++++++++++**++++++++++++++****
+    šH*  Created By   : Tay Lai Hoon Janice                          **
+    šH*  Created On   : 02/06/2006                                   **
+    šH*  Created By   : Janice Tay                                   **
+    šH*  Yamaha Req   : Generate O/S for Corporate Student           **
+    šH*                                                              **
+    šH*  NOTE:  For O/S Billing, the lastest YM is 12 mths after     **
+    šH*         system year/mth                                      **
+    šH*                                                              **
+    šH*  Date   Name   Description                                   **
+    šH* 050307  TAYLH  Include SIDSTS='X' for invoice created        **
+    šH* 060608  TAYLH  Recompile SPMIVH add new field               **
+    šH**++++++++++++++++++++++++++++++++++++++++++**++++++++++++++****
+     FSPM930FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN4
+     FMENUCTL IF  E                    DISK                           UC
+     FMENUPRF IF  E           K        DISK
+     FARCUST  IF  E           K        DISK
+     FSSTMST  IF  E           K        DISK
+     FSSTMTM  IF  E           K        DISK
+     FSGMCLS  IF  E           K        DISK
+     FSGMCCU  IF  E           K        DISK
+     FSPMIVHL2IF  E           K        DISK
+     FSPMIVD  IF  E           K        DISK
+     FSPMSPR  IF  E           K        DISK
+     F*=====================================================================
+     E                    ERR     1  20 60               ERROR MESSAGES
+     F*=====================================================================
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+     I           SDS
+     I*           PROGRAM DATA STRUCTURE
+     I                                     *PROGRAM QPROG                 Screen
+     I                                     *PARMS   QPARMS                Number
+     I                                      244 253 QJOBN                 System
+     I                                      254 263 QUSER                 System
+     I            DS
+     I                                        1   80TEMDAT
+     I                                        1   60TEMMM
+     I                                        7   80TEMDD
+     I*=====================================================================
+      *
+    šC** menu control file
+     C*
+     C           QUSER     CHAINMENUPRF              95
+     C  N95                Z-ADDMENUSR    INUSR#  50
+     C   95                Z-ADD0         INUSR#
+     C*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+      *
+     C*
+    šC* Get the screen system date with the century inclusive
+     C                     CALL 'DAT508'
+     C                     PARM           SCDATE  80       With Century
+     C*
+     C                     Z-ADD0         SYSDAT  80
+     C                     CALL 'DAT507'
+     C                     PARM SCDATE    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C           SYSDAT    PARM           OTDATE  80
+     C                     Z-ADD0         WMAXYM
+     C           SYSDAT    DIV  100       WMAXYM  60
+     C           WMAXYM    ADD  12        WMAXYM
+     C                     Z-ADD0         WMM
+     C                     MOVE WMAXYM    WMM     20       working Month
+     C           WMM       IFGE 13
+     C           WMAXYM    ADD  88        WMAXYM           If >13 + 88
+     C                     ENDIF
+    šC*
+     C                     TIME           TTIME   60
+     C                     EXSR INITS2                     Init Scr 2
+     C                     SETOF                     11
+    šC*
+    ˜C           START     TAG
+     C                     EXFMTSCRN1
+     C                     MOVEA'0000'    *IN,20
+     C                     MOVEA'00'      *IN,61
+     C                     MOVEL*BLANKS   ERROR
+    šC*
+    šC*  Cmd 01 = Return
+     C   KA                GOTO END                        CMD 01 - EXIT
+      *
+    šC*
+    šC*  Cmd 02 = Search Batch #
+     C   KB                DO
+     C                     Z-ADD*ZEROS    XPSBCH
+     C                     CALL 'SPM864'
+     C                     PARM           XPSBCH  80
+     C                     PARM 'M'       XFLAG   1         For Mtd
+     C           XPSBCH    CABEQ*ZEROS    START
+     C                     Z-ADDXPSBCH    WPSBCH
+     C           WPSBCH    CHAINSPMSPR              N99
+     C                     GOTO START
+     C                     ENDDO
+    šC*
+    šC*  Rollup/RollDown Processing -----------------------
+     C   88                DO
+     C                     SETOF                     55
+     C                     READ SPMSPR              N    55
+     C   55                Z-ADD*ZEROS    WPSBCH  80
+     C   55      WPSBCH    SETLLSPMSPR
+     C   55                READ SPMSPR              N    55
+     C  N55                DO
+     C                     Z-ADDSPSBCH    WPSBCH
+     C                     GOTO START
+     C                     ENDDO
+     C                     GOTO START
+     C                     ENDDO                             Do 88
+     C*
+     C   89                DO
+     C                     SETOF                     55
+     C                     READPSPMSPR              N    55
+     C   55                Z-ADD*HIVAL    WPSSNM
+     C   55      WPSBCH    SETGTSPMSPR
+     C   55                READPSPMSPR              N    55
+     C  N55                DO
+     C                     Z-ADDSPSBCH    WPSBCH
+     C                     GOTO START
+     C                     ENDDO
+     C                     GOTO START
+     C                     ENDDO
+      *----------------------------------------------------
+    šC*
+    šC*    Validate batch
+     C           WPSBCH    IFEQ *ZEROS
+     C                     MOVELERR,11    ERROR
+     C                     SETON                     20
+     C                     GOTO START
+     C                     ELSE
+     C           WPSBCH    CHAINSPMSPR              N99
+     C  N99                DO
+     C           SPSCLN    CHAINSGMCLS               92
+     C  N92                DO
+     C* Check user authority for the store
+     C                     MOVEL*BLANK    QUTCDA
+     C                     CALL 'SGM527'
+     C                     PARM INUSR#    QNUSR#  50        User#
+     C                     PARM STRNUM    QTRNUM  30        SchoolCde
+     C                     PARM           QUTCDA  1         Y-OK,N-Err
+     C           QUTCDA    IFNE 'Y'
+     C                     SETON                     20
+     C                     MOVELERR,14    ERROR
+     C                     GOTO START
+     C                     ENDIF
+     C                     ENDDO                           Do N92
+     C                     ENDDO                           Do N99
+     C   99                DO
+     C                     MOVELERR,12    ERROR
+     C                     SETON                     20
+     C                     GOTO START
+     C                     ENDDO
+     C                     ENDIF
+    šC*
+    šC*  Validate bill until Year/Month
+     C           WBTOYM    IFEQ *ZERO
+     C                     MOVELERR,7     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDIF
+     C                     Z-ADD0         TEMDAT
+     C                     Z-ADD0         TEMMM
+     C                     Z-ADD0         TEMDD
+     C                     Z-ADDWBTOYM    TEMMM
+     C                     Z-ADD01        TEMDD
+     C                     Z-ADDTEMDAT    XYYMM   80        YMD
+     C                     Z-ADD0         ZYYMM   80        DMY
+     C                     CALL 'DAT507'
+     C                     PARM XYYMM     INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           ZYYMM     PARM           OTDATE  80        DMY
+     C*
+    šC*  In valid DDMMYYYY format
+     C                     MOVEL*BLANKS   ERRFDT
+     C                     CALL 'SGM525'
+     C                     PARM ZYYMM     INDATE  80       DMY
+     C                     PARM           ERRFDT  1
+     C           ERRFDT    IFEQ 'Y'
+     C                     MOVELERR,8     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDIF
+    šC*  in valid year range
+     C                     MOVEL*BLANKS   ERRFDT
+     C                     CALL 'DAT506'
+     C                     PARM ZYYMM     INDATE  80       DMY
+     C                     PARM           ERRFDT  1
+     C                     PARM           ERROR
+     C           ERRFDT    IFEQ 'Y'
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C* Validate bill to <= Max Billing Month
+     C           WBTOYM    IFGT WMAXYM
+     C                     MOVELERR,17    ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDIF
+    šC* If Not Cmd 07
+     C  NKG                GOTO START
+     C*
+     C                     EXSR NEWOPT
+    ˜C           SCR01     TAG
+     C                     WRITESCRN5
+     C                     EXFMTSCRN3                      SCRN1
+     C                     MOVEA'00000'   *IN,20
+     C                     MOVEL*BLANK    ERROR
+    šC*
+    šC*  Cmd 01 = Return
+     C   KA                GOTO START                      CMD 01 - EXIT
+    šC*
+    šC* Process details records
+     C*
+     C                     SETOF                     91
+     C                     READCSCRN4                    91
+     C           *IN,91    DOWEQ'0'
+     C           SEL       IFEQ 'B'
+     C*
+     C* Check user authority for the store
+     C                     MOVEL*BLANK    QUTCDA
+     C                     CALL 'SGM527'
+     C                     PARM INUSR#    QNUSR#  50        User#
+     C                     PARM XPSSTR    QTRNUM  30        SchoolCde
+     C                     PARM           QUTCDA  1         Y-OK,N-Err
+     C           QUTCDA    IFNE 'Y'
+     C                     SETON                     21
+     C                     UPDATSCRN4
+     C                     MOVELERR,14    ERROR
+     C                     GOTO SCR01
+     C                     ENDIF
+     C                     SETOF                     61
+     C                     MOVE *BLANK    SEL
+     C                     UPDATSCRN4
+     C                     CALL 'SPM931CL'
+     C                     PARM XPSSTN    YPSSTN  80        Student#
+     C                     PARM XPSCLN    YPSCLN  80        Class#
+     C                     PARM XSMCSD    YSMCSD  80        Start Date
+     C                     PARM XFRYM     YFRYM   60        Bill From
+     C                     PARM WBTOYM    YTOYM   60        Bill To
+     C                     PARM '   '     YRETCD  2         Return Cde
+     C           YRETCD    IFEQ 'OK'
+     C                     MOVELERR,15    ERROR
+     C                     ELSE
+     C                     MOVELERR,16    ERROR
+     C                     ENDIF
+     C                     ENDIF
+     C           SEL       IFEQ 'S'
+     C                     MOVE *BLANK    SEL
+     C                     UPDATSCRN4
+     C                     CALL 'SST604'
+     C                     PARM XPSSTN    QPSSTN  80       Student#
+     C                     PARM 0         QCLASS  80       Class#
+     C                     PARM 0         QSTRDT  80       Start Date
+     C                     PARM 'I'       QFLG    1
+     C                     ENDIF
+     C           SEL       IFEQ 'M'
+     C                     MOVE *BLANK    SEL
+     C                     UPDATSCRN4
+     C                     CALL 'SST646'
+     C                     PARM XPSSTN    QPSSTN  80       Student#
+     C                     PARM 'I'       QFLG    1
+     C                     ENDIF
+     C           SEL       IFNE *BLANK
+     C                     MOVE *BLANK    SEL
+     C                     UPDATSCRN4
+     C                     ENDIF
+     C                     READCSCRN4                    91
+     C                     ENDDO                           END DO 91
+     C                     EXSR NEWOPT
+     C                     GOTO SCR01
+     C*
+    ˜C           END       TAG
+     C                     SETON                     LR
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** NEWOPT -- New selection was specified so go and redisplay   **
+    šC**           the subfile                                       **
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           NEWOPT    BEGSR
+     C*
+     C           WPSBCH    CHAINSPMSPR              N99
+     C  N99                DO
+     C                     Z-ADDSPSSNM    WPSSNM
+     C           WPSSNM    CHAINARCUST               96
+     C  N96                DO
+     C           CSBUSN    IFNE *BLANK
+     C                     MOVELCSBUSN    WPSSNT
+     C                     ELSE
+     C                     MOVEL*BLANK    NAME1
+     C                     CALL 'ARR004'
+     C                     PARM           CSFRST
+     C                     PARM           CSLAST
+     C                     PARM           CSMAID
+     C                     PARM           NAME1  40
+     C                     MOVELNAME1     WPSSNT
+     C                     ENDIF
+     C                     ENDDO                            Do N96
+     C                     ENDDO                            Do N99
+     C*
+     C           WPSBCH    SETLLSPMSPR
+     C*
+     C                     Z-ADD0         RRN     50
+     C                     Z-ADD0         SAVRRN  50
+     C                     SETON                     50
+     C                     WRITESCRN3
+     C                     SETOF                     505155
+     C                     EXSR LDSFLE
+     C                     ENDSR
+     C********************************************************************
+     C* LDSFLE - LOAD ONE PAGE OF SUBFILE.                               *
+     C********************************************************************
+     C           LDSFLE    BEGSR
+     C*
+     C           KSTUC3    KLIST
+     C                     KFLD           SPSSTN
+     C                     KFLD           SPSCLN
+     C*
+     C                     Z-ADDSAVRRN    RRN
+     C                     SETOF                     55
+     C           WPSBCH    READESPMSPR                   55
+     C           *IN55     DOWEQ'0'
+     C           KSTUC3    SETLLSSTMTM
+     C           KSTUC3    READESSTMTM                   91
+     C   91                GOTO NXTSPR
+     C           *IN91     DOWEQ'0'
+     C           SSMCED    IFEQ 0
+    šC*
+     C                     Z-ADD0         WSMTH
+     C                     Z-ADD0         WEMTH
+    šC* Compute student start YM
+     C           SSMCSD    DIV  100       WSMTH   60       StrDt Month
+    šC*
+    šC* Compute student end YM
+     C           SSMCED    IFGT 0
+     C           SSMCED    DIV  100       WEMTH   60       End Month
+     C                     ELSE
+     C                     Z-ADD999999    WEMTH
+     C                     ENDIF
+    šC*
+     C           SSMCED    IFEQ SSMCSD
+     C                     GOTO NXTSST
+     C                     ENDIF
+     C           SSMLPM    IFGT WBTOYM
+     C                     GOTO NXTSPR
+     C                     ENDIF
+     C                     SETOF                     71
+     C                     EXSR CHKOS
+     C   71                GOTO NXTSPR
+     C*
+     C           WEMTH     IFLT WFRYM
+     C                     GOTO NXTSST
+     C                     ENDIF
+     C*
+     C           WFRYM     IFGT WBTOYM
+     C                     GOTO NXTSPR
+     C                     ENDIF
+     C*
+     C           WFRYM     IFEQ 0
+     C                     Z-ADDWSMTH     WFRYM
+     C                     ENDIF
+     C*
+     C                     Z-ADDWFRYM     XFRYM
+     C                     Z-ADDSSMCSD    XSMCSD
+     C                     ENDIF
+    ˜C           NXTSST    TAG
+     C           KSTUC3    READESSTMTM                   91
+     C                     ENDDO
+     C                     MOVE *BLANK    SEL
+     C                     Z-ADDSPSSTN    XPSSTN
+     C                     Z-ADDSPSCLN    XPSCLN
+     C                     MOVEL*BLANK    XPSSTT
+     C           XPSSTN    CHAINSSTMST               91
+     C  N91                DO
+     C                     MOVEL*BLANK    NAME1
+     C                     CALL 'ARR004'
+     C                     PARM           SSFNAM
+     C                     PARM           SSLNAM
+     C                     PARM           SSONAM
+     C                     PARM           NAME1  40
+     C                     MOVELNAME1     XPSSTT
+     C                     ENDDO
+     C                     MOVEL*BLANK    XPSCLT
+     C                     Z-ADD0         XPSSTR
+     C           XPSCLN    CHAINSGMCLS               91
+     C  N91                DO
+     C                     Z-ADDSTRNUM    XPSSTR
+     C           SGUNUM    CHAINSGMCCU               92
+     C  N92                MOVELSGUSNM    XPSCLT
+     C                     ENDDO
+     C  N51                SETON                     51
+     C                     ADD  1         RRN
+     C                     WRITESCRN4
+    ˜C           NXTSPR    TAG
+     C           WPSBCH    READESPMSPR                   55
+     C  N55                ENDDO                           Do N55
+     C*
+     C                     Z-ADD1         SFSTRT
+     C                     Z-ADDRRN       SAVRRN
+     C*
+     C                     ENDSR
+     C**===============================================================
+     C* Check Student Outstanding
+     C**===============================================================
+     C           CHKOS     BEGSR
+     C*
+     C           KSTUC4    KLIST
+     C                     KFLD           SPSSTN
+     C                     KFLD           TYPE    1        StudentType
+     C                     KFLD           SPSCLN
+     C                     KFLD           SSMCSD
+     C                     MOVEL'1'       TYPE
+     C*
+     C                     Z-ADD0         WFRYM   60
+     C           KSTUC4    SETLLSPMIVHL2
+     C           KSTUC4    READESPMIVHL2                 55
+     C           *IN55     DOWEQ'0'
+     C           SIHSTS    IFEQ 'A'
+     C           SIHSTS    OREQ 'W'
+     C           SIHSTS    OREQ 'C'
+05037C           SIHSTS    OREQ 'F'
+05037C           SIHSTS    OREQ 'R'
+05037C           SIHSTS    OREQ 'X'
+     C           SIHNUM    SETLLSPMIVD
+    ˜C           NXTDTL    TAG
+     C           SIHNUM    READESPMIVD                   56
+     C           *IN56     DOWEQ'0'
+     C           SIDSTS    IFEQ 'F'
+     C           SIDSTS    OREQ 'R'
+05037C           SIDSTS    OREQ 'X'
+     C                     SETON                     71
+     C                     GOTO ENDCHK
+     C                     ENDIF
+     C           SIDSTS    IFEQ 'A'
+     C           SIDSTS    OREQ 'C'
+     C           SIDSTS    OREQ 'W'
+     C                     Z-ADDSIDYMN    WFRYM
+     C                     ENDIF
+     C           SIHNUM    READESPMIVD                   56
+     C                     ENDDO
+     C                     ENDIF
+     C           KSTUC4    READESPMIVHL2                 55
+     C                     ENDDO
+     C           ENDCHK    ENDSR
+     C**===============================================================
+     C* Initialise Scr 2 variables
+     C**===============================================================
+     C           INITS2    BEGSR
+     C                     MOVEL*BLANK    XPSCLT
+     C                     MOVEL*BLANK    XPSSTT
+     C                     Z-ADD0         XPSSTN
+     C                     Z-ADD0         XPSCLN
+     C                     Z-ADD0         XPSSTR
+     C                     Z-ADD0         XFRYM
+     C                     Z-ADD0         SPSSNM
+     C                     Z-ADD0         SPSSTN
+     C                     Z-ADD0         SPSCLN
+     C                     Z-ADD0         SPSCDT
+     C                     Z-ADD0         SPSCTI
+     C                     Z-ADD0         SPSCID
+     C                     ENDSR
+     C**===============================================================
+**   ERROR MESSAGES TABLE........60 LENGTH..................
+     Customer # must be entered.                                01
+     Customer # is not valid.                                   02
+     Student # must be entered.                                 03
+     Student # is not valid.                                    04
+Determine who is using student rec before pressing Cmd 05       05
+     Class # is not valid.                                      06
+     Year / Month must not be blank !                           07
+Billing Year/Month must be in YYYYMM format.                    08
+Active student class record not found.                          09
+Sponsor student record exist not allow to create rec.           10
+     Batch # must be entered.                                   11
+     Batch # is not valid.                                      12
+You are not authorised to access this class record.             13
+You are not authorised to access/mtd this batch record.         14
+Invoice generated successfully.                                 15
+No invoice generated/encountered error.Pls inform ITD.          16
+You are only allow to bill ONE YEAR from system month.          17

@@ -1,0 +1,177 @@
+    šH**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     H**  Program Name  :  SST903                                    **
+    šH**  Created On    :  08/12/2010                                **
+    šH**  Created By    :  Janice Tay                                **
+    šH**  Notes         :  Search For SMS Store                      **
+    šH**                                                             **
+    šH*****************************************************************
+    šH* Date    Name    Description
+    šH* 290212  TAYLH   Include check for sales team/staff file for   *
+    šH*                 user access stores                            *
+    šF**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     FSST903FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN2
+     FMENUCTL IF  E                    DISK                           UC
+     FMENUPRF IF  E           K        DISK
+29022F*SCHUAL IF  E           K        DISK
+     FTBLSTR  IF  E           K        DISK
+     FMKTSTE  IF  E           K        DISK
+     I********************************************************************
+     I*           I N P U T            S P E C I F I C A T I O N S
+     I* ------------------------------------------------------------------
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+    šI** user id, terminal id
+     I           SDS
+     I*           PROGRAM DATA STRUCTURE
+     I                                     *PROGRAM QPROG                 Screen
+     I                                     *PARMS   QPARMS                Number
+     I                                      244 253 TERMID                System
+     I                                      254 263 USERID                System
+     C*****************************************************************
+     C* I N I T I A L I Z A T I O N
+     C* ------------------------------------------------------------------
+     C*
+     C           *ENTRY    PLIST
+     C                     PARM           OUTSTR  30
+     C                     PARM           OUTPHN 20
+     C                     PARM           OUTSNM  8
+     C*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+     C*
+     C           USERID    CHAINMENUPRF              97
+     C  N97                Z-ADDMENUSR    INUSR#  50
+     C   97                Z-ADD0         INUSR#
+     C*
+    šC* Get the screen system date with the century inclusive
+     C                     CALL 'DATE10'
+     C                     PARM           SCDATE           With Century
+     C*
+     C* ------------------------------------------------------------------
+     C* M A I N L I N E
+     C* ------------------------------------------------------------------
+     C                     EXSR NEWOPT
+     C*
+    ˜C           SCR01     TAG
+     C                     WRITESCRN3
+     C                     EXFMTSCRN1
+    šC*  Cmd 01 = Return
+     C   KA                GOTO END
+     C*-------------------------------------------------------
+     C* NEW SEARCH FIELD ENTERED?
+     C*
+     C   02                DO                              02 = CHG ON SCR
+     C                     EXSR NEWOPT
+     C                     GOTO SCR01
+     C                     END
+     C*
+     C  N51                GOTO SCR01                       NO DETAIL
+     C*
+     C*----------------------------------------------------------------
+     C* PROCESS DETAIL RECORDS - FIND OUT IF ANY WERE SELECTED
+     C*
+     C                     SETOF                     91
+     C                     READCSCRN2                    91
+     C           *IN,91    DOWEQ'0'
+     C*
+     C           SEL       IFEQ 'X'
+     C                     Z-ADDYTESTR    OUTSTR
+     C                     MOVELYTEPHN    OUTPHN
+     C                     MOVELYTENAM    OUTSNM
+     C                     GOTO END
+     C                     ENDIF
+     C                     READCSCRN2                    91
+     C                     ENDDO                           END DO 99
+     C*
+     C*-------------------------------------------------------
+     C                     GOTO SCR01
+     C*
+    ˜C           END       TAG
+     C                     SETON                     LR
+     C                     RETRN
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** NEWOPT -- New selection criteria                            **
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           NEWOPT    BEGSR
+     C*
+     C           KEYSTR    KLIST
+     C                     KFLD           INUSR#
+     C                     KFLD           WTESTR
+     C*
+     C                     MOVEL*BLANKS   WTRNAM
+     C           WTESTR    IFNE *ZEROS
+     C           WTESTR    CHAINTBLSTR               98
+     C  N98                MOVELSTRNAM    WTRNAM
+     C                     ENDIF
+     C*
+29022C***        KEYSTR    SETLLSCHUAL
+29022C           WTESTR    SETLLMKTSTE
+     C                     Z-ADD0         RRN     50
+     C                     SETON                     50
+     C                     WRITESCRN1
+     C                     SETOF                     505155
+     C                     EXSR LDSFLE
+     C*
+     C                     ENDSR
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** LDSFLE -- Load One Page of Subfile                          **
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           LDSFLE    BEGSR
+     C*
+29022C                     SETOF                     13
+  |  C           WTESTR    IFNE 0
+  |  C                     SETON                     13
+29022C                     ENDIF
+     C*
+     C                     SETOF                     55
+     C***        INUSR#    READESCHUAL                   55
+     C*          *IN55     DOWEQ'0'
+     C*          OUTSTR    IFNE STRNUM
+     C*          OUTSTR    ANDNE0
+     C*                    GOTO ENDREC
+     C*                    ENDIF
+     C*          STRNUM    SETLLMKTSTE
+29022C***        STRNUM    READEMKTSTE                   59
+  |  C  N13                READ MKTSTE                   59
+29022C   13      WTESTR    READEMKTSTE                   59
+     C           *IN59     DOWEQ'0'
+     C           STETYP    IFEQ 'S'                        only sch
+29022C           OUTSTR    IFNE STESTR
+  |  C           OUTSTR    ANDNE0
+  |  C                     GOTO ENDREC
+  |  C                     ENDIF
+  |  C                     MOVEL*BLANK    OUTCDA
+  |  C                     CALL 'SGM527'
+  |  C                     PARM INUSR#    QNUSR#  50        User#
+  |  C                     PARM STESTR    QTRNUM  30        SchoolCde
+  |  C                     PARM           OUTCDA  1         Y-OK,N-Err
+29022C           OUTCDA    IFEQ 'Y'
+     C                     MOVE *BLANK    SEL
+     C                     Z-ADD0         YTESTR
+     C                     MOVEL*BLANK    YTRNAM
+     C                     MOVEL*BLANK    YTEPHN
+     C                     MOVEL*BLANK    YTENAM
+     C                     Z-ADDSTESTR    YTESTR
+     C           STESTR    CHAINTBLSTR               58
+     C  N58                MOVELSTRNAM    YTRNAM
+     C                     MOVELSTEPHN    YTEPHN
+     C                     MOVELSTENAM    YTENAM
+     C  N51                SETON                     51
+     C                     ADD  1         RRN
+     C                     WRITESCRN2
+29022C                     ENDIF                           outcda=Y
+     C                     ENDIF
+     C***        STRNUM    READEMKTSTE                   59
+     C***                  ENDDO
+    ˜C           NXTREC    TAG
+29022C  N13                READ MKTSTE                   59
+29022C   13      WTESTR    READEMKTSTE                   59
+     C                     ENDDO
+29022C***        INUSR#    READESCHUAL                   55
+29022C***                  ENDDO
+     C*
+    ˜C           ENDREC    TAG
+     C                     Z-ADD1         SFSTRT
+     C                     ENDSR

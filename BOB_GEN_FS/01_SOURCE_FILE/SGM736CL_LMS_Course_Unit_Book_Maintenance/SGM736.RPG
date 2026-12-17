@@ -1,0 +1,501 @@
+    šF**++++++++++++++++++++++++++++++++++++++++++**++++++++++++++****
+    šH**  Program Name  :  SGM736                                    **
+    šH**  Created On    :  12/08/2026                                **
+    šH**  Created By    :  Janice Tay                                **
+    šH**  Notes         :  LMS Course Unit Book Maintenance          **
+    šF**-------------------------------------------------------------**
+    šH**  Date    Name     Description                               **
+    šF*--------------------------------------------------------------*
+     FSGM736FMCF  E                    WORKSTN
+     FMENUCTL IF  E                    DISK
+     FMENUPRF IF  E           K        DISK
+     FSCHUSR  IF  E           K        DISK
+     FSLMCCT  IF  E           K        DISK
+     FSLMCCBL1UF  E           K        DISK                      A
+     F*=====================================================================
+     E                    BLUE       40  1               BluePrint
+     E                    ERR     1  20 60               ERROR MESSAGES
+     F*=====================================================================
+     I           SDS
+     I*           PROGRAM DATA STRUCTURE
+     I                                     *PROGRAM QPROG                 Screen
+     I                                     *PARMS   QPARMS                Number
+     I                                      244 253 QJOBN                 System
+     I                                      254 263 USERID                System
+     I*=====================================================================
+     C*
+     C           KCCB      KLIST
+     C                     KFLD           WLBUSM
+     C                     KFLD           WLBMTH
+      *
+     C           1         CHAINMENUCTL              99
+     C*
+     C           USERID    CHAINMENUPRF              97
+     C  N97                Z-ADDMENUSR    INUSR#  50
+     C   97                Z-ADD0         INUSR#
+     C*
+     C*
+    šC* Get the screen system date with the century inclusive
+     C                     CALL 'DATE10'
+     C                     PARM           SCDATE  80       With Century
+     C*
+     C                     Z-ADD0         WSYSD8  80
+     C                     CALL 'DAT507'
+     C                     PARM SCDATE    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C           WSYSD8    PARM           OTDATE  80
+    šC*
+     C                     TIME           TTIME   60
+    šC*
+     C                     MOVEL*BLANK    WLBUSM
+     C                     Z-ADD0         WLBMTH
+    ˜C           SCR01     TAG
+     C                     EXSR INITS2                     Init Scr 2
+     C                     EXFMTSCRN1
+     C                     MOVEA'0000'    *IN,51
+     C                     MOVEA'00'      *IN,21
+     C                     MOVEL*BLANKS   ERROR
+    šC*
+    šC*  Cmd 01 = Return
+     C   KA                GOTO END                        CMD 01 - EXIT
+    šC*
+    šC*  Cmd 03 = Search LMS Course Unit Book
+     C   KC                DO
+     C                     MOVEL*BLANK    XLBUSM
+     C                     CALL 'SGM735'
+     C                     PARM WLBUSM    XLBUSM  8
+     C                     PARM WLBMTH    XLBMTH  20
+     C                     PARM 'X'       XMTDEQ  1
+     C           XLBUSM    CABEQ*BLANK    SCR01
+     C                     MOVELXLBUSM    WLBUSM
+     C                     Z-ADDXLBMTH    WLBMTH
+     C                     GOTO SCR01
+     C                     ENDDO
+    šC*
+    šC*  Cmd 05 = Print File
+     C   KE                DO                              CMD 05
+     C                     EXSR PRINT
+     C                     GOTO SCR01
+     C                     ENDDO
+    šC*
+    šC*  Cmd 09 = Add Rec
+     C   KI                DO                              CMD 09
+     C                     MOVEL*BLANK    WLBUSM
+     C                     Z-ADD*ZEROS    WLBMTH
+     C                     EXSR INITS2                     Init Scr 2
+     C                     SETON                     51    CrtNewRec
+     C                     GOTO GETREC
+     C                     ENDDO
+    šC*
+    šC*  Rollup/RollDown Processing -----------------------
+     C   88                DO
+     C                     SETOF                     55
+     C                     READ SLMCCBL1            N    55
+     C   55                MOVEL*BLANK    WLBUSM
+     C   55                Z-ADD*ZEROS    WLBMTH
+     C   55      KCCB      SETLLSLMCCBL1
+     C   55                READ SLMCCBL1            N    55
+     C  N55                MOVELSLBUSM    WLBUSM
+     C  N55                Z-ADDSLBMTH    WLBMTH
+     C                     GOTO SCR01
+     C                     ENDDO
+     C*
+     C   89                DO
+     C                     SETOF                     55
+     C                     READPSLMCCBL1            N    55
+     C   55                MOVEL*HIVAL    WLBUSM
+     C   55                Z-ADD*HIVAL    WLBMTH
+     C   55      KCCB      SETGTSLMCCBL1
+     C   55                READPSLMCCBL1            N    55
+     C  N55                MOVELSLBUSM    WLBUSM
+     C  N55                Z-ADDSLBMTH    WLBMTH
+     C                     GOTO SCR01
+     C                     ENDDO
+      *----------------------------------------------------
+    šC*
+    šC*    Validate LMS Course ID
+     C           WLBUSM    IFEQ *BLANK
+     C                     MOVELERR,1     ERROR
+     C                     SETON                     21
+     C                     GOTO SCR01
+     C                     ELSE
+     C           WLBUSM    CHAINSLMCCT               99
+     C   99                DO
+     C                     MOVELERR,10    ERROR
+     C                     SETON                     21
+     C                     GOTO SCR01
+     C                     ENDDO
+     C           WLBUSM    CHAINSLMCCBL1            N99
+     C  N99                SETOF                     51    rec found
+     C   99                DO
+     C                     MOVELERR,2     ERROR
+     C                     SETON                     21
+     C                     GOTO SCR01
+     C                     ENDDO
+     C                     ENDIF
+    šC*
+    šC*    Validate Start Month
+     C           WLBMTH    IFLT 1
+     C           WLBMTH    ORGT 10
+     C                     MOVELERR,4     ERROR
+     C                     SETON                     22
+     C                     GOTO SCR01
+     C                     ENDIF
+    šC*
+    šC*  If Not Cmd 07
+     C  NKG                GOTO SCR01
+     C*
+    ˜C           GETREC    TAG
+     C           KCCB      CHAINSLMCCBL1             9998
+     C   98                DO
+     C                     MOVE *BLANKS   PGMNAM
+     C                     MOVE *BLANKS   FILNAM
+     C                     MOVEL'SGM736'  PGMNAM
+     C                     MOVEL'SLMCCB'  FILNAM
+     C                     MOVE 'Y'       CMD01
+     C                     MOVELERR,3     WRNMSG
+     C                     CALL 'DEV500'
+     C                     PARM           CMDKEY  1
+     C                     PARM           PGMNAM 10
+     C                     PARM           FILNAM 10
+     C                     PARM           CMD01   1
+     C                     PARM           WRNMSG 60
+     C           CMDKEY    IFEQ '1'
+     C                     GOTO SCR01
+     C                     ELSE
+     C                     GOTO GETREC
+     C                     ENDIF                           END IF CMDKY
+     C                     ENDDO                           END DO 98
+    šC*
+    šC*  If rec was found, then
+     C  N99                DO
+     C                     MOVELSLBBKN    WLBBKN
+     C                     MOVELSLBBPD    WLBBPD
+     C                     MOVELSLBSTS    WLBSTS
+     C*
+     C                     MOVEL*BLANKS   WLCDSC
+     C           WLBUSM    CHAINSLMCCT               96
+     C  N96                MOVELSLCDSC    WLCDSC
+     C*
+     C                     MOVEL*BLANKS   WLBSTT
+     C           WLBSTS    IFNE *BLANK
+     C                     MOVEL'SZSTSF'  TBLNAM  6
+     C                     MOVEL*BLANKS   TBLVAL  6
+     C                     MOVELWLBSTS    TBLVAL
+     C                     CALL 'TBLF04'
+     C                     PARM           TBLNAM
+     C                     PARM           TBLVAL
+     C                     PARM           TBLDSC 35
+     C                     PARM           TBLYN   1
+     C           TBLYN     IFEQ 'Y'
+     C                     MOVELTBLDSC    WLBSTT
+     C                     ENDIF
+     C                     ENDIF
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM SLBUDT    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           VLBUDT    PARM           OTDATE  80
+     C*
+     C                     Z-ADDSLBUTI    WLBUTI
+     C                     MOVEL*BLANKS   WLBUIT
+     C                     Z-ADDSLBUID    WLBUID
+     C           SLBUID    CHAINSCHUSR               92
+     C  N92                MOVELSCHNAM    WLBUIT
+     C                     ENDDO                           Do N99
+     C*
+     C* = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+     C*
+    ˜C           SCR02     TAG
+     C                     EXFMTSCRN2
+     C                     MOVEA'00000000'*IN,22
+     C                     MOVEA'0000000' *IN,30
+     C                     MOVEL*BLANKS   ERROR
+    šC*
+    šC*  Cmd 01 = Return
+     C   KA                DO
+     C  N51                UNLCKSLMCCBL1
+     C                     GOTO SCR01
+     C                     ENDDO
+    šC*
+    šC*  Cmd 03 = Search LMS Course Unit
+     C   KC 51             DO
+     C                     MOVEL*BLANK    XLBUSM
+     C                     CALL 'SGM733'
+     C                     PARM WLBUSM    XLBUSM  8
+     C                     PARM 'X'       XMTDEQ  1
+     C           XLBUSM    CABEQ*BLANK    SCR01
+     C                     MOVELXLBUSM    WLBUSM
+     C                     GOTO SCR02
+     C                     ENDDO
+     C*
+    šC* For New record,
+     C   51                DO
+    šC*
+    šC*    Validate LMS Course ID
+     C           WLBUSM    IFEQ *BLANKS
+     C                     MOVELERR,1     ERROR
+     C                     SETON                     23
+     C                     GOTO SCR02
+     C                     ENDIF
+    šC*
+     C           WLBUSM    CHAINSLMCCT               99
+     C   99                DO
+     C                     MOVELERR,10    ERROR
+     C                     SETON                     23
+     C                     GOTO SCR02
+     C                     ENDDO
+    šC*
+    šC*    Validate Start Month
+     C           WLBMTH    IFLT 1
+     C           WLBMTH    ORGT 10
+     C                     MOVELERR,4     ERROR
+     C                     SETON                     24
+     C                     GOTO SCR02
+     C                     ENDIF
+      *
+     C           KCCB      CHAINSLMCCBL1            N97
+     C  N97                DO
+     C                     MOVELERR,5     ERROR
+     C                     SETON                     2324
+     C                     GOTO SCR02
+     C                     ENDDO
+     C                     ENDDO                            Do 51
+    šC*
+    šC*    Validate Book#
+     C           WLBBKN    IFEQ *BLANKS
+     C                     MOVELERR,6     ERROR
+     C                     SETON                     25
+     C                     GOTO SCR02
+     C                     ENDIF
+    šC*
+    šC*
+    šC*    Validate Blue Print
+     C           WLBBPD    IFEQ *BLANK
+     C                     MOVELERR,7     ERROR
+     C                     SETON                     26
+     C                     GOTO SCR02
+     C                     ENDIF
+     C                     EXSR CHKSPC
+     C           ERROR     IFNE *BLANK
+     C                     SETON                     26
+     C                     GOTO SCR02
+     C                     ENDIF
+     C*
+    šC*    Validate status
+     C           *IN51     IFEQ '1'
+     C                     MOVEL'A'       WLBSTS
+     C                     ELSE
+     C           WLBSTS    IFEQ *BLANK
+     C                     MOVELERR,8     ERROR
+     C                     SETON                     27
+     C                     GOTO SCR02
+     C                     ELSE
+     C           WLBSTS    IFEQ '?'
+     C                     MOVEL'SZSTSF'  TBLNAM
+     C                     MOVEL*BLANKS   TBLVAL
+     C                     CALL 'TBLF03'
+     C                     PARM           TBLNAM
+     C                     PARM           TBLVAL
+     C           TBLVAL    IFNE *BLANK
+     C                     MOVELTBLVAL    WLBSTS
+     C                     ENDIF
+     C                     ENDIF
+     C                     ENDIF
+     C                     ENDIF                           *IN51=0
+     C*
+     C                     MOVEL'SZSTSF'  TBLNAM
+     C                     MOVEL*BLANKS   TBLVAL
+     C                     MOVELWLBSTS    TBLVAL
+     C                     CALL 'TBLF04'
+     C                     PARM           TBLNAM
+     C                     PARM           TBLVAL
+     C                     PARM           TBLDSC 35
+     C                     PARM           TBLYN   1
+     C*
+     C           TBLYN     IFNE 'Y'
+     C                     MOVELERR,8     ERROR
+     C                     SETON                     27
+     C                     GOTO SCR02
+     C                     ELSE
+     C                     MOVELTBLDSC    WLBSTT
+     C                     ENDIF
+     C*
+     C  NKG                GOTO SCR02
+    šC*
+     C                     TIME           TTIME   60
+    šC*  If NEW rec, then WRITE rec
+     C   51                DO                              EXIST
+     C                     MOVELWLBUSM    SLBUSM
+     C                     MOVELWLBBKN    SLBBKN
+     C                     Z-ADDWLBMTH    SLBMTH
+     C                     MOVELWLBBPD    SLBBPD
+     C                     MOVELWLBSTS    SLBSTS
+     C                     Z-ADDTTIME     SLBCTI
+     C                     Z-ADDINUSR#    SLBCID
+     C                     Z-ADDWSYSD8    SLBUDT
+     C                     Z-ADDTTIME     SLBUTI
+     C                     Z-ADDINUSR#    SLBUID
+     C                     WRITERSLMCCB
+     C*
+     C                     EXSR PRPLOG
+     C                     MOVEL*BLANK    LBF    40
+     C                     MOVEL*BLANK    LAF    40
+     C                     MOVELWWF       LBF
+     C                     MOVEL'*ADD  '  WLGFLD  6
+     C                     EXSR WRTLOG
+     C*
+     C                     ENDDO
+    šC*
+    šC* If chg mode, read the rec again b/f update
+     C  N51                DO
+     C           KCCB      CHAINSLMCCBL1             99
+     C  N99                DO
+     C                     EXSR PRPLOG
+     C                     MOVEL*BLANK    LBF
+     C                     MOVELWWF       LBF
+     C*
+     C                     MOVELWLBBKN    SLBBKN
+     C                     MOVELWLBBPD    SLBBPD
+     C                     MOVELWLBSTS    SLBSTS
+     C                     Z-ADDWSYSD8    SLBUDT
+     C                     Z-ADDTTIME     SLBUTI
+     C                     Z-ADDINUSR#    SLBUID
+     C                     UPDATRSLMCCB
+     C*
+     C                     EXSR PRPLOG
+     C                     MOVEL*BLANK    LAF
+     C                     MOVELWWF       LAF
+     C                     MOVEL'*CHG  '  WLGFLD  6
+     C                     EXSR WRTLOG
+     C                     ENDDO
+     C                     ENDDO
+     C*
+     C                     GOTO SCR01
+     C*
+    ˜C           END       TAG
+     C                     SETON                     LR
+     C**===============================================================
+     C           PRINT     BEGSR
+     C                     CALL 'SBMPGM'
+     C                     PARM 'SGM737'  PGNAME 10        Pgm Name
+     C                     ENDSR
+     C**===============================================================
+     C           INITS2    BEGSR
+     C* Initialise Scr 2 variables
+     C**===============================================================
+     C                     MOVEL*BLANK    WLCDSC
+     C                     MOVEL*BLANK    WLBBKN
+     C                     MOVEL*BLANK    WLBBPD
+     C                     MOVEL*BLANK    WLBSTS
+     C                     MOVEL*BLANK    WLBSTT
+     C                     Z-ADD*ZEROS    VLBUDT
+     C                     Z-ADD*ZEROS    WLBUTI
+     C                     Z-ADD*ZEROS    WLBUID
+     C                     MOVEL*BLANK    WLBUIT
+     C*
+     C                     MOVEL*BLANK    SLBUSM
+     C                     Z-ADD0         SLBMTH
+     C                     MOVEL*BLANK    SLCDSC
+     C                     MOVEL*BLANK    SLBBKN
+     C                     MOVEL*BLANK    SLBBPD
+     C                     MOVEL*BLANK    SLBSTS
+     C                     Z-ADD0         SLBCDT
+     C                     Z-ADD0         SLBCTI
+     C                     Z-ADD0         SLBCID
+     C                     Z-ADD0         SLBUDT
+     C                     Z-ADD0         SLBUTI
+     C                     Z-ADD0         SLBUID
+     C                     ENDSR
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC* To prepare records for CHGLOG
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           PRPLOG    BEGSR
+     C                     MOVEL*BLANK    WWF    40
+     C                     MOVEL*BLANK    WFLD    8
+     C                     MOVELSLBMTH    WFLD
+     C                     MOVELWFLD      WWF
+     C                     MOVEL*BLANK    WFLD    8
+     C                     MOVELSLBBKN    WFLD
+     C           WWF       CAT  WFLD:1    WWF    40
+     C                     MOVEL*BLANK    WFLD
+     C                     MOVELSLBSTS    WFLD
+     C           WWF       CAT  WFLD:1    WWF    40
+     C                     MOVEL*BLANK    WFLD
+     C           WWF       CAT  SLBBPD:1  WWF
+     C                     ENDSR
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC* To create records to CHGLOG
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           WRTLOG    BEGSR
+     C*
+     C                     MOVE *BLANKS   LOGFIL 10
+     C                     MOVE *BLANKS   LOGKEY 15
+     C                     MOVE *BLANKS   LOGPGM 10
+     C                     MOVE *BLANKS   LOGFLD  6
+     C                     MOVE *BLANKS   LOGBEF 40
+     C                     MOVE *BLANKS   LOGAFT 40
+     C*
+     C                     MOVEL'SLMCCB  'LOGFIL 10
+     C                     MOVELSLBUSM    LOGKEY 15
+     C                     MOVEL'SGM736'  LOGPGM 10
+     C                     MOVELWLGFLD    LOGFLD  6
+     C*
+     C                     CALL 'CHG001'
+     C                     PARM           LOGFIL
+     C                     PARM           LOGKEY
+     C                     PARM           LOGFLD
+     C                     PARM           LOGPGM
+     C                     PARM           LBF
+     C                     PARM           LAF
+     C*
+     C                     CALL 'CHG001'
+     C                     PARM '*END    'LOGFIL
+     C                     PARM           LOGKEY
+     C                     PARM '      '  LOGFLD  6
+     C                     PARM           LOGPGM
+     C                     PARM           LBF
+     C                     PARM           LAF
+     C                     ENDSR
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC* To check space in blue print
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           CHKSPC    BEGSR
+    šC*
+    šC** to validate that space is not allowed within the email address
+    šC*
+     C           ' '       SCAN WLBBPD    R4      20     93result 4
+     C   93                DO
+    šC*
+     C           R4        ADD  1         C2      20       counter 2
+     C                     MOVEAWLBBPD    BLUE             array
+    šC*
+    šC** to get the first non-blank character after a space
+    šC*
+     C           C2        DOWLE40
+     C           BLUE,C2   ANDEQ' '
+     C                     ADD  1         C2
+     C                     ENDDO                           c2<=40
+    šC*
+     C           C2        IFLE 40
+     C                     MOVELERR,9     ERROR            error y/n
+     C                     GOTO ENDCHK
+     C                     ENDIF                           c2<=80
+    šC*
+     C                     ENDDO                           93
+    ˜C           ENDCHK    TAG
+     C                     ENDSR
+     C**===============================================================
+**   ERROR MESSAGES TABLE........60 LENGTH..................
+     LMS course unit ID must be entered.                        01
+     LMS course unit ID does not exist.                         02
+Determine who is using LMS course id before pressing Cmd 05.    03
+     Start month must be between 1 and 10.                      04
+     LMS course unit book already exist.                        05
+     Book# must be entered.                                     06
+     Blue print must be entered.                                07
+     Status  must be 'A'- Active or 'I' - Inactive.             08
+     Blue print cannot have space in between.                   09
+LMS course unit ID does not exist in LMS Course Unit Master.    10

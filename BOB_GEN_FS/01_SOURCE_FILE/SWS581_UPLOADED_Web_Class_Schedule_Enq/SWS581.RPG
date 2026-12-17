@@ -1,0 +1,297 @@
+     F*****************************************************************
+     F*****************************************************************
+     F*  PROGRAM DOES THE FOLLOWING:                                  *
+     F*                                                               *
+    ›F* Created By   : Janice Tay                                     *
+    ›F* Date Created : 06/12/2023                                     *
+    ›F* Notes        : School Uploaded Web Class Schedule Enquiry     *
+    ›F*---------------------------------------------------------------*
+     F*---------------------------------------------------------------*
+     FSWS581FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN2
+     FMENUCTL IF  E                    DISK                           UC
+     FMENUPRF IF  E           K        DISK
+     FSCHUALL1IF  E           K        DISK
+     FTBLSTR  IF  E           K        DISK
+     FSWSNSD  IF  E           K        DISK
+    šE**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     E                    ERR     1  20 70               error messages
+    šI**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+    šI** User id, Terminal Id
+     I           SDS
+     I*           PROGRAM DATA STRUCTURE
+     I                                     *PROGRAM QPROG                 Screen
+     I                                     *PARMS   QPARMS                Number
+     I                                      244 253 TERMID                System
+     I                                      254 263 USERID                System
+    šI** DATE - YYYYMMDD
+     I            DS
+     I                                        1   80SDATE
+     I                                        1   40TEMYY
+     I                                        5   60TEMMM
+     I                                        7   80TEMDD
+     I                                        3   40XXYY
+     I                                        3   80XXYMD
+     I            DS
+     I                                        1   4 STIME
+     I                                        1   2 STIME1
+     I                                        3   4 STIME2
+     I            DS
+     I                                        1   4 ETIME
+     I                                        1   2 ETIME1
+     I                                        3   4 ETIME2
+     C*****************************************************************
+      *
+     C           KEYPAL    KLIST
+     C                     KFLD           INUSR#
+     C                     KFLD           XCHDFS  1
+     C                     MOVEL'Y'       XCHDFS
+     C*
+     C           KEYS1     KLIST
+     C                     KFLD           FID
+     C                     KFLD           SCH##   30
+     C                     Z-ADD100       SCH##
+     C*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+     C*
+     C           USERID    CHAINMENUPRF              97
+     C  N97                Z-ADDMENUSR    INUSR#  50
+     C   97                Z-ADD0         INUSR#
+     C*
+     C           KEYPAL    CHAINSCHUALL1             96
+     C   96                Z-ADD0         SCH#
+     C  N96                Z-ADDSTRNUM    SCH#
+     C*
+    šC* Get the screen system date with the century inclusive
+     C***
+     C                     CALL 'DATE10'
+     C                     PARM           SCDATE           With Century
+     C*
+     C                     Z-ADD0         WSYSD   80
+     C                     CALL 'DAT507'
+     C                     PARM SCDATE    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C           WSYSD     PARM           OTDATE  80        DMY
+     C*
+     C                     MOVEL*BLANKS   SNAME
+     C                     MOVELERR,1     SNAME
+     C*
+     C                     EXSR NEWOPT
+     C*
+     C*
+    ˜C           START     TAG
+     C                     WRITESCRN3
+     C                     EXFMTSCRN1                      SCRN1
+     C                     MOVEA'000000'  *IN,21
+     C                     MOVEL*BLANKS   ERROR  60
+     C*
+    šC*
+    šC*  Cmd 01 = Return
+     C   KA                GOTO END
+     C*
+     C*Validate selection input
+     C*------------------------------------------
+     C           FID       IFEQ 0
+     C           SCH#      ANDEQ0
+     C                     MOVEL*BLANKS   SNAME
+     C                     MOVELERR,1     SNAME
+     C                     ENDIF
+     C*
+     C           FID       IFNE 0
+     C           SCH#      ANDNE0
+     C                     MOVELERR,4     ERROR
+     C                     SETON                     2224
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C           FID       IFEQ 0
+     C           SCH#      ANDNE0
+     C                     SETOF                     89
+     C           SCH#      CHAINTBLSTR               85
+     C                     MOVEL*BLANKS   SNAME
+     C  N85                MOVELSTRNAM    SNAME
+     C   85                DO
+     C                     MOVELERR,5     ERROR
+     C                     SETON                     22
+     C                     GOTO START
+     C                     ENDDO
+     C                     ENDIF
+     C*
+     C           FID       IFNE 0
+     C           FID       ANDNE100
+     C           SCH#      ANDEQ0
+     C                     MOVELERR,6     ERROR
+     C                     SETON                     24
+     C                     GOTO START
+     C                     ENDIF
+     C           FID       IFEQ 100
+     C                     MOVEL*BLANKS   SNAME
+     C                     MOVELERR,2     SNAME
+     C                     ENDIF
+     C*
+     C                     Z-ADDSFLLOC    SFSTRT
+     C*
+ ˆ   C*
+     C*-------------------------------------------------------
+     C* NEW SEARCH FIELD ENTERED?
+     C*
+     C   02                DO                              02 = CHG ON SCR
+     C                     EXSR NEWOPT
+     C                     GOTO START
+     C                     END
+     C*
+     C*-------------------------------------------------------
+     C* SEE IF THERE WAS A SELECTION (IF SUBFILE NOT EMPTY)
+     C*
+     C  N51                GOTO START                       NO DETAIL
+     C*
+     C                     SETOF                     98
+     C           1         DO   SAVRRN    XRRN    50
+     C           XRRN      CHAINSCRN2                98
+     C           *IN98     IFEQ '0'
+     C           SEL       IFNE *BLANK
+     C           SEL       ANDNE'I'
+     C                     MOVELERR,3     ERROR
+     C                     SETON                     25
+     C                     Z-ADDRRN       SFSTRT           sfl start
+     C                     UPDATSCRN2
+     C                     GOTO START
+     C                     ENDIF
+     C                     ENDIF
+     C*
+     C           SEL       IFEQ 'I'
+     C                     CALL 'SWS582'
+     C                     PARM           YWSCDE
+     C                     PARM           YWSTYP
+     C                     PARM           YYSSCH
+     C                     PARM           YWSDCD
+     C                     PARM           YWSTIM
+     C                     PARM           YYSDTE
+     C*
+     C                     MOVEL*BLANK    SEL
+     C                     UPDATSCRN2
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C                     READCSCRN2                    99
+     C                     ENDDO
+     C*
+     C*----------------------------------------------------------------
+     C* PROCESS DETAIL RECORDS - FIND OUT IF ANY WERE SELECTED
+     C*
+     C                     GOTO START
+     C*
+    ˜C           END       TAG
+     C                     SETON                     LR
+     C                     RETRN
+     C*****************************************************************
+     C* A NEW SELECTION OPTION WAS SPECIFIED SO GO AND REDISPLAY THE
+     C* SUBFILE
+     C*
+     C           NEWOPT    BEGSR
+     C*
+     C                     Z-ADD0         RRN     50
+     C                     Z-ADD0         SAVRRN  50
+     C                     SETON                     50
+     C                     WRITESCRN1
+     C                     SETOF                     505155
+     C*
+     C           *LOVAL    SETLLSWSNSD
+     C                     EXSR LDSFLE
+     C*
+     C                     ENDSR
+     C********************************************************************
+     C* LDSFLE - LOAD ONE PAGE OF SUBFILE.                               *
+     C********************************************************************
+     C           LDSFLE    BEGSR
+     C*
+     C                     Z-ADDSAVRRN    RRN
+     C*
+     C                     SETOF                     55
+    ˜C           READER    TAG
+     C                     READ SWSNSD                   55
+     C           *IN55     DOWEQ'0'
+     C*
+     C           SCH#      IFEQ 0
+     C           FID       ANDNE0
+     C           SWSTYP    ANDNE'2'
+     C                     GOTO READER
+     C                     ENDIF
+     C*
+     C           FID       IFEQ 0
+     C           SCH#      ANDNE0
+     C           SCH#      ANDNESWSSTR
+     C                     GOTO READER
+     C                     ENDIF
+     C* Check user authority for the store
+     C           SCH#      IFNE 0
+     C                     MOVEL*BLANK    OUTCDA  1
+     C                     CALL 'SGM527'
+     C                     PARM INUSR#    OUTNMA  50        User#
+     C                     PARM SWSSTR    OUTNMB  30        SchoolCde
+     C                     PARM           OUTCDA  1         Y-OK,N-Err
+     C           OUTCDA    IFNE 'Y'
+     C                     GOTO READER
+     C                     ENDIF
+     C                     ENDIF
+     C*
+     C           CSE       IFNE *BLANK
+     C           CSE       ANDNESWSCDE
+     C                     GOTO READER
+     C                     ENDIF
+     C*
+     C           DY        IFNE *BLANK
+     C           DY        ANDNESWSDCD
+     C                     GOTO READER
+     C                     ENDIF
+     C*
+     C*
+     C                     MOVELSWSCDE    YWSCDE
+     C                     MOVELSWSTYP    YWSTYP
+     C                     Z-ADDSWSSTR    YWSSTR
+     C                     MOVEL*BLANK    YWSSCH
+     C                     MOVELSWSSCH    YWSSCH
+     C                     MOVEL*BLANK    YYSSCH
+     C                     MOVELSWSSCH    YYSSCH
+     C                     MOVELSWSDCD    YWSDCD
+     C                     MOVELSWSDAY    YWSDAY
+     C                     MOVEL*BLANK    YWSDTE
+     C                     MOVELSWSDTE    YWSDTE
+     C                     MOVEL*BLANK    YYSDTE
+     C                     MOVELSWSDTE    YYSDTE
+     C                     Z-ADDSWSTIM    YWSTIM
+     C                     Z-ADDSWETIM    YWETIM
+     C                     Z-ADDSWSTFE    YWSTFE
+     C                     MOVELSWSCST    YWSCST
+     C*
+     C           CTYP      IFNE *BLANK
+     C           CTYP      ANDNEYWSCST
+     C                     GOTO READER
+     C                     ENDIF
+     C*
+     C  N51                SETON                     51
+     C                     ADD  1         RRN
+     C                     WRITESCRN2
+     C*
+     C                     READ SWSNSD                   55
+     C                     ENDDO
+    ˜C           ENDWSD    TAG
+     C*
+     C                     Z-ADD1         SFSTRT
+     C                     Z-ADDRRN       SAVRRN
+     C*
+     C                     ENDSR
+     C*****************************************************************
+    šC*O*+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++*
+**  š
+Blank for all /For Franchise =100                           01
+Yamaha License Centre                                       02
+Please select by 'I' only !                                 03
+Please enter School# or 100 for Franchise.                  04
+ Please enter school#.                                      05
+Enter Franchise =100 for Yamaha License Centre              06

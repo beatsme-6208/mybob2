@@ -1,0 +1,263 @@
+     F*****************************************************************
+     F*                                                               *
+     F*  PROGRAM DOES THE FOLLOWING:                                  *
+     F*                                                               *
+     F*****************************************************************
+     F* Created By   : Janice Tay                                     *
+     F* Date Created : 11/10/2006                                     *
+     F* Date Modified:                                                *
+     F* Yamaha Req.  :                                                *
+     F* Notes        : Franchise School Search                        *
+    šH*--------------------------------------------------------------*
+    šH* Date    Name    Description                                   *
+    šH* 290115  TAYLH   Change logic licensee from 1   to  99         *
+    šH*                 Community Club/Centre from 100 to 199         *
+    šH* 010318  TAYLH   Change logic load authorise sch by user#      *
+    šH*--------------------------------------------------------------*
+     FSFC667FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN2
+     FMENUCTL IF  E                    DISK                           UC
+01038FMENUPRF IF  E           K        DISK
+01038FSFRUAL  IF  E           K        DISK
+     FSCHUSR  IF  E           K        DISK
+     FSFCMST  IF  E           K        DISK
+     FSFCSTR  IF  E           K        DISK
+     F*=====================================================================
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+    šI** User id
+     I           SDS
+     I                                      254 263 USERID
+     C*****************************************************************
+     C           *ENTRY    PLIST
+     C                     PARM           YFLINO  30
+     C                     PARM           YFLOCN  30
+     C*
+     C           KUAL      KLIST
+     C                     KFLD           INUSR#
+     C                     KFLD           SFLINO
+     C*
+     C           USERID    CHAINMENUPRF              97
+     C  N97                Z-ADDMENUSR    INUSR#  50
+     C   97                Z-ADD0         INUSR#
+     C*
+     C           YFLINO    IFEQ 999
+     C           YFLOCN    ANDEQ999
+     C                     SETOF                     72
+29015C***                  Z-ADD0         YFLINO
+01038C*                    Z-ADD3         WFLINO
+01038C***                  Z-ADD0         WFLOCN
+     C                     ELSE
+     C                     SETON                     72
+     C                     ENDIF
+     C*
+     C           YFLINO    IFNE 0
+29015C           YFLINO    ANDNE999
+     C                     Z-ADDYFLINO    WFLINO
+     C                     Z-ADDYFLOCN    WFLOCN
+     C                     ENDIF
+     C*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+     C***
+    šC* Get the screen system date with the century inclusive
+     C                     CALL 'DAT508'
+     C                     PARM           SCDATE           With Century
+     C*
+     C                     EXSR NEWOPT
+     C*
+    ˜C           START     TAG
+     C                     WRITESCRN3
+     C                     EXFMTSCRN1                      SCRN1
+     C*
+     C   KA                GOTO END
+     C*
+     C                     Z-ADDSFLLOC    SFSTRT
+     C*
+     C*-------------------------------------------------------
+     C* NEW SEARCH FIELD ENTERED?
+     C*
+     C   02                DO                              02 = CHG ON SCR
+     C                     EXSR NEWOPT
+     C                     GOTO START
+     C                     END
+     C*
+     C*-------------------------------------------------------
+     C* ROLLUP KEY ACTIVATED, LOAD NEXT PAGE
+     C*
+     C   03                DO
+     C                     EXSR LDSFLE
+     C                     GOTO START
+     C                     END
+     C*
+     C*-------------------------------------------------------
+     C* SEE IF THERE WAS A SELECTION (IF SUBFILE NOT EMPTY)
+     C*
+     C  N51                GOTO START                       NO DETAIL
+     C*                                                     RECORDS
+     C*----------------------------------------------------------------
+     C* PROCESS DETAIL RECORDS - FIND OUT IF ANY WERE SELECTED
+     C*
+     C                     SETOF                     99
+     C                     READCSCRN2                    99
+     C           *IN,99    DOWEQ'0'
+    šC*
+     C           SEL       IFEQ 'X'
+     C                     MOVE *BLANK    SEL
+     C                     UPDATSCRN2
+     C           *IN72     IFEQ '1'
+     C                     Z-ADDXFLINO    YFLINO
+     C                     Z-ADDXFLOCN    YFLOCN
+     C                     GOTO END
+     C                     ENDIF
+     C                     ENDIF
+     C           SEL       IFEQ 'I'
+     C                     MOVE *BLANK    SEL
+     C                     UPDATSCRN2
+     C                     EXSR DSPDTL
+     C                     GOTO START
+     C                     END
+    šC*
+     C           SEL       IFNE *BLANK
+     C                     MOVE *BLANK    SEL
+     C                     UPDATSCRN2
+     C                     ENDIF
+     C*
+     C                     READCSCRN2                    99
+     C                     END                             END DO 99
+     C*
+     C*-------------------------------------------------------
+     C*
+     C                     GOTO START
+     C*
+    ˜C           END       TAG
+     C                     SETON                     LR
+     C                     RETRN
+     C*****************************************************************
+     C* A NEW SELECTION OPTION WAS SPECIFIED SO GO AND REDISPLAY THE
+     C* SUBFILE
+     C*
+     C           NEWOPT    BEGSR
+     C*
+     C           KEYS1     KLIST
+     C                     KFLD           WFLINO
+     C                     KFLD           WFLOCN
+     C*
+     C                     MOVEL*BLANKS   WFLOCD
+     C           KEYS1     CHAINSFCSTR               91
+     C  N91                MOVELSFLOCD    WFLOCD
+     C*
+     C           KEYS1     SETLLSFCSTR
+     C                     Z-ADD0         RRN     50
+     C                     Z-ADD0         SAVRRN  50
+     C                     SETON                     50
+     C                     WRITESCRN1
+     C                     SETOF                     505155
+     C                     EXSR LDSFLE
+     C*
+     C                     ENDSR
+     C********************************************************************
+     C* LDSFLE - LOAD ONE PAGE OF SUBFILE.                               *
+     C********************************************************************
+     C           LDSFLE    BEGSR
+     C*
+     C                     Z-ADDSAVRRN    RRN
+     C*
+    ˜C           READER    TAG
+     C                     SETOF                     55
+     C                     READ SFCSTR                   55
+     C           *IN55     DOWEQ'0'
+01038C           KUAL      CHAINSFRUAL               91
+  |  C   91                GOTO READER
+01038C*** 29015  SFLINO    IFEQ 2
+  |  C*          YFLINO    ANDNE999
+  |  C*                    GOTO NXTSTR
+  |  C*                    ENDIF
+  |  C*
+01038C*** 29015  WFLINO    IFLT 100
+  |  C*** 09075  YFLINO    ANDNE999
+  |  C*** 29015  SFLINO    ANDGE100
+  |  C*                    GOTO ENDSTR
+  |  C*                    ENDIF
+  |  C*
+  |  C*          WFLINO    IFNE 0
+  |  C*          WFLINO    ANDGE100
+  |  C*          SFLINO    ANDLT100
+  |  C*                    GOTO NXTSTR
+01038C*** 29015            ENDIF
+     C*
+     C  N51                SETON                     51
+     C                     ADD  1         RRN
+     C*
+     C                     MOVE *BLANK    SEL
+     C                     Z-ADDSFLINO    XFLINO
+     C                     Z-ADDSFLOCN    XFLOCN
+     C                     MOVELSFLOSN    XFLOSN
+     C                     MOVELSFLOCD    XFLOCD
+     C                     Z-ADDSFMLOC    XFMLOC
+     C                     WRITESCRN2
+    ˜C           NXTSTR    TAG
+     C                     READ SFCSTR                   55
+     C                     ENDDO
+     C*
+    ˜C           ENDSTR    TAG
+     C                     Z-ADD1         SFSTRT
+     C                     Z-ADDRRN       SAVRRN
+     C                     ENDSR
+     C********************************************************************
+     C* DSPDTL - Display Details                                         *
+     C********************************************************************
+     C           DSPDTL    BEGSR
+     C                     MOVEL*BLANK    XFLOSN
+     C                     MOVEL*BLANK    XFLOCD
+     C                     Z-ADD0         XFMLOC
+     C                     MOVEL*BLANK    XFLINT
+     C                     Z-ADD*ZEROS    VFLCDT
+     C                     Z-ADD0         XFLCTI
+     C                     Z-ADD0         XFLCID
+     C                     MOVEL*BLANK    XFLCIT
+     C                     Z-ADD*ZEROS    VFLUDT
+     C                     Z-ADD0         XFLUTI
+     C                     Z-ADD0         XFLUID
+     C                     MOVEL*BLANK    XFLUIT
+     C*
+     C           KEYS2     KLIST
+     C                     KFLD           XFLINO
+     C                     KFLD           XFLOCN
+     C*
+     C                     MOVEL*BLANKS   WFLOCD
+     C           KEYS2     CHAINSFCSTR               91
+     C  N91                DO
+     C                     Z-ADDSFLINO    XFLINO
+     C                     Z-ADDSFLOCN    XFLOCN
+     C                     MOVELSFLOSN    XFLOSN
+     C                     MOVELSFLOCD    XFLOCD
+     C                     Z-ADDSFMLOC    XFMLOC
+     C           XFLINO    CHAINSFCMST               92
+     C  N92                MOVELSFFRDS    XFLINT
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM SFLCDT    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           VFLCDT    PARM           OTDATE  80
+     C                     Z-ADDSFLCTI    XFLCTI
+     C                     Z-ADDSFLCID    XFLCID
+     C           XFLCID    CHAINSCHUSR               96
+     C  N96                MOVELSCHNAM    XFLCIT
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM SFLUDT    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           VFLUDT    PARM           OTDATE  80
+     C                     Z-ADDSFLUTI    XFLUTI
+     C                     Z-ADDSFLUID    XFLUID
+     C           XFLUID    CHAINSCHUSR               96
+     C  N96                MOVELSCHNAM    XFLUIT
+     C                     ENDDO
+     C*
+     C                     EXFMTSCRN4
+     C                     ENDSR
+     C*****************************************************************

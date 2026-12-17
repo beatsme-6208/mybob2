@@ -1,0 +1,151 @@
+    šF**++++++++++++++++++++++++++++++++++++++++++**++++++++++++++****
+    šH*  Created By   : Tay Lai Hoon Janice                          **
+    šH*  Created On   : 23/06/2005                                   **
+    šH*  Created By   : Janice Tay                                   **
+    šH*  Yamaha Req   : Corporate Sponsor Student Master Maintenance **
+    šH*                                                               *
+    šH*  Date   Name   Description                                    *
+    šH* 161105  TAYLH  Add para for SST511                            *
+    šH**++++++++++++++++++++++++++++++++++++++++++**++++++++++++++****
+     FSPM879FMCF  E                    WORKSTN
+     FMENUCTL IF  E                    DISK                           UC
+     FMENUPRF IF  E           K        DISK
+     FARCUST  IF  E           K        DISK
+     F*=====================================================================
+     E                    ERR     1   3 60               ERROR MESSAGES
+     F*=====================================================================
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+     I           SDS
+     I*           PROGRAM DATA STRUCTURE
+     I                                     *PROGRAM QPROG                 Screen
+     I                                     *PARMS   QPARMS                Number
+     I                                      244 253 QJOBN                 System
+     I                                      254 263 QUSER                 System
+    šI** student # Msg
+     I            DS
+     I                                        1  60 ERRMSG
+     I                                       10  17 ERRSTU
+     I*=====================================================================
+    šC** menu control file
+     C*
+     C           QUSER     CHAINMENUPRF              95
+     C  N95                Z-ADDMENUSR    INUSR#  50
+     C   95                Z-ADD0         INUSR#
+     C*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+      *
+     C*
+    šC* Get the screen system date with the century inclusive
+     C                     CALL 'DAT508'
+     C                     PARM           SCDATE  80       With Century
+     C*
+     C                     Z-ADD0         SYSDAT  80
+     C                     CALL 'DAT507'
+     C                     PARM SCDATE    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C           SYSDAT    PARM           OTDATE  80
+    šC*
+     C                     TIME           TTIME   60
+     C                     SETOF                     11
+    šC*
+     C                     MOVEL*BLANK    WPSSNT
+     C*
+    ˜C           START     TAG
+     C                     EXFMTSCRN1
+     C                     MOVEA'00000'   *IN,21
+     C                     MOVEL*BLANK    ERROR
+    šC*
+    šC*  Cmd 01 = Return
+     C   KA                GOTO END                        CMD 01 - EXIT
+    šC*
+    šC*  Cmd 03 = Search Customer#
+     C   KC                DO                              CMD 09
+     C                     Z-ADD0         QPSSNM
+     C                     CALL 'ARR830'
+     C                     PARM WPSSNM    QPSSNM  90
+     C                     PARM 'N'       ALOW    1
+     C                     PARM 0         OUTINV  80
+     C*
+     C           QPSSNM    CABEQ*ZEROS    START
+     C                     Z-ADDQPSSNM    WPSSNM
+     C                     ENDDO
+    šC*  Cmd 08 = Mtd Student Master
+     C   KH                DO                                          T
+     C                     CALL 'SST500CL'
+     C                     GOTO START
+     C                     ENDDO
+    šC*
+    šC* Validate customer #
+     C           WPSSNM    IFEQ *ZEROS
+     C                     MOVEL*BLANK    WPSSNT
+     C                     MOVELERR,1     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ELSE
+     C                     MOVEL*BLANK    WPSSNT
+     C           WPSSNM    CHAINARCUST               96
+     C  N96                DO
+     C           CSBUSN    IFNE *BLANK
+     C                     MOVELCSBUSN    WPSSNT
+     C                     ELSE
+     C                     MOVEL*BLANK    NAME1
+     C                     CALL 'ARR004'
+     C                     PARM           CSFRST
+     C                     PARM           CSLAST
+     C                     PARM           CSMAID
+     C                     PARM           NAME1  40
+     C                     MOVELNAME1     WPSSNT
+     C                     ENDIF
+     C                     ENDDO                            Do N96
+     C   96                DO
+     C                     MOVELERR,2     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDDO
+     C                     ENDIF
+     C  NKG                GOTO START
+    ˜C           NEWREC    TAG
+     C                     Z-ADD0         WSNUMB  80
+     C                     Z-ADD0         OUTNM3
+     C                     CALL 'SST511'                   StudentMst
+     C                     PARM INUSR#    OUTNM1  50       User#
+     C                     PARM 1         GOPAGE  10
+     C           WSNUMB    PARM 0         OUTNM3  80
+     C                     PARM 'A'       ADDFLG  1
+     C                     PARM ' '       CMDKEY  2
+     C                     PARM WPSSNM    OUTNM9  90
+     C                     PARM 0         MBRSHP  90
+     C                     PARM ' '       CTLFLG  1
+     C           CMDKEY    IFNE 'KA'
+     C                     EXSR GETALP
+     C                     MOVELERR,3     ERRMSG
+     C                     MOVELXALPHA    ERRSTU           student#
+     C                     MOVELERRMSG    ERROR            error msg
+     C                     GOTO NEWREC
+     C                     ELSE
+     C                     GOTO START
+     C                     ENDIF
+     C*
+    ˜C           END       TAG
+     C                     SETON                     LR
+    šC****************************************************************
+    šC** GETALP - Change numeric field to alpha character            **
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           GETALP    BEGSR
+     C                     MOVEL*BLANK    XALPHA 30
+     C                     MOVE *BLANKS   ERRMSG
+     C                     Z-ADDWSNUMB    XSTU#  284
+     C                     CALL 'GETALP'
+     C                     PARM           XSTU#            Input
+     C                     PARM           XALPHA           Output
+     C                     PARM 'L'       JUST    1        'R'ight/'L'eft
+     C                     ENDSR                           init
+     C**===============================================================
+**   ERROR MESSAGES TABLE........60 LENGTH..................
+     Customer # must be entered.                                01
+     Customer # is not valid.                                   02
+Student#          created successfully.Continue for new rec.    29

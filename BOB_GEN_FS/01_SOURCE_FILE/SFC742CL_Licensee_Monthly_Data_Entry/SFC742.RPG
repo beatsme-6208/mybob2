@@ -1,0 +1,361 @@
+     F*****************************************************************
+     F*****************************************************************
+     F*                                                               *
+     F*  PROGRAM DOES THE FOLLOWING:                                  *
+     F*                                                               *
+    ›F* Created By   : Tee Chong Hong                                 *
+    ›F* Date Created : 18/07/2011                                     *
+    ›F* Notes        : View from Class Detail and Create Monthly      *
+    ›F*                Franchise data.                                *
+    ›F*---------------------------------------------------------------*
+    ›F* Modified By  : Tee Chong Hong                                 *
+    ›F* Date Modified: 31/12/2013                                     *
+    ›F* Notes        : Added SEARCH by Class#                         *
+    šF*--------------------------------------------------------------*
+    šF* Date     Name    Description                                 *
+    šF* 220115   TAYLH   Skip class Sts<>'A'                         *
+    šF* 180315           If by Class#, Skip if Class#< Input Class#  *
+    šH* 170415   TAYLH   Check user authority to access class        *
+    šH* 111215   TAYLH   Pass in sch Licensee=100 Satellite=1        *
+    šH* 190516   TAYLH   Add fields in SFRCLS                        *
+    šF*--------------------------------------------------------------*
+     FSFC742FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN2
+     FMENUCTL IF  E                    DISK                           UC
+17045FSFRUAL  IF  E           K        DISK
+     FSFCMST  IF  E           K        DISK
+     FSFRCLS  IF  E           K        DISK
+     FSGMCCUL1IF  E           K        DISK
+     FSFCSTR  IF  E           K        DISK
+     FSFRDTLL1IF  E           K        DISK
+     FSTCMST  IF  E           K        DISK
+     FECMMBR  IF  E           K        DISK
+     F*
+    šE**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     E                    ERR     1  20 70               error messages
+    šI**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+     C*****************************************************************
+     C           *ENTRY    PLIST
+     C                     PARM           INNUMB  50
+     C                     PARM           FID     30
+     C                     PARM           SCHSTR  30
+     C*
+11125C***                  Z-ADD100       SCHSTR  30
+     C*
+     C           KEYS1     KLIST
+     C                     KFLD           FID
+     C                     KFLD           SCHSTR
+     C*
+     C           KEYCLS    KLIST
+     C                     KFLD           FID
+     C                     KFLD           SCHSTR
+     C*
+     C           KEYDTL    KLIST
+     C                     KFLD           SFCCL#
+     C                     KFLD           CURYM
+     C*
+     C                     MOVEL*BLANKS   SCHNAM 40
+     C                     SETOF                     99
+     C           KEYS1     CHAINSFCSTR              N99
+     C  N99                MOVELSFLOCD    SCHNAM
+     C*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+     C***
+    šC* Get the screen system date with the century inclusive
+     C***
+     C                     CALL 'DAT508'
+     C                     PARM           SCDATE           With Century
+     C*
+     C                     TIME           TTIME   60
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM SCDATE    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C                     Z-ADDOTDATE    CURDTE  80       System Date
+     C*
+     C                     MOVELCURDTE    CURYM   60
+     C*
+     C                     Z-ADD13        SCRNSZ  30
+     C                     Z-ADDSAVRRN    RRN
+     C*
+     C                     EXSR NEWOPT
+     C                     Z-ADD1         SFSTRT
+     C*
+     C           START     TAG
+     C                     WRITESCRN3
+     C                     EXFMTSCRN1                      SCRN1
+     C                     MOVEA'000000'  *IN,21
+     C                     MOVEL*BLANKS   ERROR  60
+     C*
+     C                     Z-ADDSFLLOC    SFSTRT
+     C*
+    šC*---- Cmd 01 = Return
+     C   KA                GOTO END
+ ˆ   C*
+    šC*===========================================
+     C*CMD 09 = Add Record
+    šC*===========================================
+     C   KI                DO
+     C                     CALL 'SFC738'
+     C                     PARM           INNUMB
+     C                     PARM           CLS#    80
+     C                     EXSR NEWOPT
+     C                     ENDDO
+     C*
+     C                     MOVEL*BLANKS   FNAME
+     C           FID       IFEQ 0
+     C                     ELSE
+     C*
+     C           FID       CHAINSFCMST               95
+     C   95                DO
+     C                     MOVELERR,5     ERROR
+     C                     SETON                     22
+     C                     GOTO START
+     C                     ENDDO
+     C  N95                MOVELSFFRDS    FNAME
+     C                     ENDIF
+     C*
+     C                     MOVEL*BLANKS   SCHNAM
+     C*
+     C           SCHSTR    IFNE 0
+     C           FID       ANDNE0
+     C           KEYS1     CHAINSFCSTR              N96
+     C  N96                MOVELSFLOCD    SCHNAM
+     C   96                DO
+     C                     MOVELERR,4     ERROR
+     C                     SETON                     23
+     C                     GOTO START
+     C                     ENDDO
+     C                     ENDIF
+     C           CRSCDE    IFNE *BLANKS
+     C           CRSCDE    CHAINSGMCCUL1             94
+     C   94                DO
+     C                     MOVELERR,6     ERROR
+     C                     SETON                     24
+     C                     GOTO START
+     C                     ENDDO
+     C                     ENDIF
+    šC*
+ ˆ   C*
+     C*-------------------------------------------------------
+     C* NEW SEARCH FIELD ENTERED?
+     C*
+     C   02                DO                              02 = CHG ON SCR
+     C                     EXSR NEWOPT
+     C                     GOTO START
+     C                     END
+     C*-------------------------------------------------------
+     C* ROLLUP KEY ACTIVATED, LOAD NEXT PAGE
+     C   03                DO
+     C                     EXSR LDSFLE
+     C                     GOTO START
+     C                     END
+     C*
+     C*-------------------------------------------------------
+     C* SEE IF THERE WAS A SELECTION (IF SUBFILE NOT EMPTY)
+     C*
+     C  N51                GOTO START                       NO DETAIL
+     C*
+     C                     SETOF                     99
+     C                     READCSCRN2                    99
+     C           *IN,99    DOWEQ'0'
+     C           SEL       IFNE *BLANK
+     C           SEL       ANDNE'X'
+     C                     MOVELERR,1     ERROR
+     C                     SETON                     21
+     C                     Z-ADDRRN       SFSTRT           sfl start
+     C                     UPDATSCRN2
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C                     READCSCRN2                    99
+     C                     ENDDO                           END DO 99
+     C*
+     C           1         DO   SAVRRN    XRRN    50
+     C*
+     C           XRRN      CHAINSCRN2                98
+     C           *IN98     IFEQ '0'
+     C           SEL       ANDEQ'X'
+     C                     CALL 'SFC741'
+     C                     PARM           INNUMB
+     C                     PARM           SFCCL#
+     C*
+     C                     MOVEL*BLANK    SEL
+     C                     Z-ADDRRN       SFSTRT           sfl start
+     C                     UPDATSCRN2
+     C                     ENDIF
+     C*
+     C                     ENDDO
+     C*
+     C                     GOTO START
+     C*
+     C           END       TAG
+     C                     SETON                     LR
+     C                     RETRN
+     C*****************************************************************
+     C* A NEW SELECTION OPTION WAS SPECIFIED SO GO AND REDISPLAY THE
+     C* SUBFILE
+     C*
+     C           NEWOPT    BEGSR
+     C*
+     C                     Z-ADD0         RRN     50
+     C                     Z-ADD0         SAVRRN  50
+     C                     SETON                     50
+     C                     WRITESCRN1
+     C                     SETOF                     505155
+     C*
+18035C           CLS#      IFNE 0
+  |  C           CLS#      SETLLSFRCLS
+18035C                     ELSE
+     C           *LOVAL    SETLLSFRCLS
+18035C                     ENDIF
+     C                     EXSR LDSFLE
+     C*
+     C                     ENDSR
+     C********************************************************************
+     C* LDSFLE - LOAD ONE PAGE OF SUBFILE.                               *
+     C********************************************************************
+     C           LDSFLE    BEGSR
+     C*
+17045C           KUAL1     KLIST
+  |  C                     KFLD           INNUMB
+17045C                     KFLD           SFCLID
+     C*
+     C                     Z-ADDSAVRRN    RRN
+18035C                     Z-ADD0         SCRCTR  20
+18035C****       1         DO   SCRNSZ
+     C*
+17045C****       NXTREC    TAG
+     C                     SETOF                     55
+     C*
+     C                     READ SFRCLS                   55
+     C*          KEYCLS    READESFRCLSL2                 55
+     C           *IN55     DOWEQ'0'
+     C*
+     C*          SFCSTS    IFNE 'A'
+     C*                    GOTO NXTREC
+     C*                    ENDIF
+     C*
+17045C           KUAL1     CHAINSFRUAL               97
+  |  C   97                DO
+  |  C                     GOTO NXTREC
+17045C                     ENDDO
+23015C           SFCSTS    IFNE 'A'
+  |  C                     GOTO NXTREC
+23015C                     ENDIF
+     C*
+     C                     SETOF                     14
+     C           SFCSTS    IFNE 'A'
+     C                     SETON                     14
+     C                     ENDIF
+     C*
+     C           FID       IFNE 0
+     C           FID       ANDNESFCLID
+     C                     GOTO NXTREC
+     C                     ENDIF
+     C*
+     C           SCHSTR    IFNE 0
+     C           SCHSTR    ANDNESFCLOC
+     C                     GOTO NXTREC
+     C                     ENDIF
+     C*
+     C           CRSCDE    IFNE *BLANKS
+     C           CRSCDE    ANDNESFCRSE
+     C                     GOTO NXTREC
+     C                     ENDIF
+     C*
+     C           CLS#      IFNE 0
+18035C***        CLS#      ANDNESFCCL#
+18035C           CLS#      ANDGTSFCCL#
+     C                     GOTO NXTREC
+     C                     ENDIF
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM SFCCSD    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C                     Z-ADDOTDATE    SDATE
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM SFCCED    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C                     Z-ADDOTDATE    ENDDTE
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM SFCCDT    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C                     Z-ADDOTDATE    CREDTE  80       System Date
+     C*
+     C           SFCTTY    IFEQ '1'
+     C                     MOVEL*BLANKS   TNAME
+     C           SFCTCH    CHAINSTCMST               91
+     C  N91                DO
+     C           STFNAM    CAT  STLNAM:1  TNAME
+     C           TNAME     CAT  STONAM:1  TNAME
+     C                     ENDDO
+     C                     ELSE
+     C           SFCGME    CHAINECMMBR               97
+     C                     MOVELEMBNAM    TNAME
+     C                     ENDIF
+     C*
+     C*Count current month record in SFRDTL
+     C*
+     C                     Z-ADD0         CURCNT
+     C           KEYDTL    SETLLSFRDTLL1
+     C           NXTDTL    TAG
+     C           KEYDTL    READESFRDTLL1                 93
+     C  N93                DO
+     C                     ADD  1         CURCNT
+     C                     GOTO NXTDTL
+     C                     ENDDO
+     C*
+     C  N51                SETON                     51
+     C                     ADD  1         RRN
+18035C                     ADD  1         SCRCTR
+     C*
+     C                     WRITESCRN2
+18035C           SCRCTR    CABGESCRNSZ    ENDSCR
+     C*
+     C*****                GOTO NXTREC
+     C*
+    ˜C           NXTREC    TAG
+17045C**N55                END
+     C                     READ SFRCLS                   55
+17045C                     ENDDO
+18035C***                  ENDDO
+     C*
+    ˜C           ENDSCR    TAG
+     C                     Z-ADDRRN       SFSTRT
+     C                     Z-ADDRRN       SAVRRN
+     C*
+     C                     ENDSR
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** Retrieve Franchise School                                   **
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           GETFRC    BEGSR
+     C                     MOVEL*BLANKS   SCHNAM
+     C                     SETOF                     99
+     C           KEYS1     CHAINSFCSTR              N99
+     C  N99                MOVELSFLOCD    SCHNAM
+     C                     ENDSR                           PRTDTA
+     C*
+     C*****************************************************************
+    šC*O*+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++*
+**  š
+Please select by 'X' only !                                           1
+Franchise ID must not be blank !                                      2
+School/School must not be blank !                                     3
+School/School not exist, please check !                               4
+Franchise ID not exits, please check !                                5
+Course Unit Code is not exist, please check !                         6

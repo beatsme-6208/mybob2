@@ -1,0 +1,274 @@
+    šH*****************************************************************
+     H* Program Name : SWS541                                         *
+     H* Written By   : TEECH                                          *
+    šH* MODIFIED ON  : 28 Sept 2007                                   *
+    šH* Description  : WMT New Classes Schedule Entry                 *
+    šH*                (LICENCEE)                                     *
+    ›F*---------------------------------------------------------------*
+    šH* Modified By  : TeeCH                                          *
+    šH* Modified On  : 28 Sept 2007                                   *
+    šH* Description  : Added Web Publish Date and Web Remove Date for *
+    šH*                user to ADD/Remove Web published record.       *
+    šH*---------------------------------------------------------------*
+    šH* Date    Name    Description                                   *
+    šH* 051223  TAYLH   Recompile due to SGMWSD add class#            *
+    šH*---------------------------------------------------------------*
+     FSWS541FMCF  E                    WORKSTN
+     FMENUCTL IF  E                    DISK
+     F*BLSTR  IF  E           K        DISK
+     F*CHUAL  IF  E           K        DISK
+     FSFCSTR  IF  E           K        DISK
+     F*GMCCUL1IF  E           K        DISK
+     FSGMWSD  IF  E           K        DISK
+     FSFCMST  IF  E           K        DISK
+    šF*******************************************************
+     E                    ERR     1  15 60               ERROR MESSAGE
+    šE*******************************************************
+     I           SDS
+     I*           PROGRAM DATA STRUCTURE
+     I                                     *PROGRAM QPROG                 Screen
+     I                                     *PARMS   QPARMS                Number
+     I                                      244 253 QJOBN                 System
+     I                                      254 263 QUSER                 System
+    šI** DATE - YYYYMMDD
+     I            DS
+     I                                        1   80TEMDAT
+     I                                        1   60TEMMM
+     I                                        7   80TEMDD
+    šI** Class End Date - YYYYMM
+     I            DS
+     I                                        1  60 ENDMSG
+     I                                        1   6 ERREND
+     I*=====================================================================
+     C           *ENTRY    PLIST
+     C                     PARM           INNUMB  50
+     C*
+     C                     Z-ADD0         SCHPYM
+     C                     Z-ADD0         SCHSTR
+     C*
+     C           1         CHAINMENUCTL              99
+     C***
+    šC* Get the screen system date with the century inclusive
+     C***
+     C                     CALL 'DAT508'
+     C                     PARM           SCDATE           With Century
+     C*
+     C                     TIME           TTIME   60
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM SCDATE    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C                     Z-ADDOTDATE    CURDTE  80       System Date
+     C*
+     C                     MOVELCURDTE    CURYM   60
+ ˆ   C*
+     C                     Z-ADDCURYM     SCHPYM
+     C*
+     C*FRANCHISE ID
+     C*
+     C                     Z-ADD0         FID
+     C*
+     C*                    EXSR DEFSCH
+ ˆ   C*
+     C           START     TAG
+     C                     EXFMTSCRN1
+     C                     MOVEA'0000000' *IN,21
+     C                     MOVEL*BLANKS   ERROR
+ ˆ   C*
+     C   KA                GOTO END                        CMD 01
+ ˆ   C*
+    šC*===========================================
+     C*CMD 02 = Search Franchisor School
+    šC*===========================================
+     C   KB                DO
+     C*
+     C           KEYS1     KLIST
+     C*                    KFLD           WFLINO
+     C                     KFLD           FID
+     C                     KFLD           SCHSTR
+     C*
+     C                     CALL 'SFC667'
+     C*                    PARM           WFLINO
+     C                     PARM           FID
+     C                     PARM           STR#    30
+     C*
+     C           STR#      IFNE *ZEROS
+     C                     Z-ADDSTR#      SCHSTR
+     C                     ENDIF
+     C*
+     C                     MOVEL*BLANKS   PSNAME
+     C           KEYS1     CHAINSFCSTR              N99
+     C  N99                MOVELSFLOCD    PSNAME
+     C                     ENDDO
+     C*
+      *CMD 03 = VIEW SCHEDULE
+     C*
+     C   KC                DO
+     C                     EXSR VALIDV
+     C*
+     C*          SCHPYM    IFGE CURYM
+     C*                    MOVELERR,12    ERROR
+     C*                    SETON                     21
+     C*                    GOTO START
+     C*                    MOVEL'Y'       PASTM
+     C*                    ENDIF
+     C*
+     C                     CALL 'SWS550'
+     C                     PARM           INNUMB
+     C*                    PARM           SCHPYM
+     C                     PARM           FID
+     C                     PARM           SCHSTR
+     C                     ENDDO
+    šC*
+     C** Validate Year and month FROM
+    šC*
+     C                     EXSR VALIDV
+     C*
+     C  NKG                GOTO START
+    šC*
+     C           KEYRTR    KLIST
+     C                     KFLD           SCHPYM
+     C                     KFLD           FID
+     C                     KFLD           SCHSTR
+     C*
+     C           KEYRTR    CHAINSGMWSD               96
+     C   96                DO
+     C                     MOVEL'A'       FLAG    1
+     C                     CALL 'SWS542'
+     C                     PARM           INNUMB
+     C                     PARM           SCHPYM
+     C                     PARM           FID
+     C                     PARM           SCHSTR
+     C                     PARM           FLAG    1
+     C                     ENDDO
+     C  N96                DO
+     C                     MOVEL'B'       FLAG
+     C                     CALL 'SWS543'
+     C                     PARM           INNUMB
+     C                     PARM           SCHPYM
+     C                     PARM           FID
+     C                     PARM           SCHSTR
+     C                     ENDDO
+     C*
+     C                     GOTO START
+     C*
+     C   KA                GOTO END
+     C*
+     C           END       TAG
+     C                     SETON                     LR
+      *****************************************************************
+      * CHKSTR - validates if store number entered exist in TBLSTR
+      *****************************************************************
+     C           CHKSTR    BEGSR
+     C*
+     C           SCHSTR    IFNE *ZEROS
+     C                     MOVEL*BLANKS   PSNAME
+     C           KEYS1     CHAINSFCSTR              N99
+     C  N99                MOVELSFLOCD    PSNAME
+     C   99                DO
+     C                     MOVE ERR,4     ERROR
+     C                     SETON                     22
+     C                     GOTO START
+     C                     ENDDO
+     C                     ENDIF
+     C*
+     C                     ENDSR
+     C*
+      *****************************************************************
+      * VALIDATE- Validate Schedule Yr/Mth and Store
+      *****************************************************************
+     C           VALIDV    BEGSR
+     C           SCHPYM    IFEQ *ZERO
+     C                     MOVELERR,1     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ELSE
+     C                     Z-ADD0         TEMDAT
+     C                     Z-ADD0         TEMMM
+     C                     Z-ADD0         TEMDD
+     C                     Z-ADDSCHPYM    TEMMM
+     C                     Z-ADD01        TEMDD
+     C                     Z-ADDTEMDAT    XYYMM   80        YMD
+     C                     Z-ADD0         ZYYMM   80        DMY
+     C                     CALL 'DAT507'
+     C                     PARM XYYMM     INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           ZYYMM     PARM           OTDATE  80        DMY
+     C*
+    šC*In valid DDMMYYYY format
+     C                     MOVEL*BLANKS   ERRFDT
+     C                     CALL 'SGM525'
+     C                     PARM ZYYMM     INDATE  80       DMY
+     C                     PARM           ERRFDT  1
+     C           ERRFDT    IFEQ 'Y'
+     C                     MOVELERR,2     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDIF
+    šC*in valid year range
+     C                     MOVEL*BLANKS   ERRFDT
+     C                     CALL 'DAT506'
+     C                     PARM ZYYMM     INDATE  80       DMY
+     C                     PARM           ERRFDT  1
+     C                     PARM           ERROR
+     C           ERRFDT    IFEQ 'Y'
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDIF
+     C                     ENDIF                           WFRMTH<>0
+     C*
+     C           SCHPYM    IFLT CURYM
+     C                     MOVELERR,9     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C*Validate Franchise ID
+     C           FID       IFEQ 0
+     C                     MOVEL*BLANKS   FNAME
+     C                     MOVELERR,10    ERROR
+     C                     SETON                     23
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C                     MOVEL*BLANKS   FNAME
+     C           FID       CHAINSFCMST               98
+     C  N98                MOVELSFFRDS    FNAME
+     C   98                DO
+     C                     MOVELERR,11    ERROR
+     C                     SETON                     23
+     C                     GOTO START
+     C                     ENDDO
+     C*
+     C*Validate School
+     C*
+     C           SCHSTR    IFEQ 0
+     C                     MOVEL*BLANKS   PSNAME
+     C                     MOVELERR,6     ERROR
+     C                     SETON                     22
+     C                     GOTO START
+     C                     ELSE
+     C*
+     C                     EXSR CHKSTR
+     C                     ENDIF
+     C                     ENDSR
+    šC*
+     C*================================================================
+     O* T A B L E S
+     O*=====================================================================
+**
+  Web Upload Yr/Mth must not be blank !                     01
+  Web Upload Yr/Mth must be in YYYYMM format.               02
+             School not exist, please check !               03
+   Licencee School/Store not exist, please check !          04
+      You are not authorised to access this school.         05
+             School must not be blanks !                    06
+    Course Unit Code must not be blanks !                   07
+    Course Unit Code not exist, please check !              08
+    Past Month Schedule not allowed to View/Input !         09
+  Franchise ID must not be blank !                          10
+  Franchise ID not exist, please check !                    11
+  Only Past Upload Yr/Mth records allowed to COPY/VIEW !    12

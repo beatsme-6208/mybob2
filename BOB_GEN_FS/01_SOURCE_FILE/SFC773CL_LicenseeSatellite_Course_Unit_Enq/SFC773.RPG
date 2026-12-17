@@ -1,0 +1,234 @@
+    šF*  Created By   : Tay Lai Hoon Janice                          **
+    šF*  Created On   : 12/02/2015                                   **
+    šF*  Created By   : Janice Tay                                   **
+    šF*  Yamaha Req   : Licensee/Satelite Course Unit Enquiry        **
+    šF*                                                              **
+    šF**++++++++++++++++++++++++++++++++++++++++++**++++++++++++++****
+    šF*  Date     Name      Description                              **
+    šF**++++++++++++++++++++++++++++++++++++++++++**++++++++++++++****
+     FSFC773FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN2
+     FMENUCTL IF  E                    DISK                           UC
+     FSFCMST  IF  E           K        DISK
+     FSFRCSU  IF  E           K        DISK
+     FSGMCCUL1IF  E           K        DISK
+     FSCHUSR  IF  E           K        DISK
+     C*****************************************************************
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+     C*****************************************************************
+     C           *ENTRY    PLIST
+     C                     PARM           YFULID  30
+     C                     PARM           YFUMCU  8
+     C*
+     C           KEYS1     KLIST
+     C                     KFLD           WFULID
+     C                     KFLD           WFUMCU
+     C*
+     C           YFULID    IFEQ 999
+     C                     SETOF                     72
+     C                     Z-ADD0         WFULID
+     C                     MOVEL*BLANK    WFUMCU
+     C                     Z-ADD0         YFULID
+     C                     MOVEL*BLANK    YFUMCU
+     C                     ELSE
+     C                     SETON                     72
+     C                     ENDIF
+     C*
+     C           YFULID    IFNE 0
+     C                     Z-ADDYFULID    WFULID
+     C                     MOVELYFUMCU    WFUMCU
+     C                     ENDIF
+     C*
+     C                     Z-ADD14        SCRNSZ  30
+     C*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+     C***
+    šC* Get the screen system date with the century inclusive
+     C                     CALL 'DAT508'
+     C                     PARM           SCDATE           With Century
+     C*
+     C                     EXSR NEWOPT
+     C*
+    ˜C           START     TAG
+     C                     WRITESCRN3
+     C                     EXFMTSCRN1                      SCRN1
+    šC*
+    šC*  Cmd 01 = Return
+     C   KA                GOTO END
+    šC*
+    šC* Cmd 02 = Search Licensee/Satelite School
+     C   KB                DO
+     C                     Z-ADD0         QFULID  30
+     C                     CALL 'SFC667'
+     C                     PARM 100       QFULID
+     C                     PARM           STR#    30
+     C           QFULID    CABEQ*ZEROS    START
+     C                     Z-ADDQFULID    WFULID
+     C                     SETON                     02
+     C                     ENDDO
+    šC*
+    šC*  Cmd 03 = Search YMA Course Unit
+     C   KC                DO                              CMD 03
+     C                     MOVEL*BLANK    XGUSNM
+     C                     CALL 'SGM551'
+     C                     PARM 0         XGUNUM  60
+     C                     PARM WFUMCU    XGUSNM  8
+     C           XGUSNM    CABEQ*BLANK    START
+     C                     MOVELXGUSNM    WFUMCU
+     C                     SETON                     02
+     C                     ENDDO
+     C*
+     C                     Z-ADDSFLLOC    SFSTRT
+     C*
+     C*-------------------------------------------------------
+     C* NEW SEARCH FIELD ENTERED?
+     C*
+     C   02                DO                              02 = CHG ON SCR
+     C                     EXSR NEWOPT
+     C                     GOTO START
+     C                     END
+     C*
+     C*-------------------------------------------------------
+     C* ROLLUP KEY ACTIVATED, LOAD NEXT PAGE
+     C*
+     C   03                DO
+     C                     EXSR LDSFLE
+     C                     GOTO START
+     C                     END
+     C*
+     C*-------------------------------------------------------
+     C* SEE IF THERE WAS A SELECTION (IF SUBFILE NOT EMPTY)
+     C*
+     C  N51                GOTO START                       NO DETAIL
+     C*                                                     RECORDS
+     C*----------------------------------------------------------------
+     C* PROCESS DETAIL RECORDS - FIND OUT IF ANY WERE SELECTED
+     C*
+     C                     SETOF                     99
+     C                     READCSCRN2                    99
+     C           *IN,99    DOWEQ'0'
+    šC*
+     C           SEL       IFEQ 'X'
+     C                     MOVE *BLANK    SEL
+     C                     UPDATSCRN2
+     C           *IN72     IFEQ '1'
+     C                     Z-ADDXFULID    YFULID
+     C                     MOVELXFUMCU    YFUMCU
+     C                     GOTO END
+     C                     ENDIF
+     C                     ENDIF
+     C           SEL       IFEQ 'I'
+     C                     MOVE *BLANK    SEL
+     C                     UPDATSCRN2
+     C                     EXSR DSPDTL
+     C                     GOTO START
+     C                     END
+    šC*
+     C           SEL       IFNE *BLANK
+     C                     MOVE *BLANK    SEL
+     C                     UPDATSCRN2
+     C                     ENDIF
+     C*
+     C                     READCSCRN2                    99
+     C                     END                             END DO 99
+     C*
+     C*-------------------------------------------------------
+     C*
+     C                     GOTO START
+     C*
+    ˜C           END       TAG
+     C                     SETON                     LR
+     C                     RETRN
+     C*****************************************************************
+     C* A NEW SELECTION OPTION WAS SPECIFIED SO GO AND REDISPLAY THE
+     C* SUBFILE
+     C*
+     C           NEWOPT    BEGSR
+     C*
+     C           KEYS1     SETLLSFRCSU
+     C                     Z-ADD0         RRN     50
+     C                     Z-ADD0         SAVRRN  50
+     C                     SETON                     50
+     C                     WRITESCRN1
+     C                     SETOF                     505155
+     C                     EXSR LDSFLE
+     C*
+     C                     ENDSR
+     C********************************************************************
+     C* LDSFLE - LOAD ONE PAGE OF SUBFILE.                               *
+     C********************************************************************
+     C           LDSFLE    BEGSR
+     C*
+     C                     Z-ADDSAVRRN    RRN
+     C           1         DO   SCRNSZ
+     C*
+    ˜C           READER    TAG
+     C                     SETOF                     55
+     C                     READ SFRCSU                   55
+     C  N55                DO
+     C*
+     C  N51                SETON                     51
+     C                     ADD  1         RRN
+     C*
+     C                     MOVE *BLANK    SEL
+     C                     Z-ADDSFULID    XFULID
+     C                     MOVELSFUMCU    XFUMCU
+     C                     MOVEL*BLANK    XGUDSC
+     C           XFUMCU    CHAINSGMCCUL1             92
+     C  N92                MOVELSGUDSC    XGUDSC
+     C                     MOVELSFUSCU    XFUSCU
+     C                     MOVELSFUSCS    XFUSCS
+     C                     Z-ADDSFUSLV    XFUSLV
+     C                     MOVELSFUSTY    XFUSTY
+     C                     WRITESCRN2
+     C                     END
+     C  N55                END
+     C*
+     C                     Z-ADDRRN       SFSTRT
+     C                     Z-ADDRRN       SAVRRN
+     C                     ENDSR
+     C********************************************************************
+     C* DSPDTL - Display Details                                         *
+     C********************************************************************
+     C           DSPDTL    BEGSR
+     C                     MOVEL*BLANK    YFFRDS
+     C                     MOVEL*BLANK    YGUDSC
+     C                     Z-ADD*ZEROS    VFUCDT
+     C                     Z-ADD0         XFUCTI
+     C                     Z-ADD0         XFUCID
+     C                     MOVEL*BLANK    XFUCIT
+     C                     Z-ADD*ZEROS    VFUUDT
+     C                     Z-ADD0         XFUUTI
+     C                     Z-ADD0         XFUUID
+     C                     MOVEL*BLANK    XFUUIT
+     C           XFULID    CHAINSFCMST               91
+     C  N91                MOVELSFFRDS    YFFRDS
+     C           XFUMCU    CHAINSGMCCUL1             92
+     C  N92                MOVELSGUDSC    YGUDSC
+     C**
+     C                     CALL 'DAT507'
+     C                     PARM SFUCDT    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           VFUCDT    PARM           OTDATE  80
+     C                     Z-ADDSFUCTI    XFUCTI
+     C                     Z-ADDSFUCID    XFUCID
+     C           XFUCID    CHAINSCHUSR               96
+     C  N96                MOVELSCHNAM    XFUCIT
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM SFUUDT    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           VFUUDT    PARM           OTDATE  80
+     C                     Z-ADDSFUUTI    XFUUTI
+     C                     Z-ADDSFUUID    XFUUID
+     C           XFUUID    CHAINSCHUSR               96
+     C  N96                MOVELSCHNAM    XFUUIT
+     C*
+     C                     EXFMTSCRN4
+     C                     ENDSR
+     C*****************************************************************

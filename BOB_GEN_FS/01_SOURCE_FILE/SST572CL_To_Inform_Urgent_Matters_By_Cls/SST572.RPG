@@ -1,0 +1,846 @@
+    šH*****************************************************************
+    šH*  PROGRAM NAME  :  SST572                                      *
+    šH*  DESCRIPTION   :  Send SMS to inform Urgent Matters By Class  *
+    šH*  DATE WRITTEN  :  15/08/2014                                  *
+    šH*  WRITTEN BY    :  JANICE TAY                                  *
+    šH*                                                               *
+    šH*  Date   Name   Description                                    *
+    šH* 250815  TAYLH  Skip future start date students (> sys date)   *
+    šH* 180420  TAYLH  Chg to allow future start date student in list,*
+    šH*                informed Harliah that future start date student*
+    šH*                will be in the list.                           *
+    šH* 150724  TAYLH  chk student age < age limit                    *
+    šH*---------------------------------------------------------------*
+    šH* NOTE:  Hard code message template number 33                   *
+    šH*****************************************************************
+     FSST572FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN3
+     FMENUCTL IF  E                    DISK                           UC
+16074FOPTIONS IF  E           K        DISK                           UC
+     FOPTIONE IF  E           K        DISK
+     FTBLSTR  IF  E           K        DISK
+     FSGMCLS  IF  E           K        DISK
+     FSGMCLJ  IF  E           K        DISK
+     FSGMCLJL1IF  E           K        DISK
+     F            RSGMCLJ                           KRENAMEWGMCLJL1
+     FSGMCCU  IF  E           K        DISK
+     FSSTMSX  IF  E           K        DISK
+     FSSTMST  IF  E           K        DISK
+15122F*STHHD  IF  E           K        DISK
+15112FSSTHHYL1IF  E           K        DISK
+     FSTCMSX  IF  E           K        DISK
+     FSSTMTML2IF  E           K        DISK
+     FMKTSMT  IF  E           K        DISK
+     FMKTSTE  IF  E           K        DISK
+     FWRKLBLL1UF  E           K        DISK                      A
+     FWRKFIL  UF  E           K        DISK                      A
+    šE**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+15122E                    SRC     1   4 68               error msg     E
+     E                    ERR     1  21 68               error msg     E
+    šI**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+16074IROPTIONS
+16074I              CTLQAL                          STLQAL
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+    šI** Class Error Msg
+     I            DS
+     I                                        1  60 ERRMSG
+     I                                        9  14 ERRCLS
+    šI** Date
+     I            DS
+     I                                        1   80XDMY
+     I                                        1   20XDD
+     I                                        3   40XMM
+     I                                        5   80XYY
+    šI** Time
+     I            DS
+     I                                        1   40ZHHMM
+     I                                        1   20ZHH
+     I                                        3   40ZMM
+    šI** Message Text
+     I            DS
+     I                                        1 246 MSG00
+     I                                        1  27 MSG01
+     I                                       28 227 MSG02
+     I                                      228 246 MSG03
+    šI** Message Text
+     I            DS
+     I                                        1 213 MSG10
+     I                                        2  23 MSG11
+     I                                       24  31 MSG13
+     I                                       33  39 MSG14
+     I                                       41  53 MSG15
+     I                                       55 213 MSG16
+    šI** Message Text
+     I            DS
+     I                                        1  20 HPHONE
+     I                                        1   1 FIRST#
+     I                                        1   3 INI#
+     I                                        4  11 APHONE
+    šI** USER ID
+     I           SDS
+     I                                      254 263 USERID
+     I*WORKSTATION TREMINAL ID
+     I                                      244 253 TERMID                System
+    šI**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           *ENTRY    PLIST
+     C                     PARM           INUSR#  50       User Id
+     C                     PARM           INSTR#  30       Def Str#
+     C                     PARM           WMHSRC  6        Msg Src
+     C                     PARM           WMHTYP  3        Msg Typ
+     C                     PARM           WMDSRC  1        Source Typ
+     C                     PARM           OUTSTR  30       Send Sch
+     C                     PARM           WMHTX1256        Msg Text
+     C                     PARM           WMHTX2203        Msg Text
+     C                     PARM           WTXT2H230        Msg 2 H
+     C                     PARM           CANCOD  2        'OK'or'NK'
+    šC*
+     C                     MOVEL*BLANK    CANCOD
+     C                     MOVEL*BLANK    WMHTXT
+     C                     MOVEL'1 '      WMHSRC           By Class#
+     C                     MOVEL'SCH'     WMHTYP           Frm School
+     C                     MOVEL'C'       WMDSRC           C=Student
+    šC*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+    šC*                         `
+16074C                     OPEN OPTIONS
+  |  C                     Z-ADD0         WAGEL
+  |  C           8220      CHAINOPTIONS              99
+  |  C  N99                Z-ADDCTLQNV    WAGEL   52       AgeLimit
+16074C                     CLOSEOPTIONS
+    šC*
+    šC*
+     C           0183      CHAINOPTIONE              99
+     C  N99                Z-ADDCTLQNV    WBALN  103
+     C   99                Z-ADD0         WBALN
+     C***
+    šC* Get the screen system date with the century inclusive
+     C                     Z-ADD0         SCDATE
+     C                     CALL 'DATE10'
+     C                     PARM 0         SCDATE  80       DDMMYYYY
+     C*
+     C                     Z-ADD0         WSYSD   80
+     C                     CALL 'DAT507'
+     C                     PARM SCDATE    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C           WSYSD     PARM           OTDATE  80
+     C*
+    šC**+++++++++++++++ s  c  r  e  e  n     o  n  e +++++++++++++++**
+    šC*
+    ˜C           START     TAG
+     C***
+     C* If there is rec in WRKLBL, then delete it
+     C           *LOVAL    SETLLWRKLBLL1
+     C                     READ WRKLBLL1                 99
+     C           *IN99     DOWEQ'0'
+     C                     DELETRWRKLBL
+     C                     READ WRKLBLL1                 99
+     C                     ENDDO
+     C*
+     C           *LOVAL    SETLLWRKFIL
+     C                     READ WRKFIL                   99
+     C           *IN99     DOWEQ'0'
+     C                     DELETRWRKFIL
+     C                     READ WRKFIL                   99
+     C                     ENDDO
+     C*
+     C                     SETOF                     81    Msg dsp off
+     C                     MOVEL'Y'       WFIRST  1
+     C                     Z-ADD0         YTRNUM  30
+     C**
+    šC*  Hard Code Message #33 as default Message #
+     C**
+     C                     Z-ADD33        WMTNUM  80
+     C                     MOVEL*BLANK    WMHTXT
+     C                     MOVEL*BLANK    WMHTX1
+     C                     MOVEL*BLANK    WMHTX2
+     C                     MOVEL*BLANK    MSG00
+     C                     MOVEL*BLANK    MSG01
+     C                     MOVEL*BLANK    MSG02
+     C                     MOVEL*BLANK    MSG03
+     C                     MOVEL*BLANK    MSG10
+     C                     MOVEL*BLANK    MSG11
+     C                     MOVEL*BLANK    MSG13
+     C                     MOVEL*BLANK    MSG14
+     C                     MOVEL*BLANK    MSG15
+     C                     MOVEL*BLANK    MSG16
+     C           WMTNUM    CHAINMKTSMT               91
+     C  N91                MOVELSMTTXT    WMHTXT
+     C  N91                MOVELSMTTXT    MSG00
+     C  N91                MOVE SMTTXT    MSG10
+     C  N91                MOVELMSG01     YTXT2H
+     C  N91      YTXT2H    CAT  MSG02:0   YTXT2H
+     C*
+     C           WTXT2H    IFNE *BLANK
+     C                     MOVELWTXT2H    YTXT2H
+     C                     GOTO SKSCR0
+     C                     ENDIF
+     C*
+    ˜C           SCR00     TAG
+     C                     TIME           TTIME   60
+     C           TTIME     DIV  100       WTIME   40
+     C*
+     C                     EXFMTSCRN0
+     C                     MOVEA'000000'  *IN,21
+     C                     MOVEL*BLANK    ERROR
+    šC*
+    šC** Cmd 01 = return
+    šC*
+     C   KA                DO
+     C                     MOVEL'NK'      CANCOD
+     C                     GOTO END
+     C                     ENDDO                           KA
+     C*
+    šC* Check template exist or not,
+     C           WMTNUM    CHAINMKTSMT               91
+     C   91                DO
+     C                     MOVELERR,11    ERROR
+     C                     SETON                     21
+     C                     GOTO SCR00
+     C                     ENDDO
+    šC* If template is not active not allow to send SMS
+     C  N91                DO
+     C           SMTSTS    IFNE 'A'
+     C                     MOVELERR,9     ERROR
+     C                     SETON                     21
+     C                     GOTO SCR00
+     C                     ENDIF
+     C                     ENDDO
+    šC*
+    šC*  Validate text input (Road name, date and time)
+    šC*
+     C           YTXT2H    IFEQ *BLANK
+     C                     SETON                     21
+     C                     MOVELERR,12    ERROR            error msg
+     C                     GOTO SCR00
+     C                     ENDIF
+    šC*
+    šC* Validate Contact Phone
+     C                     Z-ADDINSTR#    YTRNUM
+     C                     EXSR GETPHN
+     C*
+     C* if did not get default contact no. prompt user to select
+     C           WTEPHN    IFEQ *BLANK
+     C           TSNAM     OREQ *BLANK
+     C                     CALL 'SST862'
+     C                     PARM YTRNUM    OUTNM2  30       School#
+     C                     PARM ' '       INPHN  20
+     C                     PARM ' '       TSNAMX
+     C           INPHN     IFNE *BLANK
+     C                     MOVELINPHN     WTEPHN
+     C                     MOVELTSNAMX    TSNAM
+     C                     ENDIF
+     C                     ENDIF                            Wtephn=' '
+     C**
+    ˜C           SKSCR0    TAG
+    šC*  Hard Code Message #33 as default Message #
+     C           WMTNUM    CHAINMKTSMT               91
+     C   91                DO
+     C                     MOVELERR,1     ERROR
+     C                     SETON                     21
+     C                     GOTO SCR00
+     C                     ENDDO
+     C  N91                DO
+     C                     MOVEL*BLANK    WMHTX1
+     C                     MOVELYTXT2H    WMHTX1
+     C           WMHTX1    CAT  MSG03:0   WMHTX1
+     C*
+     C                     MOVEL*BLANK    MSGTX2203
+     C           MSGTX2    CAT  MSG11:0   MSGTX2
+     C           MSGTX2    CAT  TSNAM:1   MSGTX2
+     C           MSGTX2    CAT  MSG14:1   MSGTX2
+     C           MSGTX2    CAT  WTEPHN:1  MSGTX2
+     C           MSGTX2    CAT  MSG16:1   MSGTX2
+     C                     MOVEL*BLANK    WMHTX2
+     C           WMHTX2    CAT  MSGTX2:1  WMHTX2
+     C*
+     C                     MOVEL*BLANK    WMHTXT
+     C           WMHTX1    CAT  WMHTX2:0  WMHTXT
+     C                     SETON                     81    Msg dsp on
+     C                     ENDDO
+     C*
+    ˜C           SCR01     TAG
+     C*
+     C                     EXFMTSCRN1
+     C                     MOVEA'000000'  *IN,21
+     C                     MOVEL*BLANK    ERROR
+    šC*
+    šC** Cmd 01 = return
+    šC*
+     C   KA                GOTO SCR00
+    šC*
+    šC** Cmd 02 = Search Class No.
+     C   KB                DO
+     C                     Z-ADD*ZEROS    YCLSNM
+     C                     CALL 'SGM602'
+     C                     PARM INSTR#    XTRNUM  30
+     C                     PARM           XCLNUM  80
+     C           XCLNUM    CABEQ*ZEROS    SCR01
+     C                     Z-ADDXCLNUM    YCLSNM
+     C                     ENDDO
+    šC*
+    šC*  Validate Class
+    šC*
+     C           YCLSNM    IFEQ *ZERO
+     C                     SETON                     22
+     C                     SETOF                     62    class#=0
+     C                     MOVELERR,2     ERROR            error msg
+     C                     GOTO SCR01
+     C                     ENDIF
+    šC*
+     C           YCLSNM    CHAINSGMCLS               92
+     C   92                DO
+     C                     SETON                     22
+     C                     MOVE *BLANKS   ERRMSG
+     C                     Z-ADDYCLSNM    XCLSN  284
+     C                     EXSR GETALP
+     C                     MOVELERR,3     ERRMSG           error msg
+     C                     MOVELXALPHA    ERRCLS           class #
+     C                     MOVELERRMSG    ERROR            error msg
+     C                     GOTO SCR01
+     C                     ENDDO                           Do 92
+     C*
+     C* If exist, check authorise school
+     C  N92                DO
+     C           STRNUM    IFNE INSTR#                     Not DfdSch
+     C*
+     C* Check user authority for the school
+     C                     MOVEL*BLANK    OUTCD1
+     C                     CALL 'SGM527'
+     C                     PARM INUSR#    OUTNM1  50       User#
+     C                     PARM STRNUM    OUTNM2  30       School#
+     C                     PARM           OUTCD1  1        StatusFlag
+     C           OUTCD1    IFNE 'Y'                        NotAuthorise
+     C                     SETON                     22
+     C                     MOVELERR,1     ERROR            error msg
+     C                     GOTO SCR01
+     C                     ENDIF
+     C                     ENDIF                           strnum<>DfStum
+     C                     SETON                     62    class#<>0
+     C           STRNUM    IFNE YTRNUM
+     C                     MOVEL'Y'       WFIRST
+     C                     ENDIF
+     C                     Z-ADDSTRNUM    YTRNUM
+     C                     ENDDO                           Do N92
+    šC*
+    šC* Validate Contact Phone
+     C           WFIRST    IFEQ 'Y'
+     C                     EXSR GETPHN
+     C*
+     C* if did not get default contact no. prompt user to select
+     C           YPHCNT    IFNE 1
+     C                     CALL 'SST862'
+     C                     PARM YTRNUM    OUTNM2  30       School#
+     C                     PARM ' '       INPHN  20
+     C                     PARM           TSNAMX
+     C           INPHN     IFNE *BLANK
+     C                     MOVELINPHN     WTEPHN
+     C                     MOVELTSNAMX    TSNAM
+     C                     ENDIF
+     C                     ENDIF                            YPHCNT<>1
+     C                     MOVEL'N'       WFIRST
+     C                     ENDIF
+     C*
+     C           WTEPHN    IFEQ *BLANK
+     C*          WFIRST    ANDEQ'N'
+     C                     MOVELERR,7     ERROR
+     C                     SETON                     24
+     C                     GOTO SCR01
+     C                     ENDIF
+     C           TSNAM     IFEQ *BLANK
+     C                     MOVELERR,10    ERROR
+     C                     SETON                     2426
+     C                     GOTO SCR01
+     C                     ENDIF
+    šC*
+    šC** Cmd 03 = Search SMS school contact no.
+     C   KC 62             DO
+     C                     CALL 'SST862'
+     C                     PARM YTRNUM    OUTNM2  30       School#
+     C                     PARM ' '       INPHN  20
+     C                     PARM           TSNAMX  8
+     C           INPHN     IFNE *BLANK
+     C                     MOVELINPHN     WTEPHN
+     C                     MOVELTSNAMX    TSNAM
+     C                     ENDIF
+     C                     ENDDO
+    šC*
+    šC** Cmd 05 = View Class Details
+     C   KE 62             DO
+     C                     CALL 'SGM601'
+     C                     PARM           YCLSNM  80       Class#
+     C                     ENDDO                           KE
+     C*
+     C                     EXSR LDSFLE
+     C*
+     C* Check sms balance count sufficient to send SMS
+     C           WCNT      IFGT WBALN
+     C                     MOVELERR,5     ERROR
+     C                     SETON                     21
+     C                     GOTO SCR01
+     C                     ENDIF
+     C*
+     C* Prompt user if there is no student in the class,
+     C           WCNT      IFEQ 0
+     C                     MOVELERR,6     ERROR
+     C                     GOTO SCR01
+     C                     ENDIF
+     C*
+     C                     MOVEL*BLANK    MSGTX2203
+     C           MSGTX2    CAT  MSG11:0   MSGTX2
+     C           MSGTX2    CAT  TSNAM:1   MSGTX2
+     C           MSGTX2    CAT  MSG14:1   MSGTX2
+     C           MSGTX2    CAT  WTEPHN:1  MSGTX2
+     C           MSGTX2    CAT  MSG16:1   MSGTX2
+     C                     MOVEL*BLANK    WMHTX2
+     C           WMHTX2    CAT  MSGTX2:1  WMHTX2
+     C                     MOVEL*BLANK    WMHTXT
+     C           WMHTX1    CAT  WMHTX2:0  WMHTXT
+     C*
+     C  NKG                GOTO SCR01
+    šC*
+    šC* class master found,
+     C           YTRNUM    CHAINTBLSTR               98
+     C  N98                MOVELSTRNAM    YTRNAM
+     C                     Z-ADDYTRNUM    OUTSTR
+     C                     MOVEL*BLANK    YGUSNM
+     C                     MOVEL*BLANK    YGUDSC
+     C                     Z-ADD0         YCLASD
+     C                     Z-ADD0         YCLAED
+     C           SGUNUM    CHAINSGMCCU               98
+     C  N98                MOVELSGUSNM    YGUSNM
+     C  N98                MOVELSGUDSC    YGUDSC
+     C           SCLASD    IFNE *ZEROS
+     C                     CALL 'DAT507'
+     C                     PARM SCLASD    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           YCLASD    PARM           OTDATE  80
+     C                     ENDIF
+     C           SCLAED    IFNE *ZEROS
+     C                     CALL 'DAT507'
+     C                     PARM SCLAED    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           YCLAED    PARM           OTDATE  80
+     C                     ENDIF
+     C*
+     C                     SETOF                     68
+     C* Get teacher #/Name, Day , start time, end time
+     C           YCLSNM    SETLLSGMCLJ
+     C           YCLSNM    READESGMCLJ                   99
+     C           *IN99     DOWEQ'0'
+     C           SCJSDT    IFNE SCJEDT
+     C           SCJSDT    ANDLEWSYSD
+     C           SCJEDT    ANDGEWSYSD
+     C                     SETON                     68
+     C                     LEAVE
+     C                     ENDIF
+    ˜C           NXTCLJ    TAG
+     C           YCLSNM    READESGMCLJ                   99
+     C                     ENDDO
+     C  N68                DO
+     C           YCLSNM    CHAINSGMCLJL1             97
+     C   97                Z-ADD0         SCJTCH
+     C  N97                SETON                     68
+     C                     ENDDO                              Do N68
+     C*
+     C                     Z-ADD0         YCJSTI
+     C                     Z-ADD0         YCJETI
+     C                     MOVEL*BLANK    YCJDAY
+     C                     Z-ADD0         YCJTCH
+     C                     MOVEL*BLANK    YCJTCT
+     C* If class schedule rec found,
+     C   68                DO
+     C                     Z-ADDSCJSTI    YCJSTI
+     C                     Z-ADDSCJETI    YCJETI
+     C                     Z-ADDSCJTCH    YCJTCH
+     C           YCJTCH    CHAINSTCMSX               91
+     C  N91                MOVELSTASNM    YCJTCT
+     C*
+     C                     MOVEL'SZDAYC'  TBLNAM
+     C                     MOVELSCJDAY    TBLVAL
+     C                     MOVEL*BLANK    TBLDSC
+     C*
+     C                     CALL 'TBLF04'
+     C                     PARM           TBLNAM  6
+     C                     PARM           TBLVAL  6
+     C                     PARM           TBLDSC 35
+     C                     PARM           TBLYN   1
+     C           TBLYN     IFEQ 'Y'
+     C                     MOVELTBLDSC    YCJDAY
+     C                     ENDIF
+     C                     ENDDO                           Do 68
+     C*
+    šC*
+    ˜C           SCR02     TAG
+     C                     WRITESCRN4
+     C                     EXFMTSCRN2
+     C                     MOVEL*BLANK    ERROR
+    šC*
+     C                     Z-ADDSFLLOC    SFSTRT
+     C*
+    šC** Cmd 01 = Return
+    šC*
+     C   KA                GOTO SCR01
+     C*
+    šC** Cmd 03 = View Class Details
+    šC*
+     C   KC                DO
+     C                     CALL 'SGM601'
+     C                     PARM YCLSNM    XCLNUM  80
+     C                     GOTO SCR02
+     C                     ENDDO
+     C*
+     C* if there is no record added in the list,
+     C           *IN51     IFEQ '0'
+     C                     MOVELERR,4     ERROR
+     C                     GOTO SCR02
+     C                     ENDIF
+     C* if there is no record selected (has hp no.) in the list,
+     C           WCNT      IFEQ 0
+     C                     MOVELERR,6     ERROR
+     C                     GOTO SCR02
+     C                     ENDIF
+     C*
+     C* Check sel and no. of student selected
+     C                     Z-ADD0         ZCNT    50
+     C                     Z-ADD0         XRRN    50
+     C           1         DO   SAVRRN    XRRN
+     C           XRRN      CHAINSCRN3                57
+     C           *IN57     IFEQ '0'
+     C           SEL       IFEQ 'X'
+     C                     ADD  1         ZCNT
+     C                     ELSE
+     C           SEL       IFNE ' '
+     C                     MOVELERR,8     ERROR
+     C                     ENDIF
+     C                     MOVEL*BLANK    SEL
+     C                     UPDATSCRN3
+     C                     ENDIF
+     C                     ENDIF
+     C                     ENDDO
+     C*
+     C* if there is error message
+     C           ERROR     IFNE *BLANK
+     C                     GOTO SCR02
+     C                     ENDIF
+     C* if there is no record selected in the list,
+     C           ZCNT      IFEQ 0
+     C                     MOVELERR,6     ERROR
+     C                     GOTO SCR02
+     C                     ENDIF
+    šC*
+    šC** Cmd 07 = Accept
+     C  NKG                GOTO SCR02
+     C*
+     C* process detail
+     C***
+16074C* If there is rec in WRKLBL, then delete it
+  |  C           *LOVAL    SETLLWRKLBLL1
+  |  C                     READ WRKLBLL1                 99
+  |  C           *IN99     DOWEQ'0'
+  |  C                     DELETRWRKLBL
+  |  C                     READ WRKLBLL1                 99
+16074C                     ENDDO
+     C*
+     C*
+     C                     Z-ADD0         ZCNT    50
+     C                     Z-ADD0         XRRN    50
+     C           1         DO   SAVRRN    XRRN
+     C           XRRN      CHAINSCRN3                57
+     C           *IN57     IFEQ '0'
+     C           SEL       IFEQ 'X'
+     C                     Z-ADDYSNUMB    WSNUMB
+     C                     MOVELYSNAME    WSNAME
+     C                     MOVELYSPAGR    WSADD1
+     C                     MOVELYCLSNM    WSPOST
+     C                     Z-ADDYTRNUM    WTRNUM
+     C                     MOVELYCJTCT    WSADD2
+     C                     Z-ADDYCJSTI    WGUNUM
+     C                     Z-ADDYCJETI    WGCNUM
+     C                     WRITERWRKLBL
+     C*
+     C                     MOVEL*BLANK    WFKYF1
+     C                     MOVELYSNUMB    WFKYF1
+     C                     MOVEL*BLANK    WFDAF1
+     C                     MOVELWMHTX1    WFDAF1
+     C                     MOVEL*BLANK    WFDAF2
+     C                     MOVELMSGTX2    WFDAF2
+     C                     WRITERWRKFIL
+     C                     ADD  1         ZCNT
+     C                     ELSE
+     C                     MOVEL*BLANK    SEL
+     C                     UPDATSCRN3
+     C                     ENDIF
+     C                     ENDIF
+     C                     ENDDO
+     C* if there is no record selected in the list,
+     C           ZCNT      IFEQ 0
+     C                     MOVELERR,6     ERROR
+     C                     GOTO SCR02
+     C                     ENDIF
+     C                     MOVELYTXT2H    WTXT2H
+     C                     MOVEL'OK'      CANCOD
+     C*
+    ˜C           END       TAG
+     C                     SETON                     LR
+    šC*
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** Load student class sub-file                                 **
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           LDSFLE    BEGSR
+     C*
+     C                     Z-ADD0         WCNT    50
+     C                     Z-ADD0         RRN     50
+     C                     Z-ADD0         SAVRRN  50
+     C                     SETON                     50
+     C                     WRITESCRN2
+     C                     SETOF                     505155
+     C*
+     C                     EXSR INTDTL
+     C                     Z-ADDSAVRRN    RRN
+     C*
+     C           YCLSNM    SETLLSSTMTML2
+     C           YCLSNM    READESSTMTML2                 55
+     C           *IN,55    DOWEQ'0'
+     C           SSMCSD    IFEQ SSMCED
+     C           SSMCED    ORNE 0
+     C           SSMCED    ANDLTWSYSD
+     C                     GOTO NXTSST
+     C                     ENDIF
+     C*
+     C*  18/4/20 , request by Harliah.wants to msg to future mth active students
+18040C** 250415  SSMCSD    IFGT WSYSD
+  |  C*                    GOTO NXTSST
+18040C** 250415            ENDIF
+     C*
+     C                     Z-ADDSSMCSD    VSMCSD
+     C                     Z-ADDSSMCED    VSMCED
+     C                     CALL 'DAT507'
+     C                     PARM SSMCSD    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           YSMCSD    PARM           OTDATE  80
+     C                     CALL 'DAT507'
+     C                     PARM SSMCED    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           YSMCED    PARM           OTDATE  80
+     C*
+     C                     SETOF                     61    Can Sel
+     C                     MOVEL*BLANKS   YSNAME
+     C                     MOVEL*BLANKS   QSNAME
+     C                     Z-ADDSSNUMB    YSNUMB
+16074C                     Z-ADD0         AGE     42
+     C           YSNUMB    CHAINSSTMSX               98
+     C  N98                MOVELSSNAME    YSNAME
+     C  N98                MOVELSSNAME    QSNAME
+     C           YSNUMB    CHAINSSTMST               98
+     C  N98                DO
+16074C           SSBDAT    IFNE 0
+  |  C                     CALL 'SST509'
+  |  C                     PARM           SSBDAT
+  |  C                     PARM           WSYSD
+  |  C                     PARM           AGE
+16074C                     ENDIF
+     C*
+     C*
+16074C* age >= household age limit,Skip rec cos only allow parents HP
+  |  C           AGE       IFGE WAGEL
+     C           SSPAGR    IFEQ *BLANK
+     C                     SETON                     61    CanNotSel
+     C                     MOVEL' '       SEL
+     C                     ELSE
+     C*Handphone validation
+     C*Filter
+     C                     MOVEL*BLANKS   PHONE  20
+     C                     MOVEL*BLANKS   HPHONE
+     C*                    MOVELSSPAGR    PHONE  20
+     C                     MOVELSSPAGR    HPHONE
+     C           FIRST#    IFEQ '+'
+     C           INI#      IFEQ '+65'
+     C                     MOVELAPHONE    PHONE
+     C                     MOVEL*BLANKS   SSPAGR
+     C                     MOVELAPHONE    SSPAGR
+     C                     ELSE
+     C                     SETON                     61    CanNotSel
+     C                     GOTO OUTP1
+     C                     ENDIF
+     C                     ENDIF
+     C*
+     C                     CALL 'CHKMBL'
+     C                     PARM           SSPAGR
+     C                     PARM           ERRHP#  1
+     C           ERRHP#    IFEQ 'Y'
+     C                     SETON                     61    CanNotSel
+     C                     MOVEL' '       SEL
+     C                     ELSE
+     C                     MOVEL'X'       SEL
+     C                     MOVELSRC,1     YHPTYP
+     C                     ADD  1         WCNT
+     C                     ENDIF
+     C                     ENDIF
+     C*
+     C           OUTP1     TAG
+     C* If student  handphone found and valid
+     C  N61                MOVELSSPAGR    YSPAGR
+     C*
+     C* If student handphone not found, get household handphone
+16074C** 61                DO
+15122C**         SSHHDN    CHAIN*STHHD               95
+  |  C**N95                DO
+  |  C**                   ENDDO                           Do N95
+16074C** 15122             EXSR GETHHY
+  |  C**                   ENDDO                           Do 61
+  |  C                     ELSE                            Age<AgeLmt
+  |  C                     EXSR GETHHY
+16074C                     ENDIF
+     C*
+15122C           YSPAGR    IFEQ *BLANK
+  |  C                     MOVEL*BLANK    SEL
+  |  C                     SETON                     61    CanNotSel
+15122C                     ENDIF
+     C*
+     C                     SETON                     51
+     C                     ADD  1         RRN
+     C                     WRITESCRN3
+     C                     ENDDO                            Do N98
+    ˜C           NXTSST    TAG
+     C                     EXSR INTDTL
+     C           YCLSNM    READESSTMTML2                 55
+     C                     ENDDO
+     C                     Z-ADD1         SFSTRT
+     C                     Z-ADDRRN       SAVRRN
+     C*
+     C                     ENDSR
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** GETPHN -- Get School SMS contact phone no.                  **
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           GETPHN    BEGSR
+     C                     Z-ADD0         YPHCNT  30
+     C                     MOVEL*BLANK    YTEPHN 20
+     C                     MOVEL*BLANK    YTENAM  8
+     C           YTRNUM    SETLLMKTSTE
+     C           YTRNUM    READEMKTSTE                   59
+     C           *IN59     DOWEQ'0'
+     C           STETYP    IFEQ 'S'
+     C                     ADD  1         YPHCNT
+     C                     MOVELSTEPHN    YTEPHN 20
+     C                     MOVELSTENAM    YTENAM  8
+     C                     ENDIF
+     C           YTRNUM    READEMKTSTE                   59
+     C                     ENDDO
+     C           YPHCNT    IFEQ 1
+     C                     MOVELYTEPHN    WTEPHN
+     C                     MOVELYTENAM    TSNAM
+     C                     ENDIF
+     C                     ENDSR
+    šC****************************************************************
+    šC** GETALP - Change numeric field to alpha character            **
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           GETALP    BEGSR
+     C                     MOVEL*BLANK    XALPHA 30
+     C                     MOVE *BLANKS   ERRMSG
+     C                     CALL 'GETALP'
+     C                     PARM           XCLSN            Input
+     C                     PARM           XALPHA           Output
+     C                     PARM 'L'       JUST    1        'R'ight/'L'eft
+     C                     ENDSR                           init
+    šC*****************************************************************
+    šC** INTDTL - Initialise details                                 **
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           INTDTL    BEGSR
+     C                     MOVEL*BLANKS   SEL
+     C                     Z-ADD0         YSNUMB
+     C                     MOVEL*BLANKS   YSNAME
+     C                     MOVEL*BLANK    YSPAGR
+     C                     MOVEL*BLANK    YHPTYP
+     C                     Z-ADD0         YSMCSD
+     C                     Z-ADD0         YSMCED
+     C                     Z-ADD0         VSMCSD
+     C                     Z-ADD0         VSMCED
+     C                     ENDSR                           init
+    šC*****************************************************************
+    šC** GETHHY - Get New Household HP#                              **
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+15122C           GETHHY    BEGSR
+     C*
+     C                     MOVEL*BLANKS   HPHONE
+     C                     MOVEL*BLANKS   WHYHPN
+     C*
+     C* Get HP#
+     C           SSHHDN    SETLLSSTHHYL1
+     C           SSHHDN    READESSTHHYL1                 97
+     C           *IN97     DOWEQ'0'
+     C                     MOVEL*BLANKS   HPHONE
+     C                     MOVELSHYHPN    HPHONE
+     C                     MOVEL*BLANKS   WHYHPN 20
+     C                     MOVELSHYHPN    WHYHPN
+     C           FIRST#    IFEQ '+'
+     C           INI#      IFEQ '+65'
+     C                     MOVEL*BLANKS   WHYHPN 20
+     C                     MOVELAPHONE    WHYHPN
+     C                     ELSE
+     C                     SETON                     61    CanNotSel
+     C                     MOVEL' '       SEL
+     C                     GOTO NXTHHY
+     C                     ENDIF
+     C                     ENDIF
+     C*
+     C                     MOVEL*BLANK    ERRHP1
+     C                     CALL 'CHKMBL'
+     C                     PARM           WHYHPN
+     C                     PARM ' '       ERRHP1  1
+     C           ERRHP1    IFNE 'Y'
+     C                     SETOF                     61    Can Sel
+     C                     MOVELWHYHPN    YSPAGR
+     C                     EXSR GETTYP
+     C                     MOVEL'X'       SEL
+     C                     ADD  1         WCNT
+     C                     GOTO ENDHHY
+     C                     ENDIF                           get main hp
+    ˜C           NXTHHY    TAG
+     C           SSHHDN    READESSTHHYL1                 97
+     C                     ENDDO                           Do N97
+     C*
+    ˜C           ENDHHY    TAG
+     C                     ENDSR                           Do N95
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** Get HP# contact                                             **
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+15122C           GETTYP    BEGSR
+  |  C*
+     C                     MOVEL*BLANK    YHPTYP
+     C           SHYTYP    IFEQ 'F'
+     C                     MOVELSRC,2     YHPTYP
+     C                     ENDIF
+     C           SHYTYP    IFEQ 'M'
+     C                     MOVELSRC,3     YHPTYP
+     C                     ENDIF
+     C           SHYTYP    IFEQ 'G'
+     C                     MOVELSRC,4     YHPTYP
+  |  C                     ENDIF
+15122C                     ENDSR                           Do N95
+     C*--1---------2---------3---------4---------5---------6---------7
+** SRC 890123456789012345678901234567890123456789012345678901234567890
+Student                                                             01
+Father                                                              02
+Mother                                                              03
+Guardian                                                            04
+** ERR 890123456789012345678901234567890123456789012345678901234567890
+You are not authorised to send sms for this class.                  01
+   Please enter a valid class number.                               02
+Class #       does not exist !                                      03
+    There is no record in the browse list. Please check.            04
+SMS bal qty is not sufficient for this class to send message.       05
+    There is no record selected for SMS to be sent.                 06
+Contact phone number not found.Pls check SMS school contact file.   07
+    Pls use 'X' to select student.                                  08
+Template Message is not active, not allow to send.                  09
+Store Name is blank, check School Contac# !                         10
+Template Message does not exist.                                    11
+   Please enter road name, period of road closure.                  12

@@ -1,0 +1,1309 @@
+    šH****************************************************************
+     H* Program Name : SXM544
+     H* Written By   : TEECH
+    šH* MODIFIED ON  : 11 Aug 2003                                   *
+    šH* NOTE         : To Create/View New Examination Schedule       *
+    šH****************************************************************
+    šH* Date   Name    Description                                   *
+    šH* 041203 TAYLH   Allow user to input passed exam date          *
+    šH*--------------------------------------------------------------*
+    šH* Modified Date: TEECH                                         *
+    šH* Modified On  : 07 July 2004                                  *
+    šH* Description  : To allow multiple schedule to be created on   *
+    šH*                same day, so long timing is not clash.        *
+    šH*--------------------------------------------------------------*
+    šH* Modified Date: TEECH                                         *
+    šH* Modified On  : 16 August 2005                                *
+    šH* Description  : Do not allowed if an exmainer's invigilate    *
+    šH*                grade is expiry.                              *
+    šH*--------------------------------------------------------------*
+    šH* Modified On  : 18 Feb 2011                                   *
+    šH* Modified By  : TeeCH                                         *
+    šH* Description  : Compilation due to change in address fields   *
+    šH*                in SXMTCH, from 30 characters to 40 characters*
+    šH*--------------------------------------------------------------*/
+    šH** Modified On  : 07/03/2012                                   */
+    šH** Modified By  : Janice Tay                                   */
+    šH** Description  : Include check for sales team/staff file for  */
+    šH*                 user access stores                           */
+    šH*--------------------------------------------------------------*/
+    šH** Date     Name      Description                              */
+    šH** 010716   TAYLH     Check Examiner quit date if is teacher   */
+    šH** 151119   TAYLH     Check Schedue Start/End Time clash       */
+    šH****************************************************************
+     FSXM544FMCF  E                    WORKSTN
+     FMENUCTL IF  E                    DISK
+     FSTCMST  IF  E           K        DISK
+     FSXMTCH  IF  E           K        DISK
+     FSGMBSE  IF  E           K        DISK
+     FSXMEAPL2IF  E           K        DISK
+     FSGMEXML1IF  E           K        DISK
+     FSGMGRD  IF  E           K        DISK
+     FSXMSTD  IF  E           K        DISK
+     FSXMENR  IF  E           K        DISK
+     FTBLSTR  IF  E           K        DISK
+     FSGMSTD  IF  E           K        DISK
+     FSXMIVG  IF  E           K        DISK
+     FSXMSDHL2IF  E           K        DISK
+     FSXMSDHL3IF  E           K        DISK
+     F            RSXMSDH                           KRENAMESDHL3
+     FWRKEXM  O   E           K        DISK
+07032F*SCHUAL IF  E           K        DISK
+     F*XMECA  IF  E           K        DISK
+    šF*******************************************************
+     E                    ERR     1  30 60               ERROR MESSAGE
+    šE*******************************************************
+     I           SDS
+     I*           PROGRAM DATA STRUCTURE
+     I                                     *PROGRAM QPROG                 Screen
+     I                                     *PARMS   QPARMS                Number
+     I                                      244 253 QJOBN                 System
+     I                                      254 263 QUSER                 System
+     I*=====================================================================
+     C           *ENTRY    PLIST
+     C                     PARM           INNUMB  50
+     C                     PARM           ES#     80
+     C*
+     C                     MOVEL*BLANKS   ADDFLG  1
+     C*
+     C           1         CHAINMENUCTL              99
+     C*
+    šC* Get the screen system date with the century inclusive
+     C*
+     C                     CALL 'DATE10'
+     C                     PARM           SCDATE           With Century
+     C                     TIME           TTIME   60
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM SCDATE    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C*
+     C                     Z-ADDOTDATE    CURYMD  80
+     C*
+     C           RTRSTD    KLIST
+     C                     KFLD           STRNO
+     C                     KFLD           STDNO
+     C*
+     C           RTRBSE    KLIST
+     C                     KFLD           SXITYP
+     C                     KFLD           SBASE   30
+     C                     KFLD           CAT     30
+     C                     KFLD           SCAT    30
+     C*
+     C           RTRCAN    KLIST
+     C                     KFLD           STRNO
+     C                     KFLD           YYMM    60
+     C*
+     C                     Z-ADD0         SBASE
+     C                     Z-ADD0         CAT
+     C                     Z-ADD0         SCAT
+     C*
+     C           TBLF03    PLIST
+     C                     PARM           TBLNAM  6
+     C                     PARM           TBLVAL  6
+     C*
+     C           TBLF04    PLIST
+     C                     PARM           TBLNAM
+     C                     PARM           TBLVAL
+     C                     PARM           TBLDSC 35
+     C                     PARM           TBLYN   1
+     C*
+     C           TYPCDE    KLIST
+     C                     KFLD           FLD1    6
+     C                     KFLD           FLD2    6
+     C*
+     C           RTRSHE    KLIST
+     C                     KFLD           EXMNUM
+     C                     KFLD           STRNO
+     C                     KFLD           SCHYMD
+     C                     KFLD           STDNO
+     C*
+     C           RTRENR    KLIST
+     C                     KFLD           SCHYMD
+     C*
+     C           KEYSTR    KLIST
+     C                     KFLD           INNUMB
+     C                     KFLD           STRNO
+     C*
+     C*Initialise variables
+ ˆ   C*
+     C                     EXSR INITV
+     C*
+     C           START     TAG
+     C                     EXFMTSCRN1
+     C                     MOVEA'0000000' *IN,21
+     C                     MOVEA'0000000' *IN,28
+     C                     MOVEA'0000000' *IN,35
+     C                     MOVEL*BLANKS   ERROR
+     C*
+     C   KA                GOTO END                        CMD 01
+     C*
+ ˆ   C*=====================================================
+     C*CMD 02 = Search For Authorised Exam School/Store
+ ˆ   C*=====================================================
+     C*
+     C   KB                DO
+     C*                    Z-ADD*ZEROS    STRNO
+     C                     CALL 'SGM526'
+     C                     PARM INNUMB    OUTNMA  50       User#
+     C                     PARM STRNO     ZTRNUM  30       Sch#
+     C           ZTRNUM    IFNE *ZEROS
+     C                     Z-ADDZTRNUM    STRNO
+     C                     ENDIF
+     C                     MOVEL*BLANK    CTRNAM
+     C           STRNO     CHAINTBLSTR               94
+     C  N94                MOVELSTSHRT    CTRNAM
+     C                     GOTO START
+     C                     ENDDO
+     C*
+ ˆ   C*=====================================================
+     C*CMD 03 = Search Exam Studio
+ ˆ   C*=====================================================
+     C*
+     C   KC                DO
+     C*
+     C                     CALL 'SXM533'
+     C                     PARM           STRNO
+     C                     PARM           STDNO
+     C                     PARM           ITYPE
+     C                     PARM           MODEL  15
+     C*
+     C                     SETOF                     9198
+     C           RTRSTD    CHAINSXMSTD               91
+     C  N91                DO
+     C                     MOVELSXIDSC    STDDSC
+     C           STRNO     CHAINTBLSTR               98
+     C  N98                MOVELSTSHRT    CTRNAM
+     C                     GOTO START
+     C                     ENDDO
+     C   91                DO
+     C                     MOVEL*BLANKS   STDDSC
+     C                     MOVELERR,24    ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDDO
+     C*
+     C                     GOTO START
+     C*
+     C                     ENDDO
+     C*
+ ˆ   C*=====================================================
+     C*CMD 04 = Search Exam CODE
+ ˆ   C*=====================================================
+     C   KD                DO
+     C*
+     C                     CALL 'SXM505'
+     C                     PARM           EXAM
+     C*
+     C           EXAM      IFEQ *BLANK
+     C                     MOVEL*BLANK    EXMDSC
+     C                     GOTO START
+     C                     ENDIF
+     C                     SETOF                     95
+     C           EXAM      CHAINSGMEXML1             95
+     C  N95                DO
+     C                     Z-ADDSXMNUM    EXMNUM
+     C                     MOVELSXMNAM    EXMDSC
+     C                     ENDDO
+     C*
+     C                     GOTO START
+     C                     ENDDO
+     C*
+ ˆ   C*=====================================================
+     C*CMD 05 = Search EXAMINER 1
+ ˆ   C*=====================================================
+     C   KE                DO
+     C                     Z-ADD0         E1      80
+     C                     Z-ADD0         GRD#    60
+     C                     Z-ADD0         ESTD    80
+     C                     CALL 'SXM546'
+     C                     PARM           E1               Examiner#
+     C                     PARM           GRD#             GRADE
+     C                     PARM           ESTD             EXAMNER SDATE
+     C                     Z-ADDE1        EN1
+     C                     SETOF                     99
+     C           E1        CHAINSXMENR              N99
+     C  N99                DO
+     C                     Z-ADDSXRTNU    EXMN1
+     C                     MOVELSXETTY    EXMNT1
+     C*
+     C           EXMNT1    IFEQ '1'
+     C                     SETOF                     89
+     C           EXMN1     CHAINSTCMST               89
+     C  N89                DO
+     C                     CALL 'SST508'
+     C                     PARM           STFNAM 12
+     C                     PARM           STLNAM 16
+     C                     PARM           STONAM 16
+     C                     PARM           TNAME  40
+     C                     MOVELTNAME     EXNER1
+     C                     ENDDO
+     C   89                MOVEL*BLANKS   EXNER1
+     C                     ELSE
+     C                     SETOF                     93
+     C           EXMN1     CHAINSXMTCH               93
+     C  N93                DO
+     C                     CALL 'SST508'
+     C                     PARM           SXFNAM 12
+     C                     PARM           SXLNAM 16
+     C                     PARM           SXONAM 16
+     C                     PARM           TNAME
+     C                     MOVELTNAME     EXNER1
+     C                     ENDDO
+     C   93                MOVEL*BLANKS   EXNER1
+     C                     ENDIF
+     C                     ENDDO
+     C                     GOTO START
+     C                     ENDDO
+     C*
+ ˆ   C*=====================================================
+     C*CMD 06 = Search EXAMINER 2
+ ˆ   C*=====================================================
+     C   KF                DO
+     C*
+     C                     Z-ADD0         E2      80
+     C                     Z-ADD0         GRD#    60
+     C                     Z-ADD0         ESTD    80
+     C                     CALL 'SXM546'
+     C                     PARM           E2               Examiner#
+     C                     PARM           GRD#             GRADE
+     C                     PARM           ESTD             EXAMNER SDATE
+     C                     Z-ADDE2        EN2
+     C*
+     C                     SETOF                     99
+     C           E2        CHAINSXMENR              N99
+     C  N99                DO
+     C                     Z-ADDSXRTNU    EXMN2
+     C                     MOVELSXETTY    EXMNT2
+     C*
+     C           EXMNT2    IFEQ '1'
+     C                     SETOF                     89
+     C           EXMN2     CHAINSTCMST               89
+     C  N89                DO
+     C                     CALL 'SST508'
+     C                     PARM           STFNAM 12
+     C                     PARM           STLNAM 16
+     C                     PARM           STONAM 16
+     C                     PARM           TNAME  40
+     C                     MOVELTNAME     EXNER2
+     C                     ENDDO
+     C   89                MOVEL*BLANKS   EXNER2
+     C                     ELSE
+     C                     SETOF                     93
+     C           EXMN2     CHAINSXMTCH               93
+     C  N93                DO
+     C                     CALL 'SST508'
+     C                     PARM           SXFNAM 12
+     C                     PARM           SXLNAM 16
+     C                     PARM           SXONAM 16
+     C                     PARM           TNAME
+     C                     MOVELTNAME     EXNER2
+     C                     ENDDO
+     C   93                MOVEL*BLANKS   EXNER2
+     C                     ENDIF
+     C                     ENDDO
+     C                     GOTO START
+     C                     ENDDO
+     C*
+ ˆ   C*=====================================================
+     C*CMD 08 = Search EXAMINER 3
+ ˆ   C*=====================================================
+     C   KH                DO
+     C*
+     C                     Z-ADD0         E3      80
+     C                     Z-ADD0         GRD#    60
+     C                     Z-ADD0         ESTD    80
+     C                     CALL 'SXM546'
+     C                     PARM           E3               Examiner#
+     C                     PARM           GRD#             GRADE
+     C                     PARM           ESTD             EXAMNER SDATE
+     C                     Z-ADDE3        EN3
+     C*
+     C                     SETOF                     99
+     C           EN3       CHAINSXMENR              N99
+     C  N99                DO
+     C                     Z-ADDSXRTNU    EXMN3
+     C                     MOVELSXETTY    EXMNT3
+     C*
+     C           EXMNT3    IFEQ '1'
+     C                     SETOF                     89
+     C           EXMN3     CHAINSTCMST               89
+     C  N89                DO
+     C                     CALL 'SST508'
+     C                     PARM           STFNAM 12
+     C                     PARM           STLNAM 16
+     C                     PARM           STONAM 16
+     C                     PARM           TNAME  40
+     C                     MOVELTNAME     EXNER3
+     C                     ENDDO
+     C   89                MOVEL*BLANKS   EXNER3
+     C                     ELSE
+     C                     SETOF                     93
+     C           EXMN3     CHAINSXMTCH               93
+     C  N93                DO
+     C                     CALL 'SST508'
+     C                     PARM           SXFNAM 12
+     C                     PARM           SXLNAM 16
+     C                     PARM           SXONAM 16
+     C                     PARM           TNAME
+     C                     MOVELTNAME     EXNER3
+     C                     ENDDO
+     C   93                MOVEL*BLANKS   EXNER3
+     C                     ENDIF
+     C                     ENDDO
+     C                     GOTO START
+     C                     ENDDO
+    šC*================================================================
+     C*Check Input values
+    šC*================================================================
+     C*
+     C           STRNO     IFEQ 0
+     C                     MOVELERR,1     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ELSE
+     C           STRNO     CHAINTBLSTR               98
+     C  N98                MOVELSTSHRT    CTRNAM
+     C   98                DO
+     C                     MOVELERR,2     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDDO
+     C                     ENDIF
+     C*
+     C                     SETOF                     96
+07032C***        KEYSTR    CHAINSCHUAL               96
+  |  C***96                DO
+  |  C                     MOVEL*BLANK    OUTCDA
+  |  C                     CALL 'SGM527'
+  |  C                     PARM INNUMB    OUTNMA  50
+  |  C                     PARM STRNO     OUTNMB  30
+  |  C                     PARM           OUTCDA  1
+07032C           OUTCDA    IFNE 'Y'
+     C                     MOVELERR,27    ERROR
+     C                     SETON                     21
+     C                     GOTO START
+07032C                     ENDIF
+07032C***                  ENDDO
+     C*
+     C*--------------------To validate date input
+ ˆ   C*
+     C           SCHDTE    IFEQ 0
+     C                     MOVELERR,03    ERROR
+     C                     SETON                     22
+     C                     GOTO START
+     C                     ELSE
+     C                     MOVEL*BLANK    FLG     1
+     C                     CALL 'SGM525'
+     C                     PARM           SCHDTE
+     C                     PARM           FLG
+     C           FLG       IFEQ 'Y'
+     C                     MOVELERR,04    ERROR
+     C                     SETON                     22
+     C                     GOTO START
+     C                     ELSE
+     C                     MOVEL*BLANK    FLG1    1
+     C                     CALL 'SST510'
+     C                     PARM           SCHDTE
+     C                     PARM           FLG1
+     C                     PARM           ERRMSG 40
+     C           FLG1      IFEQ 'Y'
+     C                     MOVELERRMSG    ERROR
+     C                     SETON                     22
+     C                     GOTO START
+     C                     ENDIF
+     C                     ENDIF
+     C                     ENDIF
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM SCHDTE    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C*
+     C                     Z-ADDOTDATE    SCHYMD  80
+     C                     MOVELOTDATE    YYMM
+     C*
+     C* Allow user input passed date   TAYLH 4/12/03
+     C*schedule for passed date not allowed *********
+     C*
+     C*******    SCHYMD    IFLT CURYMD
+     C*                    MOVELERR,25    ERROR
+     C*                    SETON                     22
+     C*                    GOTO START
+     C*******              ENDIF
+     C*
+     C           STDNO     IFEQ 0
+     C                     MOVELERR,5     ERROR
+     C                     SETON                     23
+     C                     GOTO START
+     C                     ELSE
+     C                     SETOF                     97
+     C*          RTRSTD    CHAINSXMSTD               97
+     C* N97                DO
+     C*                    MOVELSXIDSC    STDDSC
+     C           RTRSTD    CHAINSGMSTD               97
+     C  N97                DO
+     C*                    MOVELSTDDSC    STDDSC
+     C                     SETOF                     96
+     C           RTRBSE    CHAINSGMBSE               96
+     C  N96                MOVELSGBSNM    ITYPE   8
+     C   96                MOVEL*BLANKS   ITYPE
+     C                     ENDDO
+     C   97                DO
+     C                     MOVELERR,6     ERROR
+     C                     SETON                     23
+     C                     GOTO START
+     C                     ENDDO
+     C                     ENDIF
+     C*
+     C           EXAM      IFEQ *BLANKS
+     C                     MOVELERR,7     ERROR
+     C                     SETON                     24
+     C                     GOTO START
+     C                     ELSE
+     C           EXAM      CHAINSGMEXML1             95
+     C  N95                DO
+     C                     Z-ADDSXMNUM    EXMNUM
+     C                     MOVELSXMNAM    EXMDSC
+     C*
+     C*Check SXMECA, if SXEASF='N' and SXMEAP.SXESTS='S','A', continue
+     C*
+     C*          EXMNUM    CHAINSXMECA               86
+     C* N86                DO
+     C*          SXEASF    IFEQ 'N'
+     C*                    MOVELERR,29    ERROR
+     C*                    SETON                     24
+     C*                    GOTO START
+     C*                    ENDIF
+     C*                    ENDDO
+     C*
+     C                     ENDDO
+     C   95                DO
+     C                     MOVELERR,8     ERROR
+     C                     SETON                     24
+     C                     GOTO START
+     C                     ENDDO
+     C                     ENDIF
+     C*
+     C*Check For duplicate schedule- Exam#,STR#,ScheduleYMD,Studio#
+     C*
+     C           RTRSHE    SETLLSXMSDHL2
+     C           EXAMS     TAG
+     C           RTRSHE    READESXMSDHL2                 86
+     C*          RTRSHE    CHAINSXMSDHL2             86
+     C  N86                DO
+     C           SXSSTS    IFEQ 'V'
+     C                     GOTO EXAMS
+     C                     ENDIF
+     C*
+     C           SSTIME    IFGE SXSSTI
+     C           SSTIME    ANDLTSXSETI
+     C                     MOVELERR,26    ERROR
+     C                     SETON                     212223
+     C                     SETON                     2425
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C           SETIME    IFGT SXSSTI
+     C           SETIME    ANDLESXSETI
+     C                     MOVELERR,26    ERROR
+     C                     SETON                     212223
+     C                     SETON                     2425
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C           SSTIME    IFLE SXSSTI
+     C           SETIME    ANDGESXSETI
+     C                     MOVELERR,26    ERROR
+     C                     SETON                     212223
+     C                     SETON                     2425
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C                     GOTO EXAMS
+     C                     ENDDO
+     C*
+     C           SSTIME    IFEQ 0
+     C                     MOVELERR,9     ERROR
+     C                     SETON                     25
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C*Validate Time
+    šC*
+     C           SSTIME    IFLT 0
+     C           SSTIME    ORGT 2359
+     C                     SETON                     25
+     C                     MOVELERR,18    ERROR
+     C                     GOTO START
+     C                     ENDIF                           xruntm<0
+    šC*
+     C                     Z-ADDSSTIME    XMINUT  20       minutes
+    šC*
+     C           XMINUT    IFGT 59
+     C                     SETON                     25
+     C                     MOVELERR,18    ERROR
+     C                     GOTO START
+     C                     ENDIF                           xminut>59
+    šC*
+     C           SETIME    IFEQ 0
+     C                     MOVELERR,10    ERROR
+     C                     SETON                     26
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C*Validate Time
+    šC*
+     C           SETIME    IFLT 0
+     C           SETIME    ORGT 2359
+     C                     SETON                     26
+     C                     MOVELERR,18    ERROR
+     C                     GOTO START
+     C                     ENDIF                           xruntm<0
+    šC*
+     C                     Z-ADDSETIME    XMINUT  20       minutes
+    šC*
+     C           XMINUT    IFGT 59
+     C                     SETON                     26
+     C                     MOVELERR,18    ERROR
+     C                     GOTO START
+     C                     ENDIF                           xminut>59
+     C*
+     C           SSTIME    IFGE SETIME
+     C                     MOVELERR,11    ERROR
+     C                     SETON                     2526
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C           TB1STM    IFEQ 0
+     C           TB1ETM    ANDNE0
+     C                     MOVELERR,18    ERROR
+     C                     SETON                     2728
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C*Validate Time
+    šC*
+     C           TB1STM    IFNE 0
+     C           TB1STM    IFLT 0
+     C           TB1STM    ORGT 2359
+     C                     SETON                     27
+     C                     MOVELERR,18    ERROR
+     C                     GOTO START
+     C                     ENDIF                           xruntm<0
+    šC*
+     C                     Z-ADDTB1STM    XMINUT  20       minutes
+    šC*
+     C           XMINUT    IFGT 59
+     C                     SETON                     27
+     C                     MOVELERR,18    ERROR
+     C                     GOTO START
+     C                     ENDIF                           xminut>59
+     C*
+     C           TB1STM    IFGT SSTIME
+     C           TB1STM    ANDLTSETIME
+     C                     ELSE
+     C                     SETON                     252627
+     C                     MOVELERR,22    ERROR
+     C                     GOTO START
+     C                     ENDIF
+     C                     ENDIF
+     C*
+     C           TB1STM    IFNE 0
+     C           TB1ETM    IFEQ 0
+     C                     MOVELERR,13    ERROR
+     C                     SETON                     28
+     C                     GOTO START
+     C                     ENDIF
+     C                     ENDIF
+     C*
+     C*Validate Time
+    šC*
+     C           TB1ETM    IFNE 0
+     C           TB1ETM    IFLT 0
+     C           TB1ETM    ORGT 2359
+     C                     SETON                     28
+     C                     MOVELERR,18    ERROR
+     C                     GOTO START
+     C                     ENDIF                           xruntm<0
+    šC*
+     C                     Z-ADDTB1ETM    XMINUT  20       minutes
+    šC*
+     C           XMINUT    IFGT 59
+     C                     SETON                     28
+     C                     MOVELERR,18    ERROR
+     C                     GOTO START
+     C                     ENDIF                           xminut>59
+     C*
+     C           TB1ETM    IFLE TB1STM
+     C                     MOVELERR,14    ERROR
+     C                     SETON                     2728
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C           TB1ETM    IFGE SETIME
+     C                     SETON                     2628
+     C                     MOVELERR,22    ERROR
+     C                     GOTO START
+     C                     ENDIF
+     C                     ENDIF
+     C*
+     C           LBSTM     IFEQ 0
+     C           LBETM     ANDNE0
+     C                     MOVELERR,18    ERROR
+     C                     SETON                     2930
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C*Validate Time
+    šC*
+     C           LBSTM     IFNE 0
+     C           LBSTM     IFLT 0
+     C           LBSTM     ORGT 2359
+     C                     SETON                     29
+     C                     MOVELERR,18    ERROR
+     C                     GOTO START
+     C                     ENDIF                           xruntm<0
+    šC*
+     C           LBSTM     IFNE 0
+     C           LBSTM     ANDLTSSTIME
+     C                     SETON                     2930
+     C                     MOVELERR,22    ERROR
+     C                     GOTO START
+     C                     ENDIF                           xruntm<0
+    šC*
+     C                     Z-ADDLBSTM     XMINUT  20       minutes
+    šC*
+     C           XMINUT    IFGT 59
+     C                     SETON                     29
+     C                     MOVELERR,18    ERROR
+     C                     GOTO START
+     C                     ENDIF                           xminut>59
+     C*
+     C           LBSTM     IFLE TB1ETM
+     C                     SETON                     2829
+     C                     MOVELERR,22    ERROR
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C           LBSTM     IFGE SETIME
+     C                     SETON                     2629
+     C                     MOVELERR,22    ERROR
+     C                     GOTO START
+     C                     ENDIF
+     C                     ENDIF
+     C*
+     C*          LBETM     IFEQ 0
+     C*                    MOVELERR,18    ERROR
+     C*                    SETON                     3031
+     C*                    GOTO START
+     C*                    ENDIF
+     C*
+     C*Validate Time
+    šC*
+     C           LBETM     IFNE 0
+     C           LBETM     IFLT 0
+     C           LBETM     ORGT 2359
+     C                     SETON                     30
+     C                     MOVELERR,18    ERROR
+     C                     GOTO START
+     C                     ENDIF                           xruntm<0
+    šC*
+     C                     Z-ADDLBETM     XMINUT  20       minutes
+    šC*
+     C           XMINUT    IFGT 59
+     C                     SETON                     30
+     C                     MOVELERR,18    ERROR
+     C                     GOTO START
+     C                     ENDIF                           xminut>59
+     C*
+     C           LBETM     IFLE LBSTM
+     C                     MOVELERR,17    ERROR
+     C                     SETON                     2930
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C           LBETM     IFGE SETIME
+     C                     SETON                     2630
+     C                     MOVELERR,22    ERROR
+     C                     GOTO START
+     C                     ENDIF
+     C                     ENDIF
+     C*
+     C           TB2STM    IFEQ 0
+     C           TB2ETM    ANDNE0
+     C                     MOVELERR,18    ERROR
+     C                     SETON                     3132
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C*Validate Time
+    šC*
+     C           TB2STM    IFNE 0
+     C           TB2STM    IFLT 0
+     C           TB2STM    ORGT 2359
+     C                     SETON                     31
+     C                     MOVELERR,18    ERROR
+     C                     GOTO START
+     C                     ENDIF                           xruntm<0
+    šC*
+     C                     Z-ADDTB2STM    XMINUT  20       minutes
+    šC*
+     C           XMINUT    IFGT 59
+     C                     SETON                     31
+     C                     MOVELERR,18    ERROR
+     C                     GOTO START
+     C                     ENDIF                           xminut>59
+     C*
+     C           TB2STM    IFLE LBETM
+     C                     SETON                     3031
+     C                     MOVELERR,22    ERROR
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C           TB2STM    IFGE SETIME
+     C                     SETON                     2631
+     C                     MOVELERR,22    ERROR
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C           TB2STM    IFLT SSTIME
+     C                     SETON                     2531
+     C                     MOVELERR,18    ERROR
+     C                     GOTO START
+     C                     ENDIF
+     C                     ENDIF
+     C*
+     C           TB2STM    IFNE 0
+     C           TB2ETM    IFEQ 0
+     C                     MOVELERR,13    ERROR
+     C                     SETON                     32
+     C                     GOTO START
+     C                     ENDIF
+     C                     ENDIF
+     C*
+     C*Validate Time
+    šC*
+     C           TB2ETM    IFNE 0
+     C           TB2ETM    IFLT 0
+     C           TB2ETM    ORGT 2359
+     C                     SETON                     32
+     C                     MOVELERR,18    ERROR
+     C                     GOTO START
+     C                     ENDIF                           xruntm<0
+    šC*
+     C                     Z-ADDTB2ETM    XMINUT  20       minutes
+    šC*
+     C           XMINUT    IFGT 59
+     C                     SETON                     32
+     C                     MOVELERR,18    ERROR
+     C                     GOTO START
+     C                     ENDIF                           xminut>59
+     C*
+     C           TB2ETM    IFLE TB2STM
+     C                     MOVELERR,14    ERROR
+     C                     SETON                     3132
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C           TB2ETM    IFGE SETIME
+     C                     SETON                     2731
+     C                     MOVELERR,22    ERROR
+     C                     GOTO START
+     C                     ENDIF
+     C                     ENDIF
+     C*
+     C*1st examiner
+     C*
+     C           EN1       IFEQ 0
+     C                     Z-ADD*ZERO     EXMN1
+     C                     MOVEL*BLANK    EXMNT1
+     C                     MOVEL*BLANKS   EXNER1
+     C                     MOVELERR,19    ERROR
+     C                     SETON                     34
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C                     SETOF                     99
+     C           EN1       CHAINSXMENR               99
+     C   99                DO
+     C                     Z-ADD*ZERO     EXMN1
+     C                     MOVEL*BLANK    EXMNT1
+     C                     MOVEL*BLANKS   EXNER1
+     C                     MOVELERR,21    ERROR
+     C                     SETON                     34
+     C                     GOTO START
+     C                     ENDDO
+     C  N99                DO
+     C*
+     C                     Z-ADDSXRTNU    EXMN1
+     C                     MOVELSXETTY    EXMNT1
+     C*
+     C           EXMNT1    IFEQ '1'
+     C                     SETOF                     89
+     C           EXMN1     CHAINSTCMST               89
+     C  N89                DO
+     C                     CALL 'SST508'
+     C                     PARM           STFNAM 12
+     C                     PARM           STLNAM 16
+     C                     PARM           STONAM 16
+     C                     PARM           TNAME  40
+     C                     MOVELTNAME     EXNER1
+01076C           STQDAT    IFNE 0
+  |  C           STQDAT    ANDLESCHYMD
+  |  C                     MOVELERR,30    ERROR
+  |  C                     SETON                     34
+  |  C                     GOTO START
+01076C                     ENDIF
+     C                     ENDDO
+     C   89                MOVEL*BLANKS   EXNER1
+     C                     ELSE
+     C                     SETOF                     93
+     C           EXMN1     CHAINSXMTCH               93
+     C  N93                DO
+     C                     CALL 'SST508'
+     C                     PARM           SXFNAM 12
+     C                     PARM           SXLNAM 16
+     C                     PARM           SXONAM 16
+     C                     PARM           TNAME
+     C                     MOVELTNAME     EXNER1
+     C                     ENDDO
+     C   93                MOVEL*BLANKS   EXNER1
+     C                     ENDIF
+     C                     ENDDO
+     C*
+     C*Check examiner invigilate grade
+     C*
+     C                     Z-ADDEN1       NER#    80
+     C                     Z-ADD1         NERNO   10
+     C                     EXSR CHKNER
+     C*
+     C*2nd examiner
+     C*
+     C           EN2       IFEQ 0
+     C                     Z-ADD*ZERO     EXMN2
+     C                     MOVEL*BLANK    EXMNT2
+     C                     MOVEL*BLANKS   EXNER2
+     C                     MOVELERR,19    ERROR
+     C                     SETON                     35
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C                     SETOF                     99
+     C           EN2       CHAINSXMENR               99
+     C   99                DO
+     C                     Z-ADD*ZERO     EXMN2
+     C                     MOVEL*BLANK    EXMNT2
+     C                     MOVEL*BLANKS   EXNER2
+     C                     MOVELERR,21    ERROR
+     C                     SETON                     35
+     C                     GOTO START
+     C                     ENDDO
+     C*
+     C  N99                DO
+     C                     Z-ADDSXRTNU    EXMN2
+     C                     MOVELSXETTY    EXMNT2
+     C*
+     C           EXMNT2    IFEQ '1'
+     C                     SETOF                     89
+     C           EXMN2     CHAINSTCMST               89
+     C  N89                DO
+     C                     CALL 'SST508'
+     C                     PARM           STFNAM 12
+     C                     PARM           STLNAM 16
+     C                     PARM           STONAM 16
+     C                     PARM           TNAME
+     C                     MOVELTNAME     EXNER2
+01076C           STQDAT    IFNE 0
+  |  C           STQDAT    ANDLESCHYMD
+  |  C                     MOVELERR,30    ERROR
+  |  C                     SETON                     35
+  |  C                     GOTO START
+01076C                     ENDIF
+     C                     ENDDO
+     C   89                MOVEL*BLANKS   EXNER2
+     C                     ELSE
+     C                     SETOF                     93
+     C           EXMN2     CHAINSXMTCH               93
+     C  N93                DO
+     C                     CALL 'SST508'
+     C                     PARM           SXFNAM 12
+     C                     PARM           SXLNAM 16
+     C                     PARM           SXONAM 16
+     C                     PARM           TNAME
+     C                     MOVELTNAME     EXNER2
+     C                     ENDDO
+     C   93                MOVEL*BLANKS   EXNER2
+     C                     ENDIF
+     C                     ENDDO
+     C*
+     C*Check examiner invigilate grade
+     C*
+     C                     Z-ADDEN2       NER#
+     C                     Z-ADD2         NERNO   10
+     C                     EXSR CHKNER
+     C*
+     C           EN3       IFEQ 0
+     C                     Z-ADD*ZERO     EXMN3
+     C                     MOVEL*BLANK    EXMNT3
+     C                     MOVEL*BLANKS   EXNER3
+     C                     ENDIF
+     C*
+     C           EN3       IFNE 0
+     C                     SETOF                     99
+     C           EN3       CHAINSXMENR               99
+     C   99                DO
+     C                     Z-ADD*ZERO     EXMN3
+     C                     MOVEL*BLANK    EXMNT3
+     C                     MOVEL*BLANKS   EXNER3
+     C                     MOVELERR,21    ERROR
+     C                     SETON                     36
+     C                     GOTO START
+     C                     ENDDO
+     C*
+     C  N99                DO
+     C                     Z-ADDSXRTNU    EXMN3
+     C                     MOVELSXETTY    EXMNT3
+     C*
+     C           EXMNT3    IFEQ '1'
+     C                     SETOF                     89
+     C           EXMN3     CHAINSTCMST               89
+     C  N89                DO
+     C                     CALL 'SST508'
+     C                     PARM           STFNAM 12
+     C                     PARM           STLNAM 16
+     C                     PARM           STONAM 16
+     C                     PARM           TNAME
+     C                     MOVELTNAME     EXNER3
+01076C           STQDAT    IFNE 0
+  |  C           STQDAT    ANDLESCHYMD
+  |  C                     MOVELERR,30    ERROR
+  |  C                     SETON                     36
+  |  C                     GOTO START
+01076C                     ENDIF
+     C                     ENDDO
+     C   89                MOVEL*BLANKS   EXNER3
+     C                     ELSE
+     C                     SETOF                     93
+     C           EXMN3     CHAINSXMTCH               93
+     C  N93                DO
+     C                     CALL 'SST508'
+     C                     PARM           SXFNAM 12
+     C                     PARM           SXLNAM 16
+     C                     PARM           SXONAM 16
+     C                     PARM           TNAME
+     C                     MOVELTNAME     EXNER3
+     C                     ENDDO
+     C   93                MOVEL*BLANKS   EXNER3
+     C                     ENDIF
+     C                     ENDDO
+     C                     ENDIF
+     C*
+     C*Check examiner invigilate grade
+     C*
+     C           EN3       IFNE 0
+     C                     Z-ADDEN3       NER#
+     C                     Z-ADD3         NERNO   10
+     C                     EXSR CHKNER
+     C                     ENDIF
+     C*
+     C*Check no inputting of same examiner
+     C*
+     C           EN1       IFEQ EN2
+     C                     MOVEL*BLANKS   EXNER3
+     C                     MOVELERR,23    ERROR
+     C                     SETON                     3435
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C           EN3       IFNE 0
+     C           EN1       ANDEQEN3
+     C*                    MOVEL*BLANKS   EXNER3
+     C                     MOVELERR,23    ERROR
+     C                     SETON                     3436
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C           EN3       IFNE 0
+     C           EN2       ANDEQEN3
+     C*                    MOVEL*BLANKS   EXNER3
+     C                     MOVELERR,23    ERROR
+     C                     SETON                     3536
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C*CHECK EXAMINER CLASHES
+     C*
+     C           RTRENR    SETLLSDHL3
+     C           AENR      TAG
+     C           RTRENR    READESDHL3                    85
+     C  N85                DO
+     C           SXSSTS    IFEQ 'V'
+     C                     GOTO AENR
+     C                     ENDIF
+     C*
+15119C           SSTIME    IFGT SXSETI
+  |  C           SETIME    ORLT SXSSTI
+  |  C                     GOTO AENR
+15119C                     ENDIF
+     C*
+     C*Clashes for examiner only check on clashes in other school
+     C*
+     C           SXSSTR    IFEQ STRNO
+     C                     GOTO AENR
+     C                     ENDIF
+     C           EN1       IFNE 0
+     C           EN1       IFEQ SXEEM1
+     C                     MOVELERR,28    ERROR
+     C                     SETON                     34
+     C                     GOTO START
+     C                     ENDIF
+     C           EN1       IFEQ SXEEM2
+     C                     MOVELERR,28    ERROR
+     C                     SETON                     34
+     C                     GOTO START
+     C                     ENDIF
+     C           EN1       IFEQ SXEEM3
+     C                     MOVELERR,28    ERROR
+     C                     SETON                     34
+     C                     GOTO START
+     C                     ENDIF
+     C                     ENDIF
+     C           EN2       IFNE 0
+     C           EN2       IFEQ SXEEM1
+     C                     MOVELERR,28    ERROR
+     C                     SETON                     35
+     C                     GOTO START
+     C                     ENDIF
+     C           EN2       IFEQ SXEEM2
+     C                     MOVELERR,28    ERROR
+     C                     SETON                     35
+     C                     GOTO START
+     C                     ENDIF
+     C           EN2       IFEQ SXEEM3
+     C                     MOVELERR,28    ERROR
+     C                     SETON                     35
+     C                     GOTO START
+     C                     ENDIF
+     C                     ENDIF
+     C           EN3       IFNE 0
+     C           EN3       IFEQ SXEEM1
+     C                     MOVELERR,28    ERROR
+     C                     SETON                     36
+     C                     GOTO START
+     C                     ENDIF
+     C           EN3       IFEQ SXEEM2
+     C                     MOVELERR,28    ERROR
+     C                     SETON                     36
+     C                     GOTO START
+     C                     ENDIF
+     C           EN3       IFEQ SXEEM3
+     C                     MOVELERR,28    ERROR
+     C                     SETON                     36
+     C                     GOTO START
+     C                     ENDIF
+     C                     ENDIF
+     C                     GOTO AENR
+     C                     ENDDO
+     C*
+    šC*================================================================
+     C*Cmd 07 - VIEW AND ACCEPT SCHEDULE
+    šC*================================================================
+     C*
+     C  NKG                GOTO START
+     C*
+     C   KG                DO
+     C*
+     C                     CALL 'SXM553CL'
+     C                     PARM           INNUMB
+     C                     PARM           STRNO
+     C                     PARM           STDNO
+     C                     PARM           EXMNUM
+     C                     PARM           SCHDTE
+     C                     PARM           SSTIME
+     C                     PARM           SETIME
+     C                     PARM           TB1STM
+     C                     PARM           TB1ETM
+     C                     PARM           LBSTM
+     C                     PARM           LBETM
+     C                     PARM           TB2STM
+     C                     PARM           TB2ETM
+     C                     PARM           EN1
+     C                     PARM           EN2
+     C                     PARM           EN3
+     C                     PARM           CMDKEY  2
+     C*
+     C           CMDKEY    IFEQ 'KA'
+     C                     GOTO START
+     C                     ELSE
+     C                     EXSR INITV
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C                     ENDDO
+     C*
+     C                     GOTO START
+     C*
+     C           END       TAG
+     C                     SETON                     LR
+     C*
+     C********************************************************************
+     C* VALIDATE ENTRIES                                                 *
+     C********************************************************************
+     C           VALID     BEGSR
+     C           RTRCAN    SETLLSXMEAPL2
+     C           NEXT      TAG
+     C           RTRCAN    READESXMEAPL2                 94
+     C  N94                DO
+     C           SXESTS    IFNE 'A'
+     C                     GOTO NEXT
+     C                     ENDIF
+     C           SXGRDN    CHAINSGMGRD               92
+     C  N92                DO
+     C           SXMNUM    IFNE EXMNUM
+     C                     GOTO NEXT
+     C                     ENDIF
+     C                     Z-ADDSXEAP#    WXEAP#
+     C                     Z-ADDSXNUMB    WXNUMB
+     C                     MOVELSXTYPE    WXTYPE
+     C                     Z-ADDSXGRDN    WXGRDN
+     C                     Z-ADDSXEINS    WXEINS
+     C                     MOVELSXEMDL    WXEMDL
+     C                     WRITERWRKEXM
+     C                     GOTO NEXT
+     C                     ENDDO
+     C   92                GOTO NEXT
+     C                     ENDDO
+     C*
+     C                     ENDSR
+     C*
+    šC*================================================================
+     C*Check Examiner Invigilate Grade
+    šC*================================================================
+     C           CHKNER    BEGSR
+     C                     MOVEL*BLANK    FOUND   1
+     C           NER#      SETLLSXMIVG
+     C           MORE      TAG
+     C           NER#      READESXMIVG                   88
+     C  N88                DO
+     C*
+     C           SXIEDT    IFEQ *ZEROS
+     C                     Z-ADD99999999  SXIEDT
+     C                     ENDIF
+     C*
+     C           SCHYMD    IFGE SXIEDT
+     C           SCHYMD    ORLE SXISDT
+     C                     GOTO MORE
+     C                     ENDIF
+     C*
+     C           SXIGNU    CHAINSGMGRD               87
+     C  N87                DO
+     C           SXMNUM    IFNE EXMNUM
+     C                     GOTO MORE
+     C                     ENDIF
+     C                     ENDDO
+     C   87                GOTO MORE
+     C*
+     C                     MOVEL'Y'       FOUND
+     C                     GOTO OUT
+     C                     ENDDO
+     C*
+     C           FOUND     IFEQ *BLANK
+     C           NERNO     IFEQ 1
+     C*                    MOVEL*BLANKS   EXNER1
+     C                     MOVELERR,20    ERROR
+     C                     SETON                     34
+     C                     GOTO START
+     C                     ENDIF
+     C           NERNO     IFEQ 2
+     C*                    MOVEL*BLANKS   EXNER1
+     C                     MOVELERR,20    ERROR
+     C                     SETON                     35
+     C                     GOTO START
+     C                     ENDIF
+     C           NERNO     IFEQ 3
+     C*                    MOVEL*BLANKS   EXNER1
+     C                     MOVELERR,20    ERROR
+     C                     SETON                     36
+     C                     GOTO START
+     C                     ENDIF
+     C                     ENDIF
+     C*
+     C           OUT       TAG
+     C                     ENDSR
+     C*
+     C********************************************************************
+     C* Initialise Variables                                             *
+     C********************************************************************
+     C           INITV     BEGSR
+     C                     Z-ADD0         STRNO
+     C                     MOVEL*BLANKS   CTRNAM
+     C                     Z-ADD0         SCHDTE
+     C*
+     C                     Z-ADD0         STDNO
+     C                     MOVEL*BLANKS   STDDSC
+     C                     MOVEL*BLANKS   EXAM
+     C                     Z-ADD0         EXMNUM  60
+     C*
+     C                     MOVEL*BLANKS   EXMDSC
+     C*
+     C                     Z-ADD0         SSTIME
+     C                     Z-ADD0         SETIME
+     C                     Z-ADD0         TB1STM
+     C                     Z-ADD0         TB1ETM
+     C                     Z-ADD0         LBSTM
+     C                     Z-ADD0         LBETM
+     C                     Z-ADD0         TB2STM
+     C                     Z-ADD0         TB2ETM
+     C                     MOVEL*BLANKS   SCHSTS
+     C                     Z-ADD0         EN1
+     C                     Z-ADD0         EXMN1
+     C                     MOVEL*BLANKS   EXMNT1
+     C                     MOVEL*BLANKS   EXNER1
+     C                     Z-ADD0         EN2
+     C                     Z-ADD0         EXMN2
+     C                     MOVEL*BLANKS   EXMNT2
+     C                     MOVEL*BLANKS   EXNER2
+     C                     Z-ADD0         EN3
+     C                     Z-ADD0         EXMN3
+     C                     MOVEL*BLANKS   EXMNT3
+     C                     MOVEL*BLANKS   EXNER3
+     C*
+     C                     ENDSR
+     C*
+     O* T A B L E S
+     O*=====================================================================
+**
+             Examination Centre cannot be blank !           01
+          Examination Centre not found, please check !      02
+                  Schedule Date cannot be blank !           03
+                     Invalid Date keyed in !                04
+             Examination Studio must not be blank !         05
+             Examination Studio not found, please check !   06
+             Examination Code must not be blank !           07
+             Examination Code not found, please check !     08
+            Schedule Start Time must not be blank !         09
+            Schedule End Time must not be blank !           10
+      Schedule End Time must be later than Start Time !     11
+           Tea Break Start Time must not be blank !         12
+           Tea Break End Time must not be blank !           13
+      Tea Break End Time must be later than Start Time !    14
+               Invalid Lunch Break Start Time !             15
+         Lunch Break End Time must not be blank !           16
+    Lunch Break End Time must be later than Start Time !    17
+                   Invalid Time entered !                   18
+            Examiner Number must not be blank !             19
+  Examiner not allow to invigilate this exam, please check! 20
+             Examiner not exist, please check !             21
+    The timing keyed in is out of range, please check !     22
+            Duplicate Examiner, please check !              23
+     You are not authorised to access this school.          24
+         Schedule for passed date is not allowed !          25
+ Duplicate Schedule for same school/studio, please check !  26
+     You are not authorised to access this school.          27
+ Examiner schedule clashes with other school,please check ! 28
+  Fundamental Exam Schedule is not allowd to create here !  29
+ Examiner already terminated. Not allow to invigilate.      30

@@ -1,0 +1,1221 @@
+    šH****************************************************************
+     H* Program Name : SPM727
+     H* Written By   : TEECH
+    šH* MODIFIED ON  : 15 Apr 2003                                   *
+    šH* NOTE         : Maintain Refund Record - By EDU               *
+    šH*                -allow to change Payee Name and Address only  *
+    šH*--------------------------------------------------------------*
+    šH* Modified By  : TeeCH                                         *
+    šH* Modified On  : 29 July 2008                                  *
+    šH* Description  : Allow change of Payee Address regardless of   *
+    šH*                records status. To log into CHGLOG for any    *
+    šH*                changes, SSR from AFD, Serena.                *
+    ›F*---------------------------------------------------------------*
+    ›F* Modified By  : Tee Chong Hong                                 *
+    ›F* Modified Date: 13/04/2009                                     *
+    ›F* Description  : Compilation due to new fields added to SPMRFH  *
+    ›F*---------------------------------------------------------------*
+    ›F* Modified By  : Tee Chong Hong                                 *
+    ›F* Modified Date: 05/05/2011                                     *
+    ›F* Description  : To double check if cheque already in processs, *
+    ›F*                if yes, not allow to amend.                    *
+    šH*--------------------------------------------------------------**
+    šH** Modification : TeeCH 26/09/2011                             **
+    šH** Description  : Compile due to file, SPMRFQ modification     **
+    šH**                e.g, extend address from 30 to 40 and added  **
+    šH**                field, SPFAD4.                               **
+    šH*--------------------------------------------------------------**
+    šH* Modified On  : 25 May 2011  / 13 Oct 2011                    *
+    šH* Modified By  : Janice Tay                                    *
+    šH* Description  : Recompile due to add fields in SPMRFW         *
+    šH*                Only allow to maintain manual cheque record   *
+    šH*--------------------------------------------------------------**
+    šH*  Date   Name   Description                                   *
+    šH* 201020  TAYLH  Add GIRO refund maintenance                   *
+    šH*                Write log change from STD# to Batch#          *
+    šH*--------------------------------------------------------------*
+     FSPM727FMCF  E                    WORKSTN
+     FMENUCTL IF  E                    DISK
+     FSPMRFD  IF  E           K        DISK
+     FSCHUSR  IF  E           K        DISK
+     FSSTMST  IF  E           K        DISK
+     FSPMPAY  IF  E           K        DISK
+     FTBLFLD  IF  E           K        DISK
+     FTBLSTR  IF  E           K        DISK
+     FSPMRFW  IF  E           K        DISK
+20100FBNKCOD  IF  E           K        DISK
+20100FBNKBRN  IF  E           K        DISK
+20100FSPMPYH  IF  E           K        DISK
+     FSPMRFH  UF  E           K        DISK
+     FSPMRFQ  UF  E           K        DISK
+    šF****************************************************************
+     E                    AACC#      20  1                 GIRO Acc#
+     E                    KEY    35  35  1                 invalid keys
+     E                    ALP    53  53  1                 invalid keys
+     E                    ERR     1  16 60               ERROR MESSAGE
+    šE****************************************************************
+     I           SDS
+     I*           PROGRAM DATA STRUCTURE
+     I                                     *PROGRAM QPROG                 Screen
+     I                                     *PARMS   QPARMS                Number
+     I                                      244 253 QJOBN                 System
+     I                                      254 263 QUSER                 System
+     I*=====================================================================
+     C           *ENTRY    PLIST
+     C                     PARM           INNUMB  50
+20100C                     PARM           WBCH#   80
+20100C                     PARM           WRSTR   30
+     C*
+20100C           BANKCD    KLIST
+  |  C                     KFLD           WPFBNK
+20100C                     KFLD           WPFBRN
+     C***
+     C           1         CHAINMENUCTL              99
+     C***
+    šC* Get the screen system date with the century inclusive
+     C***
+     C                     CALL 'DAT508'
+     C                     PARM           SCDATE           With Century
+     C                     TIME           TTIME   60
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM SCDATE    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C                     Z-ADDOTDATE    CURDTE  80       System Date
+     C*
+     C                     Z-ADD0         COMCDE  30       company #
+     C                     MOVEL*BLANK    WROUND  1
+     C*
+20100C                     SETOF                     12
+20100C           WBCH#     IFNE 0
+  |  C                     Z-ADDWBCH#     BATCH#
+  |  C                     SETON                     12
+  |  C                     GOTO CHKBCH
+20100C                     ENDIF
+     C*
+    ˜C           START     TAG
+     C                     EXFMTSCRN1
+     C                     MOVEA'0000000' *IN,21
+     C                     MOVEL*BLANKS   ERROR
+     C*
+    šC*  Cmd 01 = Return
+     C   KA                GOTO END                        CMD 01
+ ˆ   C*
+    šC*  Cmd 03 = Search Student Refund Record
+     C   KC                DO
+     C                     Z-ADD0         BATCH#
+     C                     CALL 'SPM627'
+     C                     PARM           BATCH#
+     C*
+24082C****       BATCH#    IFNE *ZERO
+  |  C*                    EXSR ASSVAL
+  |  C*
+  |  C*                    GOTO TAG02
+24082C*                    ELSE
+     C                     GOTO START
+24082C****                 ENDIF
+     C*
+     C                     ENDDO
+     C*
+    ˜C           CHKBCH    TAG
+     C*
+     C           BATCH#    IFEQ *ZERO
+     C                     MOVEL*BLANK    SNAME
+     C                     Z-ADD*ZERO     STD#
+     C                     MOVELERR,9     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C           BATCH#    CHAINSPMRFH               87
+     C  N87                DO
+     C           SPFTXN    IFNE 'Q'
+20100C           SPFTXN    ANDNE'G'
+     C                     MOVEL*BLANK    SNAME
+     C                     Z-ADD*ZERO     STD#
+     C                     MOVELERR,4     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDIF
+     C           SPFSTF    IFNE 'R'
+25051C****       SPFSTF    ANDNE'C'
+     C                     MOVEL*BLANK    SNAME
+     C                     Z-ADD*ZERO     STD#
+     C                     MOVELERR,5     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C                     Z-ADDSTNUMB    STD#
+     C*
+     C           STTYPE    IFEQ '1'
+     C           STNUMB    CHAINSSTMST               99
+     C  N99                EXSR RTRNAM
+     C                     ELSE
+     C           STNUMB    CHAINSPMPAY               98
+     C  N98                EXSR RTROTH
+     C                     ENDIF
+     C*
+     C*                    ELSE
+     C*                    MOVEL*BLANK    SNAME
+     C*                    Z-ADD*ZERO     STD#
+     C*                    MOVELERR,3     ERROR
+     C*                    SETON                     21
+     C*                    GOTO START
+     C*                    ENDIF
+     C                     ENDDO
+     C   87                DO
+     C                     MOVEL*BLANK    SNAME
+     C                     Z-ADD*ZERO     STD#
+     C                     MOVELERR,3     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDDO
+     C*
+     C           BATCH#    CHAINSPMRFW               96
+     C  N96                DO
+     C*
+25051C* If auto cheque,
+  |  C           SPWTYP    IFEQ 'A'
+  |  C           SPWSTS    IFNE 'R'
+  |  C                     MOVELERR,7     ERROR
+  |  C                     SETON                     21
+  |  C                     GOTO START
+  |  C                     ENDIF
+25051C                     ELSE
+     C* If manual cheque or GIRO
+     C                     MOVELERR,6     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+25051C                     ENDIF
+     C                     ENDDO
+     C*
+     C*
+20100C**NKG                GOTO START
+20100C  NKGN12             GOTO START
+     C*
+     C*  Cmd 07 - Accept Records
+     C*
+20100C           SPFTXN    IFEQ 'G'
+  |  C                     EXSR GETGIR
+  |  C                     EXSR MTDGIR
+  |  C                     GOTO END
+20100C                     ENDIF
+     C*
+     C                     EXSR ASSVAL
+     C*
+    ˜C           TAG02     TAG
+     C                     EXFMTSCRN2
+20100C***                  MOVEA'0000000' *IN,21
+20100C                     MOVEA'0000000' *IN,20
+     C                     MOVEA'0000000' *IN,28
+     C                     MOVEL*BLANKS   ERROR
+     C*
+    šC*  Cmd 01 = Return
+     C***KA                GOTO START                      CMD 01
+     C   KA                GOTO END                        CMD 01
+ ˆ   C*
+     C*
+    šC*  Cmd 02 = View Refund Details
+     C***KC                DO
+20100C   KB                DO
+20100C                     CALL 'SPM957'
+  |  C                     PARM BATCH#    QPFNUM  80
+  |  C***
+  |  C***                  CALL 'SPM628'
+     C*                    PARM           BATCH#
+     C*                    PARM           REFAMT
+     C*                    PARM           STNUMB
+     C***                  PARM           SNAME
+     C*
+     C*          BATCH#    IFNE *ZERO
+     C*                    EXSR ASSVAL
+  |  C*                    GOTO TAG02
+20100C****                 ENDIF
+     C                     ENDDO
+     C*
+     C*
+    šC* Validate Relationship to Payer
+     C*
+20100C           RELATN    IFEQ *BLANKS
+  |  C                     MOVELERR,8     ERROR
+  |  C                     SETON                     20
+  |  C                     GOTO TAG02
+20100C                     ENDIF
+     C*
+    šC* Validate Payee
+     C*
+     C           PAYEE     IFEQ *BLANKS
+     C                     MOVELERR,1     ERROR
+     C                     SETON                     21
+     C                     GOTO TAG02
+     C                     ENDIF
+     C*
+    šC* Validate Address
+     C           ADDR1     IFEQ *BLANKS
+     C                     MOVELERR,13    ERROR
+     C                     SETON                     22
+     C                     GOTO TAG02
+     C                     ENDIF
+     C*
+     C*  Cmd 07 - Accept Records ( for detail screen )
+     C*
+     C  NKG                GOTO TAG02
+     C*
+     C           PAYREC    KLIST
+     C                     KFLD           SPFBNM
+     C                     KFLD           SPFBSQ
+     C*
+20100C           REFPAY    KLIST
+  |  C                     KFLD           SPFTRM
+20100C                     KFLD           SPFPNU
+     C*
+20100C                     Z-ADD0         WRSTR
+     C           BATCH#    CHAINSPMRFH               99
+     C  N99                DO
+20100C           REFPAY    CHAINSPMPYH               97
+20100C  N97                Z-ADDSTNNUM    WRSTR
+     C                     MOVELPAYEE     SPFPNM
+20100C                     MOVELRELATN    SPFREL
+     C                     Z-ADDCURDTE    SPFUDT
+     C                     TIME           SPFUTI
+     C                     Z-ADDINNUMB    SPFUID
+     C                     UPDATRSPMRFH
+     C                     ENDDO
+     C*
+     C*Update Refund Request File
+     C*
+     C           BATCH#    CHAINSPMRFQ               93
+     C  N93                DO
+     C                     MOVELADDR1     SPFAD1
+     C                     MOVELADDR2     SPFAD2
+     C                     MOVELADDR3     SPFAD3
+     C                     MOVELADDR4     SPFAD4
+     C                     UPDATRSPMRFQ
+     C                     ENDDO
+     C*
+     C                     EXSR WRTLOG
+     C*
+20100C***                  GOTO START
+     C*
+    ˜C           END       TAG
+     C                     SETON                     LR
+     C*
+     C********************************************************************
+     C* Assign values                                                    *
+     C********************************************************************
+     C           ASSVAL    BEGSR
+     C           BATCH#    CHAINSPMRFH               10
+     C  N10                DO
+     C*
+     C*          SPFSTF    IFEQ 'R'
+     C*          SPFTXN    ANDEQ'Q'
+     C*
+     C                     Z-ADDSTNUMB    STD#
+     C                     MOVELSPFPNM    PAYEE
+     C                     MOVELSPFPNM    OPAYEE 40
+     C                     MOVELSPFSTF    RECSTS  1
+20100C                     MOVELSPFREL    RELATN
+     C*
+     C           STTYPE    IFEQ '1'
+     C           STNUMB    CHAINSSTMST               99
+     C  N99                EXSR RTRNAM
+     C                     ELSE
+     C           STNUMB    CHAINSPMPAY               98
+     C  N98                EXSR RTROTH
+     C                     ENDIF
+     C*
+     C           TYPCDE    KLIST
+     C                     KFLD           FLDA    6
+     C                     KFLD           FLDB    6
+     C*
+     C                     MOVEL'STTYPE'  FLDA
+     C                     MOVELSTTYPE    FLDB
+     C*
+     C           TYPCDE    CHAINTBLFLD               99
+     C  N99                MOVELTBLDSC    TDSC
+     C   99                MOVEL*BLANK    TDSC
+     C*
+     C*Retrieve Refund Status description
+     C*
+     C                     MOVEL'SPFSTF'  FLDA
+     C                     MOVELSPFSTF    FLDB
+     C*
+     C                     MOVEL*BLANKS   RECDSC
+     C           TYPCDE    CHAINTBLFLD               99
+     C  N99                MOVELTBLDSC    RECDSC
+     C*
+     C                     Z-ADDSTNUMB    STDNUM
+     C                     MOVELSTTYPE    STYPE
+20100C***                  MOVELSPFPNM    PAYNAM
+     C*
+     C                     MOVELSPFCID    REQID
+     C                     MOVELSPFCTI    CRETIM
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM SPFCDT    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C                     MOVELOTDATE    CREDTE
+     C*
+     C                     MOVELSPFADN    AUTID
+     C*
+     C           BATCH#    CHAINSPMRFD               98
+     C  N98                Z-ADDSPFSTR    SCHSTR
+     C*
+     C   98                Z-ADD*ZERO     SCHSTR
+    šC*
+20100C                     MOVEL*BLANK    WTRNAM
+     C           SCHSTR    CHAINTBLSTR               99
+20100C  N99                MOVELSTRNAM    WTRNAM
+     C*
+     C           SPFRDA    ADD  SPFGSA    AMT     72
+     C                     Z-ADDAMT       REFAMT
+    šC*
+     C           REQID     CHAINSCHUSR               88
+     C  N88                MOVELSCHNAM    REQNAM
+     C   88                MOVEL*BLANK    REQNAM
+    šC*
+     C           AUTID     CHAINSCHUSR               89
+     C  N89                MOVELSCHNAM    AUTNAM
+     C   89                MOVEL*BLANK    AUTNAM
+     C*
+     C*To check any rounding
+     C*
+     C                     Z-ADD0         RNDAMT
+     C*
+     C           BATCH#    CHAINSPMRFQ               11
+     C  N11                DO
+     C*
+     C                     MOVELSPFAD1    ADDR1
+     C                     MOVELSPFAD1    OADDR1 40
+     C                     MOVELSPFAD2    ADDR2
+     C                     MOVELSPFAD2    OADDR2 40
+     C                     MOVELSPFAD3    ADDR3
+     C                     MOVELSPFAD3    OADDR3 40
+     C*TEE
+     C                     MOVELSPFAD4    ADDR4
+     C                     MOVELSPFAD4    OADDR4 40
+     C*
+     C                     Z-ADDSPFQAM    QRFAMT  72
+     C           SPFTYP    IFEQ 'Y'
+     C                     MOVEL'Y'       WROUND
+     C                     ENDIF
+     C                     ENDDO
+     C   11                Z-ADD0         QRFAMT
+     C   11                MOVEL*BLANK    WROUND
+     C*
+     C           REFAMT    SUB  QRFAMT    RNDAMT
+     C*
+     C           REFAMT    SUB  RNDAMT    RFCHEQ
+     C*
+     C*                    ELSE
+     C*                    MOVEL*BLANK    SNAME
+     C*                    Z-ADD*ZERO     STD#
+     C*                    MOVELERR,2     ERROR
+     C*                    SETON                     21
+     C*                    GOTO START
+     C*                    ENDIF                           only Q and 'W'
+     C                     ENDDO
+     C*
+     C                     ENDSR
+     C********************************************************************
+     C* Assign values for GIRO Refund                                    *
+     C********************************************************************
+20100C           GETGIR    BEGSR
+     C*
+     C           BATCH#    CHAINSPMRFH               10
+     C  N10                DO
+     C                     Z-ADDSTNUMB    STD#
+     C                     MOVELSPFPNM    PAYEE
+     C                     MOVELSPFPNM    OPAYEE 40
+     C                     MOVELSPFSTF    RECSTS  1
+     C                     MOVELSPFREL    RELATN
+     C*
+     C           STTYPE    IFEQ '1'
+     C           STNUMB    CHAINSSTMST               99
+     C  N99                EXSR RTRNAM
+     C                     ELSE
+     C           STNUMB    CHAINSPMPAY               98
+     C  N98                EXSR RTROTH
+     C                     ENDIF
+     C*
+     C                     MOVEL'STTYPE'  FLDA
+     C                     MOVELSTTYPE    FLDB
+     C*
+     C           TYPCDE    CHAINTBLFLD               99
+     C  N99                MOVELTBLDSC    TDSC
+     C   99                MOVEL*BLANK    TDSC
+     C*
+     C*Retrieve Refund Status description
+     C*
+     C                     MOVEL'SPFSTF'  FLDA
+     C                     MOVELSPFSTF    FLDB
+     C*
+     C                     MOVEL*BLANKS   RECDSC
+     C           TYPCDE    CHAINTBLFLD               99
+     C  N99                MOVELTBLDSC    RECDSC
+     C*
+     C                     Z-ADDSTNUMB    STDNUM
+     C                     MOVELSTTYPE    STYPE
+     C*
+     C                     MOVELSPFCID    REQID
+     C                     MOVELSPFCTI    CRETIM
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM SPFCDT    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C                     MOVELOTDATE    CREDTE
+     C*
+     C                     MOVELSPFADN    AUTID
+     C*
+     C           BATCH#    CHAINSPMRFD               98
+     C  N98                Z-ADDSPFSTR    SCHSTR
+     C*
+     C   98                Z-ADD*ZERO     SCHSTR
+    šC*
+     C                     MOVEL*BLANK    WTRNAM
+     C           SCHSTR    CHAINTBLSTR               99
+     C  N99                MOVELSTRNAM    WTRNAM
+     C*
+     C           SPFRDA    ADD  SPFGSA    AMT     72
+     C                     Z-ADDAMT       REFAMT
+    šC*
+     C           REQID     CHAINSCHUSR               88
+     C  N88                MOVELSCHNAM    REQNAM
+     C   88                MOVEL*BLANK    REQNAM
+    šC*
+     C           AUTID     CHAINSCHUSR               89
+     C  N89                MOVELSCHNAM    AUTNAM
+     C   89                MOVEL*BLANK    AUTNAM
+     C*
+     C*To check any rounding
+     C*
+     C                     Z-ADD0         RNDAMT
+     C*
+     C           BATCH#    CHAINSPMRFQ               11
+     C  N11                DO
+     C                     MOVELSPFBNK    WPFBNK
+     C                     MOVELSPFBNK    OPFBNK  4
+     C                     MOVEL*BLANK    WPFBNT
+     C           WPFBNK    CHAINBNKCOD               92
+     C  N92                DO
+     C           BKCSTS    IFEQ 'A'
+     C                     MOVELBKNAME    WPFBNT
+     C                     ENDIF
+     C                     ENDDO
+     C*
+     C                     MOVELSPFBRN    WPFBRN
+     C                     MOVELSPFBRN    OPFBRN  3
+     C                     MOVEL*BLANK    WPFBRT
+     C           BANKCD    CHAINBNKBRN               94
+     C  N94                DO
+     C           BKBSTS    IFEQ 'A'
+     C                     MOVELBKBNAM    WPFBRT
+     C                     ENDIF
+     C                     ENDDO                            Do N94
+     C                     MOVELSPFCHQ    WPFCHQ
+     C                     MOVELSPFCHQ    OPFCHQ 16
+     C                     MOVELSPFAD1    ADDR1
+     C                     MOVELSPFAD1    OADDR1 40
+     C                     MOVELSPFAD2    ADDR2
+     C                     MOVELSPFAD2    OADDR2 40
+     C*
+     C                     Z-ADDSPFQAM    QRFAMT  72
+     C           SPFTYP    IFEQ 'Y'
+     C                     MOVEL'Y'       WROUND
+     C                     ENDIF
+     C                     ENDDO
+     C*
+     C   11                Z-ADD0         QRFAMT
+     C   11                MOVEL*BLANK    WROUND
+     C*
+     C           REFAMT    SUB  QRFAMT    RNDAMT
+     C*
+     C           REFAMT    SUB  RNDAMT    RFCHEQ
+     C*
+     C                     ENDDO                           Do N10
+     C*
+20100C                     ENDSR
+     C********************************************************************
+     C* Retrieve Student name                                            *
+     C********************************************************************
+     C           RTRNAM    BEGSR
+     C*
+     C                     CALL 'SST508'
+     C                     PARM           SSFNAM
+     C                     PARM           SSLNAM
+     C                     PARM           SSONAM
+     C                     PARM           SNAME
+     C*
+     C                     ENDSR
+     C********************************************************************
+     C* Retrieve Other Payer Name                                        *
+     C********************************************************************
+     C           RTROTH    BEGSR
+     C*
+     C                     CALL 'SST508'
+     C                     PARM           SPFRSM
+     C                     PARM           SPLASM
+     C                     PARM           SPMMIM
+     C                     PARM           SNAME
+     C*
+     C                     ENDSR
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC* To create records to CHGLOG
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           WRTLOG    BEGSR
+     C*Log change of payee name
+     C                     MOVE *BLANKS   LOGFIL 10
+     C                     MOVE *BLANKS   LOGKEY 15
+     C                     MOVE *BLANKS   LOGPGM 10
+     C                     MOVE *BLANKS   LOGFLD  6
+     C                     MOVE *BLANKS   LOGBEF 40
+     C                     MOVE *BLANKS   LOGAFT 40
+     C                     SETOF                     10
+     C*
+20100C***                  MOVEL'SPMRFQ  'LOGFIL 10
+  |  C                     MOVEL'SPMRFH  'LOGFIL 10
+  |  C***                  MOVELSTD#      LOGKEY 15
+20100C                     MOVELBATCH#    LOGKEY 15
+     C*
+     C                     MOVEL'SPM727'  LOGPGM 10
+     C*
+     C                     MOVEL'SPFPNM  'LOGFLD  6
+     C                     MOVEL*BLANKS   LBF    40
+     C                     MOVELOPAYEE    LBF
+     C                     MOVEL*BLANKS   LAF    40
+     C                     MOVELSPFPNM    LAF
+     C*
+     C                     CALL 'CHG001'
+     C                     PARM           LOGFIL
+     C                     PARM           LOGKEY
+     C                     PARM           LOGFLD
+     C                     PARM           LOGPGM
+     C                     PARM           LBF
+     C                     PARM           LAF
+     C*
+     C                     CALL 'CHG001'
+     C                     PARM '*END    'LOGFIL
+     C                     PARM           LOGKEY
+     C                     PARM           LOGFLD
+     C                     PARM           LOGPGM
+     C                     PARM           LBF
+     C                     PARM           LAF
+     C*Log Change of address1
+     C                     MOVE *BLANKS   LOGFIL 10
+     C                     MOVE *BLANKS   LOGKEY 15
+     C                     MOVE *BLANKS   LOGPGM 10
+     C                     MOVE *BLANKS   LOGFLD  6
+     C                     MOVE *BLANKS   LOGBEF 40
+     C                     MOVE *BLANKS   LOGAFT 40
+     C                     SETOF                     10
+     C*
+20100C***                  MOVEL'SPMRFQ  'LOGFIL 10
+  |  C                     MOVEL'SPMRFH  'LOGFIL 10
+  |  C***                  MOVELSTD#      LOGKEY 15
+20100C                     MOVELBATCH#    LOGKEY 15
+     C*
+     C                     MOVEL'SPM727'  LOGPGM 10
+     C*
+     C                     MOVEL'SPFAD1  'LOGFLD  6
+     C                     MOVEL*BLANKS   LBF    40
+     C                     MOVELOADDR1    LBF
+     C                     MOVEL*BLANKS   LAF    40
+     C                     MOVELSPFAD1    LAF
+     C*
+     C                     CALL 'CHG001'
+     C                     PARM           LOGFIL
+     C                     PARM           LOGKEY
+     C                     PARM           LOGFLD
+     C                     PARM           LOGPGM
+     C                     PARM           LBF
+     C                     PARM           LAF
+     C*
+     C                     CALL 'CHG001'
+     C                     PARM '*END    'LOGFIL
+     C                     PARM           LOGKEY
+     C                     PARM           LOGFLD
+     C                     PARM           LOGPGM
+     C                     PARM           LBF
+     C                     PARM           LAF
+     C*Log Change of address2
+     C                     MOVE *BLANKS   LOGFIL 10
+     C                     MOVE *BLANKS   LOGKEY 15
+     C                     MOVE *BLANKS   LOGPGM 10
+     C                     MOVE *BLANKS   LOGFLD  6
+     C                     MOVE *BLANKS   LOGBEF 40
+     C                     MOVE *BLANKS   LOGAFT 40
+     C                     SETOF                     10
+     C*
+20100C***                  MOVEL'SPMRFQ  'LOGFIL 10
+  |  C                     MOVEL'SPMRFH  'LOGFIL 10
+  |  C***                  MOVELSTD#      LOGKEY 15
+20100C                     MOVELBATCH#    LOGKEY 15
+     C*
+     C                     MOVEL'SPM727'  LOGPGM 10
+     C*
+     C                     MOVEL'SPFAD2  'LOGFLD  6
+     C                     MOVEL*BLANKS   LBF    40
+     C                     MOVELOADDR2    LBF
+     C                     MOVEL*BLANKS   LAF    40
+     C                     MOVELSPFAD2    LAF
+     C*
+     C                     CALL 'CHG001'
+     C                     PARM           LOGFIL
+     C                     PARM           LOGKEY
+     C                     PARM           LOGFLD
+     C                     PARM           LOGPGM
+     C                     PARM           LBF
+     C                     PARM           LAF
+     C*
+     C                     CALL 'CHG001'
+     C                     PARM '*END    'LOGFIL
+     C                     PARM           LOGKEY
+     C                     PARM           LOGFLD
+     C                     PARM           LOGPGM
+     C                     PARM           LBF
+     C                     PARM           LAF
+     C*Log Change of address3
+     C                     MOVE *BLANKS   LOGFIL 10
+     C                     MOVE *BLANKS   LOGKEY 15
+     C                     MOVE *BLANKS   LOGPGM 10
+     C                     MOVE *BLANKS   LOGFLD  6
+     C                     MOVE *BLANKS   LOGBEF 40
+     C                     MOVE *BLANKS   LOGAFT 40
+     C                     SETOF                     10
+     C*
+20100C***                  MOVEL'SPMRFQ  'LOGFIL 10
+  |  C                     MOVEL'SPMRFH  'LOGFIL 10
+  |  C***                  MOVELSTD#      LOGKEY 15
+20100C                     MOVELBATCH#    LOGKEY 15
+     C*
+     C                     MOVEL'SPM727'  LOGPGM 10
+     C*
+     C                     MOVEL'SPFAD3  'LOGFLD  6
+     C                     MOVEL*BLANKS   LBF    40
+     C                     MOVELOADDR3    LBF
+     C                     MOVEL*BLANKS   LAF    40
+     C                     MOVELSPFAD3    LAF
+     C*
+     C                     CALL 'CHG001'
+     C                     PARM           LOGFIL
+     C                     PARM           LOGKEY
+     C                     PARM           LOGFLD
+     C                     PARM           LOGPGM
+     C                     PARM           LBF
+     C                     PARM           LAF
+     C*
+     C                     CALL 'CHG001'
+     C                     PARM '*END    'LOGFIL
+     C                     PARM           LOGKEY
+     C                     PARM           LOGFLD
+     C                     PARM           LOGPGM
+     C                     PARM           LBF
+     C                     PARM           LAF
+     C*
+     C*Log Change of address4
+     C                     MOVE *BLANKS   LOGFIL 10
+     C                     MOVE *BLANKS   LOGKEY 15
+     C                     MOVE *BLANKS   LOGPGM 10
+     C                     MOVE *BLANKS   LOGFLD  6
+     C                     MOVE *BLANKS   LOGBEF 40
+     C                     MOVE *BLANKS   LOGAFT 40
+     C                     SETOF                     10
+     C*
+20100C***                  MOVEL'SPMRFQ  'LOGFIL 10
+  |  C                     MOVEL'SPMRFH  'LOGFIL 10
+  |  C***                  MOVELSTD#      LOGKEY 15
+20100C                     MOVELBATCH#    LOGKEY 15
+     C*
+     C                     MOVEL'SPM727'  LOGPGM 10
+     C*
+     C                     MOVEL'SPFAD4  'LOGFLD  6
+     C                     MOVEL*BLANKS   LBF    40
+     C                     MOVELOADDR4    LBF
+     C                     MOVEL*BLANKS   LAF    40
+     C                     MOVELSPFAD4    LAF
+     C*
+     C                     CALL 'CHG001'
+     C                     PARM           LOGFIL
+     C                     PARM           LOGKEY
+     C                     PARM           LOGFLD
+     C                     PARM           LOGPGM
+     C                     PARM           LBF
+     C                     PARM           LAF
+     C*
+     C                     CALL 'CHG001'
+     C                     PARM '*END    'LOGFIL
+     C                     PARM           LOGKEY
+     C                     PARM           LOGFLD
+     C                     PARM           LOGPGM
+     C                     PARM           LBF
+     C                     PARM           LAF
+     C                     ENDSR
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** MTDGIR -- Maintance GIRO Refund Details                     **
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+20100C           MTDGIR    BEGSR
+     C*
+    ˜C           TAG03     TAG
+     C                     EXFMTSCRN3
+     C                     MOVEA'0000000' *IN,20
+     C                     MOVEA'0000000' *IN,27
+     C                     MOVEL*BLANKS   ERROR
+     C*
+    šC*  Cmd 01 = Return
+     C   KA                GOTO ENDGIR                     CMD 01
+ ˆ   C*
+    šC*  Cmd 02 = View Refund Details
+     C   KB                DO
+     C                     CALL 'SPM628'
+     C                     PARM BATCH#    WBTCH#  80
+     C                     PARM           REFAMT
+     C                     PARM           STNUMB
+     C                     PARM           SNAME
+     C                     ENDDO
+     C*
+    šC*  Cmd 03 = Search GIRO Account
+     C   KC                DO
+     C           STYPE     IFEQ '1'
+     C                     CALL 'SPM187'
+     C                     PARM STDNUM    QTNUMB  80
+     C                     PARM ' '       QSPBKC  4
+     C                     PARM ' '       QSPBRC  3
+     C                     PARM ' '       QSPACC 11
+     C                     PARM ' '       QSPNAM 40
+     C           QSPBKC    IFNE *BLANK
+     C                     MOVELQSPBKC    WPFBNK
+     C                     MOVELQSPBRC    WPFBRN
+     C                     MOVELQSPACC    WPFCHQ
+     C                     MOVELQSPNAM    PAYEE
+     C                     MOVEL*BLANK    WPFBNT
+     C           WPFBNK    CHAINBNKCOD               92
+     C  N92                DO
+     C           BKCSTS    IFEQ 'A'
+     C                     MOVELBKNAME    WPFBNT
+     C                     ENDIF
+     C                     ENDDO
+     C                     MOVEL*BLANK    WPFBRT
+     C           BANKCD    CHAINBNKBRN               94
+     C  N94                DO
+     C           BKBSTS    IFEQ 'A'
+     C                     MOVELBKBNAM    WPFBRT
+     C                     ENDIF
+     C                     ENDDO
+     C                     ENDIF
+     C                     ENDIF
+     C                     GOTO TAG03
+     C                     ENDDO
+     C*
+    šC*  Cmd 04 = Search Email Address
+     C   KD                DO
+     C           STYPE     IFEQ '1'
+     C                     CALL 'SPM200'
+     C                     PARM STDNUM    QTNUMB  80
+     C                     PARM ' '       QEMIL1 80
+     C                     PARM ' '       QEOWR1  1
+     C                     PARM ' '       QEMIL2 80
+     C                     PARM ' '       QEOWR2  1
+     C                     PARM ' '       QEMIL3 80
+     C                     PARM ' '       QEOWR3  1
+     C                     PARM ' '       QEMIL4 80
+     C                     PARM ' '       QEOWR4  1
+     C*
+     C           QEMIL1    IFNE *BLANK
+     C           QEMIL2    ANDNE*BLANK
+     C                     MOVELQEMIL1    ADDR1
+     C                     MOVELQEMIL2    ADDR2
+     C                     ELSE                              Qemil1&2
+     C*
+     C           QEMIL1    IFNE *BLANK
+     C           ADDR1     IFEQ *BLANK
+     C           ADDR2     ANDEQ*BLANK
+     C                     MOVELQEMIL1    ADDR1
+     C                     ELSE
+     C           ADDR1     IFEQ *BLANK
+     C                     MOVELQEMIL1    ADDR1
+     C                     ELSE                              Qemil1>''
+     C                     MOVELQEMIL1    ADDR2
+     C                     ENDIF                             Add2<>' '
+     C                     ENDIF                             Add1&2>''
+     C                     ENDIF                             Qemil1>''
+     C                     ENDIF                             Qemil1&2
+     C                     ENDIF                             type='1'
+     C                     GOTO TAG03
+     C                     ENDDO
+     C*
+     C*Relationship Of Payee To student
+     C*
+     C           RELATN    IFEQ *BLANKS
+     C                     MOVELERR,8     ERROR
+     C                     SETON                     20
+     C                     GOTO TAG03
+     C                     ENDIF
+     C*
+     C*
+     C           PAYEE     IFEQ *BLANKS
+     C                     MOVELERR,1     ERROR
+     C                     SETON                     21
+     C                     GOTO TAG03
+     C                     ENDIF
+    šC* Validate Bank/Branch/Acount#
+20100C                     MOVEL*BLANK    WPFBNT
+  |  C           WPFBNK    IFEQ *BLANK
+  |  C                     MOVELERR,10    ERROR
+     C                     SETON                     27
+     C                     GOTO TAG03
+     C                     ELSE
+     C           WPFBNK    CHAINBNKCOD               92
+     C   92                DO
+     C                     MOVELERR,10    ERROR
+     C                     SETON                     27
+     C                     GOTO START
+     C                     ENDDO                            Do 92
+     C  N92                DO
+     C                     MOVELBKNAME    WPFBNT
+     C           BKCSTS    IFNE 'A'
+     C                     MOVELERR,10    ERROR
+     C                     SETON                     27
+     C                     GOTO TAG03
+     C                     ENDIF
+     C                     ENDDO                           Do N92
+     C                     ENDIF
+     C*
+     C                     MOVEL*BLANK    WPFBRT
+     C           WPFBRN    IFEQ *BLANK
+     C                     MOVELERR,11    ERROR
+     C                     SETON                     28
+     C                     GOTO TAG03
+     C                     ELSE
+     C           BANKCD    CHAINBNKBRN               93
+     C   93                DO
+     C                     MOVELERR,11    ERROR
+     C                     SETON                     28
+     C                     GOTO TAG03
+     C                     ENDDO                           Do 93
+     C  N93                DO
+     C                     MOVELBKBNAM    WPFBRT
+     C           BKBSTS    IFNE 'A'
+     C                     MOVELERR,11    ERROR
+     C                     SETON                     28
+     C                     GOTO TAG03
+     C                     ENDIF
+     C                     ENDDO                            Do N93
+     C                     ENDIF
+     C*
+     C           WPFCHQ    IFEQ *BLANK
+     C                     MOVELERR,12    ERROR
+     C                     SETON                     29
+     C                     GOTO START
+     C                     ENDIF
+    šC*
+    šC** to get the first non-blank character after a space
+     C           WPFCHQ    IFNE *BLANK
+     C                     MOVEL*BLANK    ERRCDE  1        error y/n
+     C                     MOVEL*BLANK    ACCN
+     C                     MOVELWPFCHQ    ACCN   20
+    šC*
+     C           1         DO   35        C1      20       counter
+     C           KEY,C1    SCAN ACCN      R3      20     92result 3
+     C   92                DO
+     C                     MOVEL'Y'       ERRCDE           error y/n
+     C                     GOTO ENDX
+     C                     ENDDO                           92
+     C                     ENDDO                           1 do 35
+    šC*
+    šC** to validate that aphabets are not allow in the account #
+    šC*
+     C                     DO   52        C1      20       counter
+     C           ALP,C1    SCAN ACCN      R3      20     92result 3
+     C   92                DO
+     C                     MOVEL'Y'       ERRCDE           error y/n
+     C                     GOTO ENDX
+     C                     ENDDO                           92
+     C                     ENDDO                           do 30 c1
+    šC*
+    šC** to validate that space is not allowed within the account #
+    šC*
+     C           ' '       SCAN ACCN      R4      20     93result 4
+     C   93                DO
+     C           R4        ADD  1         C2      20       counter 2
+     C                     MOVEAACCN      AACC#            addr array
+    šC*
+    šC** to get the first non-blank character after a space
+    šC*
+     C           C2        DOWLE20
+     C           AACC#,C2  ANDEQ' '
+     C                     ADD  1         C2
+     C                     ENDDO                           c2<=80
+    šC*
+     C           C2        IFLE 20
+     C                     MOVEL'Y'       ERRCDE           error y/n
+     C                     GOTO ENDX
+     C                     ENDIF                           c2<=80
+     C                     ENDDO                           93
+     C*
+     C           ENDX      TAG
+     C           ERRCDE    IFEQ 'Y'
+     C                     SETON                     29
+     C                     MOVELERR,16    ERROR
+     C                     GOTO START
+     C                     ENDIF                           errcde='y'
+     C                     ENDIF                           Chq#<>' '
+     C*
+     C           ADDR1     IFEQ *BLANKS
+     C                     MOVELERR,3     ERROR
+     C                     SETON                     22
+     C                     GOTO TAG03
+     C                     ENDIF
+     C*
+     C           ADDR1     IFEQ *BLANK
+     C           ADDR2     ANDEQ*BLANK
+     C                     SETON                     22
+     C                     MOVELERR,13    ERROR
+     C                     GOTO TAG03
+     C                     ENDIF
+     C*
+     C           ADDR2     IFNE *BLANK
+     C           ADDR1     ANDEQ*BLANK
+     C                     SETON                     22
+     C                     MOVELERR,13    ERROR
+     C                     GOTO TAG03
+     C                     ENDIF
+     C*
+     C           ADDR1     IFNE *BLANK
+     C                     MOVEL*BLANK    EMAIL  80
+     C                     MOVELADDR1     EMAIL
+     C                     CALL 'CHKEML'
+     C                     PARM           EMAIL
+     C                     PARM ' '       ERRCDE  1
+     C           ERRCDE    IFEQ 'Y'
+     C                     SETON                     22
+     C                     MOVELERR,14    ERROR
+     C                     GOTO TAG03
+     C                     ENDIF                           errcde='y'
+     C                     ENDIF                           Add1<>' '
+     C*
+     C           ADDR2     IFNE *BLANK
+     C                     MOVEL*BLANK    EMAIL  80
+  |  C                     MOVELADDR2     EMAIL
+     C                     CALL 'CHKEML'
+     C                     PARM           EMAIL
+     C                     PARM ' '       ERRCDE  1
+     C           ERRCDE    IFEQ 'Y'
+     C                     SETON                     23
+     C                     MOVELERR,14    ERROR
+     C                     GOTO TAG03
+     C                     ENDIF                           errcde='y'
+     C                     ENDIF                           Add2<>' '
+     C*
+     C*
+     C*  Cmd 07 - Accept Records ( for detail screen )
+     C*
+     C  NKG                GOTO TAG03
+     C*
+     C*
+     C           BATCH#    CHAINSPMRFH               99
+     C  N99                DO
+     C                     MOVELPAYEE     SPFPNM
+20100C                     MOVELRELATN    SPFREL
+     C                     Z-ADDCURDTE    SPFUDT
+     C                     TIME           SPFUTI
+     C                     Z-ADDINNUMB    SPFUID
+     C                     UPDATRSPMRFH
+     C                     ENDDO
+     C*
+     C*Update Refund Request File
+     C*
+     C           BATCH#    CHAINSPMRFQ               93
+     C  N93                DO
+     C                     MOVELWPFBNK    SPFBNK
+     C                     MOVELWPFBRN    SPFBRN
+     C                     MOVELWPFCHQ    SPFCHQ
+     C                     MOVELADDR1     SPFAD1
+     C                     MOVELADDR2     SPFAD2
+     C                     UPDATRSPMRFQ
+     C                     ENDDO
+     C*
+     C                     EXSR WRTLO2
+     C*
+    ˜C           ENDGIR    TAG
+     C                     ENDSR
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC* To create records to CHGLOG for GIRO Refund
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           WRTLO2    BEGSR
+     C*Log change of payee name
+     C                     MOVE *BLANKS   LOGFIL 10
+     C                     MOVE *BLANKS   LOGKEY 15
+     C                     MOVE *BLANKS   LOGPGM 10
+     C                     MOVE *BLANKS   LOGFLD  6
+     C                     MOVE *BLANKS   LOGBEF 40
+     C                     MOVE *BLANKS   LOGAFT 40
+     C                     SETOF                     10
+     C*
+     C                     MOVEL'SPMRFH  'LOGFIL 10
+     C                     MOVELBATCH#    LOGKEY 15
+     C*
+     C                     MOVEL'SPM727'  LOGPGM 10
+     C*
+     C                     MOVEL'SPFPNM  'LOGFLD  6
+     C                     MOVEL*BLANKS   LBF    40
+     C                     MOVELOPAYEE    LBF
+     C                     MOVEL*BLANKS   LAF    40
+     C                     MOVELSPFPNM    LAF
+     C*
+     C                     CALL 'CHG001'
+     C                     PARM           LOGFIL
+     C                     PARM           LOGKEY
+     C                     PARM           LOGFLD
+     C                     PARM           LOGPGM
+     C                     PARM           LBF
+     C                     PARM           LAF
+     C*
+     C                     CALL 'CHG001'
+     C                     PARM '*END    'LOGFIL
+     C                     PARM           LOGKEY
+     C                     PARM           LOGFLD
+     C                     PARM           LOGPGM
+     C                     PARM           LBF
+     C                     PARM           LAF
+     C*Log Change of email 1
+     C                     MOVE *BLANKS   LOGFIL 10
+     C                     MOVE *BLANKS   LOGKEY 15
+     C                     MOVE *BLANKS   LOGPGM 10
+     C                     MOVE *BLANKS   LOGFLD  6
+     C                     MOVE *BLANKS   LOGBEF 40
+     C                     MOVE *BLANKS   LOGAFT 40
+     C                     SETOF                     10
+     C*
+     C                     MOVEL'SPMRFH  'LOGFIL 10
+     C                     MOVELBATCH#    LOGKEY 15
+     C*
+     C                     MOVEL'SPM727'  LOGPGM 10
+     C*
+     C                     MOVEL'SPFAD1  'LOGFLD  6
+     C                     MOVEL*BLANKS   LBF    40
+     C                     MOVELOADDR1    LBF
+     C                     MOVEL*BLANKS   LAF    40
+     C                     MOVELSPFAD1    LAF
+     C*
+     C                     CALL 'CHG001'
+     C                     PARM           LOGFIL
+     C                     PARM           LOGKEY
+     C                     PARM           LOGFLD
+     C                     PARM           LOGPGM
+     C                     PARM           LBF
+     C                     PARM           LAF
+     C*
+     C                     CALL 'CHG001'
+     C                     PARM '*END    'LOGFIL
+     C                     PARM           LOGKEY
+     C                     PARM           LOGFLD
+     C                     PARM           LOGPGM
+     C                     PARM           LBF
+     C                     PARM           LAF
+     C*Log Change of email2
+     C                     MOVE *BLANKS   LOGFIL 10
+     C                     MOVE *BLANKS   LOGKEY 15
+     C                     MOVE *BLANKS   LOGPGM 10
+     C                     MOVE *BLANKS   LOGFLD  6
+     C                     MOVE *BLANKS   LOGBEF 40
+     C                     MOVE *BLANKS   LOGAFT 40
+     C                     SETOF                     10
+     C*
+     C                     MOVEL'SPMRFH  'LOGFIL 10
+     C                     MOVELBATCH#    LOGKEY 15
+     C*
+     C                     MOVEL'SPM727'  LOGPGM 10
+     C*
+     C                     MOVEL'SPFAD2  'LOGFLD  6
+     C                     MOVEL*BLANKS   LBF    40
+     C                     MOVELOADDR2    LBF
+     C                     MOVEL*BLANKS   LAF    40
+     C                     MOVELSPFAD2    LAF
+     C*
+     C                     CALL 'CHG001'
+     C                     PARM           LOGFIL
+     C                     PARM           LOGKEY
+     C                     PARM           LOGFLD
+     C                     PARM           LOGPGM
+     C                     PARM           LBF
+     C                     PARM           LAF
+     C*
+     C                     CALL 'CHG001'
+     C                     PARM '*END    'LOGFIL
+     C                     PARM           LOGKEY
+     C                     PARM           LOGFLD
+     C                     PARM           LOGPGM
+     C                     PARM           LBF
+     C                     PARM           LAF
+     C*
+     C*Log Change of Bank/Branch/Account#
+     C                     MOVE *BLANKS   LOGFIL 10
+     C                     MOVE *BLANKS   LOGKEY 15
+     C                     MOVE *BLANKS   LOGPGM 10
+     C                     MOVE *BLANKS   LOGFLD  6
+     C                     MOVE *BLANKS   LOGBEF 40
+     C                     MOVE *BLANKS   LOGAFT 40
+     C                     SETOF                     10
+     C*
+     C                     MOVEL'SPMRFH  'LOGFIL 10
+     C                     MOVELBATCH#    LOGKEY 15
+     C*
+     C                     MOVEL'SPM727'  LOGPGM 10
+     C*
+     C                     MOVEL'SPFCHQ  'LOGFLD  6
+     C                     MOVEL*BLANKS   LBF    40
+     C                     MOVELOPFBNK    LBF
+     C           LBF       CAT  OPFBRN:1  LBF
+     C           LBF       CAT  OPFCHQ:1  LBF
+     C                     MOVEL*BLANKS   LAF    40
+     C                     MOVELSPFBNK    LAF
+     C           LAF       CAT  SPFBRN:1  LAF
+     C           LAF       CAT  SPFCHQ:1  LAF
+     C*
+     C                     CALL 'CHG001'
+     C                     PARM           LOGFIL
+     C                     PARM           LOGKEY
+     C                     PARM           LOGFLD
+     C                     PARM           LOGPGM
+     C                     PARM           LBF
+     C                     PARM           LAF
+     C*
+     C                     CALL 'CHG001'
+     C                     PARM '*END    'LOGFIL
+     C                     PARM           LOGKEY
+     C                     PARM           LOGFLD
+     C                     PARM           LOGPGM
+     C                     PARM           LBF
+     C                     PARM           LAF
+     C*
+     C                     ENDSR
+    šC*****************************************************************
+     C*
+     O* T A B L E S
+     O*=====================================================================
+** KEY 890123456789012345678901234567890
+`~!#$%¢&*()+=¬{¦}\|;:"'.<>/?[]^-,_@
+** ALP 890123456789012345678901234567890123456789012
+ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz
+**
+               Payee Name must not be blanks.               01
+                  Address must not be blanks.               02
+Refund record not exist.                                    03
+Record is not refund By Chq/GIRO, not allowed to amend.     04
+Only rec with status 'R'equest allowed to amend!            05
+Refund request is in 'PROCESS' status, amendment not allow !06
+Auto cheque update in progress not allow to amend.          07
+Payee Relationship to Payer must not be blank.              08
+Batch# must not be zeros.                                   09
+Bank code is not valid.                                     10
+Branch code is not valid.                                   11
+Account must not be blank.                                  12
+Email must be entered for GIRO refund request.              13
+           Invalid Email Address.                           14

@@ -1,0 +1,381 @@
+    šH**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šH** Program Name : SWS549                                       **
+    šH** Created On   : 29/05/2009                                   **
+    šH** Created By   : TEECH                                        **
+    šH** Yamaha Req   : Web New classes Schedule Listing (Combine)   **
+    šH**                Pre-Upload Checking Listing                  **
+    šH*---------------------------------------------------------------*
+    šH* Date    Name    Description                                   *
+    šH* 061223  TAYLH   Recompile due to SGMWSD add class#            *
+    šH**-------------------------------------------------------------**
+     FSWS549FMCF  E                    WORKSTN
+     FMENUCTL IF  E                    DISK                           UC
+     FSGMWSD  IF  E           K        DISK
+     FSGMCCT  IF  E           K        DISK
+     FSGMCCU  IF  E           K        DISK
+     FTBLSTR  IF  E           K        DISK
+     F*CHUAL  IF  E           K        DISK
+     FSGMFTM  IF  E           K        DISK
+     FSFCSTR  IF  E           K        DISK
+     FSFCMST  IF  E           K        DISK
+     FSWS549RPO   E             01     PRINTER
+     F*=====================================================================
+     E                    ERR     1  20 60               ERROR MESSAGES
+     F*=====================================================================
+    šI** user id
+     I           SDS
+     I                                      254 263 USERID
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           *ENTRY    PLIST
+     C                     PARM           INNUMB  50
+    šC*
+     C                     SETOF                     35
+     C                     EXSR INIT                       initialise
+     C*
+     C           KEYSTR    KLIST
+     C                     KFLD           INNUMB
+     C                     KFLD           SCHSTR
+     C*
+     C           FETCHR    KLIST
+     C                     KFLD           INNUMB
+     C                     KFLD           SCHSTR
+     C*
+     C           KEYS1     KLIST
+     C                     KFLD           FID
+     C                     KFLD           SCHSTR
+    šC*
+    ˜C           START     TAG
+     C                     EXFMTSCRN1
+     C                     MOVEA'000000'  *IN,21
+     C                     MOVEL*BLANKS   ERROR
+      *
+     C   KA                GOTO END                        CMD 01 - EXIT
+    šC*
+    šC*  Cmd 02 = Search YMS Store
+     C   KB                DO                              CMD 03
+     C                     Z-ADD*ZEROS    SCHSTR
+     C                     CALL 'SGM526'
+     C                     PARM INNUMB    OUTNMA  50       User#
+     C                     PARM SCHSTR    ZTRNUM  30       Sch#
+     C           ZTRNUM    IFNE *ZEROS
+     C                     Z-ADDZTRNUM    SCHSTR
+     C                     ENDIF
+     C                     MOVEL*BLANK    PSNAME
+     C                     SETOF                     94
+     C           SCHSTR    CHAINTBLSTR               94
+     C  N94                MOVELSTRNAM    PSNAME
+     C                     GOTO START
+     C                     ENDDO
+    šC*
+    šC*  Cmd 03 = Search Franchise Stores
+     C   KC                DO                              CMD 03
+     C*
+     C                     CALL 'SFC667'
+     C                     PARM           FID
+     C                     PARM           STR#    30
+     C*
+     C           STR#      IFNE *ZEROS
+     C                     Z-ADDSTR#      SCHSTR
+     C                     ENDIF
+     C*
+     C                     MOVEL*BLANKS   FNAME
+     C           FID       CHAINSFCMST               98
+     C  N98                MOVELSFFRDS    FNAME
+     C*
+     C                     MOVEL*BLANKS   PSNAME
+     C                     SETOF                     99
+     C           KEYS1     CHAINSFCSTR              N99
+     C  N99                MOVELSFLOCD    PSNAME
+     C                     ENDDO
+     C*---------------------------
+      *CMD 04 = Enquiry Schedule
+     C*---------------------------
+     C   KD                DO
+     C                     CALL 'SWS551'
+     C                     PARM           INNUMB
+     C                     PARM           SCHPYM
+     C                     ENDDO
+    šC*
+     C           SCHPYM    IFEQ 0
+     C                     MOVELERR,1     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C           FID       IFEQ 0
+     C                     MOVELERR,15    ERROR
+     C                     SETON                     24
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C                     MOVEL*BLANKS   FNAME
+     C           FID       CHAINSFCMST               98
+     C  N98                MOVELSFFRDS    FNAME
+     C   98                DO
+     C                     MOVELERR,16    ERROR
+     C                     SETON                     24
+     C                     GOTO START
+     C                     ENDDO
+     C*
+     C                     MOVEL*BLANKS   PSNAME
+     C*
+     C           SCHSTR    IFEQ 0
+     C                     MOVELERR,13    PSNAME
+     C                     SETON                     22
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C           FID       IFEQ 1
+     C           SCHSTR    CHAINTBLSTR               93
+     C  N93                MOVELSTRNAM    PSNAME
+     C   93                DO
+     C                     MOVELERR,3     ERROR
+     C                     SETON                     22
+     C                     GOTO START
+     C                     ENDDO
+     C                     ELSE
+     C           FID       CHAINSFCMST               98
+     C  N98                MOVELSFFRDS    FNAME
+     C   98                DO
+     C                     MOVELERR,16    ERROR
+     C                     SETON                     24
+     C                     GOTO START
+     C                     ENDDO
+     C*
+     C                     MOVEL*BLANKS   PSNAME
+     C                     SETOF                     99
+     C           KEYS1     CHAINSFCSTR              N99
+     C  N99                MOVELSFLOCD    PSNAME
+     C   99                DO
+     C                     MOVELERR,3     ERROR
+     C                     SETON                     22
+     C                     GOTO START
+     C                     ENDDO
+     C                     ENDIF
+     C*
+     C           STS       IFNE *BLANK
+     C           STS       ANDNE'A'
+     C           STS       ANDNE'C'
+     C                     MOVELERR,12    ERROR
+     C                     SETON                     23
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C  NKE                GOTO START
+     C*
+     C                     MOVEL*BLANKS   STATUS
+     C           STS       IFEQ 'A'
+     C                     MOVEL'ACTIVE'  STATUS
+     C                     ENDIF
+     C           STS       IFEQ 'C'
+     C                     MOVELERR,14    STATUS
+     C                     ENDIF
+     C           STS       IFEQ ' '
+     C                     MOVEL'ALL'     STATUS
+     C                     ENDIF
+    šC*
+     C                     EXSR PRTDTA                     print data
+    šC*
+    šC** write report footer
+    šC*
+     C                     EXSR OVRFLW                     chk pg ovrfw
+     C                     WRITEFOOTER                     rpt footer
+    šC*
+    ˜C           END       TAG
+     C                     SETON                     LR
+     C                     RETRN
+    šC*
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** init -- initialise program variables                        **
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           INIT      BEGSR
+    šC*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+    šC*
+    šC* Get the screen system date with the century inclusive
+     C                     CALL 'DATE10'
+     C                     PARM           SCDATE           With Century
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM SCDATE    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C                     Z-ADDOTDATE    CURYMD  80
+    šC*
+    šC* Lineno will help to indicate when to print new page
+     C                     Z-ADD*ZERO     LINENO  20
+     C                     Z-ADD*ZERO     SEQN    30
+     C                     ENDSR                           init
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** ovrflw -- check for page overflow                           **
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           OVRFLW    BEGSR
+    šC*
+     C           *IN01     IFEQ '1'                        Max 30 line
+     C                     WRITEHEADER
+     C                     SETOF                     01
+     C                     Z-ADD*ZERO     LINENO           Init
+     C                     ENDIF
+    šC*
+     C                     ENDSR                           ovrflw
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** prtdta -- get data to be printed on the report              **
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           PRTDTA    BEGSR
+    šC*
+     C                     Z-ADD0         SCH#    30
+     C                     MOVEL*BLANK    FIRST   1
+    šC*
+     C           SCHPYM    SETLLSGMWSD
+     C           AGAIN     TAG
+     C           SCHPYM    READESGMWSD                   55
+    šC*
+     C  N55                DO
+     C           STS       IFEQ *BLANK
+     C                     ELSE
+     C           SGWSTS    IFNE STS
+     C                     GOTO AGAIN
+     C                     ENDIF
+     C                     ENDIF
+     C*
+     C           FID       IFEQ 0
+     C           SCHSTR    ANDEQ0
+     C                     ELSE
+     C           FID       IFNE 0
+     C           FID       ANDNESGWSID
+     C                     GOTO AGAIN
+     C                     ENDIF
+     C           FID       IFNE 0
+     C           SCHSTR    ANDNESGWSTR
+     C                     GOTO AGAIN
+     C                     ENDIF
+     C                     ENDIF
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM SGWDTE    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C                     Z-ADDOTDATE    COMDTE
+     C*
+     C                     MOVEL*BLANKS   DAY
+     C           SGWDAY    IFEQ 1
+     C                     MOVELERR,5     DAY
+     C                     ENDIF
+     C           SGWDAY    IFEQ 2
+     C                     MOVELERR,6     DAY
+     C                     ENDIF
+     C           SGWDAY    IFEQ 3
+     C                     MOVELERR,7     DAY
+     C                     ENDIF
+     C           SGWDAY    IFEQ 4
+     C                     MOVELERR,8     DAY
+     C                     ENDIF
+     C           SGWDAY    IFEQ 5
+     C                     MOVELERR,9     DAY
+     C                     ENDIF
+     C           SGWDAY    IFEQ 6
+     C                     MOVELERR,10    DAY
+     C                     ENDIF
+     C           SGWDAY    IFEQ 7
+     C                     MOVELERR,11    DAY
+     C                     ENDIF
+     C*
+     C           FIRST     IFNE *BLANK
+     C           SGWSTR    ANDNESCH#
+     C           SGWSID    CASEQ1         GETSCH
+     C           SGWSID    CASNE1         GETFRC
+     C                     ENDCS                           end case
+     C                     WRITESCHBRK
+     C                     ENDIF
+     C*
+     C           FIRST     IFEQ *BLANK
+     C                     MOVEL'Y'       FIRST
+     C                     Z-ADDSGWSTR    SCH#
+     C           SGWSID    CASEQ1         GETSCH
+     C           SGWSID    CASNE1         GETFRC
+     C                     ENDCS                           end case
+     C                     WRITEHEADER
+     C                     WRITESCHBRK
+     C                     Z-ADD0         LINENO
+     C                     ENDIF
+    šC*
+     C                     Z-ADDSGWSTR    SCH#
+    šC*
+     C                     Z-ADD0         SGUNUM
+     C                     MOVEL*BLANKS   CRSNAM
+     C           SGWCRS    CHAINSGMCCU               86
+     C   86                MOVEL*BLANK    SGUSNM
+     C  N86                DO
+     C                     MOVELSGUDSC    CRSNAM
+     C           SGCNUM    CHAINSGMCCT               97
+     C   97                MOVEL*BLANKS   SGCSNM
+     C  N97                DO
+     C           SGCFTM    CHAINSGMFTM               95
+     C  N95                Z-ADDSFTMNU    MTH#
+     C                     ENDDO
+     C                     ENDDO
+     C*
+     C                     Z-ADD100       XX      52
+     C           SGWGST    DIV  XX        BYY    155H
+     C           SGWFEE    MULT BYY       GAMT    72H
+     C*
+     C           SGWFEE    ADD  GAMT      MTHAMT
+     C*
+     C           SGWFEE    ADD  GAMT      TOTFEE  93H
+     C           TOTFEE    MULT SFTMNU    TOTFEE
+    šC*
+     C                     Z-ADDTOTFEE    TOTAMT
+    šC*
+     C                     ADD  1         SEQN
+     C                     EXSR OVRFLW                     chk pg ovrfw
+     C                     WRITEDETAIL                     rpt detail
+     C                     ADD  1         LINENO
+    šC*
+     C                     GOTO AGAIN
+     C                     ENDDO                           *IN55 ='0'
+    šC*
+     C                     ENDSR                           PRTDTA
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** Retrieve Yamaha school                                      **
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           GETSCH    BEGSR
+     C                     MOVEL*BLANKS   PSNAME
+     C           SGWSTR    CHAINTBLSTR               93
+     C  N93                MOVELSTRNAM    PSNAME
+     C                     ENDSR                           PRTDTA
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** Retrieve Franchise School                                   **
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           GETFRC    BEGSR
+     C*
+     C           KEYS2     KLIST
+     C                     KFLD           SGWSID
+     C                     KFLD           SGWSTR
+     C*
+     C                     MOVEL*BLANKS   PSNAME
+     C                     SETOF                     99
+     C           KEYS2     CHAINSFCSTR              N99
+     C  N99                MOVELSFLOCD    PSNAME
+     C                     ENDSR                           PRTDTA
+     C**===============================================================
+**   ERROR MESSAGES TABLE........60 LENGTH..................
+  Web Upload Yr/Mth must not be blank !                         01
+  School must not be blank !                                    02
+  School not exist, please check !                              03
+  You're not authorised to this school records !                04
+MONDAY                                                          05
+TUESDAY                                                         06
+WEDNESDAY                                                       07
+THURSDAY                                                        08
+FRIDAY                                                          09
+SATURDAY                                                        10
+SUNDAY                                                          11
+  Record status is not valid, please check !                    12
+ All Schools                                                    13
+ UPLOADED                                                       14
+ Franchise ID must not be blanks !                              15
+ Franchise ID not exist, please check !                         16

@@ -1,0 +1,298 @@
+    šH*****************************************************************
+     H* Program Name : SWS537                                         *
+     H* Written By   : TEECH                                          *
+    šH* MODIFIED ON  : 24 Sept 2007                                   *
+    šH* Description  : WMT New Classes Schedule Entry                 *
+    šH*                                                               *
+    š *****************************************************************
+    š *  Date    Name    Description                                 *
+    š ** 060312  TAYLH  Include check for sales team/staff file for  *
+    š *                 user access stores                           *
+    š ** 051223  TAYLH  Recompile due to class# add in SGMWSD        *
+    š ** 131223  TAYLH  Allow mtd if remove date >  sys date         *
+    š *****************************************************************
+     FSWS537FMCF  E                    WORKSTN
+     FMENUCTL IF  E                    DISK
+     FTBLSTR  IF  E           K        DISK
+06032F*SCHUAL IF  E           K        DISK
+06032FSCHUALL1IF  E           K        DISK
+     F*
+     FSGMWSD  IF  E           K        DISK
+    šF*******************************************************
+     E                    ERR     1  15 60               ERROR MESSAGE
+    šE*******************************************************
+     I           SDS
+     I*           PROGRAM DATA STRUCTURE
+     I                                     *PROGRAM QPROG                 Screen
+     I                                     *PARMS   QPARMS                Number
+     I                                      244 253 QJOBN                 System
+     I                                      254 263 QUSER                 System
+    šI** DATE - YYYYMMDD
+     I            DS
+     I                                        1   80TEMDAT
+     I                                        1   60TEMMM
+     I                                        7   80TEMDD
+    šI** Class End Date - YYYYMM
+     I            DS
+     I                                        1  60 ENDMSG
+     I                                        1   6 ERREND
+     I*=====================================================================
+     C           *ENTRY    PLIST
+     C                     PARM           INNUMB  50
+     C*
+     C                     Z-ADD0         SCHPYM
+     C                     Z-ADD0         SCHSTR
+     C*
+     C           1         CHAINMENUCTL              99
+     C***
+    šC* Get the screen system date with the century inclusive
+     C***
+     C                     CALL 'DAT508'
+     C                     PARM           SCDATE           With Century
+     C*
+     C                     TIME           TTIME   60
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM SCDATE    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C                     Z-ADDOTDATE    CURDTE  80       System Date
+     C*
+     C                     MOVELCURDTE    CURYM   60
+ ˆ   C*
+     C                     Z-ADDCURYM     SCHPYM
+     C*Default to Main School
+     C                     Z-ADD1         FID     30
+     C*
+     C                     EXSR DEFSCH
+ ˆ   C*
+     C           START     TAG
+     C                     EXFMTSCRN1
+     C                     MOVEA'0000000' *IN,21
+     C                     MOVEL*BLANKS   ERROR
+ ˆ   C*
+     C   KA                GOTO END                        CMD 01
+ ˆ   C*
+    šC*===========================================
+     C*CMD 02 = SEARCH STORE
+    šC*===========================================
+ ˆ   C*
+     C   KB                DO
+     C                     Z-ADD*ZEROS    SCHSTR
+     C                     CALL 'SGM526'
+     C                     PARM INNUMB    OUTNMA  50       User#
+     C                     PARM SCHSTR    ZTRNUM  30       Sch#
+     C           ZTRNUM    IFNE *ZEROS
+     C                     Z-ADDZTRNUM    SCHSTR
+     C                     ENDIF
+     C                     MOVEL*BLANK    PSNAME
+     C           SCHSTR    CHAINTBLSTR               94
+     C  N94                MOVELSTRNAM    PSNAME
+     C                     GOTO START
+     C                     ENDDO
+     C*
+      *CMD 03 = VIEW ALL ACTIVE records
+     C*
+     C   KC                DO
+     C                     EXSR VALIDV
+     C*
+     C                     CALL 'SWS550'
+     C                     PARM           INNUMB
+     C*                    PARM           SCHPYM
+     C                     PARM           FID
+     C                     PARM           SCHSTR
+     C                     END
+    šC*
+     C** Validate Year and month FROM
+    šC*
+     C                     EXSR VALIDV
+     C*
+     C  NKG                GOTO START
+    šC*
+     C           KEYRTR    KLIST
+     C                     KFLD           SCHPYM
+     C                     KFLD           FID
+     C                     KFLD           SCHSTR
+     C*
+     C           KEYRTR    CHAINSGMWSD               96
+     C   96                DO
+     C                     MOVEL'A'       FLAG    1
+     C                     CALL 'SWS538'
+     C                     PARM           INNUMB
+     C                     PARM           SCHPYM
+     C                     PARM           FID
+     C                     PARM           SCHSTR
+     C                     PARM           FLAG    1
+     C                     ENDDO
+     C  N96                DO
+     C                     MOVEL'B'       FLAG
+     C                     CALL 'SWS539'
+     C                     PARM           INNUMB
+     C                     PARM           SCHPYM
+     C                     PARM           FID
+     C                     PARM           SCHSTR
+     C                     ENDDO
+     C                     GOTO START
+     C*
+     C                     GOTO START
+     C*
+     C   KA                GOTO END
+     C*
+     C           END       TAG
+     C                     SETON                     LR
+     C*
+      *****************************************************************
+      * CHKSTR - validates if store number entered exist in TBLSTR
+      *****************************************************************
+     C           CHKSTR    BEGSR
+     C*
+     C           KEYSTR    KLIST
+     C                     KFLD           INNUMB
+     C                     KFLD           STRNUM
+     C*
+     C           SCHSTR    IFNE *ZEROS
+     C           SCHSTR    CHAINTBLSTR               99
+     C           *IN99     IFEQ '1'
+     C                     MOVE ERR,4     ERROR
+     C                     SETON                     22
+     C                     GOTO START
+     C                     ELSE
+     C                     MOVEL*BLANK    PSNAME
+     C                     MOVELSTRNAM    PSNAME
+06032C***        KEYSTR    CHAINSCHUAL               98
+  |  C***        *IN98     IFEQ '0'
+  |  C                     MOVEL*BLANK    OUTCDA
+  |  C                     CALL 'SGM527'
+  |  C                     PARM INNUMB    QNUSR#  50        User#
+  |  C                     PARM STRNUM    QTRNUM  30        SchoolCde
+  |  C                     PARM           OUTCDA  1         Y-OK,N-Err
+06032C           OUTCDA    IFEQ 'Y'
+     C                     SETOF                     22
+     C                     ELSE
+     C                     MOVELERR,5     ERROR
+     C                     SETON                     22
+     C                     GOTO START
+     C                     ENDIF
+     C                     ENDIF
+     C                     ENDIF
+     C                     ENDSR
+     C*
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** To retrieve default school
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C*
+     C           DEFSCH    BEGSR
+06032C***        INNUMB    SETLLSCHUAL
+06032C           INNUMB    SETLLSCHUALL1
+     C           MORE      TAG
+06032C***        INNUMB    READESCHUAL                   88
+06032C           INNUMB    READESCHUALL1                 88
+     C  N88                DO
+     C           SCHDFS    IFEQ 'Y'
+     C                     Z-ADDSTRNUM    SCHSTR
+     C                     GOTO GETOUT
+     C                     ENDIF
+     C                     GOTO MORE
+     C                     ENDDO
+     C*
+     C           GETOUT    TAG
+     C           SCHSTR    CHAINTBLSTR               87
+     C  N87                MOVELSTRNAM    PSNAME
+     C   87                MOVEL*BLANK    PSNAME
+     C*
+     C                     ENDSR
+      *****************************************************************
+      * VALIDATE- Validate Schedule Yr/Mth and Store
+      *****************************************************************
+     C           VALIDV    BEGSR
+     C           SCHPYM    IFEQ *ZERO
+     C                     MOVELERR,1     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ELSE
+     C                     Z-ADD0         TEMDAT
+     C                     Z-ADD0         TEMMM
+     C                     Z-ADD0         TEMDD
+     C                     Z-ADDSCHPYM    TEMMM
+     C                     Z-ADD01        TEMDD
+     C                     Z-ADDTEMDAT    XYYMM   80        YMD
+     C                     Z-ADD0         ZYYMM   80        DMY
+     C                     CALL 'DAT507'
+     C                     PARM XYYMM     INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           ZYYMM     PARM           OTDATE  80        DMY
+     C*
+    šC*  In valid DDMMYYYY format
+     C                     MOVEL*BLANKS   ERRFDT
+     C                     CALL 'SGM525'
+     C                     PARM ZYYMM     INDATE  80       DMY
+     C                     PARM           ERRFDT  1
+     C           ERRFDT    IFEQ 'Y'
+     C                     MOVELERR,2     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDIF
+    šC*  in valid year range
+     C                     MOVEL*BLANKS   ERRFDT
+     C                     CALL 'DAT506'
+     C                     PARM ZYYMM     INDATE  80       DMY
+     C                     PARM           ERRFDT  1
+     C                     PARM           ERROR
+     C           ERRFDT    IFEQ 'Y'
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDIF
+     C                     ENDIF                           WFRMTH<>0
+     C*
+     C           SCHPYM    IFLT CURYM
+13123C                     EXSR CHKACT
+13123C           *IN71     IFEQ '0'                        NoActRec
+     C                     MOVELERR,9     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+13123C                     ENDIF
+     C                     ENDIF
+     C*
+     C*Validate School
+     C*
+     C           SCHSTR    IFEQ 0
+     C                     MOVEL*BLANKS   PSNAME
+     C                     MOVELERR,6     ERROR
+     C                     SETON                     22
+     C                     GOTO START
+     C                     ELSE
+     C*
+     C                     EXSR CHKSTR
+     C                     ENDIF
+     C                     ENDSR
+      *****************************************************************
+      * CHKACT - validates if store number entered exist in TBLSTR
+      *****************************************************************
+13123C           CHKACT    BEGSR
+     C*
+     C                     SETOF                     71
+     C           SCHPYM    SETLLSGMWSD
+     C           SCHPYM    READESGMWSD                   61
+     C           *IN61     DOWEQ'0'
+     C           SGWRDT    IFGT CURDTE
+     C                     SETON                     71
+     C                     ENDIF
+     C           SCHPYM    READESGMWSD                   61
+     C                     ENDDO
+     C*
+13123C                     ENDSR
+    šC*
+     O*=====================================================================
+**
+      Teacher Payment YYYYMM must not be blank !            01
+         Year/Month must be in YYYYMM format.               02
+             School not exist, please check !               03
+        School/Store not exist, please check !              04
+      You are not authorised to access this school.         05
+             School must not be blanks !                    06
+    Course Unit Code must not be blanks !                   07
+    Course Unit Code not exist, please check !              08
+    Past Month Schedule not allowed to View/Input !         09
+  Only Past Upload Yr/Mth records allowed to COPY/VIEW !    10

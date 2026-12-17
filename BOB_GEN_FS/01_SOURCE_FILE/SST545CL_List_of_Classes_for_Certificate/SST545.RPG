@@ -1,0 +1,280 @@
+    šH*****************************************************************
+    šH*  PROGRAM NAME  :  SST545                                      *
+    šH*  DESCRIPTION   :  Printing Class Listing For Certificate      *
+    šH*  DATE WRITTEN  :  11/07/2002                                  *
+    šH*  WRITTEN BY    :  TeeCH                                       *
+    šH*****************************************************************
+     FSST545FMCF  E                    WORKSTN
+     FMENUCTL IF  E                    DISK                           UC
+     FTBLSTR  IF  E           K        DISK
+     FSGMCCUL1IF  E           K        DISK
+     C*
+    šF*****************************************************************
+    šF******Calculation Specifications*********************************
+    šF*****************************************************************
+     E                    ERR     1  15 60               ERROR MESSAGE
+    šE*******************************************************
+     I           SDS
+     I*           PROGRAM DATA STRUCTURE
+     I                                     *PROGRAM QPROG                 Screen
+     I                                     *PARMS   QPARMS                Number
+     I                                      244 253 QJOBN                 System
+     I                                      254 263 QUSER                 System
+    šI** DATE - YYYYMMDD
+     I            DS
+     I                                        1   80TEMDAT
+     I                                        1   60TEMMM
+     I                                        7   80TEMDD
+     I*=====================================================================
+     C*
+     C           *ENTRY    PLIST
+     C                     PARM           INNUMB  50
+     C                     PARM           CMDKEY  2
+     C                     PARM           CTYPE
+     C                     PARM           CYYMM
+     C                     PARM           WTRNUM
+     C                     PARM           WGUSNM
+     C*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+     C*
+    šC* Get the screen system date with the century inclusive
+     C*
+     C                     CALL 'DATE10'
+     C                     PARM           SYSDAT           With Century
+     C*
+     C                     TIME           TTIME   60
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM SYSDAT    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C                     Z-ADDOTDATE    CURDTE  80       System Date
+     C*
+     C*--------------------Current YYYYMM
+     C*
+     C                     MOVELCURDTE    CURYM   60
+     C*
+˜    C           START     TAG
+     C*
+     C                     EXFMTSCRN1
+     C                     MOVEA'000000'  *IN,21
+     C                     MOVEL*BLANKS   ERROR  60
+     C*
+    šC*--------------------Cmd 01 = Return
+     C*
+     C   KA                DO
+     C                     MOVEL'KA'      CMDKEY
+     C                     GOTO END
+     C                     ENDDO                           KA
+    šC*
+    šC** Cmd 03 = Search school
+    šC*
+     C   KC                DO
+     C                     Z-ADD*ZEROS    OUTNM2
+     C                     Z-ADDWTRNUM    OUTNM2
+     C                     CALL 'TBL009'
+     C                     PARM           OUTNM2  30
+     C           OUTNM2    IFNE *ZEROS
+     C                     Z-ADDOUTNM2    WTRNUM
+     C           WTRNUM    CHAINTBLSTR               89
+     C  N89                MOVELSTRNAM    WTRNAM
+     C   89                MOVEL*BLANKS   WTRNAM
+     C                     ENDIF
+     C                     ENDDO                           KB
+    šC*
+    šC*================================================================
+    šC** Search Course Unit
+    šC*================================================================
+    šC*
+    šC*  Cmd 04 = Search Course Unit
+     C   KD                DO
+     C                     Z-ADD0         XGUNUM
+     C                     MOVEL*BLANK    XGUSNM
+     C                     CALL 'SGM551'
+     C                     PARM           XGUNUM  60
+     C                     PARM WGUSNM    XGUSNM  8
+     C           XGUSNM    CABEQ*BLANK    START
+     C                     MOVELXGUSNM    WGUSNM
+     C                     EXSR GETDSC
+     C                     GOTO START
+     C                     END
+    šC*
+    šC*
+    šC*  Validate Certificate Type
+    šC*
+     C           CTYPE     IFEQ *BLANK
+     C                     MOVELERR,7     ERROR
+     C                     SETON                     25
+     C                     GOTO START
+     C                     ENDIF
+    šC*
+     C           CTYPE     IFEQ '?'
+     C                     MOVEL'SGUCTY'  TBLNAM
+     C                     MOVEL*BLANKS   TBLVAL
+     C                     CALL 'TBLF03'
+     C                     PARM           TBLNAM  6
+     C                     PARM           TBLVAL  6
+     C           TBLVAL    IFNE *BLANK
+     C                     MOVELTBLVAL    CTYPE
+     C                     ELSE
+     C                     MOVEL*BLANK    CTYPE
+     C                     ENDIF
+     C                     ENDIF
+     C                     EXSR GETTYP
+     C           TBLYN     IFNE 'Y'
+     C                     MOVELERR,8     ERROR
+     C                     SETON                     25
+     C                     GOTO START
+     C                     ENDIF
+    šC*
+     C** Validate Year and month FROM
+    šC*
+     C           CYYMM     IFEQ *ZERO
+     C                     MOVELERR,1     ERROR
+     C                     SETON                     26
+     C                     GOTO START
+     C                     ELSE
+     C                     Z-ADD0         TEMDAT
+     C                     Z-ADD0         TEMMM
+     C                     Z-ADD0         TEMDD
+     C                     Z-ADDCYYMM     TEMMM
+     C                     Z-ADD01        TEMDD
+     C                     Z-ADDTEMDAT    XYYMM   80        YMD
+     C                     Z-ADD0         ZYYMM   80        DMY
+     C                     CALL 'DAT507'
+     C                     PARM XYYMM     INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           ZYYMM     PARM           OTDATE  80        DMY
+     C*
+    šC*  In valid DDMMYYYY format
+     C*
+     C                     MOVEL*BLANKS   ERRFDT
+     C                     CALL 'SGM525'
+     C                     PARM ZYYMM     INDATE  80       DMY
+     C                     PARM           ERRFDT  1
+     C           ERRFDT    IFEQ 'Y'
+     C                     MOVELERR,4     ERROR
+     C                     SETON                     26
+     C                     GOTO START
+     C                     ENDIF
+    šC*  in valid year range
+     C                     MOVEL*BLANKS   ERRFDT
+     C                     CALL 'DAT506'
+     C                     PARM ZYYMM     INDATE  80       DMY
+     C                     PARM           ERRFDT  1
+     C                     PARM           ERROR
+     C           ERRFDT    IFEQ 'Y'
+     C                     SETON                     26
+     C                     GOTO START
+     C                     ENDIF
+     C                     ENDIF                           WFRMTH<>0
+    šC*
+    šC*  in valid year range
+    šC*
+     C                     MOVEL*BLANKS   ERRFDT
+     C                     CALL 'DAT506'
+     C                     PARM ZYYMM     INDATE  80       DMY
+     C                     PARM           ERRFDT  1
+     C                     PARM           ERROR
+     C           ERRFDT    IFEQ 'Y'
+     C                     SETON                     26
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C           WTRNUM    IFNE 0
+     C           WTRNUM    CHAINTBLSTR               98
+     C  N98                MOVELSTRNAM    WTRNAM
+     C   98                DO
+     C                     MOVELERR,6     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDDO
+     C                     ENDIF
+     C*
+     C           WTRNUM    IFEQ 0
+     C                     MOVEL*BLANKS   WTRNAM
+     C                     MOVEL'ALL SCH 'WTRNAM
+     C                     ENDIF
+     C*
+     C           WGUSNM    IFEQ *BLANK
+     C                     MOVEL*BLANK    WGUDSC
+     C                     MOVEL'ALL CRSE'WGUDSC
+     C*                    MOVELERR,9     ERROR
+     C*                    SETON                     23
+     C*                    GOTO START
+     C                     ELSE
+     C                     EXSR GETDSC
+     C                     ENDIF
+     C*
+     C  NKG                GOTO START
+     C*
+     C   KG                MOVEL'KG'      CMDKEY
+     C*                                                                -----
+˜    C           END       TAG
+     C                     SETON                     LR
+     C                     RETRN
+     C*
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** Get Student/payer type description                          **
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           GETTYP    BEGSR
+     C                     MOVEL*BLANK    TBLYN
+     C                     MOVEL*BLANK    TBLVAL
+     C                     MOVEL*BLANK    TBLDSC
+     C                     MOVELCTYPE     TBLVAL
+     C                     CALL 'TBLF04'
+     C                     PARM 'SGUCTY'  TBLNAM
+     C                     PARM           TBLVAL
+     C                     PARM           TBLDSC 35
+     C                     PARM           TBLYN   1
+     C*
+     C           TBLYN     IFEQ 'Y'
+     C                     MOVELTBLDSC    CERTXT
+     C                     ELSE
+     C                     MOVEL*BLANK    CERTXT
+     C                     ENDIF
+     C                     ENDSR
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** Get Item Description                                        **
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           GETDSC    BEGSR
+     C*
+     C                     MOVEL*BLANK    WGUDSC
+     C           WGUSNM    CHAINSGMCCUL1             99
+     C  N99                DO
+     C           SGUCTY    IFEQ CTYPE
+     C                     MOVELSGUDSC    WGUDSC
+     C                     ELSE
+     C                     MOVELERR,10    ERROR
+     C                     SETON                     23
+     C                     GOTO START
+     C                     ENDIF
+     C                     ENDDO
+     C*
+     C   99                DO
+     C                     MOVELERR,5     ERROR
+     C                     SETON                     23
+     C                     GOTO START
+     C                     ENDDO
+     C*
+     C                     ENDSR
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C*
+     O* T A B L E S
+     O*=====================================================================
+**
+              Student YYYYMM From must not be blank !       01
+              Student YYYYMM To must not be blank !         02
+   Payroll YYYYMM To must not be earlier than YYYYMM From ! 03
+            Year/Month must be in YYYYMM format.            04
+           Course Unit selected does not exist !            05
+             School Selected does not exist !               06
+            Certificate Type must not be blank !            07
+            Certificate Type not valid !                    08
+               Course Unit must not be blank !              09
+     Course Unit Code not exist for Certificate Type !      10
+*****************************************************************

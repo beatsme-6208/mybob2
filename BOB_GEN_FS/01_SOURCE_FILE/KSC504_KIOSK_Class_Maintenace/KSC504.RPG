@@ -1,0 +1,961 @@
+    šH*****************************************************************
+    šH* YAMAHA MUSIC (ASIA) PTE LTD, INFORMATION TECHNOLOGY DIVISION  *
+    šH*****************************************************************
+    šH*  PROGRAM NAME  :  KSC504                                      *
+    šH*  DESCRIPTION   :  KIOSK Class Maintenance                     *
+    šH*  DATE WRITTEN  :  15/01/2019                                  *
+    šH*  WRITTEN BY    :  Janice Tay                                  *
+    šH*                                                               *
+    šH*  Date   Name    Description                                   *
+    šH*  180619 TAYLH   Amend program loading bugs                    *
+    šH*  190619 TAYLH   Chg to F7=Accept to F7=Update & Upload        *
+    šH*  020719 TAYLH   Allow add new class to KIOSK course schedule  *
+    šH*                 only remove date or bal=0 then update         *
+    šH*  120821 TAYLH   Remove Waiting list count, skip upd Res cnt   *
+    šH*                 Show Act/Reserve/Allocate/Register/Balance    *
+    šH*                 in clearer in display screen                  *
+    šH*  090921 TAYLH   Skip upd KIOSK course schedule class if       *
+    šH*                 start date > Sys date                         *
+    šH*  180921 TAYLH   Allow zero balance to mtd schedule & update   *
+    šH*  110925 TAYLH   Amend program logic                           *
+     H*****************************************************************
+    šH*  PARM TOG                                                     *
+    šH*****************************************************************
+     FKSC504FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN2
+     FMENUCTL IF  E                    DISK                           UC
+     FMENUPRF IF  E           K        DISK
+     FSGMCCTL1IF  E           K        DISK
+     FSGMCCUL1IF  E           K        DISK
+     FTBLSTR  IF  E           K        DISK
+     FSCHUALL1IF  E           K        DISK
+     FSCHUSR  IF  E           K        DISK
+     FSGMCLS  UF  E           K        DISK
+     FKSCKSDL1UF  E           K        DISK
+     FKSCKLD  IF  E           K        DISK
+     F            RKSCKLD                           KRENAMEXSCKLDL0
+     FKSCKLDL1UF  E           K        DISK
+    šE***** Array Specification ***************************************
+     E                    DSC     1   3 40               Description   E
+     E                    ERR     1  20 60               error msg     E
+    šI***** Input Specification ***************************************
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+    šI** user id, terminal id
+     I           SDS
+     I*           PROGRAM DATA STRUCTURE
+     I                                     *PROGRAM QPROG                 Screen
+     I                                     *PARMS   QPARMS                Number
+     I                                      244 253 TERMID                System
+     I                                      254 263 USERID                System
+    šC***** Calculation Specification *********************************
+     C           KEYS1     KLIST
+     C                     KFLD           INUSR#
+     C                     KFLD           WCHDFS
+     C                     MOVEL'Y'       WCHDFS  1
+     C*
+     C           KSCSH     KLIST
+     C                     KFLD           WTRNUM
+     C                     KFLD           WGCSNM
+     C*
+11095C           KCLS      KLIST
+  |  C                     KFLD           OCLNUM  80
+  |  C                     KFLD           OSTS    1
+11095C                     MOVEL'A'       OSTS
+     C*
+     C** šDefine Fields
+     C           *LIKE     DEFN RRN       SAVRRN
+     C*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+     C*
+     C           USERID    CHAINMENUPRF              97
+     C  N97                Z-ADDMENUSR    INUSR#  50
+     C   97                Z-ADD0         INUSR#
+     C*
+     C           KEYS1     CHAINSCHUALL1             96
+     C  N96                Z-ADDSTRNUM    WTRNUM
+     C*
+     C                     MOVEL*BLANK    WTRNAM
+     C           WTRNUM    CHAINTBLSTR               96
+     C  N96                MOVELSTRNAM    WTRNAM
+    šC*
+    šC* Get the screen system date with the century inclusive
+     C                     CALL 'DAT508'
+     C                     PARM           SCDATE           DDMMYYYY
+     C*
+     C                     Z-ADD0         WSYSD   80
+     C                     CALL 'DAT507'
+     C                     PARM SCDATE    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C           WSYSD     PARM           OTDATE  80       YYYYMMDD    d
+     C*
+     C                     TIME           TTIME   60
+     C*
+     C                     Z-ADD0         WFRDT
+     C                     Z-ADD0         WTODT
+     C                     Z-ADD0         ZFRDT   80
+     C                     Z-ADD0         ZTODT   80
+18069C                     Z-ADD0         QFRDT   80
+18069C                     Z-ADD0         QTODT   80
+     C*
+     C                     MOVEL'A'       WSTS
+     C                     MOVEL*BLANK    WSTT
+     C                     MOVEL*BLANK    TBLYN
+     C                     MOVEL*BLANK    TBLVAL
+     C                     MOVEL*BLANK    TBLDSC
+     C                     MOVEL'SZSTSF'  TBLNAM
+     C                     MOVELWSTS      TBLVAL
+     C                     CALL 'TBLF04'
+     C                     PARM           TBLNAM
+     C                     PARM           TBLVAL
+     C                     PARM           TBLDSC 35
+     C                     PARM           TBLYN   1
+     C           TBLYN     IFEQ 'Y'
+     C                     MOVELTBLDSC    WSTT
+     C                     ENDIF
+     C                     SETON                     10    First Time
+     C*
+     C                     Z-ADD0         RRN     50
+     C                     MOVELDSC,2     WGCDSC
+    ˜C           START     TAG
+     C                     EXSR NEWOPT
+     C*
+    ˜C           SCR01     TAG
+     C                     WRITESCRN3
+     C                     EXFMTSCRN1                      SCRN1
+     C                     MOVEA'00000'   *IN,20
+     C                     MOVEL*BLANK    ERROR
+     C*
+     C                     Z-ADDSFLLOC    SFSTRT
+     C*
+    šC** Cmd 01 = Return
+     C   KA                GOTO END
+     C*
+    šC*
+    šC** Cmd 02 = Search school
+    šC*
+     C   KB                DO
+     C                     Z-ADD0         ZTRNUM  30
+     C                     CALL 'SGM526'
+     C                     PARM INUSR#    OUTNMA  50       User#
+     C                     PARM 0         ZTRNUM           Sch#
+     C           ZTRNUM    IFNE *ZEROS
+     C                     Z-ADDZTRNUM    WTRNUM
+     C                     SETON                     02
+     C                     ENDIF
+     C                     ENDDO                           KB
+    šC*
+    šC** Cmd 03 = Search Course Code Short Name
+    šC*
+     C   KC                DO
+     C                     MOVEL*BLANK    XGCSNM
+     C                     CALL 'SWS561'
+     C                     PARM INUSR#    QNUSR#  50
+     C                     PARM WGCSNM    XGCSNM  8
+     C           XGCSNM    CABEQ*BLANK    SCR01
+     C                     MOVELXGCSNM    WGCSNM
+     C           WGCSNM    CHAINSGMCCTL1             96
+     C  N96                DO
+     C                     Z-ADDSGCNUM    WGCNUM  60
+     C                     MOVELSGCSNM    WGCSNM
+     C                     MOVELSGCDSC    WGCDSC
+     C                     SETON                     02
+     C                     ENDDO
+     C   96                DO
+     C                     Z-ADD0         WGCNUM
+     C                     MOVEL*BLANK    WGCSNM
+     C                     MOVEL*BLANK    WGCDSC
+     C                     ENDDO
+     C                     ENDDO                           KC
+    šC*
+    šC*    Validate the school number
+     C           WTRNUM    IFEQ *ZEROS
+     C                     MOVEL*BLANK    WTRNAM
+     C                     MOVELERR,1     ERROR
+     C                     GOTO SCR01
+     C                     ELSE
+     C                     MOVEL*BLANK    WTRNAM
+     C           WTRNUM    CHAINTBLSTR               99
+     C  N99                MOVELSTRNAM    WTRNAM
+     C   99                DO
+     C                     MOVEL*BLANK    WTRNAM
+     C                     MOVELERR,1     ERROR
+     C                     SETON                     21
+     C                     GOTO SCR01
+     C                     ENDDO
+     C* Check user authority for the store
+     C                     MOVEL*BLANK    OUTCDA
+     C                     CALL 'SGM527'
+     C                     PARM INUSR#    ZNUSR#  50        User#
+     C                     PARM WTRNUM    ZTRNUM  30        SchoolCde
+     C                     PARM           OUTCDA  1         Y-OK,N-Err
+     C           OUTCDA    IFNE 'Y'
+     C                     MOVELERR,3     ERROR
+     C                     SETON                     21
+     C                     GOTO SCR01
+     C                     ENDIF
+     C                     ENDIF
+    šC*
+    šC*    Validate Course short name
+     C                     Z-ADD*ZEROS    WGCNUM  60
+     C                     MOVEL*BLANK    WGCDSC
+     C           WGCSNM    IFEQ *BLANK
+     C                     MOVELDSC,2     WGCDSC
+     C                     ELSE
+     C           WGCSNM    CHAINSGMCCTL1             96
+     C  N96                Z-ADDSGCNUM    WGCNUM
+     C  N96                MOVELSGCDSC    WGCDSC
+     C   96                DO
+     C                     MOVELERR,2     ERROR
+     C                     SETON                     20
+     C                     GOTO SCR01
+     C                     ENDDO
+     C                     ENDIF
+    šC*
+    šC* Validate Publish Date From & To Date
+     C           WFRDT     IFEQ *ZERO
+     C           WTODT     ANDEQ*ZERO
+     C           WSTS      ANDEQ*BLANK
+     C                     SETON                     2223
+     C                     MOVELERR,4     ERROR
+     C                     GOTO SCR01
+     C                     ENDIF
+     C*
+    šC* Validate Publish Date From
+     C           WTODT     IFNE *ZERO
+     C           WFRDT     ANDEQ*ZERO
+     C                     MOVELERR,5     ERROR
+     C                     SETON                     22
+     C                     GOTO SCR01
+     C                     ENDIF
+     C                     Z-ADD0         ZFRDT
+     C           WFRDT     IFNE *ZERO
+     C                     CALL 'DAT507'
+     C                     PARM WFRDT     INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C           ZFRDT     PARM           OTDATE  80        DMY
+     C*
+    šC*  In valid DDMMYYYY format
+     C                     MOVEL*BLANKS   ERRFDT
+     C                     CALL 'SGM525'
+     C                     PARM WFRDT     INDATE  80       DMY
+     C                     PARM           ERRFDT  1
+     C           ERRFDT    IFEQ 'Y'
+     C                     MOVELERR,8     ERROR
+     C                     SETON                     22
+     C                     GOTO SCR01
+     C                     ENDIF
+    šC*  in valid year range
+     C                     MOVEL*BLANKS   ERRFDT
+     C                     CALL 'DAT506'
+     C                     PARM WFRDT     INDATE  80       DMY
+     C                     PARM           ERRFDT  1
+     C                     PARM           ERROR
+     C           ERRFDT    IFEQ 'Y'
+     C                     SETON                     22
+     C                     GOTO SCR01
+     C                     ENDIF
+     C                     ENDIF
+     C*
+    šC* Validate Publish Date To
+     C           WFRDT     IFNE *ZERO
+     C           WTODT     ANDEQ*ZERO
+     C                     MOVELERR,6     ERROR
+     C                     SETON                     23
+     C                     GOTO SCR01
+     C                     ENDIF
+     C                     Z-ADD0         ZTODT
+     C           WTODT     IFNE *ZERO
+     C                     CALL 'DAT507'
+     C                     PARM WTODT     INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C           ZTODT     PARM           OTDATE  80        DMY
+     C*
+    šC*  In valid DDMMYYYY format
+     C                     MOVEL*BLANKS   ERRFDT
+     C                     CALL 'SGM525'
+     C                     PARM WTODT     INDATE  80       DMY
+     C                     PARM           ERRFDT  1
+     C           ERRFDT    IFEQ 'Y'
+     C                     MOVELERR,8     ERROR
+     C                     SETON                     23
+     C                     GOTO SCR01
+     C                     ENDIF
+    šC*  in valid year range
+     C                     MOVEL*BLANKS   ERRFDT
+     C                     CALL 'DAT506'
+     C                     PARM WTODT     INDATE  80       DMY
+     C                     PARM           ERRFDT  1
+     C                     PARM           ERROR
+     C           ERRFDT    IFEQ 'Y'
+     C                     SETON                     23
+     C                     GOTO SCR01
+     C                     ENDIF
+     C                     ENDIF
+     C*
+    šC* Validate Publish Date To >= Publish Date From
+     C           ZFRDT     IFNE 0
+     C           ZTODT     ANDNE0
+     C           ZTODT     IFLT ZFRDT
+     C                     MOVELERR,7     ERROR
+     C                     SETON                     23
+     C                     GOTO SCR01
+     C                     ENDIF
+     C                     ENDIF
+     C*
+    šC* Validate rec status
+     C           WSTS      IFEQ *BLANK
+     C                     MOVELDSC,3     WSTT
+     C                     ELSE
+     C                     MOVEL*BLANK    TBLYN
+     C                     MOVEL*BLANK    TBLDSC
+     C                     MOVEL*BLANK    TBLVAL
+     C                     MOVEL'SZSTSF'  TBLNAM
+     C                     MOVELWSTS      TBLVAL
+     C                     CALL 'TBLF04'
+     C                     PARM           TBLNAM  6
+     C                     PARM           TBLVAL  6
+     C                     PARM           TBLDSC 35
+     C                     PARM           TBLYN   1
+     C           TBLYN     IFEQ 'Y'
+     C                     MOVELTBLDSC    WSTT
+     C                     ELSE
+     C                     SETON                     24
+     C                     MOVELERR,17    ERROR
+     C                     GOTO SCR01
+     C                     ENDIF
+     C                     ENDIF
+     C*
+     C* If status is 'I'-Inactive, set From Date & To Date to zeros
+18069C           WSTS      IFEQ 'I'
+  |  C                     Z-ADD0         WFRDT
+  |  C                     Z-ADD0         ZFRDT
+  |  C                     Z-ADD0         WTODT
+  |  C                     Z-ADD0         ZTODT
+  |  C                     EXSR NEWOPT
+18069C                     ENDIF
+    šC*
+    ˜C           RELOAD    TAG
+     C   02                DO
+     C                     EXSR NEWOPT
+     C                     GOTO SCR01
+     C                     ENDDO                           02
+    šC*
+     C** šAny Selection? (ie. Subfile not empty)
+     C  N51                GOTO SCR01                       NO DETAIL
+     C*                                                     RECORDS
+     C*
+     C** ˜Process Detail Records -- Any Selected ?
+     C                     Z-ADD0         RRN1    30
+     C           1         DO   SAVRRN    RRN1
+     C           RRN1      CHAINSCRN2                57
+     C           *IN57     IFEQ '0'
+    -C           SEL       IFEQ 'M'
+   | C                     MOVE *BLANK    SEL
+   | C                     UPDATSCRN2
+   | C                     EXSR MTDDTL
+   | C   02                GOTO RELOAD
+    -C                     ENDIF
+    -C           SEL       IFEQ 'L'
+   | C                     MOVE *BLANK    SEL
+   | C                     UPDATSCRN2
+   | C                     CALL 'SGM601'
+   | C                     PARM XSCCLS    ZSCCLS  80
+    -C                     ENDIF
+     C                     ENDIF
+     C                     ENDDO                           *IN96
+     C*
+     C                     GOTO SCR01                       NO DETAIL
+     C*
+    ˜C           END       TAG
+     C                     SETON                     LR
+     C                     RETRN
+    šC*****************************************************************
+    šC*****  SUBROUTINE  :  NEWOPT                                *****
+    šC*****  DESCRIPTION :  New Selection Option Specified so     *****
+    šC*****                 Re-display the Subfile                *****
+    šC*****************************************************************
+     C           NEWOPT    BEGSR
+     C*
+     C                     Z-ADD0         RRN
+     C                     Z-ADD0         SAVRRN
+     C                     SETON                     50
+     C                     WRITESCRN1
+     C                     SETOF                     505155
+     C*
+     C                     EXSR LDSFLE
+     C                     ENDSR
+    šC*****************************************************************
+    šC*****  SUBROUTINE  :  LDSFLE                                *****
+    šC*****  DESCRIPTION :  Load ONE Page of Subfile              *****
+    šC*****************************************************************
+     C           LDSFLE    BEGSR
+     C*
+18069C****       KLD1      KLIST
+  |  C*                    KFLD           WTRNUM
+  |  C*                    KFLD           XFRDT   80
+118069****                 Z-ADD0         XFRDT
+     C*
+     C                     Z-ADD0         SAVRRN
+     C                     Z-ADD0         RRN
+     C*
+18069C***                  Z-ADDZFRDT     XFRDT
+  |  C***        KLD1      SETLLKSCKLD
+18069C           WTRNUM    SETLLKSCKLD
+    ˜C           NXTKLD    TAG
+     C           WTRNUM    READEKSCKLD              N    55
+     C           *IN55     DOWEQ'0'
+     C*
+     C           WSTS      IFNE *BLANK
+     C           WSTS      ANDNEKSCSTS
+     C                     GOTO NXTKLD
+     C                     ENDIF
+     C*
+     C           ZFRDT     IFNE 0
+     C           ZTODT     ANDNE0
+     C           KSCRVD    IFLE ZFRDT
+18069C***        KSCRVD    ORGE ZTODT
+     C           KSCSTD    ORGT ZTODT
+     C                     GOTO NXTKLD
+     C                     ENDIF
+     C                     ENDIF
+     C*
+     C           WTRNUM    IFNE 0
+     C           WTRNUM    ANDNEKSCSTR
+     C                     GOTO ENDKLD
+     C                     ENDIF
+     C*
+     C* Check user authority for the store
+     C           WTRNUM    IFEQ 0
+     C                     MOVEL*BLANK    OUTCDA
+     C                     CALL 'SGM527'
+     C                     PARM INUSR#    ZNUSR#  50        User#
+     C                     PARM KSCSTR    ZTRNUM  30        SchoolCde
+     C                     PARM           OUTCDA  1         Y-OK,N-Err
+     C           OUTCDA    IFNE 'Y'
+     C                     GOTO NXTKLD
+     C                     ENDIF
+     C                     ENDIF
+     C*
+     C           WGCSNM    IFNE *BLANK
+     C           WGCSNM    ANDNEKSCCSN
+     C                     GOTO NXTKLD
+     C                     ENDIF
+     C*
+     C                     MOVEL*BLANK    SEL
+     C                     Z-ADDKSCSTR    XSCSTR
+     C                     Z-ADDKSCCLS    XSCCLS
+     C                     MOVELKSCCSU    XSCCSU
+     C                     MOVELKSCDAY    XSCDAY
+     C                     MOVELKSCPEK    XSCPEK
+     C                     Z-ADDKSCSTM    XSCSTM
+     C                     Z-ADD0         VSCSTD
+     C                     CALL 'DAT507'
+     C                     PARM KSCSTD    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           VSCSTD    PARM           OTDATE  80                   d
+     C                     Z-ADD0         VSCRVD
+     C                     CALL 'DAT507'
+     C                     PARM KSCRVD    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           VSCRVD    PARM           OTDATE  80                   d
+     C                     Z-ADD0         VSCDTE
+     C                     CALL 'DAT507'
+     C                     PARM KSCDTE    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           VSCDTE    PARM           OTDATE  80                   d
+     C                     Z-ADDKSCALC    XSCALC  20
+     C                     Z-ADDKSCRGC    XSCRGC  20
+     C                     Z-ADDKSCBLC    XSCBLC  20
+     C                     MOVELKSCSTS    XSCSTS
+     C*
+     C  N51                SETON                     51
+     C                     ADD  1         RRN
+     C                     WRITESCRN2
+     C*
+     C* For first Time,
+     C           *IN10     IFEQ '1'
+     C*
+     C* Store the lowest publish date
+18069C***        ZFRDT     IFEQ 0
+  |  C***        ZFRDT     ORGT KSCSTD
+  |  C***        ZFRDT     IFEQ 0
+  |  C***        ZFRDT     ORGT KSCSTD
+  |  C           QFRDT     IFEQ 0
+  |  C           QFRDT     ORGT KSCSTD
+  |  C***                  Z-ADDKSCSTD    ZFRDT
+18069C                     Z-ADDKSCSTD    QFRDT
+     C                     ENDIF
+     C*
+     C* Store the highest remove date
+18069C***        ZTODT     IFEQ 0
+  |  C***        ZTODT     ORLT KSCRVD
+  |  C***        ZTODT     IFEQ 0
+  |  C***        ZTODT     ORLT KSCRVD
+  |  C           QTODT     IFEQ 0
+  |  C           QTODT     ORLT KSCRVD
+18069C***                  Z-ADDKSCRVD    ZTODT
+18069C                     Z-ADDKSCRVD    QTODT   80
+     C                     ENDIF
+18069C                     ENDIF
+     C*
+     C           WTRNUM    READEKSCKLD              N    55
+     C                     ENDDO
+    ˜C           ENDKLD    TAG
+     C*
+     C* For first time,
+18069C           *IN10     IFEQ '1'
+     C                     Z-ADDQFRDT     ZFRDT
+     C                     Z-ADDQTODT     ZTODT
+     C                     Z-ADD0         WFRDT   80
+     C                     CALL 'DAT507'
+     C                     PARM ZFRDT     INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           WFRDT     PARM           OTDATE  80        DMY
+     C*
+     C                     Z-ADD0         WTODT   80
+     C                     CALL 'DAT507'
+     C                     PARM ZTODT     INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           WTODT     PARM           OTDATE  80        DMY
+18069C                     ENDIF
+     C*
+     C                     SETOF                     10    First Time
+     C                     Z-ADD1         SFSTRT
+     C                     Z-ADDRRN       SAVRRN
+     C*
+     C                     ENDSR
+    šC*****************************************************************
+    šC*****  SUBROUTINE  :  MTDDTL                                *****
+    šC*****  DESCRIPTION :  Maintain KIOSK Class Schedule         *****
+    šC*****************************************************************
+     C           MTDDTL    BEGSR
+     C*
+     C                     Z-ADD0         JSCSTR
+     C                     Z-ADD0         JSCCLS
+     C                     Z-ADD0         JSCSTD
+     C                     Z-ADD0         JSCRVD
+     C                     Z-ADD0         JSCBDF
+     C                     Z-ADD0         JSCBDT
+     C                     Z-ADD0         JSCSTD
+     C                     MOVEL*BLANK    JTRNAM
+     C                     MOVEL*BLANK    JSCCSN
+     C                     MOVEL*BLANK    JSCCSU
+     C                     MOVEL*BLANK    JGUDSC
+     C                     MOVEL*BLANK    JSCDAY
+     C                     MOVEL*BLANK    JSCDAT
+     C                     Z-ADD0         JSCSTM
+     C                     Z-ADD0         JSCETM
+     C                     Z-ADD0         JSCPYP
+     C                     MOVEL*BLANK    JSCCTY
+     C                     Z-ADD0         JSCALC
+     C                     Z-ADD0         JSCRGC  20
+     C                     Z-ADD0         JSCBLC
+     C                     Z-ADD0         XSCBLC
+     C                     MOVEL*BLANK    JSCSTT
+     C                     Z-ADD0         JSCCDT
+     C                     Z-ADD0         JSCCTI
+     C                     Z-ADD0         JSCCID
+     C                     MOVEL*BLANK    JSCCIT
+     C                     Z-ADD0         JSCCID
+     C                     Z-ADD0         JSCUDT
+     C                     Z-ADD0         JSCUTI
+     C                     Z-ADD0         JSCUID
+     C                     MOVEL*BLANK    JSCUIT
+     C                     SETOF                     71    Mtd ?
+11095C                     Z-ADDXSCCLS    OCLNUM
+  |  C           KCLS      CHAINKSCKLDL1             91
+11095C***        XSCCLS    CHAINKSCKLDL1             91
+     C  N91                DO
+     C*
+     C                     MOVEL*BLANK    JSCSTT
+     C                     MOVEL*BLANK    TBLYN
+     C                     MOVEL*BLANK    TBLVAL
+     C                     MOVEL*BLANK    TBLDSC
+     C                     MOVEL'SZSTSF'  TBLNAM
+     C                     MOVELKSCSTS    TBLVAL
+     C                     CALL 'TBLF04'
+     C                     PARM           TBLNAM
+     C                     PARM           TBLVAL
+     C                     PARM           TBLDSC 35
+     C                     PARM           TBLYN   1
+     C           TBLYN     IFEQ 'Y'
+     C                     MOVELTBLDSC    JSCSTT
+     C                     ENDIF
+     C*
+     C           KSCRVD    IFGT WSYSD
+18091C           KSCSTS    ANDEQ'A'
+18091C***        KSCBLC    ANDGT0
+     C                     SETON                     71    Mtd ?
+     C                     ENDIF
+     C                     Z-ADDKSCSTR    JSCSTR
+     C           KSCSTR    CHAINTBLSTR               92
+     C   92                MOVEL*BLANK    JTRNAM
+     C  N92                MOVELSTRNAM    JTRNAM
+     C                     MOVELKSCCSN    JSCCSN
+     C                     MOVELKSCCSU    JSCCSU
+     C           KSCCSU    CHAINSGMCCUL1             93
+     C   93                MOVEL*BLANK    JGUDSC
+     C  N93                MOVELSGUDSC    JGUDSC
+     C                     MOVELKSCDAY    JSCDAY
+     C                     MOVEL*BLANK    JSCDAT
+     C                     MOVEL*BLANK    TBLYN
+     C                     MOVEL*BLANK    TBLVAL
+     C                     MOVEL*BLANK    TBLDSC
+     C                     MOVEL'SZDAYC'  TBLNAM
+     C                     MOVELKSCDAY    TBLVAL
+     C                     CALL 'TBLF04'
+     C                     PARM           TBLNAM  6
+     C                     PARM           TBLVAL  6
+     C                     PARM           TBLDSC 35
+     C                     PARM           TBLYN   1
+     C           TBLYN     IFEQ 'Y'
+     C                     MOVELTBLDSC    JSCDAT
+     C                     ENDIF
+     C                     Z-ADDKSCSTM    JSCSTM
+     C                     Z-ADDKSCETM    JSCETM
+     C                     Z-ADDKSCPYP    JSCPYP
+     C*
+     C                     Z-ADDKSCRVD    XSCSTD  80       X Str Date
+     C                     Z-ADD0         JSCSTD  80
+     C                     CALL 'DAT507'
+     C                     PARM KSCSTD    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           JSCSTD    PARM           OTDATE  80       YYYYMMDD    d
+     C                     Z-ADDKSCRVD    XSCRVD  80       X Rmv Date
+     C                     Z-ADD0         JSCRVD  80
+     C                     CALL 'DAT507'
+     C                     PARM KSCRVD    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           JSCRVD    PARM           OTDATE  80       YYYYMMDD    d
+     C*
+     C                     Z-ADD0         JSCBDF  80
+     C                     CALL 'DAT507'
+     C                     PARM KSCBDF    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           JSCBDF    PARM           OTDATE  80       YYYYMMDD    d
+     C                     Z-ADD0         JSCBDT  80
+     C                     CALL 'DAT507'
+     C                     PARM KSCBDT    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           JSCBDT    PARM           OTDATE  80       YYYYMMDD    d
+     C*
+     C                     Z-ADD0         JSCDTE  80
+     C                     CALL 'DAT507'
+     C                     PARM KSCDTE    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           JSCDTE    PARM           OTDATE  80
+     C*
+     C                     Z-ADDKSCCLS    JSCCLS
+     C                     MOVELKSCCTY    JSCCTY
+     C                     Z-ADDKSCALC    JSCALC
+     C                     Z-ADDKSCRGC    JSCRGC
+     C                     Z-ADDKSCBLC    JSCBLC
+     C                     Z-ADDKSCBLC    XSCBLC
+     C*
+     C                     Z-ADD0         JSCCDT  80
+     C                     CALL 'DAT507'
+     C                     PARM KSCCDT    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           JSCCDT    PARM           OTDATE  80
+     C                     Z-ADDKSCCTI    JSCCTI
+     C                     Z-ADDKSCCID    JSCCID
+     C                     MOVEL*BLANKS   JSCCIT
+     C           KSCCID    CHAINSCHUSR               99
+     C  N99                MOVELSCHNAM    JSCCIT
+     C*
+     C                     Z-ADD0         JSCUDT  80
+     C                     CALL 'DAT507'
+     C                     PARM KSCUDT    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           JSCUDT    PARM           OTDATE  80
+     C                     Z-ADDKSCUTI    JSCUTI
+     C                     Z-ADDKSCUID    JSCUID
+     C                     MOVEL*BLANKS   JSCUIT
+     C           KSCUID    CHAINSCHUSR               99
+     C  N99                MOVELSCHNAM    JSCUIT
+     C                     ENDDO
+     C*
+     C                     CALL 'SGM695'
+     C                     PARM JSCCLS    ZCLNUM  80
+     C           JCLMAX    PARM           ZMAXN   30
+     C           JCLACT    PARM           ZACTN   30
+     C           JCLRES    PARM           ZRESN   30
+12081C                     PARM           ZWTGN   30
+12081C***        JCLWTG    PARM           ZWTGN   30
+     C                     SETOF                     72    Skip chk
+     C*
+    ˜C           SCR04     TAG
+     C                     EXFMTSCRN4
+     C                     MOVEA'0000'    *IN,30
+     C                     MOVEL*BLANK    ERROR
+     C*
+    šC* Cmd 01 = Return
+     C   KA                GOTO ENDMTD
+     C*
+    šC* Cmd 03 = View Class Details
+     C   KC                DO
+     C                     CALL 'SGM601'
+     C                     PARM JSCCLS    QCLNUM  80
+     C                     GOTO SCR04
+     C                     ENDDO
+     C*
+    šC* Validate KIOSK Remove Date
+     C   71                DO
+     C           JSCRVD    IFEQ 0
+     C                     MOVELERR,9     ERROR
+     C                     SETON                     31
+     C                     GOTO SCR04
+     C                     ENDIF
+     C*
+    šC*  In valid DDMMYYYY format
+     C                     MOVEL*BLANK    ERRFDT  1
+     C                     CALL 'SGM525'
+     C                     PARM JSCRVD    INDATE  80
+     C                     PARM           ERRFDT
+     C           ERRFDT    IFEQ 'Y'
+     C                     MOVELERR,8     ERROR
+     C                     SETON                     31
+     C                     GOTO SCR04
+     C                     ENDIF
+    šC*  in valid year range
+     C                     MOVEL*BLANKS   ERRFDT
+     C                     CALL 'DAT506'
+     C                     PARM JSCRVD    INDATE  80       DMY
+     C                     PARM           ERRFDT  1
+     C                     PARM           ERROR
+     C           ERRFDT    IFEQ 'Y'
+     C                     SETON                     31
+     C                     GOTO SCR04
+     C                     ENDIF
+     C*
+     C                     Z-ADD0         WSCRVD  80
+     C                     CALL 'DAT507'
+     C                     PARM JSCRVD    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C           WSCRVD    PARM           OTDATE  80       YYYYMMDD    d
+     C*
+    šC* If remove date < publish date
+     C           WSCRVD    IFLT KSCSTD
+     C                     MOVELERR,13    ERROR
+     C                     SETON                     31
+     C                     GOTO SCR04
+     C                     ENDIF
+     C*
+    šC* If Remove date < System date
+     C           WSCRVD    IFLT WSYSD
+     C                     MOVELERR,14    ERROR
+     C                     SETON                     31
+     C                     GOTO SCR04
+     C                     ENDIF
+     C*
+    šC* Validate KIOSK Balance count
+     C           JSCBLC    IFNE XSCBLC
+     C*
+     C                     Z-ADDZMAXN     WCNT    30
+     C                     SUB  ZACTN     WCNT
+     C                     SUB  ZRESN     WCNT
+     C                     SUB  ZWTGN     WCNT
+     C           WCNT      IFLT JSCBLC
+     C                     MOVELERR,11    ERROR
+     C                     SETON                     32
+     C                     GOTO SCR04
+     C                     ENDIF
+     C                     ENDIF
+     C*
+    šC* If Remove date = System date
+     C           WSCRVD    IFEQ WSYSD
+     C           JSCBLC    IFNE 0
+     C                     MOVELERR,15    ERROR
+     C                     SETON                     31
+     C                     GOTO SCR04
+     C                     ENDIF
+     C                     ENDIF
+     C*
+     C*
+    šC* Cmd 07 = Update and  Upload to KIOSK
+     C   KG                DO
+19069C***                  EXSR UPDREC
+  |  C*                    SETON                     02
+  |  C*                    GOTO ENDMTD
+  |  C***                  ENDDO
+  |  C*
+  | šC* Cmd 08 = Update and  Upload to KIOSK
+19069C***KH                DO
+     C*
+     C**If rec not exist in KSCKSD, not allow to upload
+02079C***        XSCCLS    CHAINKSCKSDL1            N99
+  |  C*  99                DO
+  |  C*                    MOVELERR,16    ERROR
+  |  C*                    GOTO SCR04
+02079C***                  ENDDO
+     C*
+     C* Check first time
+     C  N72                DO
+     C           XSCCLS    CHAINKSCKSDL1            N99
+     C  N99                DO
+     C           KSDRSC    IFNE 0
+     C                     MOVELERR,12    ERROR
+     C                     SETON                     32
+     C                     SETON                     72    Skip Chk
+     C                     GOTO SCR04
+     C                     ENDIF
+     C                     ENDDO                           Do N99
+     C                     ENDDO                           Do N72
+    ˜C           RETRY     TAG
+     C           XSCCLS    CHAINSGMCLS               9998
+    šC*
+    šC*  If rec was locked,
+     C   98                DO
+     C                     MOVE *BLANKS   PGMNAM
+     C                     MOVE *BLANKS   FILNAM
+     C                     MOVEL'KSC504'  PGMNAM
+     C                     MOVEL'SGMCLS'  FILNAM
+     C                     MOVE 'Y'       CMD01
+     C                     MOVELERR,18    WRNMSG
+     C                     CALL 'DEV500'
+     C                     PARM           CMDKEY  1
+     C                     PARM           PGMNAM 10
+     C                     PARM           FILNAM 10
+     C                     PARM           CMD01   1
+     C                     PARM           WRNMSG 60
+     C           CMDKEY    IFEQ '5'
+     C                     GOTO RETRY
+     C                     ELSE
+     C                     UNLCKSGMCLS
+     C                     GOTO SCR04
+     C                     ENDIF                           END IF CMDKY
+     C                     ENDDO                           END DO 98
+     C*
+     C                     EXSR UPDREC
+     C*
+     C                     EXSR UPLDG
+     C                     SETON                     02
+     C                     GOTO ENDMTD
+     C                     ENDDO                           Do KG
+     C                     ENDDO                           Do 71
+     C                     GOTO SCR04
+     C*
+     C           ENDMTD    ENDSR
+    šC*****************************************************************
+    šC*****  SUBROUTINE  :  UPDREC                                *****
+    šC*****  DESCRIPTION :  Update record                         *****
+    šC*****************************************************************
+     C           UPDREC    BEGSR
+11095C                     Z-ADDJSCCLS    OCLNUM
+  |  C           KCLS      CHAINKSCKLDL1             91
+11095C***        JSCCLS    CHAINKSCKLDL1             91
+     C  N91                DO
+     C           WSCRVD    IFNE XSCRVD
+     C           JSCBLC    ORNE XSCBLC
+     C                     Z-ADDWSCRVD    KSCRVD
+     C                     Z-ADDJSCBLC    KSCBLC
+     C                     Z-ADD0         WCNT
+     C                     Z-ADDKSCBLC    WCNT
+     C                     ADD  KSCRGC    WCNT
+     C                     Z-ADDWCNT      KSCALC
+     C           KSCRVD    IFEQ WSYSD
+19069C           KSCBLC    OREQ 0
+     C                     MOVEL'I'       KSCSTS
+02079C                     Z-ADDWSYSD     KSCRVD
+     C                     ENDIF
+     C                     Z-ADDWSYSD     KSCUDT
+     C                     Z-ADDTTIME     KSCUTI
+     C                     Z-ADDINUSR#    KSCUID
+     C                     UPDATRKSCKLD
+     C                     ENDIF
+     C                     ENDDO
+     C*
+     C           JSCCLS    CHAINSGMCLS               91
+     C  N91                DO
+     C                     Z-ADDJCLRES    SCLRES
+12081C***                  ADD  JCLWTG    SCLRES
+     C                     ADD  JSCBLC    SCLRES
+     C                     Z-ADDWSYSD     SCLUDT
+     C                     Z-ADDTTIME     SCLUTI
+     C                     Z-ADDINUSR#    SCLUID
+     C                     UPDATRSGMCLS
+     C                     ENDDO
+     C                     ENDSR
+    šC*****************************************************************
+    šC*****  SUBROUTINE  :  UPLDG                                 *****
+    šC*****  DESCRIPTION :  Updload record                        *****
+    šC*****************************************************************
+     C           UPLDG     BEGSR
+     C           JSCCLS    CHAINKSCKSDL1             92
+     C  N92                DO
+02079C           WSCRVD    IFNE XSCRVD
+02079C           JSCBLC    ORNE XSCBLC
+     C*
+     C           JSCBLC    IFEQ 0
+     C           WSCRVD    OREQ WSYSD
+19069C                     DELETRKSCKSD
+     C                     ELSE
+     C                     Z-ADDKSCALC    KSDALC
+     C                     Z-ADDKSCBLC    KSDBLC
+     C                     Z-ADD0         KSDRSC
+     C                     Z-ADDWSYSD     KSDCUD
+     C                     Z-ADDTTIME     KSDCUH
+     C                     Z-ADDINUSR#    KSDCUM
+     C                     UPDATRKSCKSD
+     C                     ENDIF
+02079C                     ENDIF                           WSCRVD<>XSCRVD
+     C                     ENDDO
+     C*
+     C* Record not found in KIOSK course schedule,
+02079C   92                DO
+11095C                     Z-ADDJSCCLS    OCLNUM
+  |  C           KCLS      CHAINKSCKLDL1            N91
+11095C***        JSCCLS    CHAINKSCKLDL1            N91
+  |  C  N91                DO
+  |  C           KSCSTD    IFLE WSYSD
+  |  C           KSCRVD    ANDGTWSYSD
+09091C           KSCSTS    ANDEQ'A'
+02079C                     CALL 'KSC510'
+02079C                     PARM JSCCLS    QSCCLS  80
+09091C                     ENDIF
+09091C                     ENDDO                            Do N91
+02079C                     ENDDO
+     C                     ENDSR
+     C*----------------------------------------------------------------
+** DSC 8901234567890123456789012345678901234567890123456
+Blank for all authorised schools                             01
+Blank for all courses                                        02
+Blank for all                                                03
+** ERR 8901234567890123456789012345678901234567890123456
+    Please enter valid school number.                        01
+    Please enter valid course code.                          02
+   You are not authorised to access this school.             03
+Please enter publish date from & date to or status.          04
+   Please enter publish date from.                           05
+   Please enter Publish date to                              06
+   Publish date to must be >= Publish date from.             07
+   Date must be in DDMMYYYY format.                          08
+Kiosk remove date to must not be blank.                      09
+Kiosk remove date cannot be EARLIER than system date.        10
+New Kiosk balance > balance count in class master.           11
+Kiosk reserve count >0. KIOSK reg is in process.Pls chk.     12
+Remove date must be >= Publish date.                         13
+Remove date must be >= System date.                          14
+Remove date is today, balance must be zero.                  15
+Rec not exist in KIOSK schedule.Not allow to upload.         16
+Please enter 'A'-Active, 'I'-Inactive or blank for all.      17
+Determine who is using class master before pressing Cmd 05.  18

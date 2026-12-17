@@ -1,0 +1,255 @@
+    ˜F*****************************************************************
+    ˜F* Program Name : SPM113                                         *
+    ˜F* Created On   : 13/12/2012                                     *
+    ˜F* Created By   : Janice Tay                                     *
+    ˜F* Description  : School Debit Note Enquiry (e-Invoice)          *
+    ˜F*****************************************************************
+    šH** Modified On  :                                              **
+    šH** Modified By  :                                              **
+    šH** Modification :                                              **
+    šH*****************************************************************
+     FSPM113FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN2
+     FMENUCTL IF  E                    DISK                           UC
+     FCUSINF  IF  E           K        DISK
+     FARGHDRL1IF  E           K        DISK
+     F            RARGHDR                           KRENAMEARGL1
+     FARGHDR  IF  E           K        DISK
+    šE**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     E                    DSC     1   1 60
+     E                    ERR     1   5 60
+    šI**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šI** subfile
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+    šI** user id
+     I           SDS
+     I                                      254 263 USERID
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C*
+     C           KARG1     KLIST
+     C                     KFLD           SCRSTS
+     C                     KFLD           WGHTYP  1
+     C                     MOVEL'4'       WGHTYP
+     C*
+    šC** protect salesperson if he is NOT a sales supervisor or manager
+    šC*
+     C                     SETOF                     10
+     C                     MOVEL*BLANK    SCRSTT
+     C                     MOVELDSC,1     SCRSTT
+     C                     EXSR INIT
+     C                     EXSR NEWOPT
+    šC*
+ ˆ   C           SCR01     TAG
+     C                     WRITESCRN3
+     C                     EXFMTSCRN1
+     C                     SETOF                     212223
+     C                     MOVEL*BLANK    ERROR
+    šC*
+     C                     Z-ADDSFLLOC    SFSTRT
+    šC*
+    šC** Cmd 01 = return
+    šC*
+     C   KA                GOTO END
+    šC*
+    šC* Validate status,
+    šC*
+     C           SCRSTS    IFEQ '?'
+     C                     MOVEL'AGHSTS'  TBLNAM
+     C                     MOVEL*BLANK    TBLVAL
+     C                     CALL 'TBLF03'
+     C                     PARM           TBLNAM  6
+     C                     PARM           TBLVAL  6
+     C           TBLVAL    IFNE *BLANK
+     C                     MOVELTBLVAL    SCRSTS
+     C                     ELSE
+     C                     MOVELXGHSTS    SCRSTS
+     C                     ENDIF
+     C                     ENDIF                           SCRSTS = '?'
+     C*
+     C                     MOVEL*BLANK    SCRSTT
+     C           SCRSTS    IFEQ *BLANK
+     C                     MOVELDSC,1     SCRSTT
+     C                     SETOF                     10
+     C                     ELSE
+     C                     SETON                     10
+     C                     MOVEL*BLANK    TBLDSC
+     C                     MOVEL*BLANK    TBLYN
+     C                     MOVEL'AGHSTS'  TBLNAM
+     C                     MOVELSCRSTS    TBLVAL
+     C                     CALL 'TBLF04'
+     C                     PARM           TBLNAM  6
+     C                     PARM           TBLVAL  6
+     C                     PARM           TBLDSC 35
+     C                     PARM           TBLYN   1
+     C           TBLYN     IFNE 'Y'
+     C                     MOVELERR,1     ERROR
+     C                     SETON                     24
+     C                     GOTO SCR01
+     C                     ELSE
+     C                     MOVELTBLDSC    SCRSTT
+     C                     ENDIF                           tblyn <>'y'
+     C                     ENDIF                           wopday<>' '
+     C                     MOVELSCRSTS    XGHSTS  1
+    šC*
+    šC** new search field
+    šC*
+     C   02                DO
+     C                     EXSR NEWOPT                     new sel opt
+     C                     GOTO SCR01
+     C                     ENDDO                           02
+    šC*
+    šC** rollup key activated, load next page of subfile
+    šC*
+     C   03                DO
+     C                     EXSR LDSFLE                     load subfile
+     C                     GOTO SCR01
+     C                     ENDDO                           03
+    šC*
+     C  N51                DO
+     C                     MOVELERR,2     ERROR
+     C                     GOTO SCR01
+     C                     ENDDO
+    šC*
+     C                     READCSCRN2                    99
+     C           *IN99     DOWEQ'0'
+    šC*
+    šC* School Debit Note Enquiry
+     C           SEL       IFEQ 'I'
+     C                     MOVEL*BLANK    QFLG    1
+     C                     CALL 'SPM867'
+     C                     PARM           DOC#
+     C                     PARM 'I'       QFLG
+     C                     ENDIF
+    šC*
+     C                     MOVEL*BLANK    SEL
+     C                     UPDATSCRN2
+     C                     READCSCRN2                    99
+     C                     ENDDO
+    šC*
+     C                     GOTO SCR01
+    šC*
+ ˆ   C           END       TAG
+     C                     SETON                     LR
+    šC*
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    ˜C** init -- initialisation                                      **
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           INIT      BEGSR
+    šC*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+    šC*
+     C*
+    šC* Get the screen system date with the century inclusive
+     C                     Z-ADD0         SCDATE
+     C                     CALL 'DAT508'
+     C                     PARM           SCDATE           With Century
+     C*
+     C                     Z-ADD6         SCRNSZ  50
+    šC*
+     C                     ENDSR                           init
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    ˜C** newopt -- new selection option                              **
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           NEWOPT    BEGSR
+    šC*
+     C  N10      *LOVAL    SETLLARGHDR
+     C   10      SCRSTS    SETLLARGHDRL1
+    šC*
+     C                     Z-ADD0         RRN     50
+     C                     Z-ADD0         SAVRRN  50
+     C                     SETON                     50
+     C                     WRITESCRN1
+     C                     SETOF                     5051
+    šC*
+     C                     EXSR LDSFLE
+     C                     Z-ADD1         SFSTRT
+     C                     ENDSR
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    ˜C** ldsfle -- load one page of subfile                          **
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           LDSFLE    BEGSR
+    šC*
+     C                     Z-ADDSAVRRN    RRN
+     C           1         DO   SCRNSZ
+    šC*
+    ˜C           NXTELG    TAG
+    šC*
+     C  N10                READ ARGHDR                   55
+     C   10      SCRSTS    READEARGHDRL1                 55
+     C  N55                DO
+    šC*
+     C           SCRSTS    IFNE *BLANK
+     C           AGHSTS    ANDNESCRSTS
+     C                     GOTO NXTELG
+     C                     ENDIF
+    šC*
+     C           AGHTYP    IFNE '4'
+     C                     GOTO NXTELG
+     C                     ENDIF
+    šC*
+    šC** to display submitted date
+    šC*
+     C                     Z-ADD0         SBMDTE
+     C                     CALL 'DAT507'
+     C                     PARM AGHSDT    INDATX           in date
+     C                     PARM 'YMD'     INFORM  3        in format
+     C                     PARM 'DMY'     OTFORM  3        out format
+     C           SBMDTE    PARM 0         OUTYMD  80       out date
+    šC*
+     C                     MOVELAGHTYP    TYPMOD
+     C                     MOVELAGHOTP    DDTYPE
+     C                     MOVELAGHOTY    DOCTYP
+     C                     Z-ADDAGHONO    SACNJB
+     C                     Z-ADDAGHNUM    DOC#
+     C                     Z-ADDAGHCSQ    SEQ#
+     C                     MOVELAGHSBU    BUCODE
+     C                     MOVELAGHPON    POREF#
+     C                     MOVELAGHATT    ATTTO
+     C                     Z-ADDAGHGSA    GSTAMT
+     C                     Z-ADDAGHTOT    TOTAMT
+     C                     MOVELAGHSTS    STS
+    šC*
+     C                     MOVEL*BLANK    CUSNAM
+     C           AGHCUS    CHAINCUSINF               99
+     C  N99                MOVELCUNAME    CUSNAM
+    šC*
+     C                     Z-ADD0         PODATE
+     C           AGHPOD    IFNE 0
+     C                     CALL 'DAT507'
+     C                     PARM AGHPOD    INDATX  80       in date
+     C                     PARM 'YMD'     INFORM           in format
+     C                     PARM 'DMY'     OTFORM           out format
+     C           PODATE    PARM 0         OUTYMD  80       out date
+     C                     ENDIF
+     C*
+     C                     Z-ADD0         DOCDAT
+     C           AGHDAT    IFNE 0
+     C                     CALL 'DAT507'
+     C                     PARM AGHDAT    INDATX  80       in date
+     C                     PARM 'YMD'     INFORM           in format
+     C                     PARM 'DMY'     OTFORM           out format
+     C           DOCDAT    PARM 0         OUTYMD  80       out date
+     C                     ENDIF
+    šC*
+     C                     MOVEL*BLANK    SEL
+     C  N51                SETON                     51
+     C                     ADD  1         RRN
+     C                     WRITESCRN2
+     C                     ENDDO                           n55
+     C                     ENDDO                           1 do scrnsz
+    šC*
+    ˜C           ENDELG    TAG
+    šC*
+     C                     Z-ADDRRN       SFSTRT
+     C                     Z-ADDRRN       SAVRRN
+    šC*
+     C                     ENDSR
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+** DSC 89012345678901234567890123456789012345678901234567890
+   (Blank for all)                                          01
+** ERR 89012345678901234567890123456789012345678901234567890
+      Invalid status.                                       01
+      No record exist.                                      02

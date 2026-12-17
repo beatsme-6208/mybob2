@@ -1,0 +1,817 @@
+    šF**++++++++++++++++++++++++++++++++++++++++++**++++++++++++++****
+    šF* Created By   : Tay Lai Hoon Janice                          **
+    šH* Created On   : 3/07/2002                                    **
+    šH* Created By   : Janice Tay                                   **
+    šH* Yamaha Req   : Outstanding Write Off                        **
+    šH*                                                             **
+    šH* Date    Name   Description                                  **
+    šH* 220702  TAYLH  Add F5=Print Write-Off                       **
+    šH* 140307  TAYLH  Chk for void amt, do not allow rec with void **
+    šH*                amt to be written off (void amt will accum)  **
+    šH* 300707  TAYLH  If o/s due to void show error 'rec begin void**
+    šH*                before.'                                     **
+    šH* 310707  TAYLH  Write-off amt must be same as item balance   **
+    šH*                amt. To ensure AFD is the last user to void  **
+    šH* 010807  TAYLH  Total O/S must be same as write-off amount   **
+    šH* 250308  TAYLH  Validate total o/s ame as write-off amount   **
+    šH*                before cmd 07                                **
+    šH*                Print report after user exit the program     **
+    šH* 040608  TAYLH  Create write-off details rec in void details **
+    šH*                move inv header store as store #             **
+    šF**++++++++++++++++++++++++++++++++++++++++++**++++++++++++++****
+    šH*  *IN62   = '1' O/S found                                   **
+    šF**++++++++++++++++++++++++++++++++++++++++++**++++++++++++++****
+     FSPM698FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN4
+     FMENUCTL IF  E                    DISK                           UC
+     FSGMRSN  IF  E           K        DISK
+     FSSTMTM  IF  E           K        DISK
+     FSPMIVHL1IF  E           K        DISK
+     F            RSPMIVH                           KRENAMELPMIVHL1
+     FSPMIVD  UF  E           K        DISK
+     FSPMIVH  UF  E           K        DISK
+     FSGMCCU  IF  E           K        DISK
+     FSGMCCT  IF  E           K        DISK
+     FSSTMST  IF  E           K        DISK
+     FSPMPAY  IF  E           K        DISK
+     FTBLSTR  IF  E           K        DISK
+04068F*SGMCLS IF  E           K        DISK
+     FSPMAUD  O   E                    DISK                      A
+     FSCHAUD  O   E                    DISK                      A
+04068FSPMIVX  IF  E           K        DISK                      A
+     F*
+    šE**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     E                    ERR     1  20 68               error msg     E
+    šI**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+    šI** SCHAUD Description
+     I            DS
+     I                                        1  40 TXNDSC
+     I                                        7  16 TRMID
+     I                                       17  24 INVNUM
+     C*****************************************************************
+     C           *ENTRY    PLIST
+     C                     PARM           INUSR#  50       User#
+     C                     PARM           XCMDKY  2        Cmd Key
+     C*
+     C           RSNKEY    KLIST
+     C                     KFLD           WRSNAM
+     C                     KFLD           WWFRSN
+     C*
+     C           INVKEY    KLIST
+     C                     KFLD           WIHNUM
+     C                     KFLD           WIDSEQ
+     C*
+04068C           INXLST    KLIST
+TAYLHC                     KFLD           WIHNUM
+     C                     KFLD           WIDSEQ
+     C                     KFLD           INXSEQ  30
+     C*
+     C           STUKEY    KLIST
+     C                     KFLD           WTNUMB
+     C                     KFLD           WTTYPE
+     C*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+     C***
+    šC* Get the screen system date with the century inclusive
+     C***
+     C                     Z-ADD0         SCDATE
+     C                     CALL 'DAT508'                   Inv Dt
+     C                     PARM           SCDATE           With Century
+     C*
+     C                     Z-ADD0         SYSDT8  80
+     C                     CALL 'DAT507'
+     C                     PARM SCDATE    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C           SYSDT8    PARM           OTDATE  80
+     C           SYSDT8    DIV  100       WSYSM   60
+     C*
+     C*
+     C                     MOVEL'1'       WTTYPE
+     C                     MOVEL'1'       XTTYPE  1
+     C                     Z-ADD8         SCRNSZ  30       SCREEN SIZE
+     C*
+     C                     MOVEL*BLANK    TBLYN
+     C                     MOVEL*BLANK    TBLVAL
+     C                     MOVEL*BLANK    TBLDSC
+     C                     MOVELWTTYPE    TBLVAL
+     C                     CALL 'TBLF04'
+     C                     PARM 'STTYPE'  TBLNAM
+     C                     PARM           TBLVAL
+     C                     PARM           TBLDSC 35
+     C                     PARM           TBLYN   1
+     C*
+     C           TBLYN     IFEQ 'Y'
+     C                     MOVELTBLDSC    WTTYPT
+     C                     ELSE
+     C                     MOVEL*BLANK    WTTYPT
+     C                     ENDIF
+    šC*
+    šC**+++++++++++++++ s  c  r  e  e  n     o  n  e +++++++++++++++**
+25038C                     MOVEL*BLANK    WCMDKY  2
+    šC*
+    ˜C           START     TAG
+     C                     Z-ADD0         WTNUMB
+     C                     MOVEL*BLANK    WTNUMT
+     C                     Z-ADD0         WWFRSN
+     C                     MOVEL*BLANK    WWFRST
+25038C                     Z-ADD0         WWFTOT
+25038C                     EXSR INTDTL
+    ˜C           SCR01     TAG
+     C***
+     C                     EXFMTSCRN1
+     C                     MOVEA'000000'  *IN,21
+     C                     MOVEL*BLANK    ERROR
+    šC*
+    šC** Cmd 01 = Return
+    šC*
+     C   KA                DO
+25038C           WCMDKY    IFEQ 'KG'
+25038C                     MOVEL'KG'      XCMDKY
+25038C                     ELSE
+     C                     MOVE 'KA'      XCMDKY
+25038C                     ENDIF
+     C                     GOTO END
+     C                     ENDDO                           KA
+    šC*
+    šC** Cmd 02 = Search Reason Code
+     C   KB                DO
+     C                     Z-ADD*ZEROS    XWFRSN
+     C                     CALL 'SGM504'
+     C                     PARM 'SWFRSN'  WRSNAM  6
+     C                     PARM           XWFRSN  30
+     C           XWFRSN    IFNE *ZEROS
+     C                     Z-ADDXWFRSN    WWFRSN
+     C                     MOVEL*BLANK    WWFRST
+     C                     MOVEL'SWFRSN'  WRSNAM
+     C           RSNKEY    CHAINSGMRSN               96
+     C  N96                MOVELSRSDSC    WWFRST
+     C                     ENDIF
+     C                     GOTO SCR01
+     C                     ENDDO                           KB
+    šC*
+    šC** Cmd 03 = Search Student #
+    šC*
+     C   KC                DO
+     C                     Z-ADD0         XTNUMB  80
+     C                     CALL 'SST501'
+     C                     PARM           XTNUMB
+     C           XTNUMB    CABEQ*ZEROS    SCR01
+     C                     Z-ADDXTNUMB    WTNUMB
+     C           WTNUMB    CHAINSSTMST               99
+     C  N99                DO
+     C                     EXSR GETNAM
+     C                     MOVEL'1'       WTTYPE
+     C                     ENDDO
+     C   99                MOVEL*BLANK    WTNUMT
+     C                     GOTO SCR01
+     C                     ENDDO                           KC
+    šC*
+    šC** Cmd 04 = Search payer #
+    šC*
+     C   KD                DO
+     C                     Z-ADD0         XTNUMB  80
+     C                     MOVEL*BLANK    SPFRSM
+     C                     MOVEL*BLANK    SPLASM
+     C                     MOVEL*BLANK    SPMMIM
+     C                     CALL 'SPM512'
+     C                     PARM           XTNUMB
+     C                     PARM           SPFRSM
+     C                     PARM           SPLASM
+     C                     PARM           SPMMIM
+     C           XTNUMB    CABEQ*ZEROS    SCR01
+     C                     Z-ADDXTNUMB    WTNUMB
+     C                     MOVEL'0'       WTTYPE
+     C                     GOTO SCR01
+     C                     ENDDO                           KD
+    šC*
+    šC** Cmd 05 = Print Write-Off
+    šC*
+     C   KE                DO
+     C                     CALL 'SPM700CL'
+     C                     GOTO SCR01
+     C                     ENDDO                           KE
+    šC*
+    šC** Cmd 06 = Student AR Enquiry
+     C   KF                DO
+     C                     Z-ADD0         ZTNUMB  80
+     C                     MOVEL*BLANK    ZTTYPE  1
+     C                     CALL 'SPM689CL'
+     C                     PARM WTNUMB    ZTNUMB
+     C                     PARM WTTYPE    ZTTYPE
+     C                     GOTO SCR01
+     C                     ENDDO                           KF
+    šC*
+    šC*  Validate Student/Payer#
+     C           WTNUMB    IFEQ *ZEROS
+     C                     MOVELERR,1     ERROR
+     C                     SETON                     21
+     C                     GOTO SCR01
+     C                     ENDIF
+     C                     MOVEL*BLANK    WTNUMT
+    šC*
+    šC*  Validate Payer Type
+     C           WTTYPE    IFEQ *BLANK
+     C                     MOVELERR,2     ERROR
+     C                     SETON                     22
+     C                     GOTO SCR01
+     C                     ENDIF
+     C           WTTYPE    IFEQ '?'
+     C                     MOVEL'STTYPE'  TBLNAM
+     C                     MOVEL*BLANKS   TBLVAL
+     C                     CALL 'TBLF03'
+     C                     PARM           TBLNAM  6
+     C                     PARM           TBLVAL  6
+     C           TBLVAL    IFNE *BLANK
+     C                     MOVELTBLVAL    WTTYPE
+     C                     ELSE
+     C                     MOVELXTTYPE    WTTYPE
+     C                     ENDIF
+     C                     ENDIF
+     C           TBLYN     IFNE 'Y'
+     C                     MOVELERR,3     ERROR
+     C                     SETON                     22
+     C                     GOTO SCR01
+     C                     ENDIF
+     C           WTTYPE    IFEQ '1'                        '1'-Student
+     C           WTNUMB    CHAINSSTMST              N99
+     C  N99                EXSR GETNAM
+     C   99                DO
+     C                     MOVEL*BLANK    WTNUMT
+     C                     MOVELERR,4     ERROR
+     C                     SETON                     21
+     C                     GOTO SCR01
+     C                     ENDDO
+     C*
+     C*  Validate student class if student class active ?
+     C*
+     C           WTNUMB    SETLLSSTMTM
+     C           WTNUMB    READESSTMTM                   55
+     C           *IN55     DOWEQ'0'
+     C           SSMCED    IFEQ *ZEROS
+     C                     MOVELERR,6     ERROR
+     C                     SETON                     21
+     C                     GOTO SCR01
+     C                     ENDIF
+     C           WTNUMB    READESSTMTM                   55
+     C                     ENDDO
+     C                     ENDIF
+     C*
+     C           WTTYPE    IFEQ '0'                        '0'-NonStu
+     C           WTNUMB    CHAINSPMPAY              N99
+     C  N99                EXSR GETNAM
+     C   99                DO
+     C                     MOVEL*BLANK    WTNUMT
+     C                     MOVELERR,5     ERROR
+     C                     SETON                     21
+     C                     GOTO SCR01
+     C                     ENDDO
+     C                     ENDIF
+    šC*
+    šC*  Validate Write-off Reason
+     C           WWFRSN    IFEQ *ZEROS
+     C                     MOVELERR,7     ERROR
+     C                     SETON                     24
+     C                     GOTO SCR01
+     C                     ELSE
+     C                     MOVEL*BLANK    WWFRST
+     C                     MOVEL'SWFRSN'  WRSNAM
+     C           RSNKEY    CHAINSGMRSN               96
+     C  N96                MOVELSRSDSC    WWFRST
+     C   96                DO
+     C                     MOVELERR,8     ERROR
+     C                     SETON                     24
+     C                     GOTO SCR01
+     C                     ENDDO
+     C                     ENDIF
+    šC*
+    šC*  Validate Write-off amount
+     C           WWFTOT    IFEQ *ZEROS
+     C                     MOVELERR,11    ERROR
+     C                     SETON                     25
+     C                     GOTO SCR01
+     C                     ENDIF
+25038C                     EXSR LDSFLE
+    šC*
+     C  NKG                GOTO SCR01
+     C                     SETOF                     65    ConfirmKey
+     C                     SETOF                     45    FirstTime
+     C                     Z-ADD0         XIHNUM
+     C                     EXSR LDSFLE
+    šC*
+    ˜C           SCR03     TAG
+     C                     WRITESCRN5
+     C                     EXFMTSCRN3
+    šC*
+     C                     MOVEA'000'     *IN,25
+     C                     MOVEL*BLANK    ERROR            error msg
+     C                     Z-ADDSFLLOC    SFSTRT
+     C*
+    šC** Cmd 01 = Return
+    šC*
+     C   KA                GOTO SCR01
+     C*
+     C                     Z-ADD0         WWAMT
+     C           1         DO   SAVRRN    XRRN
+     C           XRRN      CHAINSCRN4                57
+     C           *IN57     IFEQ '0'
+     C           WWFAMT    ANDGT0
+14037C                     SETOF                     61
+14037C           IN61      COMP '1'                      61
+     C           WOSAMT    IFLT WWFAMT
+     C                     MOVELERR,14    ERROR
+     C                     SETON                     26
+     C                     UPDATSCRN4
+     C                     GOTO SCR03
+     C                     ENDIF
+     C           WOSAMT    IFNE WWFAMT
+     C                     MOVELERR,16    ERROR
+     C                     SETON                     26
+     C                     UPDATSCRN4
+     C                     GOTO SCR03
+     C                     ENDIF
+     C                     ADD  WWFAMT    WWAMT
+     C                     UPDATSCRN4
+     C                     ENDIF
+     C                     ENDDO
+     C* If total o/s is less than write-off amount
+     C           WWAMT     IFNE WWFTOT
+     C                     MOVELERR,13    ERROR
+     C                     SETON                     25
+     C                     GOTO SCR03
+     C                     ENDIF
+    šC** Cmd 07 = Accept
+    šC*
+     C   KG                DO
+     C                     SETON                     65
+     C                     MOVELERR,9     ERROR
+     C                     ENDDO
+     C*
+     C*
+     C  NKH                GOTO SCR03
+    šC** Cmd 08 = Confirm
+    šC*
+     C* process detail
+     C                     TIME           TTIME   60
+     C                     Z-ADD0         XIHNUM  80
+     C                     Z-ADD0         WTDBAL  72
+     C                     Z-ADD0         WTDBGS  72
+     C                     Z-ADD0         XRRN    50
+     C*
+     C                     Z-ADDSAVRRN    YRRN    50
+     C           YRRN      ADD  1         YRRN
+     C           1         DO   SAVRRN    XRRN
+     C                     Z-ADD0         ZRRN
+     C           YRRN      SUB  XRRN      ZRRN    50
+     C           ZRRN      CHAINSCRN4                57
+     C           *IN57     IFEQ '0'
+     C           WWFAMT    ANDGT0
+     C  N45                Z-ADDWIHNUM    XIHNUM
+     C  N45                SETON                     45
+     C*
+     C           WTDBAL    IFGT 0
+     C           WIHNUM    ANDNEXIHNUM
+     C           XIHNUM    CHAINSPMIVH               96
+     C  N96                DO
+     C           SIHBAL    SUB  WTDBAL    SIHBAL
+     C           SIHBGS    SUB  WTDBGS    SIHBGS
+     C           SIHAMT    IFEQ WTDBAL
+     C                     MOVEL'F'       SIHSTS           F=WriteOff
+     C                     ELSE
+     C           SIHBAL    IFEQ 0
+     C           SIHBGS    ANDEQ0
+     C                     MOVEL'C'       SIHSTS
+     C                     ENDIF
+     C                     ENDIF
+     C                     Z-ADDSYSDT8    SIHADT
+     C                     Z-ADDTTIME     SIHATI
+     C                     Z-ADDINUSR#    SIHAID
+     C                     UPDATRSPMIVH
+     C                     ENDDO                            Do 96
+     C                     Z-ADDWIHNUM    XIHNUM
+     C                     Z-ADD0         WTDBAL
+     C                     Z-ADD0         WTDBGS
+     C                     ENDIF
+     C                     Z-ADD0         WWFITA
+     C                     Z-ADD0         WWFIGS
+     C           WWFAMT    IFGE WIDAMT
+     C                     Z-ADDWIDTUT    SPATUT           item tot amt
+     C                     Z-ADDWIDFAC    SPAFAC
+     C                     Z-ADDWIDMSC    SPAMSC
+     C                     Z-ADDWIDASF    SPAASF
+     C                     Z-ADDWIDDSC    SPADSC
+     C                     Z-ADDWIDGST    SPAGST
+     C                     Z-ADDWIDGST    WWFIGS  72
+     C           WWFAMT    SUB  WWFIGS    WWFITA  72
+     C                     ELSE
+     C                     Z-ADD0         WRAT   105
+     C                     Z-ADDWWFAMT    WBALA   72
+     C           WWFAMT    DIV  WIDAMT    WRAT
+     C           WIDGST    MULT WRAT      SPAGST    H
+     C           WBALA     SUB  SPAGST    WBALA
+     C                     Z-ADDSPAGST    WWFIGS
+     C*
+     C                     Z-ADD0         SPATUT
+     C           WIDTUT    MULT WRAT      SPATUT    H
+     C           WBALA     IFGE SPATUT
+     C           WBALA     SUB  SPATUT    WBALA
+     C                     ELSE
+     C                     Z-ADDWBALA     SPATUT
+     C                     Z-ADD0         WBALA
+     C                     Z-ADD0         SPAFAC
+     C                     Z-ADD0         SPAMSC
+     C                     Z-ADD0         SPAASF
+     C                     GOTO NXT1
+     C                     ENDIF
+     C*
+     C                     Z-ADD0         SPAFAC
+     C           WIDFAC    MULT WRAT      SPAFAC    H
+     C           WBALA     IFGE SPAFAC
+     C           WBALA     SUB  SPAFAC    WBALA
+     C                     ELSE
+     C                     Z-ADDWBALA     SPAFAC
+     C                     Z-ADD0         WBALA
+     C                     Z-ADD0         SPAMSC
+     C                     Z-ADD0         SPAASF
+     C                     GOTO NXT1
+     C                     ENDIF
+     C*
+     C                     Z-ADD0         SPAMSC
+     C           WIDMSC    MULT WRAT      SPAMSC    H
+     C           WBALA     IFGE SPAMSC
+     C                     Z-ADD0         SPAASF
+     C           WBALA     SUB  SPAMSC    SPAASF
+     C                     Z-ADD0         WBALA
+     C                     ELSE
+     C                     Z-ADDWBALA     SPAMSC
+     C                     Z-ADD0         SPAASF
+     C                     ENDIF
+     C*
+    ˜C           NXT1      TAG
+     C                     Z-ADD0         SPADSC
+     C           WIDDSC    MULT WRAT      SPADSC    H
+     C           WWFAMT    SUB  WWFIGS    WWFITA  72
+     C                     ENDIF
+     C                     Z-ADD0         SGBNUM
+     C                     Z-ADD0         SGBSBS
+     C                     Z-ADD0         SGBCAT
+     C                     Z-ADD0         SGBSCT
+     C                     MOVELWIHGCD    SPAGCD
+     C                     Z-ADDWIHRAT    SPARAT
+     C*
+     C           WIDTYP    IFEQ 'C'
+     C           WIDCOD    CHAINSGMCCU               97
+     C  N97      SGCNUM    CHAINSGMCCT               98
+     C                     ENDIF
+     C*
+     C                     EXSR CRTSTX
+     C                     EXSR CRTPTX
+     C           INVKEY    CHAINSPMIVD               97
+     C  N97                DO
+     C                     ADD  WWFITA    WTDBAL
+     C                     ADD  WWFIGS    WTDBGS
+     C                     ADD  WWFITA    SIDVOD
+     C                     ADD  WWFIGS    SIDVGS
+     C                     Z-ADDWWFRSN    SIDVRS
+     C           WWFITA    IFEQ SIDBAL
+     C           WWFIGS    ANDEQSIDBGS
+     C                     MOVEL'F'       SIDSTS           F=WriteOff
+     C                     ENDIF
+     C           SIDBAL    SUB  WWFITA    SIDBAL
+     C           SIDBGS    SUB  WWFIGS    SIDBGS
+     C                     Z-ADDSYSDT8    SIDVDT
+     C                     Z-ADDTTIME     SIDVTI
+     C                     Z-ADDINUSR#    SIDVID
+     C                     UPDATRSPMIVD
+     C*
+04068C                     SETOF                     64
+TAYLHC                     Z-ADD999       INXSEQ
+  |  C           INXLST    SETGTSPMIVX
+  |  C           INVKEY    REDPESPMIVX                   64
+  |  C  N64      SIXDSQ    ADD  1         INXSEQ
+  |  C   64                Z-ADD1         INXSEQ
+  |  C*
+  |  C                     Z-ADDSIHNUM    SIXNUM
+  |  C                     Z-ADDSIDSEQ    SIXSEQ
+  |  C                     Z-ADDINXSEQ    SIXDSQ
+  |  C                     Z-ADD52        SIXSRC           Write-off
+  |  C                     Z-ADDWWFITA    SIXAMT
+  |  C                     Z-ADDWWFIGS    SIXGST
+  |  C                     Z-ADDWWFRSN    SIXRSN
+  |  C                     Z-ADDSYSDT8    SIXCDT
+  |  C                     Z-ADDTTIME     SIXCTI
+  |  C                     Z-ADDINUSR#    SIXCID
+  |  C                     Z-ADD0         SIXCDO
+  |  C                     MOVEL*BLANKS   SIXTRM
+  |  C                     Z-ADD0         SIXBNM
+  |  C                     MOVEL'F'       SIXSTS           write-off
+TAYLHC                     SETOF                     86
+04068C                     WRITERSPMIVX                86
+     C                     ENDDO
+     C                     ENDIF
+    ˜C           NXTREC    TAG
+     C                     ENDDO                            1 TO SAVRRN
+     C           WTDBAL    IFGT 0
+     C           XIHNUM    CHAINSPMIVH               96
+     C  N96                DO
+     C           SIHBAL    SUB  WTDBAL    SIHBAL
+     C           SIHBGS    SUB  WTDBGS    SIHBGS
+     C           SIHAMT    IFEQ WTDBAL
+     C                     MOVEL'F'       SIHSTS           F=WriteOff
+     C                     ELSE
+     C           SIHBAL    IFEQ 0
+     C           SIHBGS    ANDEQ0
+     C                     MOVEL'C'       SIHSTS
+     C                     ENDIF
+     C                     ENDIF
+     C                     Z-ADDSYSDT8    SIHADT
+     C                     Z-ADDTTIME     SIHATI
+     C                     Z-ADDINUSR#    SIHAID
+     C                     UPDATRSPMIVH
+     C                     ENDDO                            Do 96
+     C                     ENDIF
+     C                     MOVE 'KG'      WCMDKY
+25038C                     GOTO START
+    ˜C           END       TAG
+     C                     SETON                     LR
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** Load student class sub-file                                 **
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           LDSFLE    BEGSR
+     C*
+     C                     Z-ADDWWFTOT    WBALA
+     C                     Z-ADD0         RRN     50
+     C                     Z-ADD0         SAVRRN  50
+     C                     SETON                     50
+     C                     WRITESCRN3
+     C                     SETOF                     505155
+14037C                     SETOF                     61    VoidRecFnd
+30077C                     SETOF                     62    O/SRecFnd
+     C                     Z-ADD0         WWAMT   92       Working Amt
+     C                     Z-ADD0         WTOTOS  92       Total O/S
+     C                     EXSR INTDTL
+     C           STUKEY    SETLLSPMIVHL1                 55
+     C           STUKEY    READESPMIVHL1                 55
+     C           *IN55     DOWEQ'0'
+     C                     Z-ADDSIHNUM    WIHNUM
+     C                     Z-ADDSCLNUM    WCLNUM
+     C                     Z-ADD0         WTRNUM
+04068C******     SCLNUM    IFNE 0
+04068C******     SCLNUM    CHAINSGMCLS               96
+     C* N96                Z-ADDSTRNUM    WTRNUM
+     C                     Z-ADDSIHCSD    WIHCSD
+04068C******               ENDIF
+04068C                     Z-ADDSIHSTR    WTRNUM
+     C                     Z-ADDSIHRAT    WIHRAT
+     C                     MOVELSIHGCD    WIHGCD
+     C           WIHNUM    SETLLSPMIVD
+    ˜C           NXTDTL    TAG
+     C           WIHNUM    READESPMIVD                   56
+     C   56                GOTO NXTHDR
+     C           *IN56     DOWEQ'0'
+     C           SIDBAL    IFGT 0
+     C                     ADD  SIDBAL    WTOTOS
+     C                     ADD  SIDBGS    WTOTOS
+30077C                     SETON                     62
+     C                     Z-ADDSIDSEQ    WIDSEQ
+     C                     Z-ADDSIDQTY    WIDQTY
+     C                     Z-ADDSIDYMN    WIDYMN
+     C                     Z-ADDSIDCOD    WIDCOD
+     C           SIDCOD    CHAINSGMCCU               99
+     C  N99                MOVELSGUDSC    WDESC
+     C                     MOVELSIDTYP    WIDTYP
+     C           SIDTUT    MULT SIDQTY    WIDTUT
+     C           SIDFAC    MULT SIDQTY    WIDFAC
+     C           SIDMSC    MULT SIDQTY    WIDMSC
+     C           SIDASF    MULT SIDQTY    WIDASF
+     C           SIDDSC    MULT SIDQTY    WIDDSC
+     C           SIDGST    MULT SIDQTY    WIDGST
+     C                     Z-ADDSIDTUT    WIDAMT
+     C                     ADD  SIDFAC    WIDAMT
+     C                     ADD  SIDMSC    WIDAMT
+     C                     ADD  SIDASF    WIDAMT
+     C                     ADD  SIDGST    WIDAMT
+     C           WIDAMT    SUB  SIDDSC    WIDAMT
+     C           WIDAMT    MULT SIDQTY    WIDAMT
+     C                     Z-ADDSIDBAL    WOSAMT
+     C                     ADD  SIDBGS    WOSAMT
+14037C           SIDVOD    IFGT 0
+     C                     MOVEL'1'       IN61
+     C                     ELSE
+     C                     MOVEL*BLANK    IN61
+     C           WBALA     IFGT 0
+     C           WBALA     IFGE WOSAMT
+     C                     Z-ADDWOSAMT    WWFAMT
+     C           WBALA     SUB  WOSAMT    WBALA
+     C                     ELSE
+     C                     Z-ADDWBALA     WWFAMT
+     C                     Z-ADD0         WBALA
+     C                     ENDIF
+     C                     ENDIF
+     C                     ADD  WWFAMT    WWAMT
+     C                     ENDIF
+     C                     SETON                     51
+     C                     ADD  1         RRN
+14037C                     SETOF                     61
+14037C           IN61      COMP '1'                      61
+     C                     WRITESCRN4
+     C                     EXSR INTDTL
+     C                     ENDIF
+     C           WIHNUM    READESPMIVD                   56
+     C                     ENDDO
+    ˜C           NXTHDR    TAG
+     C                     EXSR INTDTL
+     C           STUKEY    READESPMIVHL1                 55
+     C                     ENDDO
+     C*
+     C                     Z-ADDRRN       SFSTRT
+     C                     Z-ADDRRN       SAVRRN
+     C*
+-----C* If total o/s is equal 0
+02087C           WTOTOS    IFNE WWFTOT
+     C                     MOVELERR,17    ERROR
+     C                     SETON                     21
+     C                     GOTO SCR01
+-----C                     ENDIF
+     C*
+-----C* If total o/s is equal 0
+30077C           WWAMT     IFEQ 0
+30077C           *IN62     ANDEQ'1'
+     C                     MOVELERR,15    ERROR
+     C                     SETON                     21
+     C                     GOTO SCR01
+-----C                     ENDIF
+     C*
+     C* If total o/s is equal 0
+     C           WWAMT     IFEQ 0
+     C                     MOVELERR,10    ERROR
+     C                     SETON                     21
+     C                     GOTO SCR01
+     C                     ENDIF
+     C*
+     C* If total o/s is less than  write-off amount
+     C           WWAMT     IFLT WWFTOT
+     C                     MOVELERR,12    ERROR
+     C                     SETON                     25
+     C                     GOTO SCR01
+     C                     ENDIF
+     C                     ENDSR
+    šC****************************************************************
+    šC****  SUBROUTINE  :  GETNAM                                 ****
+    šC****  DESCRIPTION :  Retrieve Student Name                  ****
+    šC****************************************************************
+     C           GETNAM    BEGSR
+     C*
+     C                     MOVEL*BLANK    WTNUMT
+     C                     MOVEL*BLANK    SNAME
+     C           WTTYPE    IFEQ '1'
+     C           WTNUMB    CHAINSSTMST               99
+     C                     CALL 'SST508'
+     C                     PARM           SSFNAM
+     C                     PARM           SSLNAM
+     C                     PARM           SSONAM
+     C           WTNUMT    PARM           SNAME
+     C                     ELSE
+     C           WTNUMB    CHAINSPMPAY               99
+     C                     CALL 'SST508'
+     C                     PARM           SPFRSM
+     C                     PARM           SPLASM
+     C                     PARM           SPMMIM
+     C           WTNUMT    PARM           SNAME  40
+     C                     ENDIF
+     C                     ENDSR
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC* To initialise details list  b/f load data into subfile
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           INTDTL    BEGSR
+     C                     MOVEL*BLANK    WIDTYP
+     C                     MOVEL*BLANK    WDESC
+     C                     Z-ADD0         WIDYMN
+     C                     Z-ADD0         WWFAMT
+     C                     Z-ADD0         WIDCOD
+     C                     Z-ADD0         WIDAMT
+     C                     Z-ADD0         WIDTUT
+     C                     Z-ADD0         WIDFAC
+     C                     Z-ADD0         WIDMSC
+     C                     Z-ADD0         WIDASF
+     C                     Z-ADD0         WIDDSC
+     C                     Z-ADD0         WIDGST
+     C                     Z-ADD0         WOSAMT
+     C                     ENDSR
+    šC*************************************************************
+    šC** CRTSTX - Create School Transaction file                **
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           CRTSTX    BEGSR
+     C                     MOVEL*BLANK    TXNDSC           clear dsc
+     C                     MOVEL*BLANK    STRDSC
+     C           WTRNUM    CHAINTBLSTR               98
+     C  N98                MOVELSTRHDO    STRLTP
+     C                     Z-ADDWTRNUM    STRLOC
+     C* Write-Off O/S
+     C*
+     C                     Z-ADD50        STXTYP           BD/AR
+     C                     Z-ADDWIDCOD    STITEM
+     C                     Z-SUBWWFAMT    STRCST
+     C                     Z-SUBWWFAMT    STRRET
+     C                     MOVEL'INV #'   TXNDSC                 dsc
+     C                     MOVELWIHNUM    TRMID
+     C                     MOVEL*BLANK    INVNUM
+     C                     MOVELTXNDSC    STRDSC
+     C                     Z-SUBWIDDSC    STDAMT
+     C           SYSDT8    IFGE 20000000
+     C                     Z-ADD1         STRCEN
+     C                     ELSE
+     C                     Z-ADD0         STRCEN
+     C                     ENDIF
+     C                     MOVE SYSDT8    STXDAT
+     C                     Z-ADD1         STRQTY
+     C                     MOVEL*BLANK    STFLAG
+     C                     Z-ADD*ZEROS    STPCEN
+     C                     Z-ADD*ZEROS    STPDTE
+     C                     MOVEL*BLANK    STRREF
+     C                     MOVE WTNUMB    STRREF
+     C                     MOVELINUSR#    STSTNM           User#
+     C                     WRITERSCHAUD                98
+     C   98                DO                              Err crtstx
+     C                     GOTO END
+     C                     ENDDO                           98 Do
+     C*
+     C                     ENDSR
+    šC*****************************************************************
+    šC** CRTPTX - Initial Payment Transaction file                   **
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           CRTPTX    BEGSR
+     C*
+     C* 52-Write Off O/S
+     C                     Z-ADD52        SPASRC
+     C                     Z-ADDSTXTYP    SPAGLN
+     C                     Z-ADDWIDCOD    SPANUM
+     C                     Z-ADDWCLNUM    SCLNUM
+     C                     Z-ADDWIHCSD    SPACSD
+     C                     MOVELWIDTYP    SPAUTY
+     C                     Z-ADD1         SPAQTY
+     C                     Z-ADDWIDYMN    SPAIYM
+     C           SPATUT    MULT -1        SPATUT           item tot amt
+     C           SPAFAC    MULT -1        SPAFAC
+     C           SPAMSC    MULT -1        SPAMSC
+     C           SPAASF    MULT -1        SPAASF
+     C           SPADSC    MULT -1        SPADSC
+     C           SPAGST    MULT -1        SPAGST
+     C                     Z-ADDWIHNUM    SPAINM
+     C                     MOVEL*BLANK    SPATRM
+     C                     Z-ADD0         SPAPNM
+     C                     Z-ADDWIHRAT    SPARAT
+     C                     MOVELWIHGCD    SPAGCD
+     C                     Z-ADD0         SPATXN
+     C                     Z-ADDWTRNUM    STRNUM
+     C                     Z-ADDSYSDT8    SPACDT
+     C                     Z-ADDTTIME     SPACTI
+     C                     Z-ADDINUSR#    SPACID
+     C                     Z-ADD0         SPALOG
+     C                     Z-ADD0         SPASEQ
+     C                     Z-ADD*ZEROS    SPATCN
+     C                     Z-ADD*ZEROS    SPATPM
+     C                     Z-ADD*ZEROS    SPATPA
+     C                     Z-ADD*ZEROS    SPARYM
+     C                     Z-ADD*ZEROS    SPARYA
+     C           SPAIYM    IFLE WSYSM
+     C                     MOVEL'X'       SPAGLI
+     C                     ELSE
+     C                     MOVEL*BLANK    SPAGLI
+     C                     ENDIF
+     C                     Z-ADDSYSDT8    SPAUDT
+     C                     Z-ADDTTIME     SPAUTI
+     C                     Z-ADDINUSR#    SPAUID
+     C                     Z-ADDSGBNUM    SPABSN
+     C                     Z-ADDSGBSBS    SPASBS
+     C                     Z-ADDSGBCAT    SPACAT
+     C                     Z-ADDSGBSCT    SPASCT
+     C                     WRITERSPMAUD                98
+     C   98                DO                              Err crtptx
+     C                     GOTO END
+     C                     ENDDO                           98 Do
+     C                     ENDSR
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C**===============================================================
+**   ERROR MESSAGES TABLE........60 LENGTH..................
+    Please enter student/payer number.                              01
+    Student/Payer type must be entered.                             02
+    Student/Payer Type is not valid.                                03
+    Student #  is not valid.                                        04
+    Payer # is not valid.                                           05
+    Student class is active. Not allow to write-off O/S.            06
+    Write-Off reason code must be entered.                          07
+    Write-Off reason code is not valid.                             08
+    Please press F8=Confirm to confirm your txn.                    09
+    Invoice rec for student/payer does not exist.Pls check.         10
+    Write-Off amount must be entered.                               11
+    Outstanding total is less than Write-Off total amount.          12
+    Total amount of write-off not equal write-off total amount.     13
+    Outstanding amount is less than Write-Off amount.               14
+    Invoice rec was voided previously not allow to process.         15
+    Outstanding amount MUST BE same as Write-Off amount.            16
+    Outstanding total MUST BE same as Write-Off total.              17

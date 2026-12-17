@@ -1,0 +1,323 @@
+    šH****************************************************************
+     H* Program Name : SXM522
+     H* Written By   : TEECH
+    šH* MODIFIED ON  : 03 July 2003                                  *
+    šH* NOTE         : Examination Candidate Maintenance             *
+    šH*--------------------------------------------------------------*
+    šH* Modified On  : 05 Jan 2006                                   *
+    šH* Modified By  : TeeCH                                         *
+    šH* Description  : To remove student maintenance                 *
+    šH*--------------------------------------------------------------*
+    šH* Modified On  : 09 Feb 2011                                   *
+    šH* Modified By  : TeeCH                                         *
+    šH* Description  : Allow user with Authorisation of store=150    *
+    šH*                to create candidate record.Added search for   *
+    šH*                Exam Candidate and Search Members.            *
+    šH*--------------------------------------------------------------*/
+    šH** Modified On  : 07/03/2012                                   */
+    šH** Modified By  : Janice Tay                                   */
+    šH** Description  : Include check for sales team/staff file for  */
+    šH*                 user access stores                           */
+    šH*--------------------------------------------------------------*/
+    šH** Date    Name    Description                                 */
+    šH** 060919  TAYLH   Remove Search Mmembers                      */
+    šH****************************************************************
+     FSXM522FMCF  E                    WORKSTN
+     FMENUCTL IF  E                    DISK
+     FSXMCAN  IF  E           K        DISK
+     FTBLFLD  IF  E           K        DISK
+07032F*SCHUAL IF  E           K        DISK
+07032FSCHUALL1IF  E           K        DISK
+    šF*******************************************************
+     E                    ERR     1  15 60               ERROR MESSAGE
+    šE*******************************************************
+     I           SDS
+     I*           PROGRAM DATA STRUCTURE
+     I                                     *PROGRAM QPROG                 Screen
+     I                                     *PARMS   QPARMS                Number
+     I                                      244 253 QJOBN                 System
+     I                                      254 263 QUSER                 System
+     I*=====================================================================
+     C           *ENTRY    PLIST
+     C                     PARM           INNUMB  50
+     C*
+     C                     Z-ADD0         STUDN
+     C                     MOVEL*BLANKS   SNAME
+     C                     MOVEL'0'       TYPE
+     C                     MOVEL*BLANKS   ADDFLG  1
+     C                     MOVEL*BLANKS   ALLOWA  1
+     C                     SETOF                     14
+     C*
+     C                     MOVEL'0'       STYPE   1
+     C*
+     C           TYPCDE    KLIST
+     C                     KFLD           FLD1    6
+     C                     KFLD           FLD2    6
+     C*
+     C                     MOVEL'STTYPE'  FLD1
+     C                     MOVELTYPE      FLD2
+     C*
+     C           TYPCDE    CHAINTBLFLD               99
+     C  N99                MOVELTBLDSC    TDESC
+     C   99                MOVEL*BLANK    TDESC
+     C*
+     C                     SETOF                     96
+07032C***        INNUMB    SETLLSCHUAL
+07032C           INNUMB    SETLLSCHUALL1
+     C           NEXTR     TAG
+07032C***        INNUMB    READESCHUAL                   96
+07032C           INNUMB    READESCHUALL1                 96
+     C           *IN,96    DOWEQ'0'
+     C*          SCHDFS    IFEQ 'Y'
+     C*Education User
+     C*          STRNUM    ANDEQ150
+     C           STRNUM    IFEQ 150
+     C                     SETON                     14
+     C                     MOVEL'Y'       ALLOWA
+     C                     GOTO OUTR
+     C                     ENDIF
+     C                     GOTO NEXTR
+     C                     ENDDO
+     C*
+     C           OUTR      TAG
+     C           1         CHAINMENUCTL              99
+     C*
+    šC* Get the screen system date with the century inclusive
+     C*
+     C                     CALL 'DATE10'
+     C                     PARM           SCDATE           With Century
+     C                     TIME           TTIME   60
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM SCDATE    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C*
+     C                     Z-ADDOTDATE    CURYMD  80
+ ˆ   C*
+     C           START     TAG
+     C                     EXFMTSCRN1
+     C                     MOVEA'0000000' *IN,21
+     C                     MOVEL*BLANKS   ERROR
+     C*
+     C   KA                GOTO END                        CMD 01
+     C*
+     C*=============================================================
+      *CMD 02 = SEARCH Candidates
+     C*=============================================================
+     C   KB                DO
+     C                     CALL 'SXM524'
+     C                     PARM           STUDN
+     C                     PARM           SURNAM 12
+     C                     PARM           FIRSTN 16
+     C                     PARM           OTHERN 16
+     C*
+     C           STUDN     IFNE 0
+     C                     GOTO TAG02
+     C                     ENDIF
+     C*
+     C                     GOTO START
+     C*
+     C                     ENDDO
+     C*=============================================================
+     C*CMD 03 = SEARCH Payer
+     C*=============================================================
+     C   KC                DO
+     C                     MOVEL'0'       TYPE
+     C                     CALL 'SPM512'
+     C                     PARM           STUDN
+     C                     PARM           SURNAM 12
+     C                     PARM           FIRSTN 16
+     C                     PARM           OTHERN 16
+     C*
+     C           STUDN     IFEQ *ZERO
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C                     CALL 'SST508'
+     C                     PARM           SURNAM
+     C                     PARM           FIRSTN
+     C                     PARM           OTHERN
+     C                     PARM           SNAME
+     C                     GOTO TAG02
+     C                     ENDDO
+     C*
+     C*=============================================================
+     C*CMD 04 = SEARCH Global Member, ECMMBR
+     C*=============================================================
+06099C***KD                DO
+  |  C*
+  |  C*                    MOVEL'SCH'     MOD
+     C*                    MOVEL*BLANKS   CMDKEY
+     C*                    Z-ADD0         XMEM#
+     C*                    Z-ADD0         XCS#
+     C*
+     C*                    CALL 'ECM611'
+     C*                    PARM           XMEM#   90       MEMBER#
+     C*                    PARM           XCS#    90       CUST/STD#
+     C*                    PARM           MOD     3        MODULE
+     C*                    PARM           CMDKEY  2        CMD KEY
+     C*
+     C*          CMDKEY    IFEQ 'KG'
+     C*          XMEM#     ANDNE0
+     C*pass in membership #
+     C*                    Z-ADD0         STUDN
+     C*                    GOTO TAG02
+     C*                    ELSE
+     C*                    GOTO START
+  |  C*                    ENDIF
+  |  C*
+06099C****                 ENDDO
+     C*
+     C*=====================================
+    šC*  ADD RECORDS
+     C*=====================================
+     C           ALLOWA    IFEQ 'Y'
+06099C***KI                DO
+06099C   KI 14             DO
+     C                     MOVEL'A'       ADDFLG
+     C                     GOTO TAG02
+     C                     ENDDO
+     C                     ENDIF
+ ˆ   C*
+     C*Non-Student
+     C*
+     C   88                DO
+     C                     SETOF                     55
+     C                     READ SXMCAN                   55
+     C   55                Z-ADD0         STUDN
+     C   55      STUDN     SETLLSXMCAN
+     C   55                READ SXMCAN                   55
+     C                     Z-ADDSXNUMB    STUDN
+     C                     EXSR RTRPAY
+     C*
+     C                     GOTO START
+     C                     ENDDO
+     C*
+     C   89                DO
+     C                     SETOF                     55
+     C                     READPSXMCAN                   55
+     C   55                MOVEL*HIVAL    STUDN
+     C   55      STUDN     SETGTSXMCAN
+     C   55                READPSXMCAN                   55
+     C                     Z-ADDSXNUMB    STUDN
+     C                     EXSR RTRPAY
+     C                     GOTO START
+     C                     ENDDO
+     C*
+     C           STUDN     IFEQ 0
+     C                     MOVEL*BLANK    SNAME
+     C                     MOVELERR,1     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C           TYPE      IFEQ *BLANK
+     C                     MOVEL*BLANK    TDESC
+     C                     MOVELERR,2     ERROR
+     C                     SETON                     22
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C                     MOVEL'STTYPE'  FLD1
+     C                     MOVELTYPE      FLD2
+ ˆ   C*
+     C*Prompt for Student Type
+     C*
+     C           TBLF03    PLIST
+     C                     PARM           TBLNAM  6
+     C                     PARM           TBLVAL  6
+     C*
+     C           TBLF04    PLIST
+     C                     PARM           TBLNAM
+     C                     PARM           TBLVAL
+     C                     PARM           TBLDSC 35
+     C                     PARM           TBLYN   1
+     C*
+     C           TYPE      IFEQ '?'
+     C                     MOVEL'STTYPE'  TBLNAM
+     C                     MOVE *BLANKS   TBLVAL
+     C                     CALL 'TBLF03'  TBLF03
+     C                     MOVELTBLVAL    TYPE
+     C*
+     C                     MOVE *BLANKS   TDESC
+     C*
+     C                     MOVEL'STTYPE'  TBLNAM
+     C                     MOVE *BLANKS   TBLVAL
+     C                     MOVELTYPE      TBLVAL
+     C                     CALL 'TBLF04'  TBLF04
+     C                     MOVELTBLDSC    TDESC
+     C*
+     C           TBLYN     IFNE 'Y'
+     C           TYPE      ANDNE'?'
+     C                     MOVELERR,2     ERROR
+     C                     SETON                     22
+     C                     GOTO START
+     C                     ENDIF
+     C                     ENDIF
+     C*
+     C           TYPE      IFNE *BLANK
+     C*
+     C                     MOVEL'STTYPE'  FLD1
+     C                     MOVELTYPE      FLD2
+     C*
+     C           TYPCDE    CHAINTBLFLD               99
+     C  N99                MOVELTBLDSC    TDESC
+     C   99                MOVEL*BLANK    TDESC
+     C                     ENDIF
+     C*
+     C           TYPE      IFEQ *BLANK
+     C                     MOVEL*BLANK    SNAME
+     C                     MOVELERR,2     ERROR
+     C                     SETON                     22
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C                     SETOF                     99
+     C           STUDN     CHAINSXMCAN               99
+     C   99                DO
+     C                     MOVEL*BLANK    SNAME
+     C                     MOVELERR,3     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDDO
+     C  N99                EXSR RTRPAY
+     C*
+     C  NKG                GOTO START
+     C*
+     C           TAG02     TAG
+     C                     CALL 'SXM521'
+     C                     PARM           INNUMB
+     C                     PARM           STUDN
+     C                     PARM           TYPE
+     C                     PARM           ADDFLG
+     C                     PARM           XMEM#   90       From Global#
+     C*
+     C           STUDN     IFEQ *ZERO
+     C                     MOVEL*BLANKS   SNAME
+     C                     ENDIF
+     C*
+     C                     MOVEL*BLANK    ADDFLG
+     C                     GOTO START
+     C*
+     C           END       TAG
+     C                     SETON                     LR
+     C********************************************************************
+     C* Retrieve Student name                                            *
+     C********************************************************************
+     C           RTRPAY    BEGSR
+     C*
+     C                     CALL 'SST508'
+     C                     PARM           SXCFNA
+     C                     PARM           SXCLNA
+     C                     PARM           SXCONA
+     C                     PARM           SNAME
+     C                     ENDSR
+     C*
+     O* T A B L E S
+     O*=====================================================================
+**
+ Candidate Reference# cannot be blank !                     01
+                                                            02
+ Candidate record not exist, please check !                 03

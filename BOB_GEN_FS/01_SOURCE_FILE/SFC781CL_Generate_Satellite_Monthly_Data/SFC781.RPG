@@ -1,0 +1,343 @@
+    šH*****************************************************************
+    šH* Program Name : SFC781                                         *
+    šH* Written By   : TAYLH                                          *
+    šH* Written Date : 11 May 2015                                    *
+    šH* Description  : Screen to call program for GENERATING Satellite*
+    šH*                data.                                          *
+    šH*---------------------------------------------------------------*
+    šH* Date    Name   Description                                    *
+    šH* 200516  TAYLH  Add fields in SFLPRD                          **
+    šH* 220617  TAYLH  Allow to generate future month                **
+    šH*---------------------------------------------------------------*
+     FSFC781FMCF  E                    WORKSTN
+     FMENUCTL IF  E                    DISK
+     FSFLPRD  IF  E           K        DISK
+     FSGMTRD  IF  E           K        DISK
+     FSFRDTL  IF  E           K        DISK
+     FSFCMST  IF  E           K        DISK
+     FSFRUAL  IF  E           K        DISK
+    šF*******************************************************
+     E                    ERR     1  20 60               ERROR MESSAGE
+    šE*******************************************************
+     I           SDS
+     I*           PROGRAM DATA STRUCTURE
+     I                                     *PROGRAM QPROG                 Screen
+     I                                     *PARMS   QPARMS                Number
+     I                                      244 253 QJOBN                 System
+     I                                      254 263 QUSER                 System
+    šI***** Input Specification ***************************************
+     I            DS
+     I                                        1   60YYMM1
+     I                                        1   40INYY1
+     I                                        5   60INMM1
+    šI** DATE - YYYYMMDD
+     I            DS
+     I                                        1   80TEMDAT
+     I                                        1   60TEMMM
+     I                                        7   80TEMDD
+     I*=====================================================================
+     C           *ENTRY    PLIST
+     C                     PARM           INNUMB  50
+     C                     PARM           CMDKEY  2
+     C                     PARM           WFIDFR  30
+     C                     PARM           WFIDTO  30
+     C                     PARM           YYMM    60
+     C                     PARM           ITMYM   60
+     C*
+     C           KUAL1     KLIST
+     C                     KFLD           INNUMB
+     C                     KFLD           WFIDFR
+     C*
+     C           KUAL2     KLIST
+     C                     KFLD           INNUMB
+     C                     KFLD           WFIDTO
+     C*
+     C           1         CHAINMENUCTL              99
+     C*
+     C                     MOVEL*BLANKS   XGFNAM 40
+     C                     MOVELCTLNAM    XGFNAM
+     C*
+    šC* Get the screen system date with the century inclusive
+    šC*
+     C                     CALL 'DATGET'
+     C                     PARM 0         QDATE   60       system date
+    šC*
+     C                     Z-ADD0         XCENT   10       system cent
+     C                     Z-ADD0         XDATE   60       system date
+     C                     CALL 'DAT508'
+     C                     PARM           SCDATE           With Century
+     C                     TIME           TTIME   60
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM SCDATE    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C                     Z-ADDOTDATE    CURDTE  80       System Date
+     C*
+     C                     MOVELCURDTE    CURYM   60
+     C                     MOVELINDATE    DAY     20
+     C*
+     C           CURYM     CHAINSGMTRD               87
+     C  N87                Z-ADDSGMPRD    PDAY    20
+     C   87                DO
+     C                     MOVELERR,10    ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDDO
+     C*
+     C                     Z-ADDCURYM     YYMM
+     C*
+     C           DAY       IFGE PDAY
+     C           YYMM      ADD  1         YYMM
+     C                     MOVE YYMM      MTH     20
+     C           MTH       IFGT 12
+     C           YYMM      ADD  88        YYMM
+     C                     ENDIF
+     C                     ENDIF
+     C*
+     C                     Z-ADD0         WFIDFR
+     C                     Z-ADD0         WFIDTO
+     C                     MOVEL*BLANK    WFRDSC
+     C                     MOVEL*BLANK    WTODSC
+     C           INNUMB    IFNE 0
+     C           INNUMB    SETLLSFRUAL
+     C           INNUMB    READESFRUAL                   98
+     C           *IN98     DOWEQ'0'
+     C           WFIDFR    IFEQ 0
+     C                     Z-ADDSFULID    WFIDFR
+     C                     ENDIF
+     C                     Z-ADDSFULID    WFIDTO
+     C           INNUMB    READESFRUAL                   98
+     C                     ENDDO
+     C*
+     C                     MOVEL*BLANK    WFRDSC
+     C                     MOVEL*BLANK    WTODSC
+     C           WFIDFR    CHAINSFCMST               98
+     C  N98                MOVELSFFRDS    WFRDSC
+     C           WFIDTO    CHAINSFCMST               98
+     C  N98                MOVELSFFRDS    WTODSC
+     C                     ENDIF                           INNUMB<>0
+     C*
+    ˜C           START     TAG
+     C                     EXFMTSCRN1
+     C                     MOVEA'0000000' *IN,21
+     C                     MOVEL*BLANKS   ERROR
+     C*
+     C   KA                DO
+     C                     MOVE 'KA'      CMDKEY
+     C                     GOTO END
+     C                     ENDDO                           KA
+     C*
+    šC* Validate Frachise/Licensee Id from
+     C                     MOVEL*BLANK    WFRDSC
+     C           WFIDFR    IFEQ 0
+     C                     MOVELERR,11    ERROR
+     C                     SETON                     22
+     C                     GOTO START
+     C                     ELSE
+     C           KUAL1     CHAINSFRUAL               98
+     C   98                DO
+     C                     MOVELERR,14    ERROR
+     C                     SETON                     22
+     C                     GOTO START
+     C                     ENDDO
+     C           WFIDFR    CHAINSFCMST               98
+     C  N98                MOVELSFFRDS    WFRDSC
+     C   98                DO
+     C                     MOVEL*BLANK    WFRDSC
+     C                     MOVELERR,13    ERROR
+     C                     SETON                     22
+     C                     GOTO START
+     C                     ENDDO
+     C                     ENDIF
+     C*
+    šC* Validate Frachise/Licensee Id to
+     C                     MOVEL*BLANK    WTODSC
+     C           WFIDTO    IFEQ 0
+     C                     MOVELERR,12    ERROR
+     C                     SETON                     23
+     C                     GOTO START
+     C                     ELSE
+     C           KUAL2     CHAINSFRUAL               98
+     C   98                DO
+     C                     MOVELERR,14    ERROR
+     C                     SETON                     23
+     C                     GOTO START
+     C                     ENDDO
+     C*
+     C           WFIDTO    CHAINSFCMST               98
+     C  N98                MOVELSFFRDS    WTODSC
+     C   98                DO
+     C                     MOVEL*BLANK    WTODSC
+     C                     MOVELERR,13    ERROR
+     C                     SETON                     23
+     C                     GOTO START
+     C                     ENDDO
+     C                     ENDIF
+     C*
+    šC* Validate Licensee Id From >= Licensee To
+     C           WFIDTO    IFLT WFIDFR
+     C                     MOVELERR,15    ERROR
+     C                     SETON                     2223
+     C                     GOTO START
+     C                     ENDIF
+    šC* Validate Generate Yr/Mth
+     C           YYMM      IFEQ *ZERO
+     C                     MOVELERR,1     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ELSE
+     C                     Z-ADD0         TEMDAT
+     C                     Z-ADD0         TEMMM
+     C                     Z-ADD0         TEMDD
+     C                     Z-ADDYYMM      TEMMM
+     C                     Z-ADD01        TEMDD
+     C                     Z-ADDTEMDAT    XYYMM   80        YMD
+     C                     Z-ADD0         ZYYMM   80        DMY
+     C                     CALL 'DAT507'
+     C                     PARM XYYMM     INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           ZYYMM     PARM           OTDATE  80        DMY
+     C*
+    šC*  In valid DDMMYYYY format
+     C                     MOVEL*BLANKS   ERRFDT
+     C                     CALL 'SGM525'
+     C                     PARM ZYYMM     INDATE  80       DMY
+     C                     PARM           ERRFDT  1
+     C           ERRFDT    IFEQ 'Y'
+     C                     MOVELERR,6     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDIF
+    šC*  in valid year range
+     C                     MOVEL*BLANKS   ERRFDT
+     C                     CALL 'DAT506'
+     C                     PARM ZYYMM     INDATE  80       DMY
+     C                     PARM           ERRFDT  1
+     C                     PARM           ERROR
+     C           ERRFDT    IFEQ 'Y'
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDIF
+     C                     ENDIF                           YYMM >0
+     C*
+22067C***        YYMM      IFGT CURYM
+  |  C*                    MOVELERR,7     ERROR
+  |  C*                    SETON                     21
+  |  C*                    GOTO START
+22067C***                  ENDIF
+    šC*
+    šC* Validate Item  Yr/Mth
+     C           ITMYM     IFEQ *ZERO
+     C                     MOVELERR,1     ERROR
+     C                     SETON                     24
+     C                     GOTO START
+     C                     ELSE
+     C                     Z-ADD0         TEMDAT
+     C                     Z-ADD0         TEMMM
+     C                     Z-ADD0         TEMDD
+     C                     Z-ADDITMYM     TEMMM
+     C                     Z-ADD01        TEMDD
+     C                     Z-ADDTEMDAT    XYYMM   80        YMD
+     C                     Z-ADD0         ZYYMM   80        DMY
+     C                     CALL 'DAT507'
+     C                     PARM XYYMM     INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           ZYYMM     PARM           OTDATE  80        DMY
+     C*
+    šC*  In valid DDMMYYYY format
+     C                     MOVEL*BLANKS   ERRFDT
+     C                     CALL 'SGM525'
+     C                     PARM ZYYMM     INDATE  80       DMY
+     C                     PARM           ERRFDT  1
+     C           ERRFDT    IFEQ 'Y'
+     C                     MOVELERR,6     ERROR
+     C                     SETON                     24
+     C                     GOTO START
+     C                     ENDIF
+    šC*  in valid year range
+     C                     MOVEL*BLANKS   ERRFDT
+     C                     CALL 'DAT506'
+     C                     PARM ZYYMM     INDATE  80       DMY
+     C                     PARM           ERRFDT  1
+     C                     PARM           ERROR
+     C           ERRFDT    IFEQ 'Y'
+     C                     SETON                     24
+     C                     GOTO START
+     C                     ENDIF
+     C                     ENDIF                           ITMYM>0
+     C*
+    šC* Item yr/mth
+     C           ITMYM     IFGT YYMM
+     C                     MOVELERR,16    ERROR
+     C                     SETON                     2124
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C*
+     C****       YYMM      CHAINSFLPRD               98
+     C**N98                DO
+     C                     SETOF                     11    Rec Found
+     C           YYMM      SETLLSFLPRD
+     C           YYMM      READESFLPRD                   98
+     C           *IN98     DOWEQ'0'
+     C           SFLLID    IFGE WFIDFR
+     C           SFLLID    ANDLEWFIDTO
+     C                     SETON                     11
+     C                     LEAVE
+     C                     ENDIF
+     C           YYMM      READESFLPRD                   98
+     C                     ENDDO
+     C*
+     C* If there is rec found,
+     C   11                DO
+     C                     MOVELERR,8     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDDO
+     C*
+     C***        YYMM      CHAINSFRDTL               96
+     C           YYMM      SETLLSFRDTL
+    ˜C           NXTDTL    TAG
+     C           YYMM      READESFRDTL                   96
+     C  N96                DO
+     C           SFRLID    IFGE WFIDFR
+     C           SFRLID    ANDLEWFIDTO
+     C           SFRAYM    IFEQ ITMYM
+     C                     MOVELERR,9     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDIF
+     C                     ENDIF
+     C                     GOTO NXTDTL
+     C                     ENDDO
+    šC*
+     C  NKG                GOTO START
+    šC*
+     C                     MOVE 'KG'      CMDKEY
+     C*
+    ˜C           END       TAG
+     C                     SETON                     LR
+     C*
+     O* T A B L E S
+     O*=====================================================================
+**
+   Yr/Mth cannot be blank.                                  01
+                Invalid Run at Date entered.                02
+         Run at Date cannot be before Current Date.         03
+   Run at Time can only be 0 if the Run at Date is blank.   04
+               Invalid Run at Time entered.                 05
+           Year/Month must be in YYYYMM format.             06
+   Year/Month must not be FUTURE month !                    07
+ Satellite Yr/Mth data had already processed, please check !08
+ Records for the Year/Month had been created, pls check !   09
+ TeacherPayroll/Royalty Processing Day not being set up !   10
+ Satellite Id From must be entered.                         11
+ Satellite Id To must be entered.                           12
+ Satellite Id not valid Id.                                 13
+ You are not authorised to access this Id.Pls check.        14
+ Satellite Id To must >= Satellite Id To.                   15
+ Item Yr/Mth cannot be > Generation Yr/Mth.                 16

@@ -1,0 +1,335 @@
+    šH****************************************************************
+     H* Program Name : SLM302                                        *
+     H* Written By   : TAYLH                                         *
+    šH* MODIFIED ON  : 22 JUL 2025                                   *
+    šH* NOTE         : Create Teacher LMS User Record                *
+    šH****************************************************************
+    šH* Date    Name   Description                                   *
+    šH* 080526  TAYLH  Chk active LMS email exit then allow create   *
+    šH*--------------------------------------------------------------*
+     FSLM302FMCF  E                    WORKSTN
+     FMENUCTL IF  E                    DISK                           UC
+     FSTCMST  IF  E           K        DISK
+08056FSTCMSL  IF  E           K        DISK
+     FSLCLUSL1IF  E           K        DISK
+     F            RSLCLUS                           KRENAMEXLCLUSL1
+     FSLCLUSL2IF  E           K        DISK
+     F            RSLCLUS                           KRENAMEXLCLUSL2
+     FSLCLUS  UF  E           K        DISK                      A
+    šF*******************************************************
+     E                    ERR     1  10 60               ERROR MESSAGE
+    šE*******************************************************
+     I           SDS
+     I*           PROGRAM DATA STRUCTURE
+     I                                     *PROGRAM QPROG                 Screen
+     I                                     *PARMS   QPARMS                Number
+     I                                      244 253 QJOBN                 System
+     I                                      254 263 QUSER                 System
+     I*=====================================================================
+     C*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+     C*
+    šC* Get the screen system date with the century inclusive
+     C                     CALL 'DAT508'
+     C                     PARM           SCDATE  80       With Century
+     C*
+     C                     TIME           TTIME   60
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM SCDATE    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C                     Z-ADDOTDATE    WSYMD8  80
+     C                     Z-ADD0         WSYSYM  60
+    šC*
+     C                     EXSR NXTDAT
+     C*
+     C                     Z-ADD*HIVAL    XSEQ   150
+     C           XSEQ      SETGTSLCLUS
+     C                     READPSLCLUS              N    99
+     C  N99      SLSSEQ    ADD  1         WSEQ   150
+     C   99                Z-ADD1         WSEQ
+     C*
+    šC*
+     C                     Z-ADD0         WTCNUM  50
+    šC*
+    ˜C           START     TAG
+     C                     EXFMTSCRN1
+     C                     MOVE *BLANKS   ERROR
+     C                     MOVEA'000'     *IN,21
+    šI* Cmd 01 = Return
+     C           *INKA     IFEQ '1'
+     C                     GOTO END
+     C                     ENDIF
+     C*
+    šC*Cmd 02 = Search Teacher #
+     C   KB                DO
+     C                     CALL 'STC501'
+     C                     PARM           QTCNUM  50
+     C           QTCNUM    IFNE 0
+     C                     Z-ADDQTCNUM    WTCNUM
+     C                     ENDIF
+     C                     GOTO START
+     C                     ENDDO
+    šC*
+    šC* Validate Teacher
+     C                     MOVEL*BLANK    WTCNAM
+08056C                     MOVEL*BLANK    WTEMIL
+     C           WTCNUM    IFEQ 0
+     C                     SETON                     21
+     C                     MOVELERR,1     ERROR
+     C                     GOTO START
+     C                     ELSE
+     C           WTCNUM    CHAINSTCMST               92
+     C   92                DO
+     C                     SETON                     21
+     C                     MOVELERR,2     ERROR
+     C                     GOTO START
+     C                     ENDDO
+     C  N92                DO
+     C                     CALL 'SST508'
+     C                     PARM           STFNAM 12
+     C                     PARM           STLNAM 16
+     C                     PARM           STONAM 16
+     C                     PARM           WTCNAM
+     C*
+08056C                     MOVELSTEMIL    WTEMIL
+     C*
+     C                     MOVEL*BLANK    WLSEML
+     C                     SETOF                     11
+     C           WTCNUM    SETLLSTCMSL
+     C           WTCNUM    READESTCMSL                   66
+     C           *IN66     DOWEQ'0'
+     C           SLTSTS    IFEQ 'A'
+     C                     MOVELSLTEML    WLSEML
+     C                     SETON                     11
+     C                     LEAVE
+     C                     ENDIF
+     C           WTCNUM    READESTCMSL                   66
+     C                     ENDDO
+     C*
+     C  N11                DO
+     C                     SETON                     21
+     C                     MOVELERR,8     ERROR
+     C                     GOTO START
+     C                     ENDDO
+     C*
+08056C*****                MOVELSTEMIL    WLSEML
+     C                     MOVEL*BLANK    WLLTCH  5
+     C                     MOVELWTCNUM    WLLTCH
+     C                     MOVEL*BLANK    WLSSID 30
+     C                     MOVEL'SGP-T'   WLSSID
+     C           WLSSID    CAT  WLLTCH:0  WLSSID
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM STJDAT    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           WTCJDT    PARM           OTDATE  80
+     C*
+     C           STQDAT    IFNE 0
+     C                     SETON                     21
+     C                     MOVELERR,5     ERROR
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C           STEMIL    IFEQ *BLANK
+     C                     SETON                     21
+     C                     MOVELERR,4     ERROR
+     C                     GOTO START
+     C                     ENDIF
+     C                     ENDDO
+     C                     ENDIF
+     C*
+     C  NKG                GOTO START
+ ˆ   C*
+    ˜C           SCR02     TAG
+     C                     EXFMTSCRN2
+     C                     MOVE *BLANKS   ERROR
+ ˆ   C*
+    šC*Cmd 01 = Return
+     C   KA                GOTO START                      CMD 01
+     C*
+     C  NKG                GOTO SCR02
+     C*
+     C                     SETOF                     01
+     C                     EXSR CRTLUS
+     C           *IN01     IFEQ '1'
+     C                     MOVELERR,3     ERROR
+     C                     GOTO START
+     C                     ELSE
+     C                     GOTO SCR02
+     C                     ENDIF
+    ˜C           END       TAG
+     C                     SETON                     LR
+     C                     RETRN
+    šC*****************************************************************
+    šC*****  SUBROUTINE  :  Get Next Day Date                     *****
+    šC*****************************************************************
+     C           NXTDAT    BEGSR
+     C*
+     C                     Z-ADDSCDATE    WDMY8   80
+     C                     Z-ADD0         OUTCEN  10
+     C                     Z-ADD0         OTDAT6  60
+     C                     Z-ADD0         WDMY6   60
+     C                     CALL 'DAT505'
+     C                     PARM 1         OUTCEN
+     C           WDMY6     PARM 0         OTDAT6           DDMMYY
+     C                     PARM WDMY8     INDAT8           DDMMYYYY
+     C*
+     C                     Z-ADD0         WMDY6   60
+     C                     CALL 'DATCHG'
+     C                     PARM WDMY6     INDAT6  60
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'MDY'     OTFORM  3
+     C           WMDY6     PARM           OTDAT6  60
+     C                     PARM           OTCENT  10
+     C*
+     C                     Z-ADD0         WDTB4   60
+     C                     Z-ADD1         DIFDAY
+     C                     CALL 'DATE02'
+     C                     PARM WMDY6     DATE1   60       (BEGDAT)
+     C           WDTB4     PARM 0         DATE2   60       (ENDDAT)
+     C                     PARM 0         DATE3   60       (DIFDAT)
+     C                     PARM 0         DIFMTH  40       (DIFMON)
+     C                     PARM           DIFDAY  60       (DIFDAY)
+     C*
+     C                     Z-ADD0         WCENT   10
+     C                     Z-ADD0         WDMY6
+     C                     CALL 'DATCHG'
+     C                     PARM WDTB4     INDAT6  60
+     C                     PARM 'MDY'     INFRM   3
+     C                     PARM 'DMY'     OTFRM   3
+     C           WDMY6     PARM 0         OTDAT6  60
+     C           WCENT     PARM 0         OTCNT   10
+     C*
+     C                     Z-ADD0         OTDAT6
+     C                     Z-ADD0         INDAT8  80
+     C                     Z-ADD0         WDMY8
+     C                     CALL 'DAT505'
+     C                     PARM WCENT     OUTCEN  10
+     C                     PARM WDMY6     OTDAT6           DDMMYY
+     C           WDMY8     PARM 0         INDAT8           DDMMYYYY
+     C*
+     C                     Z-ADD0         WNXTDT  80
+     C                     CALL 'DAT507'
+     C                     PARM WDMY8     INDAT8
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C           WNXTDT    PARM 0         OTDAT8  80
+     C                     ENDSR
+    šC*****************************************************************
+    šC*****  SUBROUTINE  :  Create Teacher LMS user record        *****
+    šC*****************************************************************
+     C           CRTLUS    BEGSR
+     C*
+     C           KCLUS2    KLIST
+     C                     KFLD           QLSUSN  80
+     C                     KFLD           WWSUTY 20
+     C*
+     C                     SETOF                     12
+     C                     MOVEL*BLANK    WWSUTY
+     C                     MOVEL'Teacher' WWSUTY
+     C                     Z-ADDWTCNUM    QLSUSN
+     C           KCLUS2    SETLLSLCLUSL2
+     C           KCLUS2    READESLCLUSL2                 99
+     C           *IN99     DOWEQ'0'
+     C           SLSRST    IFEQ *BLANK
+     C           SLSSTS    ANDEQ'ADD'
+     C                     SETON                     12
+     C                     MOVELERR,6     ERROR
+     C                     GOTO ENDTCH
+     C                     ENDIF
+     C           KCLUS2    READESLCLUSL2                 99
+     C                     ENDDO
+     C*
+08056C****       STCNUM    CHAINSTCMST               92
+  |  C* N92                DO
+  |  C*          STEMIL    IFEQ *BLANK
+     C*                    SETON                     12
+     C*                    MOVELERR,4     ERROR
+  |  C*                    GOTO ENDTCH
+  |  C*                    ENDIF
+08056C****                 ENDDO
+     C*
+     C           WLSEML    SETLLSLCLUSL1
+     C           WLSEML    READESLCLUSL1                 91
+     C           *IN91     DOWEQ'0'
+     C           SLSSTS    IFEQ 'ADD'
+     C           SLSRST    ANDEQ*BLANK
+     C                     MOVELERR,7     ERROR
+     C                     SETON                     12
+     C                     GOTO ENDTCH
+     C                     ENDIF
+     C           WLSEML    READESLCLUSL1                 91
+     C                     ENDDO
+     C*
+     C*
+     C                     EXSR INTDTA
+     C*
+     C  N12                DO
+     C                     Z-ADDWSEQ      SLSSEQ
+     C                     Z-ADDWTCNUM    SLSUSN
+     C                     MOVEL*BLANK    SLSUTY
+     C                     MOVEL'Teacher' SLSUTY
+     C                     Z-ADDWNXTDT    SLSCDT
+     C                     Z-ADDTTIME     SLSCTI
+     C                     MOVELSTFNAM    SLSFNM
+     C                     MOVEL*BLANK    SLSLNM
+     C                     MOVELSTLNAM    SLSLNM
+     C           SLSLNM    CAT  STONAM:1  SLSLNM
+     C                     MOVEL*BLANK    SLSSNM
+     C                     MOVELSTFNAM    SLSSNM
+     C           SLSSNM    CAT  STLNAM:1  SLSSNM
+     C           SLSSNM    CAT  STONAM:1  SLSSNM
+     C                     MOVELWLSSID    SLSSID
+08056C***                  MOVELSTEMIL    SLSLOG
+  |  C***                  MOVELSTEMIL    SLSEML
+  |  C                     MOVELWLSEML    SLSLOG
+08056C                     MOVELWLSEML    SLSEML
+     C                     MOVE STCSTR    SLSVID
+     C                     MOVEL*BLANK    SLSSTS
+     C                     MOVEL'ADD'     SLSSTS
+     C                     MOVEL*BLANK    SLSRST
+     C                     MOVEL*BLANK    SLSTXC
+     C                     WRITERSLCLUS
+     C                     ADD  1         WSEQ
+     C                     SETON                     01
+     C                     ENDDO
+     C*
+    ˜C           ENDTCH    TAG
+     C*
+     C                     ENDSR
+    šC*****************************************************************
+    šC*****  SUBROUTINE  :  Initialise Data                       *****
+    šC*****************************************************************
+     C           INTDTA    BEGSR
+     C                     Z-ADD0         SLSSEQ
+     C                     Z-ADD0         SLSUSN
+     C                     MOVEL*BLANK    SLSUTY
+     C                     MOVEL*BLANK    SLSFNM
+     C                     MOVEL*BLANK    SLSLNM
+     C                     MOVEL*BLANK    SLSSNM
+     C                     MOVEL*BLANK    SLSSID
+     C                     MOVEL*BLANK    SLSLOG
+     C                     MOVEL*BLANK    SLSEML
+     C                     MOVEL*BLANK    SLSVID
+     C                     MOVEL*BLANK    SLSSTS
+     C                     MOVEL*BLANK    SLSRST
+     C                     MOVEL*BLANK    SLSTXC
+     C                     Z-ADD0         SLSCDT
+     C                     Z-ADD0         SLSCTI
+     C                     ENDSR
+     O*=====================================================================
+**
+Teacher number cannot be zero.                              01
+Teacher number not valid.                                   02
+Teacher LMS record created successfully.                    03
+Teacher does not have email address.                        04
+Teacher already quited.                                     05
+Teacher LMS user alreay created.                            06
+LMS email already exist in LMS user record.                 07
+Teacher LMS email not found in school system.               08

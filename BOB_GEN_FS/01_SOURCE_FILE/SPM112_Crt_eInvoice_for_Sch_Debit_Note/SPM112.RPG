@@ -1,0 +1,487 @@
+    šH*****************************************************************
+     H** Program Name : SPM112                                       **
+    šH** Created On   : 10/12/2012                                   **
+    šH** Created By   : Janice Tay                                   **
+    šH** Description  : School e-Invoice Creation                    **
+    šH*****************************************************************
+    šH* Date    Name    Description                                  **
+    šH* 231216  TAYLH   Add reg fee                                  **
+    šH*****************************************************************
+     FSPM112FMCF  E                    WORKSTN
+     FMENUCTL IF  E                    DISK                           UC
+     FMENUPRF IF  E           K        DISK                           UC
+     FOPTIONS IF  E           K        DISK                           UC
+     FARCRDT  IF  E           K        DISK
+     FARGSBR  IF  E           K        DISK
+     FARGSBU  IF  E           K        DISK
+     FCUSINF  IF  E           K        DISK
+     FSGMCCU  IF  E           K        DISK
+     FSPMIVD  IF  E           K        DISK
+     FSPMDND  IF  E           K        DISK
+     FSPMDNH  IF  E           K        DISK
+     FSSTMSX  IF  E           K        DISK
+     FTBLSTR  IF  E           K        DISK
+     FARGDTL  O   E           K        DISK                      A
+     FARGHDR  IF  E           K        DISK                      A
+    šE*****************************************************************
+     E                    DSC     1   2 17               description
+     E                    ERR     1  13 65               error messages
+    šI*****************************************************************
+    šI** guarantee & warranty card nos.
+     I            DS
+     I                                        1  17 GUAWAR
+     I                                        1   8 GUACRD
+     I                                        9   9 SLASH
+     I                                       10  17 WARCRD
+    šI** user id
+     I           SDS
+     I                                      254 263 USERID
+    šC*****************************************************************
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+    šC*
+    šC** to get current date
+    šC*
+     C                     Z-ADD0         SYSDAT           current date
+     C                     CALL 'DATE10'
+     C                     PARM 0         SYSDAT           current date
+    šC*
+     C                     Z-ADD0         WSYSDT  80       current yymd
+     C                     CALL 'DAT507'
+     C                     PARM SYSDAT    INDAT   80       in date
+     C                     PARM 'DMY'     INFORM  3        in format
+     C                     PARM 'YMD'     OTFORM  3        out format
+     C           WSYSDT    PARM 0         OUTDAT  80       out date
+    šC*
+    šC** to retrieve gst registration no.
+    šC*
+     C                     OPEN OPTIONS
+     C                     MOVEL*BLANK    REGDSC 26        gst reg #
+     C                     MOVEL*BLANK    GSTREG 12        gst reg #
+     C           9333      CHAINOPTIONS              99
+     C  N99                MOVELCTLQDS    REGDSC           gst reg #
+     C  N99                MOVE REGDSC    GSTREG           gst reg #
+     C                     CLOSEOPTIONS
+    šC*
+    šC** to get current user no.
+    šC*
+     C                     Z-ADD0         INUSR#  50       user #
+     C                     OPEN MENUPRF
+     C           USERID    CHAINMENUPRF              99
+     C  N99                Z-ADDMENUSR    INUSR#           user #
+     C                     CLOSEMENUPRF
+    šC*
+    šC** key lists
+    šC*
+     C           KEYARG    KLIST
+     C                     KFLD           WDOCTY           docu type
+     C                     KFLD           WPDNUM           contract #
+    šC*
+    šC*
+     C           KEYSBR    KLIST
+     C                     KFLD           SPDCSM           customer #
+     C                     KFLD           WBUCOD           sub-bu code
+     C*
+     C           KINV      KLIST
+     C                     KFLD           SPDINV
+     C                     KFLD           SPDISQ
+    šC*
+    šC** to initialise program variables
+    šC*
+     C                     MOVEL'4'       WDOCTY  1        docu type
+    šC*
+    ˜C           START     TAG
+     C                     Z-ADD0         WPDNUM           contract #
+    šC*
+    ˜C           SCR01     TAG
+     C                     EXFMTSCRN1
+     C                     MOVEA'0'       *IN,21
+     C                     MOVEL*BLANK    ERROR
+    šC*
+    šC** cmd 01 = Return
+    šC*
+     C   KA                GOTO END                        ka
+    šC*
+    šC** cmd 03 = School Debit Note search
+    šC*
+     C   KC                DO
+     C                     CALL 'SPM868'
+     C                     PARM 0         ZPDNUM  80
+     C                     PARM 'M'       ZINQ    1        M/I
+     C           ZPDNUM    IFNE 0
+     C                     Z-ADDZPDNUM    WPDNUM           Debit Note#
+     C                     ELSE
+     C                     GOTO SCR01
+     C                     ENDIF
+     C                     ENDDO                           KC
+    šC*
+    šC** to validate debit note no.
+    šC*
+     C           WPDNUM    CHAINSPMDNH               98
+     C   98                DO
+     C                     SETON                     21
+     C                     MOVELERR,1     ERROR
+     C                     GOTO SCR01
+     C                     ENDDO                           98
+    šC*
+     C  N98                DO
+     C           SPDSTS    IFNE 'C'
+     C                     SETON                     21
+     C                     MOVELERR,2     ERROR
+     C                     GOTO SCR01
+     C                     ENDIF
+    šC*
+     C                     Z-ADD0         WTOSA   72
+     C                     Z-ADD0         WTVOA   72
+     C           WPDNUM    SETLLSPMDND
+     C           WPDNUM    READESPMDND                   55
+     C           *IN55     DOWEQ'0'
+     C*
+     C           KINV      CHAINSPMIVD               58
+     C           *IN58     IFEQ '0'
+     C                     Z-ADDSIDBAL    XOSA    72
+     C                     ADD  SIDBGS    XOSA
+     C                     Z-ADDSIDVOD    XVOA    72
+     C                     ADD  SIDVGS    XVOA
+     C                     ADD  XOSA      WTOSA
+     C                     ADD  XVOA      WTVOA
+     C                     ENDIF
+     C           WPDNUM    READESPMDND                   55
+     C                     ENDDO
+     C*
+    šC*
+     C           WTOSA     IFEQ 0
+     C                     SETON                     21
+     C                     MOVELERR,3     ERROR
+     C                     GOTO SCR01
+     C                     ENDIF
+    šC*
+    šC* Check rec exist in e-invoice file
+     C           KEYARG    CHAINARGHDR               97
+     C  N97                DO
+     C                     SETON                     21
+     C                     MOVELERR,4     ERROR
+     C                     GOTO SCR01
+     C                     ENDDO                           n97
+    šC*
+    šC* Check user authorised to create e-invoice for the school
+    šC*
+     C                     MOVEL*BLANK    OUTCD1
+     C                     CALL 'SGM527'
+     C                     PARM INUSR#    OUTNM1  50       User#
+     C                     PARM SPDSTR    OUTNM2  30       School#
+     C                     PARM           OUTCD1  1        StatusFlag
+     C           OUTCD1    IFNE 'Y'                        NotAuthorise
+     C                     SETON                     22
+     C                     MOVELERR,12    ERROR            error msg
+     C                     GOTO SCR01
+     C                     ENDIF
+    šC*
+     C                     EXSR GETREC
+     C                     ENDDO                           n98
+    šC*
+    ˜C           SCR02     TAG
+     C                     EXFMTSCRN2
+     C                     MOVEA'00'      *IN,22
+     C                     MOVEL*BLANK    ERROR
+    šC*
+    šC** Cmd 01 = Return
+    šC*
+     C   KA                GOTO START                      ka
+    šC*
+    šC** Cmd 03 = Sub-bu code search
+    šC*
+     C   KC                DO
+     C                     CALL 'ARG521'
+     C                     PARM SPDCSM    ZPDCSM  90       customer #
+     C                     PARM *BLANK    ZUBBUC  5        sub-bu code
+     C           ZUBBUC    IFNE *BLANK
+     C                     MOVEL*BLANK    WBUCOD           sub-bu code
+     C                     MOVELZUBBUC    WBUCOD           sub-bu code
+     C                     ENDIF                           subbuc<>' '
+     C                     ENDDO                           kc
+    šC*
+    šC** cmd 05 = View debit note details
+    šC*
+     C   KE                DO
+     C                     CALL 'SPM867'
+     C                     PARM WPDNUM    ZPDNUM
+     C                     PARM 'I'       ZFLG    1
+     C                     ENDDO                           KE
+    šC*
+    šC** to validate sub-bu code
+    šC*
+     C                     MOVEL*BLANK    WGBSBD           sub-bu desc
+     C           WBUCOD    IFEQ *BLANK
+     C                     SETON                     22
+     C                     MOVELERR,5     ERROR
+     C                     GOTO SCR02
+     C                     ENDIF                           sbucod<>' '
+     C           WBUCOD    CHAINARGSBU               96
+     C   96                DO
+     C                     SETON                     22
+     C                     MOVELERR,6     ERROR
+     C                     GOTO SCR02
+     C                     ENDDO                           96
+    šC*
+     C  N96                DO
+23126C           AGBSTS    IFNE 'A'
+  |  C                     SETON                     22
+  |  C                     MOVELERR,13    ERROR
+  |  C                     GOTO SCR02
+23126C                     ENDIF
+    šC*
+     C                     MOVELAGBSBD    WGBSBD           sub-bu desc
+    šC*
+    šC** sub-bu code must be 'a'ctive
+    šC*
+     C           AGBSTS    IFNE 'A'
+     C                     SETON                     22
+     C                     MOVELERR,7     ERROR
+     C                     GOTO SCR02
+     C                     ENDIF                           agbsts<>'a'
+     C                     ENDDO                           Do N96
+    šC*
+    šC** Customer exist in e-invoice account
+    šC*
+     C           SPDCSM    CHAINARGSBR               95
+     C   95                DO
+     C                     SETON                     22
+     C                     MOVELERR,8     ERROR
+     C                     GOTO SCR02
+     C                     ENDDO                           95
+    šC*
+    šC** sub-bu code must exist for this customer
+     C           KEYSBR    CHAINARGSBR               95
+     C   95                DO
+     C                     SETON                     22
+     C                     MOVELERR,11    ERROR
+     C                     GOTO SCR02
+     C                     ENDDO                           95
+    šC*
+    šC*
+    šC** to validate inactive argsbr not allowed
+    šC*
+     C                     SETOF                     10
+     C           SPDCSM    SETLLARGSBR
+     C           SPDCSM    READEARGSBR                   92
+     C           *IN92     DOWEQ'0'
+     C           AGRSTS    IFEQ 'A'
+     C                     SETON                     10
+     C                     GOTO SKIP
+     C                     ENDIF                           agrsts='a'
+     C           SPDCSM    READEARGSBR                   92
+     C                     ENDDO                           *in92='0'
+    šC*
+    ˜C           SKIP      TAG
+     C  N10                DO
+     C                     SETON                     22
+     C                     MOVELERR,9     ERROR
+     C                     GOTO SCR02
+     C                     ENDDO                           N10
+    šC*
+    šC** to validate attention to
+    šC*
+     C           WTTNTO    IFEQ *BLANK
+     C                     SETON                     23
+     C                     MOVELERR,10    ERROR
+     C                     GOTO SCR02
+     C                     ENDIF                           WTTNTO=' '
+    šC*
+     C  NKG                GOTO SCR02                      nkg
+    šC*
+    šC** Cmd 07 = accept
+    šC*
+     C                     TIME           CUTIME  60       current time
+    šC*
+    šC** to write arghdr
+    šC*
+     C                     MOVELWDOCTY    AGHTYP           docu type
+     C                     Z-ADDWPDNUM    AGHNUM           contract #
+     C                     Z-ADDSPDCSM    AGHCUS           customer #
+     C                     Z-ADDWPDCDT    AGHDAT           effect yymd
+     C                     MOVEL'5'       AGHOTY           org/src type
+     C                     Z-ADDWPDNUM    AGHONO           resp.org doc
+     C                     MOVEL'D'       AGHOTP           org/src type
+     C                     MOVEL*BLANK    AGHSBU           sub-bu code
+     C                     MOVELWBUCOD    AGHSBU           sub-bu code
+     C                     MOVEL*BLANK    AGHPON           po ref #
+     C                     Z-ADD0         AGHPOD           po date
+     C                     Z-ADD0         AGHRIV           related di#
+     C                     MOVEL'SGD'     AGHCUR           def currency
+     C                     Z-ADD0         AGHFGT           freight $
+     C                     Z-ADDSPDTGS    AGHGSA           gst $
+     C           SPDTGS    ADD  SPDTAM    AGHTOT           gross$ w gst
+     C                     MOVEL*BLANK    AGHATT           attention to
+     C                     MOVELWTTNTO    AGHATT           attention to
+     C                     MOVEL*BLANK    AGHDES           doc desc
+     C                     MOVELDSC,1     AGHDES           doc desc
+    šC*
+     C                     MOVEL'00'      AGHTRM           credit term
+     C           SPDCSM    CHAINARCRDT               94
+     C  N94                DO
+     C                     Z-ADDCRTERM    TTRMS   30       tot term day
+     C           TTRMS     IFNE 0
+     C                     Z-ADDTTRMS     XNUMBR           tot term day
+     C                     MOVEL*BLANK    XALPHA           tot term day
+     C                     CALL 'GETALP'
+     C                     PARM           XNUMBR 284       input
+     C                     PARM           XALPHA 30        output
+     C                     PARM 'L'       JUST    1        l/r justify
+     C                     MOVEL*BLANK    TTERMS  3        tot term day
+     C                     MOVELXALPHA    TTERMS           tot term day
+     C           TTERMS    CAT  'D':0     AGHTRM           credit term
+     C                     ENDIF                           ttrms<>0
+     C                     ENDDO                           n94
+    šC*
+     C                     MOVEL'Y'       AGHGST           gst apply
+     C                     MOVEL*BLANK    AGHREG           gst reg #
+     C                     MOVELGSTREG    AGHREG           gst reg #
+     C                     Z-ADDSPDRAT    AGHRAT           gst rate %
+     C                     MOVEL'N'       AGHSTS           record sts
+     C                     MOVEL*BLANK    AGHURM           upd usr rmk
+     C                     MOVEL*BLANK    AGHARM           appr usr rmk
+     C                     Z-ADDINUSR#    AGHUID           updated by
+     C                     Z-ADDWSYSDT    AGHUDT           updated yymd
+     C                     Z-ADDCUTIME    AGHUTI           updated time
+     C                     Z-ADD0         AGHAID           approve by
+     C                     Z-ADD0         AGHADT           approve yymd
+     C                     Z-ADD0         AGHATI           approve time
+     C                     Z-ADD0         AGHSID           submit by
+     C                     Z-ADD0         AGHSDT           submit yymd
+     C                     Z-ADD0         AGHSTI           submit time
+     C                     Z-ADD0         AGHCID           ack by
+     C                     Z-ADD0         AGHCDT           ack yymd
+     C                     Z-ADD0         AGHCTI           ack time
+     C                     WRITERARGHDR                    write arghdr
+    šC*
+    šC** to write argdtl
+    šC*
+    šC*
+     C                     EXSR INTDTL
+     C           WPDNUM    SETLLSPMDND
+     C           WPDNUM    READESPMDND                   55
+     C           *IN55     DOWEQ'0'
+     C                     MOVELAGHTYP    AGDTYP           docu type
+     C                     Z-ADDWPDNUM    AGDNUM           D/N #
+     C                     Z-ADD0         AGDCSQ
+     C                     ADD  1         AGDSEQ           sequence #
+     C                     Z-ADDSPDAMT    AGDPRI           unit price
+     C                     Z-ADD1         AGDQTY           quantity
+     C                     Z-ADDSPDGST    AGDGST           gst $
+     C                     Z-ADDSPDAMT    AGDTOT           ext $ w gst
+     C           AGDTOT    ADD  SPDGST    AGDTOT
+    šC*
+     C                     MOVEL*BLANK    WTNAM  44
+     C           SPDSTN    CHAINSSTMSX               95
+     C  N95                MOVELSSNAME    WTNAM
+    šC*
+     C                     MOVEL*BLANK    WGUDSC 40
+23126C                     MOVEL*BLANK    AGDDSC           item desc
+     C           KINV      CHAINSPMIVD               95
+     C  N95                DO
+     C                     MOVELSIDYMN    WIDYMN  6
+     C           SIDTYP    IFEQ 'C'
+23126C***                  MOVELSIDYMN    WIDYMN  6
+     C           SIDCOD    CHAINSGMCCU               94
+     C  N94                MOVELSGUDSC    WGUDSC
+     C*
+     C                     MOVEL*BLANK    AGDDSC           item desc
+     C           'Student' CAT  ':':0     AGDDSC           item desc
+     C           AGDDSC    CAT  WTNAM:1   AGDDSC           item desc
+     C           AGDDSC    CAT  'Course':2AGDDSC           item desc
+     C           AGDDSC    CAT  ':':0     AGDDSC           item desc
+     C           AGDDSC    CAT  WGUDSC:1  AGDDSC           item desc
+     C           AGDDSC    CAT  'Yr/Mth':2AGDDSC           item desc
+     C           AGDDSC    CAT  ':':0     AGDDSC           item desc
+     C           AGDDSC    CAT  WIDYMN:1  AGDDSC           item desc
+     C                     ENDIF
+23126C           SIDTYP    IFEQ 'R'
+  |  C                     MOVEL*BLANK    AGDDSC           item desc
+  |  C           'Student' CAT  ':':0     AGDDSC           item desc
+  |  C           AGDDSC    CAT  WTNAM:1   AGDDSC           item desc
+  |  C           AGDDSC    CAT  'REG':2   AGDDSC           item desc
+  |  C           AGDDSC    CAT  'FEE':1   AGDDSC           item desc
+  |  C           AGDDSC    CAT  'Yr/Mth':2AGDDSC           item desc
+  |  C           AGDDSC    CAT  ':':0     AGDDSC           item desc
+  |  C           AGDDSC    CAT  WIDYMN:1  AGDDSC           item desc
+23126C                     ENDIF
+     C                     ENDDO                           Do N95
+     C*
+     C                     WRITERARGDTL                    write argdtl
+     C           WPDNUM    READESPMDND                   55
+     C                     ENDDO
+     C                     GOTO START
+    šC*
+    ˜C           END       TAG
+     C                     SETON                     LR
+    šC*
+    šC*****************************************************************
+    šC** INTDTL -- Initialise data                                   **
+    šC*****************************************************************
+     C           INTDTL    BEGSR
+     C                     MOVEL*BLANK    AGDTYP           docu type
+     C                     Z-ADD0         AGDNUM           D/N #
+     C                     Z-ADD0         AGDCSQ
+     C                     Z-ADD0         AGDSEQ           sequence #
+     C                     Z-ADD0         AGDPRI           unit price
+     C                     Z-ADD0         AGDQTY           quantity
+     C                     Z-ADD0         AGDGST           gst $
+     C                     Z-ADD0         AGDTOT           ext $ w gst
+     C                     MOVEL*BLANK    AGDDSC           item desc
+     C                     ENDSR
+    šC*****************************************************************
+    šC** getrec -- to get svcntr record details                      **
+    šC*****************************************************************
+     C           GETREC    BEGSR
+    šC*
+    šC** to get customer information
+    šC*
+     C                     Z-ADDSPDCSM    WPSSNM
+     C*
+     C                     MOVEL*BLANK    WPSSNT
+     C           SPDCSM    CHAINCUSINF               99
+     C  N99                MOVELCUBUSN    WPSSNT
+     C*
+     C                     MOVEL*BLANK    WTRNAM
+     C                     Z-ADDSPDSTR    WPDSTR
+     C           SPDSTR    CHAINTBLSTR               99
+     C  N99                MOVELSTRNAM    WTRNAM
+     C*
+    šC*
+    šC** to get debit note date
+    šC*
+     C                     Z-ADD0         WPDCDT
+     C                     CALL 'DAT507'
+     C                     PARM SPDCDT    INDAT8  80       in date
+     C                     PARM 'YMD'     INFORM           in format
+     C                     PARM 'DMY'     OTFORM           out format
+     C           WPDCDT    PARM 0         OTDAT8  80       out date
+    šC*
+     C                     Z-ADDSPDCSM    WPSSNM
+     C                     Z-ADDSPDBCH    WPDBCH
+     C                     Z-ADDSPDTAM    WTOTA
+     C           WTOTA     ADD  SPDTGS    WTOTA
+     C                     Z-ADDSPDCDT    WPDCDT
+     C                     Z-ADDSPDSCN    WSTUCN
+    šC*
+     C                     ENDSR                           getrec
+    šC*****************************************************************
+** DSC 8901234567
+Your ref.:
+Description:
+** ERR 8901234567890123456789012345678901234567890123456789012345
+              Invalid Debit Note no. entered.                    01
+         This debit note must be in 'C'omplete  status.          02
+         This Debit Note has been fully paid.                    03
+         This debit note has already been e-Invoiced.            04
+         Sub-BU Code must be entered.                            05
+                   Invalid Sub-BU Code entered.                  06
+             Sub-BU Code must be in 'A'ctive status.             07
+         Customer has not been registered for e-Invoice.         08
+         Sub-BU Code must be 'A'ctive for this Customer.         09
+                   Attention To must be entered.                 10
+         Sub-BU Code does not belong to this customer.           11
+You are not authorised to create e-invoice for this D/N.         12
+         Sub-BU Code must be 'A'ctive.                           13

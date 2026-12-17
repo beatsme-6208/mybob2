@@ -1,0 +1,528 @@
+    šH*****************************************************************
+    šH* YAMAHA MUSIC (ASIA) PTE LTD, INFORMATION TECHNOLOGY DIVISION  *
+    šH*****************************************************************
+    šH*  PROGRAM NAME  :  KSC503                                      *
+    šH*  DESCRIPTION   :  Kiosk Course Schedule Enquiry               *
+    šH*  DATE WRITTEN  :  15/01/2019                                  *
+    šH*  WRITTEN BY    :  Janice Tay                                  *
+    šH*                                                               *
+    šH*  Date   Name    Description                                   *
+     H*****************************************************************
+    šH*  PARM TOG                                                     *
+    šH*****************************************************************
+     FKSC503FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN2
+     F                                        RRY   KSFILE SCRN6
+     FMENUCTL IF  E                    DISK                           UC
+     FMENUPRF IF  E           K        DISK
+     FSGMCCTL1IF  E           K        DISK
+     FTBLSTR  IF  E           K        DISK
+     FSCHUSR  IF  E           K        DISK
+     FSCHUALL1IF  E           K        DISK
+     FKSCKSH  IF  E           K        DISK
+     FKSCKSD  IF  E           K        DISK
+     FKSCKSDL1IF  E           K        DISK
+     F            RKSCKSD                           KRENAMEDKSD1
+     FSGMCCUL1IF  E           K        DISK
+    šE***** Array Specification ***************************************
+     E                    DSC     1   2 40               Description   E
+     E                    ERR     1  20 60               error msg     E
+    šI***** Input Specification ***************************************
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+    šI** user id, terminal id
+     I           SDS
+     I*           PROGRAM DATA STRUCTURE
+     I                                     *PROGRAM QPROG                 Screen
+     I                                     *PARMS   QPARMS                Number
+     I                                      244 253 TERMID                System
+     I                                      254 263 USERID                System
+    šC***** Calculation Specification *********************************
+     C           KEYS1     KLIST
+     C                     KFLD           INUSR#
+     C                     KFLD           WCHDFS
+     C                     MOVEL'Y'       WCHDFS  1
+     C*
+     C           KSCSH     KLIST
+     C                     KFLD           WTRNUM
+     C                     KFLD           WGCSNM
+     C*
+     C           KSCSD     KLIST
+     C                     KFLD           YKHTRN
+     C                     KFLD           YKHCSN
+     C*
+     C** šDefine Fields
+     C           *LIKE     DEFN RRN       SAVRRN
+     C*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+     C*
+     C           USERID    CHAINMENUPRF              97
+     C  N97                Z-ADDMENUSR    INUSR#  50
+     C   97                Z-ADD0         INUSR#
+     C*
+     C           KEYS1     CHAINSCHUALL1             96
+     C  N96                Z-ADDSTRNUM    WTRNUM
+     C*
+     C                     MOVEL*BLANK    WTRNAM
+     C           WTRNUM    CHAINTBLSTR               96
+     C  N96                MOVELSTRNAM    WTRNAM
+    šC*
+    šC* Get the screen system date with the century inclusive
+     C                     CALL 'DAT508'
+     C                     PARM           SCDATE           DDMMYYYY
+     C*
+     C                     Z-ADD0         SYSDAT  80
+     C                     CALL 'DAT507'
+     C                     PARM SCDATE    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C           SYSDAT    PARM           OTDATE  80       YYYYMMDD    d
+     C*
+     C*
+     C                     Z-ADD0         RRN     50
+     C                     SETOF                     09
+     C                     MOVEA'00000000'*IN,10
+     C*
+     C                     MOVELDSC,2     WGCDSC
+     C                     EXSR NEWOPT
+     C*
+    ˜C           SCR01     TAG
+     C                     WRITESCRN3
+     C                     EXFMTSCRN1                      SCRN1
+     C                     MOVEA'0000'    *IN,20
+     C                     MOVEL*BLANK    ERROR
+     C*
+     C                     Z-ADDSFLLOC    SFSTRT
+     C*
+    šC** Cmd 01 = Return
+     C   KA                GOTO END
+     C*
+    šC*
+    šC** Cmd 02 = Search school
+    šC*
+     C   KB                DO
+     C                     Z-ADD0         ZTRNUM  30
+     C                     CALL 'SGM526'
+     C                     PARM INUSR#    OUTNMA  50       User#
+     C                     PARM 0         ZTRNUM           Sch#
+     C           ZTRNUM    IFNE *ZEROS
+     C                     Z-ADDZTRNUM    WTRNUM
+     C                     SETON                     02
+     C                     ENDIF
+     C                     ENDDO                           KB
+    šC*
+    šC** Cmd 03 = Search Course Code Short Name
+    šC*
+     C   KC                DO
+     C                     MOVEL*BLANK    XGCSNM
+     C                     CALL 'SWS561'
+     C                     PARM INUSR#    QNUSR#  50
+     C                     PARM WGCSNM    XGCSNM  8
+     C           XGCSNM    CABEQ*BLANK    SCR01
+     C                     MOVELXGCSNM    WGCSNM
+     C           WGCSNM    CHAINSGMCCTL1             96
+     C  N96                DO
+     C                     Z-ADDSGCNUM    WGCNUM  60
+     C                     MOVELSGCSNM    WGCSNM
+     C                     MOVELSGCDSC    WGCDSC
+     C                     SETON                     02
+     C                     ENDDO
+     C   96                DO
+     C                     Z-ADD0         WGCNUM
+     C                     MOVEL*BLANK    WGCSNM
+     C                     MOVEL*BLANK    WGCDSC
+     C                     ENDDO
+     C                     ENDDO                           KC
+    šC*
+    šC** Cmd 05 = Display all course schedule
+    šC*
+     C   KE                DO
+     C                     Z-ADDWTRNUM    YKHTRN
+     C                     MOVELWGCSNM    YKHCSN
+     C                     EXSR NEWOP2
+     C                     EXSR DSPDTL
+     C                     ENDDO
+    šC*
+    šC*    Validate the school number
+     C           WTRNUM    IFEQ *ZEROS
+     C                     MOVEL*BLANK    WTRNAM
+     C                     MOVELDSC,1     WTRNAM
+     C                     ELSE
+     C                     MOVEL*BLANK    WTRNAM
+     C           WTRNUM    CHAINTBLSTR               99
+     C  N99                MOVELSTRNAM    WTRNAM
+     C   99                DO
+     C                     MOVEL*BLANK    WTRNAM
+     C                     MOVELERR,1     ERROR
+     C                     SETON                     21
+     C                     GOTO SCR01
+     C                     ENDDO
+     C* Check user authority for the store
+     C                     MOVEL*BLANK    OUTCDA
+     C                     CALL 'SGM527'
+     C                     PARM INUSR#    ZNUSR#  50        User#
+     C                     PARM WTRNUM    ZTRNUM  30        SchoolCde
+     C                     PARM           OUTCDA  1         Y-OK,N-Err
+     C           OUTCDA    IFNE 'Y'
+     C                     MOVELERR,3     ERROR
+     C                     SETON                     21
+     C                     GOTO SCR01
+     C                     ENDIF
+     C                     ENDIF
+    šC*
+    šC*    Validate Course short name
+     C                     Z-ADD*ZEROS    WGCNUM  60
+     C                     MOVEL*BLANK    WGCDSC
+     C           WGCSNM    IFEQ *BLANK
+     C                     MOVELDSC,2     WGCDSC
+     C                     ELSE
+     C           WGCSNM    CHAINSGMCCTL1             96
+     C  N96                Z-ADDSGCNUM    WGCNUM
+     C  N96                MOVELSGCDSC    WGCDSC
+     C   96                DO
+     C                     MOVELERR,2     ERROR
+     C                     SETON                     20
+     C                     GOTO SCR01
+     C                     ENDDO
+     C                     ENDIF
+    šC*
+     C   02                DO
+     C                     EXSR NEWOPT
+     C                     GOTO SCR01
+     C                     ENDDO                           02
+    šC*
+     C** šAny Selection? (ie. Subfile not empty)
+     C  N51                GOTO SCR01                       NO DETAIL
+     C*                                                     RECORDS
+     C*
+     C** ˜Process Detail Records -- Any Selected ?
+     C                     Z-ADD0         RRN1    30
+     C           1         DO   SAVRRN    RRN1
+     C           RRN1      CHAINSCRN2                57
+     C           *IN57     IFEQ '0'
+    -C           SEL       IFEQ 'X'
+   | C                     MOVE *BLANK    SEL
+   | C                     UPDATSCRN2
+   | C                     EXSR NEWOP2
+   | C                     EXSR DSPDTL
+    -C                     ENDIF
+     C                     ENDIF
+     C                     ENDDO                           *IN96
+     C*
+     C                     GOTO SCR01                       NO DETAIL
+     C*
+    ˜C           END       TAG
+     C                     SETON                     LR
+     C                     RETRN
+    šC*****************************************************************
+    šC*****  SUBROUTINE  :  NEWOPT                                *****
+    šC*****  DESCRIPTION :  New Selection Option Specified so     *****
+    šC*****                 Re-display the Subfile                *****
+    šC*****************************************************************
+     C           NEWOPT    BEGSR
+     C*
+     C                     Z-ADD0         RRN
+     C                     Z-ADD0         SAVRRN
+     C                     SETON                     50
+     C                     WRITESCRN1
+     C                     SETOF                     505155
+     C*
+     C                     EXSR LDSFLE
+     C                     ENDSR
+    šC*****************************************************************
+    šC*****  SUBROUTINE  :  LDSFLE                                *****
+    šC*****  DESCRIPTION :  Load ONE Page of Subfile              *****
+    šC*****************************************************************
+     C           LDSFLE    BEGSR
+     C*
+     C                     Z-ADD0         SAVRRN
+     C                     Z-ADD0         RRN
+     C*
+     C           KSCSH     SETLLKSCKSH
+    ˜C           NXTCSH    TAG
+     C                     READ KSCKSH                   55
+     C           *IN55     DOWEQ'0'
+     C*
+     C           WTRNUM    IFNE 0
+     C           WTRNUM    ANDNEKSHTRN
+     C                     GOTO ENDCSH
+     C                     ENDIF
+     C*
+     C* Check user authority for the store
+     C           WTRNUM    IFEQ 0
+     C                     MOVEL*BLANK    OUTCDA
+     C                     CALL 'SGM527'
+     C                     PARM INUSR#    ZNUSR#  50        User#
+     C                     PARM KSHTRN    ZTRNUM  30        SchoolCde
+     C                     PARM           OUTCDA  1         Y-OK,N-Err
+     C           OUTCDA    IFNE 'Y'
+     C                     GOTO NXTCSH
+     C                     ENDIF
+     C                     ENDIF
+     C*
+     C           WGCSNM    IFNE *BLANK
+     C           WGCSNM    ANDNEKSHCSN
+     C                     GOTO NXTCSH
+     C                     ENDIF
+     C*
+     C                     MOVEL*BLANK    SEL
+     C                     Z-ADDKSHTRN    YKHTRN
+     C                     MOVELKSHCSN    YKHCSN
+     C                     MOVELKSHCDS    YKHCDS
+     C                     Z-ADD0         YKHBDF
+     C                     CALL 'DAT507'
+     C                     PARM KSHBDF    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           YKHBDF    PARM           OTDATE  80                   d
+     C                     Z-ADD0         YKHBDT
+     C                     CALL 'DAT507'
+     C                     PARM KSHBDT    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           YKHBDT    PARM           OTDATE  80                   d
+     C*
+     C  N51                SETON                     51
+     C                     ADD  1         RRN
+     C                     WRITESCRN2
+     C                     READ KSCKSH                   55
+     C                     ENDDO
+    ˜C           ENDCSH    TAG
+     C*
+     C                     Z-ADD1         SFSTRT
+     C                     Z-ADDRRN       SAVRRN
+     C*
+     C                     ENDSR
+    šC*****************************************************************
+    šC*****  SUBROUTINE  :  NEWOP2                                *****
+    šC*****  DESCRIPTION :  New Selection Option Specified so     *****
+    šC*****                 Re-display the Subfile                *****
+    šC*****************************************************************
+     C           NEWOP2    BEGSR
+     C*
+     C                     Z-ADD0         RRY     50
+     C                     Z-ADD0         SAVRRY  50
+     C                     SETON                     60
+     C                     WRITESCRN5
+     C                     SETOF                     606165
+     C                     EXSR LDSFL2
+     C                     ENDSR
+    šC*****************************************************************
+    šC*****  SUBROUTINE  :  LDSFL2                                *****
+    šC*****  DESCRIPTION :  Load ONE Page of Subfile              *****
+    šC*****************************************************************
+     C           LDSFL2    BEGSR
+     C*
+     C                     Z-ADD0         SAVRRY
+     C                     Z-ADD0         RRY
+     C*
+     C           KSCSD     SETLLKSCKSD
+    ˜C           NXTCSD    TAG
+     C                     READ KSCKSD                   65
+     C           *IN65     DOWEQ'0'
+     C*
+     C           YKHTRN    IFNE 0
+     C           YKHTRN    ANDNEKSDTRN
+     C                     GOTO ENDCSD
+     C                     ENDIF
+     C*
+     C* Check user authority for the store
+     C           YKHTRN    IFEQ 0
+     C                     MOVEL*BLANK    OUTCDA
+     C                     CALL 'SGM527'
+     C                     PARM INUSR#    ZNUSR#  50        User#
+     C                     PARM KSDTRN    ZTRNUM  30        SchoolCde
+     C                     PARM           OUTCDA  1         Y-OK,N-Err
+     C           OUTCDA    IFNE 'Y'
+     C                     GOTO NXTCSD
+     C                     ENDIF
+     C                     ENDIF
+     C*
+     C           YKHCSN    IFNE *BLANK
+     C           YKHCSN    ANDNEKSDCSN
+     C                     GOTO NXTCSD
+     C                     ENDIF
+     C*
+     C                     MOVEL*BLANK    SEL6
+     C                     Z-ADDKSDTRN    XSDTRN
+     C                     Z-ADDKSDCLS    XSDCLS
+     C                     MOVELKSDCSU    XSDCSU
+     C                     Z-ADD0         XSDSDT
+     C                     CALL 'DAT507'
+     C                     PARM KSDSDT    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           XSDSDT    PARM           OTDATE  80                   d
+     C                     MOVELKSDDCD    XSDDCD
+     C                     Z-ADDKSDSTH    XSDSTH
+     C                     Z-ADDKSDENH    XSDENH
+     C                     Z-ADDKSDCSA    XSDCSA
+     C                     Z-ADDKSDCGS    XSDCGS
+     C                     Z-ADDKSDPYP    XSDPYP
+     C                     Z-ADDKSDALC    XSDALC
+     C                     Z-ADDKSDRGC    XSDRGC
+     C                     Z-ADDKSDBLC    XSDBLC
+     C*
+     C  N61                SETON                     61
+     C                     ADD  1         RRY
+     C                     WRITESCRN6
+     C                     READ KSCKSD                   65
+     C                     ENDDO
+    ˜C           ENDCSD    TAG
+     C*
+     C                     Z-ADD1         SFSTRY
+     C                     Z-ADDRRY       SAVRRY
+     C                     ENDSR
+    šC*****************************************************************
+    šC*****  SUBROUTINE  :  DSPDTL                                *****
+    šC*****  DESCRIPTION :  Display Details                       *****
+    šC*****************************************************************
+     C           DSPDTL    BEGSR
+     C*
+     C* Display selected class list
+    ˜C           SCR02     TAG
+     C                     WRITESCRN7
+     C                     EXFMTSCRN5                      SCRN1
+     C                     MOVEA'00000'   *IN,31
+     C                     MOVEL*BLANK    ERROR
+     C*
+     C                     Z-ADDSFLLOC    SFSTRY
+     C*
+    šC* Cmd 01 = Return
+     C   KA                GOTO ENDSC2
+     C*
+     C                     Z-ADD0         RRN1    30
+     C           1         DO   SAVRRY    RRN1
+     C           RRN1      CHAINSCRN6                57
+     C           *IN57     IFEQ '0'
+     C*
+    -C           SEL6      IFEQ 'I'
+   | C                     MOVE *BLANK    SEL6
+   | C                     UPDATSCRN6
+   | C                     EXSR DSPREC
+    -C                     ENDIF
+    -C           SEL6      IFEQ 'L'
+   | C                     MOVE *BLANK    SEL6
+   | C                     UPDATSCRN6
+   | C                     CALL 'SGM601'
+   | C                     PARM XSDCLS    OUTNMB  80
+    -C                     ENDIF
+     C                     ENDIF
+     C                     ENDDO
+     C*
+     C                     GOTO SCR02
+     C*
+    ˜C           ENDSC2    TAG
+     C                     ENDSR
+    šC*****************************************************************
+    šC*****  SUBROUTINE  :  DSPREC                                *****
+    šC*****  DESCRIPTION :  Display Schedule Details              *****
+    šC*****************************************************************
+     C           DSPREC    BEGSR
+     C*
+     C                     Z-ADD0         JSDTRN
+     C           XSDCLS    CHAINKSCKSDL1             91
+     C  N91                DO
+     C                     Z-ADDKSDTRN    JSDTRN
+     C           KSDTRN    CHAINTBLSTR               92
+     C   92                MOVEL*BLANK    JTRNAM
+     C  N92                MOVELSTRNAM    JTRNAM
+     C                     MOVELKSDCSU    JSDCSU
+     C           KSDCSU    CHAINSGMCCUL1             93
+     C   93                MOVEL*BLANK    JGUDSC
+     C  N93                MOVELSGUDSC    JGUDSC
+     C                     MOVELKSDDCD    JSDDCD
+     C                     MOVEL*BLANK    JSDDCT
+     C                     MOVEL*BLANK    TBLYN
+     C                     MOVEL*BLANK    TBLVAL
+     C                     MOVEL*BLANK    TBLDSC
+     C                     MOVEL'SZDAYC'  TBLNAM
+     C                     MOVELKSDDCD    TBLVAL
+     C                     CALL 'TBLF04'
+     C                     PARM           TBLNAM  6
+     C                     PARM           TBLVAL  6
+     C                     PARM           TBLDSC 35
+     C                     PARM           TBLYN   1
+     C           TBLYN     IFEQ 'Y'
+     C                     MOVELTBLDSC    JSDDCT
+     C                     ENDIF
+     C                     Z-ADDKSDSTH    JSDSTH
+     C                     Z-ADDKSDENH    JSDENH
+     C                     Z-ADDKSDPYP    JSDPYP
+     C                     Z-ADD0         VSDSDT  80
+     C                     CALL 'DAT507'
+     C                     PARM KSDSDT    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           VSDSDT    PARM           OTDATE  80       YYYYMMDD    d
+     C                     Z-ADDKSDCLS    JSDCLS
+     C                     MOVELKSDCTY    JSDCTY
+     C                     Z-ADDKSDALC    JSDALC
+     C                     Z-ADDKSDRGC    JSDRGC
+     C                     Z-ADDKSDRSC    JSDRSC
+     C                     Z-ADDKSDBLC    JSDBLC
+     C                     Z-ADDKSDCSA    JSDCSA
+     C                     Z-ADDKSDCGS    JSDCGS
+     C                     Z-ADDKSDCSA    CTOTAM
+     C                     ADD  KSDCGS    CTOTAM
+     C                     Z-ADDKSDRGA    JSDRGA
+     C                     Z-ADDKSDRGS    JSDRGS
+     C                     Z-ADDKSDRGA    RTOTAM
+     C                     ADD  KSDRGS    RTOTAM
+     C                     Z-ADDKSDDPA    JSDDPA
+     C                     Z-ADDKSDDGS    JSDDGS
+     C                     Z-ADDKSDDPA    DTOTAM
+     C                     ADD  KSDDGS    DTOTAM
+     C                     Z-ADD0         JSDBDF  80
+     C                     CALL 'DAT507'
+     C                     PARM KSDBDF    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           JSDBDF    PARM           OTDATE  80       YYYYMMDD    d
+     C                     Z-ADD0         JSDBDT  80
+     C                     CALL 'DAT507'
+     C                     PARM KSDBDT    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           JSDBDT    PARM           OTDATE  80       YYYYMMDD    d
+     C*
+     C                     Z-ADD0         VSDCCD  80
+     C                     CALL 'DAT507'
+     C                     PARM KSDCCD    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           VSDCCD    PARM           OTDATE  80
+     C                     Z-ADDKSDCCH    JSDCCH
+     C                     Z-ADDKSDCCM    JSDCCM
+     C                     MOVEL*BLANKS   JSDCCT
+     C           KSDCCM    CHAINSCHUSR               99
+     C  N99                MOVELSCHNAM    JSDCCT
+     C*
+     C                     Z-ADD0         VSDCUD  80
+     C                     CALL 'DAT507'
+     C                     PARM KSDCUD    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           VSDCUD    PARM           OTDATE  80
+     C                     Z-ADDKSDCUH    JSDCUH
+     C                     Z-ADDKSDCUM    JSDCUM
+     C                     MOVEL*BLANKS   JSDCUT
+     C           KSDCUM    CHAINSCHUSR               99
+     C  N99                MOVELSCHNAM    JSDCUT
+     C                     ENDDO
+     C*
+     C                     EXFMTSCRN8
+     C*
+    šC*---- Cmd 01 = Return
+     C   KA                GOTO ENDDSP
+     C           ENDDSP    ENDSR
+     C*----------------------------------------------------------------
+** DSC 8901234567890123456789012345678901234567890123456
+Blank for all authorised schools                             01
+Blank for all courses                                        02
+** ERR 8901234567890123456789012345678901234567890123456
+    Please enter valid school number.                        01
+    Please enter valid course code.                          02
+   You are not authorised to access this school.             03

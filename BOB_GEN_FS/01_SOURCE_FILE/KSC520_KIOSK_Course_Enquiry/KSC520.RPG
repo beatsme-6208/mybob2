@@ -1,0 +1,144 @@
+     F*****************************************************************
+     F*****************************************************************
+     F*                                                               *
+     F*  PROGRAM DOES THE FOLLOWING:                                  *
+     F*                                                               *
+    ›F* Created By   : Janice Tay                                     *
+    ›F* Date Created : 15/04/2024                                     *
+    ›F* Notes        : KIOSK Class Schedule Course Enquiry           *
+     F*---------------------------------------------------------------*
+     FKSC520FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN2
+     FMENUCTL IF  E                    DISK                           UC
+     FKSCCSH  IF  E           K        DISK
+     FSGMCCTL1IF  E           K        DISK
+    šE**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     E                    ERR     1  20 70               error messages
+    šI**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+     C*****************************************************************
+     C***
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+     C***
+    šC* Get the screen system date with the century inclusive
+     C***
+     C                     CALL 'DAT508'
+     C                     PARM           SCDATE           With Century
+     C*
+     C                     MOVEL'A'       WSTS    1
+     C                     Z-ADD14        SCRNSZ  30
+     C                     Z-ADDSAVRRN    RRN
+     C*
+     C                     EXSR NEWOPT
+     C*
+    ˜C           START     TAG
+     C                     Z-ADD1         SFSTRT
+     C                     WRITESCRN3
+     C                     EXFMTSCRN1                      SCRN1
+     C                     MOVEA'000000'  *IN,21
+     C                     MOVEL*BLANKS   ERROR  60
+     C*
+    šC* Cmd 01 = Return
+     C   KA                DO
+     C                     MOVEL*BLANKS   CCODE
+     C                     GOTO END
+     C                     ENDDO
+     C*
+    šC* Validate Course Code
+     C                     MOVEL*BLANK    CRSDSC
+     C           CCODE     IFNE *BLANKS
+     C           CCODE     CHAINSGMCCTL1             99
+     C  N99                MOVELSGCDSC    CRSDSC
+     C   99                DO
+     C*                    Z-ADD*ZERO     CRSNUM
+     C                     MOVEL*BLANK    CRSDSC
+     C                     MOVELERR,03    ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDDO
+     C                     ENDIF
+     C*
+    šC* Validate Status
+     C           WSTS      IFNE *BLANKS
+     C                     MOVELERR,01    ERROR
+     C                     SETON                     22
+     C                     GOTO START
+     C                     ENDIF
+    šC*
+     C                     Z-ADDSFLLOC    SFSTRT
+     C*-------------------------------------------------------
+     C* NEW SEARCH FIELD ENTERED?
+     C*
+     C   02                DO                              02 = CHG ON SCR
+     C                     EXSR NEWOPT
+     C                     GOTO START
+     C                     END
+     C*-------------------------------------------------------
+     C* SEE IF THERE WAS A SELECTION (IF SUBFILE NOT EMPTY)
+     C*
+     C  N51                GOTO START                       NO DETAIL
+     C*
+     C                     GOTO START
+     C*
+    ˜C           END       TAG
+     C                     SETON                     LR
+     C                     RETRN
+     C*****************************************************************
+     C* A NEW SELECTION OPTION WAS SPECIFIED SO GO AND REDISPLAY THE
+     C* SUBFILE
+     C*
+     C           NEWOPT    BEGSR
+     C*
+     C                     Z-ADD0         RRN     50
+     C                     Z-ADD0         SAVRRN  50
+     C                     SETON                     50
+     C                     WRITESCRN1
+     C                     SETOF                     505155
+     C*
+     C           CCODE     SETLLKSCCSH
+     C                     EXSR LDSFLE
+     C                     Z-ADD1         SFSTRT
+     C*
+     C                     ENDSR
+     C********************************************************************
+     C* LDSFLE - LOAD ONE PAGE OF SUBFILE.                               *
+     C********************************************************************
+     C           LDSFLE    BEGSR
+     C*
+     C                     Z-ADDSAVRRN    RRN
+     C*
+     C                     SETOF                     55
+     C*
+    ˜C           READER    TAG
+     C                     READ KSCCSH                   55
+     C           *IN55     DOWEQ'0'
+     C*
+     C           WSTS      IFNE *BLANK
+     C           WSTS      ANDNEKSSSTS
+     C                     GOTO READER
+     C                     ENDIF
+     C*
+     C                     MOVEL*BLANK    YGCDSC
+     C           KSSCSE    CHAINSGMCCTL1             91
+     C  N91                MOVELSGCDSC    YGCDSC
+     C                     MOVELKSSCSE    YSSCSE
+     C                     Z-ADDKSSCS#    YSSCS#
+     C                     MOVELKSSSTS    YSSSTS
+     C*
+     C  N51                SETON                     51
+     C                     ADD  1         RRN
+     C                     WRITESCRN2
+     C                     READ KSCCSH                   55
+     C                     ENDDO
+     C*
+     C                     Z-ADDRRN       SAVRRN
+     C                     ENDSR
+     C*****************************************************************
+    šC*O*+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++*
+**  š
+     Status must be A, I or Blank.                              01
+Course Code must not be blank.                                  02
+Course Code is not exists.                                      03

@@ -1,0 +1,836 @@
+    šH****************************************************************
+     H* Program Name : SPM101
+     H* Written By   : TAYLH
+     H* Created On   : 10 Jul 2012                                    *
+     H* Note         : Void & Create new outstanding Deposit          *
+    šH*                                                               *
+    šH* Date    Name   Description                                    *
+    šH* 160812  TAYLH  Add check for lock at SCR01 cmd 01= Return     *
+    šH*                Check new os amt <> old os amt                 *
+    šH****************************************************************
+     FSPM101FMCF  E                    WORKSTN
+     FINVDAT  IF  E                    DISK
+     FMENUCTL IF  E                    DISK
+     FMENUPRF IF  E           K        DISK
+     FSCHUSR  IF  E           K        DISK
+     FSPMIVHL1IF  E           K        DISK
+     F            RSPMIVH                           KRENAMEIVHL1
+     FSSTMSX  IF  E           K        DISK
+     FTBLSTR  IF  E           K        DISK
+     FSGMRSN  IF  E           K        DISK
+     FGSTGLI  IF  E           K        DISK
+     FOPTIONS UF  E           K        DISK
+     FSPMIVH  UF  E           K        DISK                      A
+     FSPMIVD  UF  E           K        DISK                      A
+     FSSTLCK  UF  E           K        DISK                      A
+     FSPMIVX  UF  E           K        DISK                      A
+     FSCHAUD  O   E           K        DISK                      A
+     FGSTAUD  O   E           K        DISK                      A
+     FSPMAUD  O   E           K        DISK                      A
+    šF*******************************************************
+     E                    ERR     1  15 60               ERROR MESSAGE
+    šE*******************************************************
+     I           SDS
+     I*           PROGRAM DATA STRUCTURE
+     I                                     *PROGRAM QPROG                 Screen
+     I                                     *PARMS   QPARMS                Number
+     I                                      244 253 TERMID                System
+     I                                      254 263 QUSER                 System
+    šI** SCHAUD Description
+     I            DS
+     I                                        1  40 TXNDSC
+     I                                        7  16 TRMID
+     I                                       17  24 INVNUM
+    šI** SCHAUD Description 2
+     I            DS
+     I                                        1  40 TXNDS2
+     I                                        7  14 INVNU2
+     I*=====================================================================
+     C*
+     C*
+     C           RSNCDE    KLIST
+     C                     KFLD           WRSNCD  6
+     C                     KFLD           WIDVRS
+     C                     MOVEL'SPGWRS'  WRSNCD
+     C*
+     C                     Z-ADD0         WTNUMB
+     C                     MOVEL*BLANK    RECFLG  1
+     C                     Z-ADD*ZERO     TMPSTU
+     C                     Z-ADD*ZERO     TMPSEQ
+     C                     MOVEL*BLANK    LCKFLG  1
+     C                     MOVELTERMID    TID    10
+     C                     Z-ADD50        WSRC    20
+     C*
+     C           1         CHAINMENUCTL              99
+     C*
+     C                     Z-ADD0         INUSR#  50       user #
+     C           QUSER     CHAINMENUPRF              99
+     C  N99                Z-ADDMENUSR    INUSR#
+     C*
+    šC* Get the screen system date with the century inclusive
+     C*
+     C                     CALL 'DAT508'
+     C                     PARM           SCDATE           With Century
+     C                     TIME           TTIME   60
+     C*
+     C                     Z-ADD0         OTDATE  80
+     C                     Z-ADD0         WSYSD   80
+     C                     CALL 'DAT507'
+     C                     PARM SCDATE    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C           WSYSD     PARM           OTDATE  80
+     C*
+ ˆ   C           START     TAG
+     C                     EXFMTSCRN1
+     C                     MOVEA'0000000' *IN,21
+     C                     MOVEL*BLANKS   ERROR
+     C*
+    šC* Cmd 01 = Return
+     C   KA                DO
+     C                     MOVEL*BLANK    LCKFLG
+     C           WTNUMB    CHAINSSTLCK               12
+     C  N12                DO
+     C           TMPSEQ    IFEQ SLCKSQ
+     C                     MOVEL'Y'       LCKFLG
+     C                     DELETRSSTLCK
+     C                     GOTO GOOUT1
+     C                     ENDIF
+     C*
+     C           TID       IFEQ SLCKTM
+     C                     MOVEL'Y'       LCKFLG
+     C                     DELETRSSTLCK
+     C                     GOTO GOOUT1
+     C                     ENDIF
+     C*
+ ˆ   C           GOOUT1    TAG
+     C           LCKFLG    IFEQ *BLANK
+     C                     UNLCKSSTLCK
+     C                     ENDIF
+     C                     ENDDO                           Do N12
+     C                     GOTO END
+     C                     ENDDO                           Do KA
+     C*
+    šC* Cmd 02 = Search Student #
+     C   KB                DO
+     C                     CALL 'SST501'
+     C                     PARM           WTNUMB
+     C*
+     C           WTNUMB    IFNE *ZERO
+     C                     EXSR RTRNAM
+     C                     ENDIF
+     C                     GOTO START
+     C                     ENDDO                           DO KB
+    šC*
+    šC* Validate Student #
+     C           WTNUMB    IFEQ 0
+     C                     MOVEL*BLANK    WSNAME
+     C                     MOVELERR,1     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDIF
+     C*
+    šC* Cmd 03 = Student Class
+     C   KC                DO
+     C                     CALL 'SST604'
+     C                     PARM           WTNUMB
+     C                     PARM 0         WCLN    80
+     C                     PARM 0         WSTRD   80
+     C                     PARM 'I'       WFLG    1
+     C                     GOTO START
+     C                     ENDDO                           DO KB
+    šC*
+    šC*  Cmd 04 = O/S enquiry
+    šC*
+     C   KD                DO
+     C                     CALL 'SPM938'
+     C                     PARM           WTNUMB  80
+     C                     PARM '1'       WTTYPE  1
+     C                     GOTO START
+     C                     ENDDO
+     C*
+     C                     EXSR CHKREC
+     C*
+    šC* Cmd 07 = Accept
+     C  NKG                GOTO START
+    šC*
+     C           WTNUMB    CHAINSSTLCK              N12
+     C  N12                DO
+     C           TMPSEQ    IFNE SLCKSQ
+     C           TID       ANDNESLCKTM
+     C                     MOVELERR,5     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDIF
+     C                     ENDDO
+     C*
+     C   12                DO
+     C                     TIME           TTIME
+     C                     Z-ADDWTNUMB    TMPSTU  80
+     C                     Z-ADDWTNUMB    SLCKNU
+     C                     MOVELTID       SLCKTM
+     C                     MOVEL*BLANK    SLCKPG
+     C                     MOVEL'SPM101'  SLCKPG
+     C                     Z-ADDTTIME     SLCKTI
+     C                     Z-ADDSCDATE    SLCKDT
+     C                     Z-ADDINUSR#    SLCKID
+     C*
+     C           8241      CHAINOPTIONS              99
+     C  N99                DO
+     C                     Z-ADDCTLQNV    SEQ#             Receipt Number
+     C                     ADD  1         SEQ#    80
+     C                     Z-ADDSEQ#      CTLQNV
+     C                     Z-ADDSEQ#      SLCKSQ
+     C                     UPDATROPTIONS
+     C                     ENDDO                           Do N99
+     C*
+     C                     Z-ADDSLCKSQ    TMPSEQ  80
+     C                     WRITERSSTLCK
+     C                     ENDDO
+     C*
+ ˆ   C           SCR01     TAG
+     C                     EXFMTSCRN2
+     C                     MOVEA'0000000' *IN,21
+     C                     MOVEL*BLANKS   ERROR
+     C*
+    šC* Cmd 01 = Return
+16082C***KA                GOTO START
+16082C   KA                DO
+  |  C                     MOVEL*BLANK    LCKFLG
+  |  C           WTNUMB    CHAINSSTLCK               12
+  |  C  N12                DO
+  |  C           TMPSEQ    IFEQ SLCKSQ
+  |  C                     MOVEL'Y'       LCKFLG
+  |  C                     DELETRSSTLCK
+  |  C                     GOTO GOOUT2
+  |  C                     ENDIF
+  |  C*
+  |  C           TID       IFEQ SLCKTM
+  |  C                     MOVEL'Y'       LCKFLG
+  |  C                     DELETRSSTLCK
+  |  C                     GOTO GOOUT2
+  |  C                     ENDIF
+  |  C*
+ ˆ|  C           GOOUT2    TAG
+  |  C           LCKFLG    IFEQ *BLANK
+  |  C                     UNLCKSSTLCK
+  |  C                     ENDIF
+  |  C                     ENDDO                           Do N12
+  |  C                     GOTO START
+16082C                     ENDDO                           Do KA
+     C*
+    šC* Cmd 03 = Search Reason Code
+     C   KC                DO
+     C                     CALL 'SGM504'
+     C                     PARM WRSNCD    XRSNCD  6
+     C           WIDVRS    PARM           XIDVRS  30
+     C                     ENDDO                           END OF KC
+     C*
+    šC*  Validate Void Reason
+     C                     MOVEL*BLANK    WIDVRT
+     C           WIDVRS    IFEQ *ZEROS
+     C                     MOVELERR,6     ERROR
+     C                     SETON                     23
+     C                     GOTO SCR01
+     C                     ELSE
+     C           RSNCDE    CHAINSGMRSN               99
+     C  N99                MOVELSRSDSC    WIDVRT
+     C   99                DO
+     C                     MOVELERR,7     ERROR
+     C                     SETON                     23
+     C                     GOTO SCR01
+     C                     ENDDO
+     C                     ENDIF
+     C*
+    šC*  Validate New Deposit Amount
+16082C           XIDAMT    IFEQ WIDBAL
+  |  C                     MOVELERR,10    ERROR
+  |  C                     SETON                     24
+  |  C                     GOTO SCR01
+16082C                     ENDIF
+     C*
+     C           XIDAMT    IFEQ *ZEROS
+     C           XIDAMT    ORLT 100
+     C                     MOVELERR,8     ERROR
+     C                     SETON                     24
+     C                     GOTO SCR01
+     C                     ELSE
+     C           XIDAMT    IFGT 300
+     C                     MOVELERR,9     ERROR
+     C                     SETON                     24
+     C                     GOTO SCR01
+     C                     ENDIF
+     C*
+     C                     EXSR GETGST
+     C                     Z-ADD*ZEROS    WWAMTA 103       Item GST Amt
+     C           XIDAMT    MULT GSTRAT    WWAMTA
+     C           WWAMTA    DIV  100       XIDGST    H
+     C                     Z-ADDXIDAMT    XIDTOT
+     C                     ADD  XIDGST    XIDTOT
+     C                     ENDIF
+     C*
+    šC* Cmd 07 = Accept
+     C  NKG                GOTO SCR01
+     C*
+     C                     EXSR REVINV
+     C                     EXSR CRTINV
+     C*
+     C                     MOVEL*BLANK    LFLG    1
+     C*
+     C           WTNUMB    CHAINSSTLCK               12
+     C  N12                DO
+     C           TMPSTU    IFEQ SLCKNU
+     C           TMPSEQ    ANDEQSLCKSQ
+     C                     MOVEL'Y'       LFLG
+     C                     DELETRSSTLCK
+     C                     GOTO GOOUT
+     C                     ENDIF
+     C*
+     C           TMPSTU    IFEQ SLCKNU
+     C           TID       ANDEQSLCKTM
+     C                     MOVEL'Y'       LFLG
+     C                     DELETRSSTLCK
+     C                     GOTO GOOUT
+     C                     ENDIF
+     C                     ENDDO
+     C*
+ ˆ   C           GOOUT     TAG
+     C           LFLG      IFEQ *BLANK
+     C                     UNLCKSSTLCK
+     C                     ENDIF
+     C*
+     C                     GOTO START
+     C*
+ ˆ   C           END       TAG
+     C                     SETON                     LR
+     C********************************************************************
+     C* Retrieve Student name                                            *
+     C********************************************************************
+     C           RTRNAM    BEGSR
+     C*
+     C           WTNUMB    CHAINSSTMSX               99
+     C  N99                MOVELSSNAME    WSNAME
+     C   99                MOVEL*BLANK    WSNAME
+     C*
+     C                     ENDSR
+     C********************************************************************
+     C* Check Existence of Record                                        *
+     C********************************************************************
+     C           CHKREC    BEGSR
+     C*
+     C           GENFDS    KLIST
+     C                     KFLD           WTNUMB
+     C                     KFLD           WTYPE
+     C                     MOVEL'1'       WTYPE   1
+     C*
+     C                     MOVEL*BLANK    WSNAME
+     C           WTNUMB    CHAINSSTMSX               99
+     C   99                DO
+     C                     MOVELERR,3     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDDO
+     C  N99                DO
+     C                     EXSR RTRNAM
+     C                     MOVEL*BLANKS   GOTREC  1
+     C*
+     C           GENFDS    SETLLSPMIVHL1
+     C           GENFDS    READESPMIVHL1                 98
+     C           *IN98     DOWEQ'0'
+     C           SIHSTS    IFEQ 'A'
+     C           SIHNUM    SETLLSPMIVD
+     C           SIHNUM    READESPMIVD                   97
+     C           *IN97     DOWEQ'0'
+     C           SIDTYP    IFEQ 'D'
+     C                     MOVEL'Y'       RECFLG
+     C                     Z-ADDSIHNUM    WIHNUM
+     C                     Z-ADDSIHSTR    WIHSTR
+     C           SIHSTR    CHAINTBLSTR               95
+     C  N95                MOVELSTRNAM    WTRNAM
+     C                     Z-ADDSIDSEQ    WIDSEQ
+     C                     Z-ADDSIHCTI    WIHCTI
+     C                     MOVEL*BLANK    WIHCIT
+     C           SIHCID    CHAINSCHUSR               99
+     C  N99                MOVELSCHNAM    WIHCIT
+     C                     Z-ADD0         VIHCDT  80
+     C                     CALL 'DAT507'
+     C                     PARM SIHDAT    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           VIHCDT    PARM           OTDATE  80
+     C                     MOVELSIDTYP    WIDTYP
+     C                     Z-ADDSIDCOD    WIDCOD  60
+     C                     Z-ADDSIDYMN    WIDYMN  60
+     C                     MOVEL*BLANK    WIDTYT
+     C                     MOVEL*BLANK    TBLYN
+     C                     MOVEL*BLANK    TBLVAL
+     C                     MOVEL*BLANK    TBLDSC
+     C                     MOVELSIDTYP    TBLVAL
+     C                     CALL 'TBLF04'
+     C                     PARM 'SPTYPE'  TBLNAM  6
+     C                     PARM           TBLVAL  6
+     C                     PARM           TBLDSC 35
+     C                     PARM           TBLYN   1
+     C           TBLYN     IFEQ 'Y'
+     C                     MOVELTBLDSC    WIDTYT
+     C                     ENDIF
+     C                     Z-ADDSIDBAL    WIDBAL
+     C                     Z-ADDSIDBGS    WIDBGS
+     C                     Z-ADDSIDBAL    WIDTOT
+     C                     ADD  SIDBGS    WIDTOT
+     C                     GOTO OUTLP
+     C                     ENDIF
+ ˆ   C           NXTIVD    TAG
+     C           SIHNUM    READESPMIVD                   97
+     C                     ENDDO
+     C                     ENDIF
+ ˆ   C           NXTIVH    TAG
+     C           GENFDS    READESPMIVHL1                 98
+     C                     ENDDO                           Do N98
+     C                     ENDDO                           Do N99
+     C*
+ ˆ   C           OUTLP     TAG
+     C           RECFLG    IFEQ *BLANK
+     C                     MOVELERR,4     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDIF
+     C                     ENDSR
+     C********************************************************************
+     C* Void Invoice Rec                                                 *
+     C********************************************************************
+     C           REVINV    BEGSR
+    šC*
+     C           INVLST    KLIST
+     C                     KFLD           WIHNUM
+     C                     KFLD           WIDSEQ
+     C*
+     C           INXLST    KLIST
+     C                     KFLD           WIHNUM
+     C                     KFLD           WIDSEQ
+     C                     KFLD           INXSEQ
+     C*
+     C*Add new record on SPMIVX
+     C*
+ ˆ   C           RETRY     TAG
+     C                     SETOF                     56
+     C           INVLST    SETGTSPMIVX
+     C           INVLST    REDPESPMIVX                   56
+     C  N56                Z-ADDSIXDSQ    INXSEQ  30
+     C  N56      INXSEQ    ADD  1         INXSEQ
+     C   56                Z-ADD1         INXSEQ
+     C*
+     C                     SETOF                     87
+     C           INXLST    CHAINSPMIVX               87
+     C           *IN87     IFNE '0'
+     C                     Z-ADDWIHNUM    SIXNUM
+     C                     Z-ADDWIDSEQ    SIXSEQ
+     C                     Z-ADDINXSEQ    SIXDSQ
+     C                     Z-ADDWSRC      SIXSRC
+     C                     Z-ADDWIDBAL    SIXAMT
+     C                     Z-ADDWIDBGS    SIXGST
+     C                     Z-ADDWIDVRS    SIXRSN
+     C                     Z-ADDWSYSD     SIXCDT
+     C                     Z-ADDTTIME     SIXCTI
+     C                     Z-ADDINUSR#    SIXCID
+     C*
+     C                     Z-ADD0         SIXCDO
+     C                     MOVEL*BLANKS   SIXTRM
+     C                     Z-ADD0         SIXBNM
+     C                     MOVEL'V'       SIXSTS
+     C                     SETOF                     86
+     C                     WRITERSPMIVX                86
+     C   86                GOTO RETRY
+     C                     ENDIF
+     C*
+     C           WIHNUM    CHAINSPMIVH               95
+     C  N95                DO
+     C                     Z-ADD0         SIHBAL
+     C                     Z-ADD0         SIHBGS
+     C                     Z-ADDWSYSD     SIHADT
+     C                     Z-ADDTTIME     SIHATI
+     C                     Z-ADDINUSR#    SIHAID
+     C                     MOVEL'V'       SIHSTS
+     C                     UPDATRSPMIVH
+     C           INVLST    CHAINSPMIVD               94
+     C  N94                DO
+     C                     Z-ADDSIDBAL    BALAMT  72
+     C                     Z-ADDSIDBGS    BALGST  72
+     C                     ADD  SIDBAL    SIDVOD
+     C                     ADD  SIDBGS    SIDVGS
+     C                     Z-ADD0         SIDBAL
+     C                     Z-ADD0         SIDBGS
+     C                     Z-ADDWSYSD     SIDVDT
+     C                     Z-ADDTTIME     SIDVTI
+     C                     Z-ADDINUSR#    SIDVID
+     C                     MOVEL'V'       SIDSTS           Void
+     C                     UPDATRSPMIVD
+     C*
+     C*----------------
+     C* SCHAUD
+     C*----------------
+     C*
+     C                     Z-ADD19        STXTYP           Late/GIRO
+     C                     Z-ADD88        GSTTXN           Deposit
+     C                     Z-ADD19        SPAGLN
+     C                     MOVEL'SCH VD'  TXNDSC                 dsc
+     C                     MOVELTERMID    TRMID
+     C*
+     C           SIHSTR    CHAINTBLSTR               96
+     C  N96                MOVELSTRHDO    STRLTP
+     C                     Z-ADDSIHSTR    STRLOC
+     C                     Z-ADDSIDCOD    STITEM
+     C                     Z-ADDWICENT    STRCEN
+     C                     Z-ADDWQDATE    STXDAT
+     C                     Z-ADD1         STRQTY
+     C                     Z-SUBBALAMT    STRCST
+     C                     Z-SUBBALAMT    STRRET
+     C                     MOVEL*BLANK    STRDSC
+     C                     MOVELSIHNUM    INVNUM
+     C                     MOVELTXNDSC    STRDSC
+     C                     Z-ADDSIDDSC    STDAMT
+     C                     Z-ADD*ZEROS    SGBNUM
+     C                     Z-ADD*ZEROS    SGBSBS
+     C                     Z-ADD*ZEROS    SGBCAT
+     C                     Z-ADD*ZEROS    SGBSCT
+     C                     MOVEL*BLANK    STFLAG
+     C                     Z-ADD*ZEROS    STPCEN
+     C                     Z-ADD*ZEROS    STPDTE
+     C                     MOVEL*BLANK    STRREF
+     C                     MOVE STNUMB    STRREF
+     C                     MOVELINUSR#    STSTNM           User#
+     C                     WRITERSCHAUD                98
+     C                     ENDDO                           Do N94
+     C                     ENDDO                           Do N95
+     C*----------------
+     C* SPMAUD
+     C*----------------
+     C                     Z-ADDWSYSD     SPACDT
+     C                     Z-ADDTTIME     SPACTI
+     C                     Z-ADDINUSR#    SPACID
+     C                     Z-ADDWSRC      SPASRC                       ion
+     C                     MOVEL'1'       STTYPE
+     C                     Z-ADD0         SPABSN
+     C                     Z-ADD0         SPASBS
+     C                     Z-ADD0         SPACAT
+     C                     Z-ADD0         SPASCT
+     C                     Z-ADD0         SPATXN
+     C                     Z-ADDSIHSTR    STRNUM
+     C                     Z-ADD*ZEROS    SPALOG
+     C                     Z-ADD*ZEROS    SPASEQ
+     C                     Z-ADDSIHNUM    SPAINM
+     C                     MOVEL*BLANK    SPATRM
+     C                     Z-ADD*ZEROS    SPAPNM
+     C                     Z-ADD0         SPACSD
+     C                     MOVELSIDTYP    SPAUTY
+     C                     Z-ADDSIDCOD    SPANUM
+     C                     Z-ADDSIDQTY    SPAQTY
+     C                     Z-ADDSIDYMN    SPAIYM
+     C                     Z-SUBBALAMT    SPATUT
+     C                     Z-SUBSIDFAC    SPAFAC
+     C                     Z-SUBSIDMSC    SPAMSC
+     C                     Z-SUBSIDASF    SPAASF
+     C                     Z-SUBSIDDSC    SPADSC
+     C                     MOVELSIHGCD    SPAGCD
+     C                     Z-ADDSIHRAT    SPARAT
+     C                     Z-SUBBALGST    SPAGST
+     C                     Z-ADD*ZEROS    SPATCN
+     C                     Z-ADD*ZEROS    SPATPM
+     C                     Z-ADD*ZEROS    SPATPA
+     C                     Z-ADD*ZEROS    SPARYM
+     C                     Z-ADD*ZEROS    SPARYA
+     C                     MOVEL'X'       SPAGLI
+     C                     Z-ADDWSYSD     SPAUDT
+     C                     Z-ADDTTIME     SPAUTI
+     C                     Z-ADDINUSR#    SPAUID
+     C                     WRITERSPMAUD                98
+     C*----------------
+     C* GSTAUD
+     C*----------------
+     C*
+     C                     Z-SUBBALGST    GSTTAX                       AMT
+     C                     Z-SUBBALAMT    GSTTAM           GST TAX AMT
+     C                     Z-SUBBALGST    GSTAMT           GST AMT (INPUT)
+     C                     Z-SUBBALAMT    GSTTOT           GST TOT
+     C                     SUB  BALGST    GSTTOT           GST TOT
+     C*
+     C                     MOVE ' '       GSTTYP           GST TYPE
+     C                     MOVEL*BLANK    GSTDSC           DSC
+     C           GSTTXN    CHAINGSTGLI               99
+     C  N99                DO
+     C                     MOVELGSTTIO    GSTTYP
+     C                     MOVELGSTTDS    GSTDSC
+     C                     ENDDO
+     C                     MOVELSIHGCD    GSTCDE
+     C                     MOVELSIHRAT    GSTRAT
+     C                     Z-ADDWICENT    GSTICT
+     C                     Z-ADDWQDATE    GSTIDT
+     C                     Z-ADDSTNUMB    GSTCVN           CUST
+     C                     MOVEL*BLANK    GSTRA#           RA#
+     C                     Z-ADD0         GSTRAC           RA CEN
+     C                     Z-ADD0         GSTRAD           RA DATE
+     C*
+     C                     MOVEL*BLANK    GSTINV
+     C                     MOVELSIHNUM    GSTINV
+     C                     MOVEL*BLANK    GSTREF           REF
+     C                     Z-ADD0         GSTRCT
+     C                     Z-ADD0         GSTRDT
+     C                     MOVEL*BLANK    GSTSTS           STS
+     C                     Z-ADD0         GSPCEN           Proc.Centur y
+     C                     Z-ADD0         GSPDAT           Proc.Date
+     C                     MOVEL*BLANK    GSPUSR           User-Id
+     C                     Z-ADD0         GSTDPT           Dept
+     C                     Z-ADDSIHSTR    GSTSTR           Store
+     C                     Z-ADD0         GSTDPS
+     C                     WRITERGSTAUD
+     C                     ENDSR
+    šC****************************************************************
+    šC** INVHDR - Create Invoice Header                            **
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           INVHDR    BEGSR
+     C*
+    šC*  Get invoice batch # and create header rec
+     C                     Z-ADD*ZEROS    SIHNUM
+     C                     Z-ADD*HIVAL    XIHNUM  80
+     C           XIHNUM    SETGTSPMIVH
+     C                     READPSPMIVH              N    55
+     C           SIHNUM    ADD  1         WIHNUM  80
+     C                     Z-ADDWIHNUM    SIHNUM
+     C                     Z-ADD55        SIHSRC
+     C                     Z-ADDWTNUMB    STNUMB
+     C                     MOVEL'1'       STTYPE
+     C                     MOVEL*BLANK    SIHPTY
+     C                     Z-ADD0         SCLNUM
+     C                     Z-ADD0         STMLOG
+     C                     Z-ADD0         SIHCSD
+     C                     Z-ADD0         SIHAMT
+     C                     Z-ADD0         SIHGST
+     C                     Z-ADD0         SIHBAL
+     C                     Z-ADD0         SIHBGS
+     C                     MOVELVCODE     SIHGCD
+     C                     Z-ADDGSTRAT    SIHRAT
+     C                     MOVEL'P'       SIHSTS            P=Process
+     C                     Z-ADD0         SIHOAD
+     C                     MOVELTERMID    SIHTRM
+     C*
+     C                     Z-ADDWSYSD     SIHDAT
+     C                     Z-ADDWSYSD     SIHCDT
+     C                     Z-ADDWSYSD     SIHADT
+     C                     TIME           TTIME   60
+     C                     Z-ADDTTIME     SIHCTI
+     C                     Z-ADDTTIME     SIHATI
+     C                     Z-ADDINUSR#    SIHCID
+     C                     Z-ADDINUSR#    SIHAID
+10048C                     Z-ADDWIHSTR    SIHSTR
+     C                     WRITERSPMIVH                99
+     C  N99                SETON                     43    Crt Successful
+    šC* If invoice created not successful, go to end
+     C   99                GOTO END
+     C                     Z-ADD*ZEROS    SIDSEQ
+     C                     Z-ADD0         WIHAMT  72
+     C                     Z-ADD0         WIHGST  72
+     C                     ENDSR
+    šC*****************************************************************
+    šC** CRTINV - Create Invoice Details                             **
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           CRTINV    BEGSR
+     C*
+     C  N43                EXSR INVHDR                     Crt inv hdr
+     C                     ADD  1         SIDSEQ
+     C                     Z-ADDWIDYMN    SIDYMN
+     C                     MOVELWIDTYP    SIDTYP                       ee
+     C                     Z-ADDWIDCOD    SIDCOD
+     C                     Z-ADD1         SIDQTY
+     C                     Z-ADDXIDAMT    SIDTUT
+     C                     Z-ADD0         SIDFAC
+     C                     Z-ADD0         SIDMSC
+     C                     Z-ADD0         SIDASF
+     C                     Z-ADD0         SIDDSC           *TO BE COMP
+     C                     Z-ADDXIDGST    SIDGST
+     C                     Z-ADD0         SIDVOD
+     C                     Z-ADD0         SIDVGS
+     C                     Z-ADD0         SIDVDT
+     C                     Z-ADD0         SIDVTI
+     C                     Z-ADD0         SIDVID
+     C                     Z-ADDXIDAMT    SIDBAL
+     C                     Z-ADDXIDGST    SIDBGS
+     C                     MOVEL'A'       SIDSTS           A=ActiveRec
+     C                     WRITERSPMIVD                98
+     C   98                GOTO END
+     C*
+     C* Accumulate header total amt
+     C                     ADD  SIDBAL    WIHAMT
+     C                     ADD  SIDGST    WIHGST
+     C*
+     C   43                DO
+     C           SIHNUM    CHAINSPMIVH               97
+     C  N97                DO
+     C                     Z-ADDWIHAMT    SIHAMT
+     C                     Z-ADDWIHGST    SIHGST
+     C                     Z-ADDWIHAMT    SIHBAL
+     C                     Z-ADDWIHGST    SIHBGS
+     C                     MOVEL'A'       SIHSTS            A=Active
+     C                     UPDATRSPMIVH
+     C                     SETOF                     43
+     C                     ENDDO                            Do 97
+     C                     ENDDO                            DO 43
+     C*----------------
+     C* SCHAUD
+     C*----------------
+     C           WIHSTR    CHAINTBLSTR               96
+     C  N96                MOVELSTRHDO    STRLTP
+     C                     Z-ADDWIHSTR    STRLOC
+     C                     Z-ADDSIDCOD    STITEM
+     C*
+     C                     Z-ADD11        STXTYP           Deposit
+     C                     Z-ADDWICENT    STRCEN
+     C                     Z-ADDWQDATE    STXDAT
+     C                     Z-ADD1         STRQTY
+     C                     Z-ADDSIDTUT    STRCST
+     C                     Z-ADDSIDTUT    STRRET
+     C                     MOVEL*BLANK    STRDSC
+     C                     MOVEL*BLANK    TXNDS2           clear dsc
+     C                     MOVEL'INV #'   TXNDS2                 dsc
+     C                     MOVELSIHNUM    INVNU2
+     C                     MOVELTXNDS2    STRDSC
+     C                     Z-ADDSIDDSC    STDAMT
+     C                     Z-ADD*ZEROS    SGBNUM
+     C                     Z-ADD*ZEROS    SGBSBS
+     C                     Z-ADD*ZEROS    SGBCAT
+     C                     Z-ADD*ZEROS    SGBSCT
+     C                     MOVEL*BLANK    STFLAG
+     C                     Z-ADD*ZEROS    STPCEN
+     C                     Z-ADD*ZEROS    STPDTE
+     C                     MOVEL*BLANK    STRREF
+     C                     MOVE WTNUMB    STRREF
+     C                     MOVELINUSR#    STSTNM           User#
+     C                     WRITERSCHAUD                98
+     C*----------------
+     C* SPMAUD
+     C*----------------
+     C                     Z-ADDWSYSD     SPACDT
+     C                     Z-ADDTTIME     SPACTI
+     C                     Z-ADDINUSR#    SPACID
+     C                     Z-ADD55        SPASRC                       ion
+     C                     Z-ADDWTNUMB    STNUMB
+     C                     MOVEL'1'       STTYPE
+     C                     Z-ADD0         SPABSN
+     C                     Z-ADD0         SPASBS
+     C                     Z-ADD0         SPACAT
+     C                     Z-ADD0         SPASCT
+     C                     Z-ADD0         SPATXN
+     C                     Z-ADDWIHSTR    STRNUM
+     C                     Z-ADD*ZEROS    SPALOG
+     C                     Z-ADD*ZEROS    SPASEQ
+     C                     Z-ADDSIHNUM    SPAINM
+     C                     MOVEL*BLANK    SPATRM
+     C                     Z-ADD*ZEROS    SPAPNM
+     C                     Z-ADD0         SPACSD
+     C                     MOVELSIDTYP    SPAUTY
+     C                     Z-ADDSIDCOD    SPANUM
+     C                     Z-ADDSIDQTY    SPAQTY
+     C                     Z-ADDSIDYMN    SPAIYM
+     C                     Z-ADDSIDTUT    SPATUT
+     C                     Z-ADDSIDFAC    SPAFAC
+     C                     Z-ADDSIDMSC    SPAMSC
+     C                     Z-ADDSIDASF    SPAASF
+     C                     Z-ADDSIDDSC    SPADSC
+     C                     MOVELSIHGCD    SPAGCD
+     C                     Z-ADDSIHRAT    SPARAT
+     C                     Z-ADDSIDGST    SPAGST
+     C                     Z-ADD*ZEROS    SPATCN
+     C                     Z-ADD*ZEROS    SPATPM
+     C                     Z-ADD*ZEROS    SPATPA
+     C                     Z-ADD*ZEROS    SPARYM
+     C                     Z-ADD*ZEROS    SPARYA
+     C                     Z-ADD*ZEROS    SPAGLN
+     C                     Z-ADDSTXTYP    SPAGLN
+     C                     MOVEL'X'       SPAGLI
+     C                     Z-ADDWSYSD     SPAUDT
+     C                     Z-ADDTTIME     SPAUTI
+     C                     Z-ADDINUSR#    SPAUID
+     C                     WRITERSPMAUD                98
+     C*----------------
+     C* GSTAUD
+     C*----------------
+     C                     Z-ADD0         TAXGST 132
+     C                     Z-ADD63        GSTTXN           Deposit
+     C                     Z-ADDSIDGST    GSTTAX                       AMT
+     C                     Z-ADDSIDBAL    GSTTAM           GST TAX AMT
+     C                     Z-ADDSIDGST    GSTAMT           GST AMT (INPUT)
+     C                     Z-ADDSIDBAL    GSTTOT           GST TOT
+     C                     ADD  SIDGST    GSTTOT           GST TOT
+     C*
+     C                     MOVE ' '       GSTTYP           GST TYPE
+     C                     MOVEL*BLANK    GSTDSC           DSC
+     C           GSTTXN    CHAINGSTGLI               99
+     C  N99                DO
+     C                     MOVELGSTTIO    GSTTYP
+     C                     MOVELGSTTDS    GSTDSC
+     C                     ENDDO
+     C                     MOVELSIHGCD    GSTCDE
+     C                     Z-ADDWICENT    GSTICT
+     C                     Z-ADDWQDATE    GSTIDT
+     C                     Z-ADDWTNUMB    GSTCVN           CUST
+     C                     MOVEL*BLANK    GSTRA#           RA#
+     C                     Z-ADD0         GSTRAC           RA CEN
+     C                     Z-ADD0         GSTRAD           RA DATE
+     C*
+     C                     MOVEL*BLANK    GSTINV
+     C                     MOVELSIHNUM    GSTINV
+     C                     MOVELSIDCOD    GSTREF           REF
+     C                     Z-ADD0         GSTRCT
+     C                     Z-ADD0         GSTRDT
+     C                     MOVEL*BLANK    GSTSTS           STS
+     C                     Z-ADD0         GSPCEN           Proc.Centur y
+     C                     Z-ADD0         GSPDAT           Proc.Date
+     C                     MOVEL*BLANK    GSPUSR           User-Id
+     C                     Z-ADD0         GSTDPT           Dept
+     C                     Z-ADDWIHSTR    GSTSTR           Store
+     C                     Z-ADD0         GSTDPS
+     C                     WRITERGSTAUD
+     C                     ENDSR
+    šC*************************************************************
+    šC** GETGST - Get GST Rate                                  **
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           GETGST    BEGSR
+     C                     MOVEL*BLANK    VCODE   2
+     C                     Z-ADD*ZEROS    WICENT
+     C                     Z-ADD*ZEROS    WQDATE
+     C                     Z-ADD*ZEROS    IRATE
+     C                     MOVEL*BLANK    IVALID
+     C*
+     C           9396      CHAINOPTIONS             N99
+     C  N99                MOVELCTLQAL    VCODE            GST Code
+     C*
+     C                     Z-ADD0         WQDATE
+     C                     Z-ADD0         WICENT
+     C           1         CHAININVDAT               99
+     C  N99                Z-ADDDATCUR    WQDATE  60       YMD
+     C  N99                Z-ADDDATCEN    WICENT  10       YMD-CENTRY
+     C*
+     C                     CALL 'GETGST'
+     C                     PARM           VCODE
+     C                     PARM           WICENT
+     C                     PARM           WQDATE
+     C                     PARM           IRATE   52
+     C                     PARM           IVALID  1
+     C*
+     C           IVALID    IFEQ 'N'
+     C                     Z-ADD0         GSTRAT
+     C                     ELSE
+     C                     Z-ADDIRATE     GSTRAT  52
+     C                     ENDIF
+     C                     ENDSR
+     O*=====================================================================
+**
+         Student Number cannot be blank.                    01
+         Payment Start Date cannot be blank.                02
+Student# does not exist, please check.                      03
+Student outstanding deposit rec does not exist, pls check.  04
+Pls check who is accessing student before pressing Cmd 05.  05
+    Void reason code must be entered.                       06
+    Void reason code is not valid.                          07
+New deposit amount must be >= $100.                         08
+New deposit amount must be <= $300.                         09
+New deposit amount can not be = old deposit amount.         10

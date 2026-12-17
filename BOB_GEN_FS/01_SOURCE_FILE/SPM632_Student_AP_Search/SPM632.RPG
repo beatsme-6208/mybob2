@@ -1,0 +1,213 @@
+     F*****************************************************************
+     F*****************************************************************
+     F*                                                               *
+     F*  PROGRAM DOES THE FOLLOWING:                                  *
+     F*                                                               *
+     F*  SEARCH Student AP Records
+     F*                                                               *
+    ›F* Created By   : Tee Chong Hong                                 *
+    ›F* Date Modified: 23/10/2001                                     *
+    ›F* Notes        : Search Student AP records                      *
+    ›F*****************************************************************
+     FSPM632FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN2
+     FMENUCTL IF  E                    DISK                           UC
+     FSPMRPHL1IF  E           K        DISK
+     FSSTMST  IF  E           K        DISK
+     FTBLSTR  IF  E           K        DISK
+     FSCHUAL  IF  E           K        DISK
+     F*
+    šE**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     E*                   ERR     1  15 60               error messages
+    šI**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+     C*****************************************************************
+     C           *ENTRY    PLIST
+     C                     PARM           STUDN
+     C                     PARM           TYPE    1
+     C                     PARM           INNUMB  50
+     C*
+     C                     Z-ADD12        SCRNSZ  30
+     C                     MOVEL'1'       TYPE
+     C*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+     C***
+    šC* Get the screen system date with the century inclusive
+     C***
+     C                     CALL 'DATE10'
+     C                     PARM           SCDATE           With Century
+     C*
+     C*--------------------Valid Student key in
+     C*
+     C           STUDN     CHAINSSTMST               99
+     C  N99                EXSR RTRNAM
+     C*
+     C                     EXSR NEWOPT
+     C*
+     C           START     TAG
+     C                     Z-ADD1         SFSTRT
+     C                     WRITESCRN3
+     C                     EXFMTSCRN1                      SCRN1
+     C                     MOVEA'000000'  *IN,21
+     C                     MOVEL*BLANKS   ERROR  60
+     C*
+     C   KA                GOTO END
+     C                     Z-ADDSFLLOC    SFSTRT
+     C*
+     C           STUDN     CHAINSSTMST               99
+     C  N99                EXSR RTRNAM
+     C*
+     C*=============================================================
+      *CMD 03 = Student Srch
+     C*=============================================================
+     C   KC                DO
+     C                     CALL 'SST501'
+     C                     PARM           STUDN
+     C                     MOVEL'1'       TYPE
+     C                     EXSR NEWOPT
+     C*                    GOTO START
+     C                     ENDDO
+ ˆ   C***
+     C*-------------------------------------------------------
+     C* NEW SEARCH FIELD ENTERED?
+     C*
+     C   02                DO                              02 = CHG ON SCR
+     C                     EXSR NEWOPT
+     C                     GOTO START
+     C                     END
+     C*
+     C*-------------------------------------------------------
+     C* ROLLUP KEY ACTIVATED, LOAD NEXT PAGE
+     C   03                DO
+     C                     EXSR LDSFLE
+     C                     GOTO START
+     C                     END
+     C*
+     C*-------------------------------------------------------
+     C* SEE IF THERE WAS A SELECTION (IF SUBFILE NOT EMPTY)
+     C*
+     C  N51                GOTO START                       NO DETAIL
+     C*                                                     RECORDS
+     C*----------------------------------------------------------------
+     C* PROCESS DETAIL RECORDS - FIND OUT IF ANY WERE SELECTED
+     C*
+     C                     SETOF                     99
+     C                     READCSCRN2                    99
+     C           *IN,99    DOWEQ'0'
+     C*
+     C           SEL       IFEQ 'X'
+     C                     Z-ADDSTNUMB    STUDN
+     C                     GOTO END
+     C                     ENDIF
+     C*
+     C                     READCSCRN2                    99
+     C                     ENDDO                           END DO 99
+     C*
+     C*-------------------------------------------------------
+     C*
+     C                     GOTO START
+     C*
+     C           END       TAG
+     C                     SETON                     LR
+     C                     RETRN
+     C*****************************************************************
+     C* A NEW SELECTION OPTION WAS SPECIFIED SO GO AND REDISPLAY THE
+     C* SUBFILE
+     C*
+     C           NEWOPT    BEGSR
+     C*
+     C           STUDN     CHAINSSTMST               99
+     C  N99                EXSR RTRNAM
+     C   99                MOVEL*BLANK    SNAME
+     C*
+     C           KEY1      KLIST
+     C                     KFLD           STUDN
+     C                     KFLD           TYPE
+     C*
+     C           ACCES     KLIST
+     C                     KFLD           INNUMB
+     C                     KFLD           SPRSTR
+     C*
+     C                     Z-ADD0         RRN     50
+     C                     Z-ADD0         SAVRRN  50
+     C                     SETON                     50
+     C                     WRITESCRN1
+     C                     SETOF                     505155
+     C*
+     C           KEY1      SETLLSPMRPHL1
+     C                     EXSR LDSFLE
+     C*
+     C                     ENDSR
+     C********************************************************************
+     C* LDSFLE - LOAD ONE PAGE OF SUBFILE.                               *
+     C********************************************************************
+     C           LDSFLE    BEGSR
+     C*
+     C                     Z-ADDSAVRRN    RRN
+     C*
+     C           1         DO   SCRNSZ
+     C*
+     C                     SETOF                     55
+     C*
+     C           READER    TAG
+     C*
+     C                     READ SPMRPHL1                 55
+     C  N55                DO
+     C*
+     C*--------------------Retrieve only non-course payment
+     C*
+     C           SPRSTF    IFEQ 'C'
+     C           SPRSTF    OREQ 'W'
+     C                     GOTO READER
+     C                     ENDIF
+     C*
+     C*--------------------Show only access school records
+     C*
+     C           ACCES     CHAINSCHUAL               98
+     C   98                GOTO READER
+     C*
+     C           SPRRPA    ADD  SPRRDA    REFAMT  72
+     C           SPRRAA    IFEQ REFAMT
+     C                     GOTO READER
+     C                     ENDIF
+     C*
+     C           SPRRAA    SUB  REFAMT    BALAMT
+     C*
+     C*--------------------Retrieve School name
+     C*
+     C           SPRSTR    CHAINTBLSTR               99
+     C   99                MOVEL*BLANK    STSHRT
+     C*
+     C  N51                SETON                     51
+     C                     ADD  1         RRN
+     C*
+     C                     MOVE *BLANK    SEL
+     C                     WRITESCRN2
+     C                     END
+     C                     END
+     C* N55                END
+     C*
+     C                     Z-ADDRRN       SFSTRT
+     C                     Z-ADDRRN       SAVRRN
+     C*
+     C                     ENDSR
+     C********************************************************************
+     C* Retrieve Student name                                            *
+     C********************************************************************
+     C           RTRNAM    BEGSR
+     C*
+     C                     CALL 'SST508'
+     C                     PARM           SSFNAM
+     C                     PARM           SSLNAM
+     C                     PARM           SSONAM
+     C                     PARM           SNAME
+     C*
+     C                     ENDSR
+     C*****************************************************************
+    šC*O*+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++*
+     C** ERR 8901234567890123456789012345678901234567890123456
+     C*   Student not exist, please check !                      01
+     C*   Student Number must not be blank !                     02

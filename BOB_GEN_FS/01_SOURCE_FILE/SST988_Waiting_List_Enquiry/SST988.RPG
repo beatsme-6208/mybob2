@@ -1,0 +1,861 @@
+    šH*****************************************************************
+    šH* YAMAHA MUSIC (ASIA) PTE LTD, INFORMATION TECHNOLOGY DIVISION  *
+    šH*****************************************************************
+    šH*  PROGRAM NAME  :  SST988                                      *
+    šH*  DESCRIPTION   :  Waiting list Enquiry                        *
+    šH*  DATE WRITTEN  :  25/01/2019                                  *
+    šH*  WRITTEN BY    :  Janice Tay                                  *
+    šH*                                                               *
+    šH*  Date   Name    Description                                   *
+    šH*  260719 TAYLH   Chg heading title for detail screen           *
+    šH*  091019 TAYLH   Chg program logic, design and file add fields *
+    šH*****************************************************************
+     FSST988FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN2
+     FMENUCTL IF  E                    DISK                           UC
+     FMENUPRF IF  E           K        DISK
+     FSGMCCTL1IF  E           K        DISK
+     FTBLSTR  IF  E           K        DISK
+     FSCHUALL1IF  E           K        DISK
+     FSSTWLSL3IF  E           K        DISK
+    šE***** Array Specification ***************************************
+     E                    DSC     1   2 40               Description   E
+     E                    ERR     1  20 60               error msg     E
+    šI***** Input Specification ***************************************
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+    šI** user id, terminal id
+     I           SDS
+     I*           PROGRAM DATA STRUCTURE
+     I                                     *PROGRAM QPROG                 Screen
+     I                                     *PARMS   QPARMS                Number
+     I                                      244 253 TERMID                System
+     I                                      254 263 USERID                System
+    šC***** Calculation Specification *********************************
+     C           KEYS1     KLIST
+     C                     KFLD           INUSR#
+     C                     KFLD           WCHDFS
+     C                     MOVEL'Y'       WCHDFS  1
+     C*
+     C*
+     C** šDefine Fields
+     C           *LIKE     DEFN RRN       SAVRRN
+     C*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+     C*
+     C           USERID    CHAINMENUPRF              97
+     C  N97                Z-ADDMENUSR    INUSR#  50
+     C   97                Z-ADD0         INUSR#
+     C*
+     C           KEYS1     CHAINSCHUALL1             96
+     C  N96                Z-ADDSTRNUM    WTRNUM
+     C*
+     C           WTRNUM    CHAINTBLSTR               96
+     C  N96                MOVELSTRNAM    WTRNAM
+    šC*
+    šC* Get the screen system date with the century inclusive
+     C                     CALL 'DAT508'
+     C                     PARM           SCDATE           DDMMYYYY
+     C*
+09109C                     Z-ADD10        SCRNSZ  20
+     C                     Z-ADD0         WSYSDT  80
+     C                     CALL 'DAT507'
+     C                     PARM SCDATE    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C           WSYSDT    PARM           OTDATE  80       YYYYMMDD    d
+     C                     Z-ADDSCDATE    VRMVDT  80
+     C                     Z-ADDWSYSDT    WRMVDT  80
+     C*
+     C*
+     C                     Z-ADD0         RRN     50
+     C                     SETOF                     09
+     C                     MOVEA'00000000'*IN,10
+     C*
+     C                     MOVELDSC,2     WGCDSC
+     C                     EXSR NEWOPT
+     C*
+    ˜C           SCR01     TAG
+     C                     WRITESCRN3
+     C                     EXFMTSCRN1                      SCRN1
+     C                     MOVEA'0000'    *IN,20
+     C                     MOVEL*BLANK    ERROR
+     C*
+     C                     Z-ADDSFLLOC    SFSTRT
+     C*
+    šC** Cmd 01 = Return
+     C   KA                GOTO END
+     C*
+    šC*
+    šC** Cmd 02 = Search school
+    šC*
+     C   KB                DO
+     C                     Z-ADD0         ZTRNUM  30
+     C                     CALL 'SGM526'
+     C                     PARM INUSR#    OUTNMA  50       User#
+     C                     PARM 0         ZTRNUM           Sch#
+     C           ZTRNUM    IFNE *ZEROS
+     C                     Z-ADDZTRNUM    WTRNUM
+     C                     SETON                     02
+     C                     ENDIF
+     C                     ENDDO                           KB
+    šC*
+    šC** Cmd 03 = Search Course Code Short Name
+    šC*
+     C   KC                DO
+     C                     MOVEL*BLANK    XGCSNM
+     C                     CALL 'SWS561'
+     C                     PARM INUSR#    QNUSR#  50
+     C                     PARM WGCSNM    XGCSNM  8
+     C           XGCSNM    CABEQ*BLANK    SCR01
+     C                     MOVELXGCSNM    WGCSNM
+     C           WGCSNM    CHAINSGMCCTL1             96
+     C  N96                DO
+     C                     Z-ADDSGCNUM    WGCNUM  60
+     C                     MOVELSGCSNM    WGCSNM
+     C                     MOVELSGCDSC    WGCDSC
+     C                     SETON                     02
+     C                     ENDDO
+     C   96                DO
+     C                     Z-ADD0         WGCNUM
+     C                     MOVEL*BLANK    WGCSNM
+     C                     MOVEL*BLANK    WGCDSC
+     C                     ENDDO
+     C                     ENDDO                           KC
+     C*
+    šC*---- ROLLUP KEY ACTIVATED, LOAD NEXT PAGE
+    -C   03                DO
+   | C                     EXSR LDSFLE
+   | C                     GOTO SCR01
+    -C                     ENDDO                           03
+    šC*
+    šC*    Validate the school number
+     C           WTRNUM    IFEQ *ZEROS
+     C                     MOVEL*BLANK    WTRNAM
+     C                     MOVELDSC,1     WTRNAM
+     C                     ELSE
+     C           WTRNUM    CHAINTBLSTR               99
+     C  N99                MOVELSTRNAM    WTRNAM
+     C   99                DO
+     C                     MOVEL*BLANK    WTRNAM
+     C                     MOVELERR,1     ERROR
+     C                     SETON                     21
+     C                     GOTO SCR01
+     C                     ENDDO
+     C* Check user authority for the store
+     C                     MOVEL*BLANK    OUTCDA
+     C                     CALL 'SGM527'
+     C                     PARM INUSR#    ZNUSR#  50        User#
+     C                     PARM WTRNUM    ZTRNUM  30        SchoolCde
+     C                     PARM           OUTCDA  1         Y-OK,N-Err
+     C           OUTCDA    IFNE 'Y'
+     C                     MOVELERR,3     ERROR
+     C                     SETON                     21
+     C                     GOTO SCR01
+     C                     ENDIF
+     C                     ENDIF
+    šC*
+    šC*    Validate Course short name
+     C                     Z-ADD*ZEROS    WGCNUM  60
+     C                     MOVEL*BLANK    WGCDSC
+     C           WGCSNM    IFEQ *BLANK
+     C                     MOVELDSC,2     WGCDSC
+     C                     ELSE
+     C           WGCSNM    CHAINSGMCCTL1             96
+     C  N96                Z-ADDSGCNUM    WGCNUM
+     C  N96                MOVELSGCDSC    WGCDSC
+     C   96                DO
+     C                     MOVELERR,2     ERROR
+     C                     SETON                     20
+     C                     GOTO SCR01
+     C                     ENDDO
+     C                     ENDIF
+    šC*
+    šC*    Validate Remove Date
+     C                     Z-ADD0         WRMVDT  80
+     C           VRMVDT    IFNE 0
+     C*
+    šC*  in valid ddmmyyyy format
+     C                     MOVEL*BLANKS   ERRFDT
+     C                     CALL 'SGM525'
+     C                     PARM VRMVDT    INDATE  80
+     C                     PARM           ERRFDT  1
+     C           ERRFDT    IFEQ 'Y'
+     C                     MOVELERR,13    ERROR
+     C                     SETON                     22
+     C                     GOTO SCR01
+     C                     ENDIF                           VCLSDT<>' '
+    šC*  in valid year range
+     C                     MOVEL*BLANKS   ERRFDT
+     C                     CALL 'DAT506'
+     C                     PARM VRMVDT    INDATE  80
+     C                     PARM           ERRFDT  1
+     C                     PARM           ERROR
+     C           ERRFDT    IFEQ 'Y'
+     C                     SETON                     22
+     C                     GOTO SCR01
+     C                     ENDIF
+     C*
+    šC* Convert to YYYYMMDD
+     C                     Z-ADD0         WRMVDT  80
+     C                     CALL 'DAT507'
+     C                     PARM VRMVDT    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C           WRMVDT    PARM           OTDATE  80                   d
+     C                     ENDIF
+    šC*
+     C   02                DO
+     C                     EXSR NEWOPT
+     C                     GOTO SCR01
+     C                     ENDDO                           02
+    šC*
+     C   02                DO
+     C                     EXSR NEWOPT
+     C                     GOTO SCR01
+     C                     ENDDO                           02
+    šC*
+     C** šAny Selection? (ie. Subfile not empty)
+     C  N51                GOTO SCR01                       NO DETAIL
+     C*                                                     RECORDS
+     C*
+     C** ˜Process Detail Records -- Any Selected ?
+     C                     Z-ADD0         RRN1    30
+     C           1         DO   SAVRRN    RRN1
+     C           RRN1      CHAINSCRN2                57
+     C           *IN57     IFEQ '0'
+    -C           SEL       IFEQ 'I'
+   | C                     MOVE *BLANK    SEL
+   | C                     UPDATSCRN2
+   | C                     EXSR DSPDTL
+    -C                     ENDIF
+     C                     ENDIF
+     C                     ENDDO                           *IN96
+     C*
+     C                     GOTO SCR01                       NO DETAIL
+     C*
+    ˜C           END       TAG
+     C                     SETON                     LR
+     C                     RETRN
+    šC*****************************************************************
+    šC*****  SUBROUTINE  :  NEWOPT                                *****
+    šC*****  DESCRIPTION :  New Selection Option Specified so     *****
+    šC*****                 Re-display the Subfile                *****
+    šC*****************************************************************
+     C           NEWOPT    BEGSR
+     C*
+     C                     Z-ADD0         RRN
+     C                     Z-ADD0         SAVRRN
+     C                     SETON                     50
+     C                     WRITESCRN1
+     C                     SETOF                     505155
+     C*
+     C           WTRNUM    SETLLSSTWLSL3
+     C                     Z-ADD0         RRN
+     C                     Z-ADD0         SAVRRN
+     C*
+     C                     EXSR LDSFLE
+     C                     ENDSR
+    šC*****************************************************************
+    šC*****  SUBROUTINE  :  LDSFLE                                *****
+    šC*****  DESCRIPTION :  Load ONE Page of Subfile              *****
+    šC*****************************************************************
+     C           LDSFLE    BEGSR
+     C*
+     C                     Z-ADDSAVRRN    RRN
+     C                     Z-ADD0         SCRCTR  20
+    ˜C           NXTWLS    TAG
+     C                     READ SSTWLSL3            N    55
+     C           *IN55     DOWEQ'0'
+     C                     Z-ADD0         XWTRNM
+     C                     MOVEL*BLANK    XWGCSN
+     C                     Z-ADD0         XWBDAT
+     C                     Z-ADD0         XWMTH1
+     C                     MOVEL*BLANK    XWDAY1
+     C                     Z-ADD0         XWTIM1
+     C                     MOVEL*BLANK    XWDAP1
+     C                     Z-ADD0         XWMTH2
+     C                     MOVEL*BLANK    XWDAY2
+     C                     Z-ADD0         XWTIM2
+     C                     MOVEL*BLANK    XWDAP2
+     C                     Z-ADD0         XWMTH3
+     C                     MOVEL*BLANK    XWDAY3
+     C                     Z-ADD0         XWTIM3
+     C                     MOVEL*BLANK    XWDAP3
+     C                     Z-ADD0         XWMSCD
+     C                     Z-ADD0         XWMSCH
+     C*
+     C           WRMVDT    IFNE 0
+     C           SWRMVD    ANDLTWRMVDT
+     C           SWRMVD    ANDNE0
+     C                     GOTO NXTWLS
+     C                     ENDIF
+     C*
+     C           WTRNUM    IFNE 0
+     C           WTRNUM    ANDNESWTRNM
+     C                     GOTO ENDWLS
+     C                     ENDIF
+     C*
+     C* Check user authority for the store
+     C           WTRNUM    IFEQ 0
+     C                     MOVEL*BLANK    OUTCDA
+     C                     CALL 'SGM527'
+     C                     PARM INUSR#    ZNUSR#  50        User#
+     C                     PARM SWTRNM    ZTRNUM  30        SchoolCde
+     C                     PARM           OUTCDA  1         Y-OK,N-Err
+     C           OUTCDA    IFNE 'Y'
+     C                     GOTO NXTWLS
+     C                     ENDIF
+     C                     ENDIF
+     C*
+     C           WGCSNM    IFNE *BLANK
+     C           WGCSNM    ANDNESWGCNM
+     C                     GOTO NXTWLS
+     C                     ENDIF
+     C*
+     C           WWCLSN    IFNE 0
+     C           SWCLSN    ANDNEWWCLSN
+     C                     GOTO NXTWLS
+     C                     ENDIF
+     C*
+     C           WWSHPN    IFNE *BLANK
+     C           SWSHPN    ANDNEWWSHPN
+     C                     GOTO NXTWLS
+     C                     ENDIF
+     C*
+     C                     SETOF                     80
+     C           WSWMTH    IFEQ 0
+     C           WSWDAY    ANDEQ*BLANK
+     C           WSWTIM    ANDEQ0
+     C           WSWDAP    ANDEQ*BLANK
+     C                     SETON                     80
+     C                     ENDIF
+     C*
+     C                     EXSR CHKCON
+    ˜C           ENDCHK    TAG
+     C  N80                GOTO NXTWLS
+     C*
+     C                     MOVEL*BLANK    SEL
+     C                     Z-ADDSWTRNM    XWTRNM
+     C                     MOVELSWGCNM    XWGCSN
+     C                     Z-ADD0         XWBDAT
+     C                     CALL 'DAT507'
+     C                     PARM SWBDAT    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           XWBDAT    PARM           OTDATE  80                   d
+08109C***                  Z-ADDSWCLSN    XWCLSN
+  |  C***                  MOVELSWCNAM    XWCNAM
+  |  C***                  MOVELSWSHPN    XWSHPN
+  |  C                     Z-ADDSWMTH1    XWMTH1
+  |  C                     MOVELSWDAY1    XWDAY1
+  |  C                     Z-ADDSWTIM1    XWTIM1
+  |  C                     MOVELSWDAP1    XWDAP1
+  |  C                     Z-ADDSWMTH2    XWMTH2
+  |  C                     MOVELSWDAY2    XWDAY2
+  |  C                     Z-ADDSWTIM2    XWTIM2
+  |  C                     MOVELSWDAP2    XWDAP2
+  |  C                     Z-ADDSWMTH3    XWMTH3
+  |  C                     MOVELSWDAY3    XWDAY3
+  |  C                     Z-ADDSWTIM3    XWTIM3
+08109C                     MOVELSWDAP3    XWDAP3
+     C                     Z-ADDSWMSCD    XWMSCD
+     C                     Z-ADDSWMSCH    XWMSCH
+     C*
+     C  N51                SETON                     51
+     C                     ADD  1         RRN
+     C                     WRITESCRN2
+     C*
+     C                     ADD  1         SCRCTR
+     C           SCRCTR    CABGESCRNSZ    ENDWLS
+     C                     READ SSTWLSL3            N    55
+     C                     ENDDO
+    ˜C           ENDWLS    TAG
+     C*
+     C                     Z-ADDRRN       SFSTRT
+     C                     Z-ADDRRN       SAVRRN
+     C                     ENDSR
+    šC*****************************************************************
+    šC*****  SUBROUTINE  :  DSPDTL                                *****
+    šC*****  DESCRIPTION :  Display Details                       *****
+    šC*****************************************************************
+     C           DSPDTL    BEGSR
+     C*
+     C           KWLS      KLIST
+     C                     KFLD           XWTRNM
+     C                     KFLD           XWMSCD
+     C                     KFLD           XWMSCH
+     C*
+     C           KWLS      CHAINSSTWLSL3             91
+     C   91                GOTO ENDDSP
+     C  N91                DO
+     C                     Z-ADDSWTRNM    YWTRNM
+     C                     MOVEL*BLANK    YTRNAM
+     C           YWTRNM    CHAINTBLSTR               96
+     C  N96                MOVELSTRNAM    YTRNAM
+     C                     MOVELSWGCNM    YWGCNM
+     C                     MOVEL*BLANK    YGCDSC
+     C           SWGCNM    CHAINSGMCCTL1             92
+     C  N92                MOVELSGCDSC    YGCDSC
+     C                     MOVELSWFNAM    YWFNAM
+     C                     MOVELSWLNAM    YWLNAM
+     C                     MOVELSWONAM    YWONAM
+     C                     MOVELSWSHPN    YWSHPN
+     C                     MOVELSWTRIL    YWTRIL
+     C                     Z-ADD0         YWBDAT
+     C                     CALL 'DAT507'
+     C                     PARM SWBDAT    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           YWBDAT    PARM           OTDATE  80                   d
+     C                     Z-ADDSWNUMB    YWNUMB
+     C                     MOVELSWCNAM    YYCNAM
+     C                     MOVELSWSHPN    YWSHPN
+     C                     Z-ADDSWCLSN    YYCLSN
+     C                     MOVELSWEMIL    YWEMIL
+     C                     MOVELSWSRMK    YWSRMK
+     C                     Z-ADD0         YWRMVD
+     C                     CALL 'DAT507'
+     C                     PARM SWRMVD    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           YWRMVD    PARM           OTDATE  80                   d
+     C*
+08109C                     Z-ADDSWMTH1    YWMTH1
+  |  C                     MOVELSWDAY1    YWDAY1
+  |  C                     Z-ADDSWTIM1    YWTIM1
+  |  C                     MOVELSWDAP1    YWDAP1
+  |  C                     Z-ADDSWMTH2    YWMTH2
+  |  C                     MOVELSWDAY2    YWDAY2
+  |  C                     Z-ADDSWTIM2    YWTIM2
+  |  C                     MOVELSWDAP2    YWDAP2
+  |  C                     Z-ADDSWMTH3    YWMTH3
+  |  C                     MOVELSWDAY3    YWDAY3
+  |  C                     Z-ADDSWTIM3    YWTIM3
+  |  C                     MOVELSWDAP3    YWDAP3
+  |  C                     Z-ADDSWMTH4    YWMTH4
+  |  C                     MOVELSWDAY4    YWDAY4
+  |  C                     Z-ADDSWTIM4    YWTIM4
+  |  C                     MOVELSWDAP4    YWDAP4
+  |  C                     Z-ADDSWMTH5    YWMTH5
+  |  C                     MOVELSWDAY5    YWDAY5
+  |  C                     Z-ADDSWTIM5    YWTIM5
+08109C                     MOVELSWDAP5    YWDAP5
+     C*
+     C* Display selected class list
+    ˜C           SCR02     TAG
+     C                     EXFMTSCRN4                      SCRN1
+     C*
+    šC* Cmd 01 = Return
+     C   KA                GOTO ENDDSP
+     C                     ENDDO
+     C*
+    ˜C           ENDDSP    TAG
+     C                     ENDSR
+     C*----------------------------------------------------------------
+     C* Check search conditions
+     C*----------------------------------------------------------------
+     C           CHKCON    BEGSR
+08109C*
+  |  C* All <>' '
+  |  C           WSWMTH    IFNE 0
+  |  C           WSWDAY    ANDNE*BLANK
+  |  C           WSWTIM    ANDNE0
+  |  C           WSWDAP    ANDNE*BLANK
+  |  C*
+  |  C           WSWMTH    IFEQ SWMTH1
+  |  C           WSWDAY    ANDEQSWDAY1
+  |  C           WSWTIM    ANDEQSWTIM1
+  |  C           WSWDAP    ANDEQSWDAP1
+  |  C                     SETON                     80
+  |  C                     ENDIF
+  |  C           WSWMTH    IFEQ SWMTH2
+  |  C           WSWDAY    ANDEQSWDAY2
+  |  C           WSWTIM    ANDEQSWTIM2
+  |  C           WSWDAP    ANDEQSWDAP2
+  |  C                     SETON                     80
+  |  C                     ENDIF
+  |  C           WSWMTH    IFEQ SWMTH3
+  |  C           WSWDAY    ANDEQSWDAY3
+  |  C           WSWTIM    ANDEQSWTIM3
+  |  C           WSWDAP    ANDEQSWDAP3
+  |  C                     SETON                     80
+  |  C                     ENDIF
+  |  C           WSWMTH    IFEQ SWMTH4
+  |  C           WSWDAY    ANDEQSWDAY4
+  |  C           WSWTIM    ANDEQSWTIM4
+  |  C           WSWDAP    ANDEQSWDAP4
+  |  C                     SETON                     80
+  |  C                     ENDIF
+  |  C           WSWMTH    IFEQ SWMTH5
+  |  C           WSWDAY    ANDEQSWDAY5
+  |  C           WSWTIM    ANDEQSWTIM5
+  |  C           WSWDAP    ANDEQSWDAP5
+  |  C                     SETON                     80
+  |  C                     ENDIF
+  |  C                     ENDIF                           All<>' '
+  |  C*
+  |  C* Only Mth =0
+  |  C           WSWMTH    IFEQ 0
+  |  C           WSWDAY    ANDNE*BLANK
+  |  C           WSWTIM    ANDNE0
+  |  C           WSWDAP    ANDNE*BLANK
+  |  C*
+  |  C           WSWDAY    IFEQ SWDAY1
+  |  C           WSWTIM    ANDEQSWTIM1
+  |  C           WSWDAP    ANDEQSWDAP1
+  |  C                     SETON                     80
+  |  C                     ENDIF
+  |  C           WSWDAY    IFEQ SWDAY2
+  |  C           WSWTIM    ANDEQSWTIM2
+  |  C           WSWDAP    ANDEQSWDAP2
+  |  C                     SETON                     80
+  |  C                     ENDIF
+  |  C           WSWDAY    IFEQ SWDAY3
+  |  C           WSWTIM    ANDEQSWTIM3
+  |  C           WSWDAP    ANDEQSWDAP3
+  |  C                     SETON                     80
+  |  C                     ENDIF
+  |  C           WSWDAY    IFEQ SWDAY4
+  |  C           WSWTIM    ANDEQSWTIM4
+  |  C           WSWDAP    ANDEQSWDAP4
+  |  C                     SETON                     80
+  |  C                     ENDIF
+  |  C           WSWDAY    IFEQ SWDAY5
+  |  C           WSWTIM    ANDEQSWTIM5
+  |  C           WSWDAP    ANDEQSWDAP5
+  |  C                     SETON                     80
+  |  C                     ENDIF
+  |  C                     ENDIF                           Mth=0
+  |  C*
+  |  C*
+  |  C* Only Mth<>0  & Day<>' '
+  |  C           WSWMTH    IFNE 0
+  |  C           WSWDAY    ANDNE*BLANK
+  |  C           WSWTIM    ANDEQ0
+  |  C           WSWDAP    ANDEQ*BLANK
+  |  C*
+  |  C           WSWMTH    IFEQ SWMTH1
+  |  C           WSWDAY    ANDEQSWDAY1
+  |  C                     SETON                     80
+  |  C                     ENDIF
+  |  C           WSWMTH    IFEQ SWMTH2
+  |  C           WSWDAY    ANDEQSWDAY2
+  |  C                     SETON                     80
+  |  C                     ENDIF
+  |  C           WSWMTH    IFEQ SWMTH3
+  |  C           WSWDAY    ANDEQSWDAY3
+  |  C                     SETON                     80
+  |  C                     ENDIF
+  |  C           WSWMTH    IFEQ SWMTH4
+  |  C           WSWDAY    ANDEQSWDAY4
+  |  C                     SETON                     80
+  |  C                     ENDIF
+  |  C           WSWMTH    IFEQ SWMTH5
+  |  C           WSWDAY    ANDEQSWDAY5
+  |  C                     SETON                     80
+  |  C                     ENDIF
+  |  C                     ENDIF                           Mth/Day<>''
+  |  C*
+  |  C* Only Mth<>0 & Time<>0
+  |  C           WSWMTH    IFNE 0
+  |  C           WSWDAY    ANDEQ*BLANK
+  |  C           WSWTIM    ANDNE0
+  |  C           WSWDAP    ANDEQ*BLANK
+  |  C*
+  |  C           WSWMTH    IFEQ SWMTH1
+  |  C           WSWTIM    ANDEQSWTIM1
+  |  C                     SETON                     80
+  |  C                     ENDIF
+  |  C           WSWMTH    IFEQ SWMTH2
+  |  C           WSWTIM    ANDEQSWTIM2
+  |  C                     SETON                     80
+  |  C                     ENDIF
+  |  C           WSWMTH    IFEQ SWMTH3
+  |  C           WSWTIM    ANDEQSWTIM3
+  |  C                     SETON                     80
+  |  C                     ENDIF
+  |  C           WSWMTH    IFEQ SWMTH4
+  |  C           WSWTIM    ANDEQSWTIM4
+  |  C                     SETON                     80
+  |  C                     ENDIF
+  |  C           WSWMTH    IFEQ SWMTH5
+  |  C           WSWTIM    ANDEQSWTIM5
+  |  C                     SETON                     80
+  |  C                     ENDIF
+  |  C                     ENDIF                           Mth/Tim<>''
+  |  C*
+  |  C* Only Mth =0 & Time =0, Day<>' ' & AM/PM<>' '
+  |  C           WSWMTH    IFEQ 0
+  |  C           WSWDAY    ANDNE*BLANK
+  |  C           WSWTIM    ANDEQ0
+  |  C           WSWDAP    ANDNE*BLANK
+  |  C*
+  |  C           WSWDAY    IFEQ SWDAY1
+  |  C           WSWDAP    ANDEQSWDAP1
+  |  C                     SETON                     80
+  |  C                     ENDIF
+  |  C           WSWDAY    IFEQ SWDAY2
+  |  C           WSWDAP    ANDEQSWDAP2
+  |  C                     SETON                     80
+  |  C                     ENDIF
+  |  C           WSWDAY    IFEQ SWDAY3
+  |  C           WSWDAP    ANDEQSWDAP3
+  |  C                     SETON                     80
+  |  C                     ENDIF
+  |  C           WSWDAY    IFEQ SWDAY4
+  |  C           WSWDAP    ANDEQSWDAP4
+  |  C                     SETON                     80
+  |  C                     ENDIF
+  |  C           WSWDAY    IFEQ SWDAY5
+  |  C           WSWDAP    ANDEQSWDAP5
+  |  C                     SETON                     80
+  |  C                     ENDIF
+  |  C                     ENDIF                           Day/AP<>''
+  |  C*
+  |  C*
+  |  C* Only Day<>' '
+  |  C           WSWMTH    IFEQ 0
+  |  C           WSWDAY    ANDNE*BLANK
+  |  C           WSWTIM    ANDEQ0
+  |  C           WSWDAP    ANDEQ*BLANK
+  |  C*
+  |  C           WSWDAY    IFEQ SWDAY1
+  |  C           WSWDAY    OREQ SWDAY2
+  |  C           WSWDAY    OREQ SWDAY3
+  |  C           WSWDAY    OREQ SWDAY4
+  |  C           WSWDAY    OREQ SWDAY5
+  |  C                     SETON                     80
+  |  C                     ENDIF
+  |  C                     ENDIF                           Day<>' '
+  |  C*
+  |  C* Only Day =' '
+  |  C           WSWMTH    IFNE 0
+  |  C           WSWDAY    ANDEQ*BLANK
+  |  C           WSWTIM    ANDNE0
+  |  C           WSWDAP    ANDNE*BLANK
+  |  C*
+  |  C           WSWMTH    IFEQ SWMTH1
+  |  C           WSWTIM    ANDEQSWTIM1
+  |  C           WSWDAP    ANDEQSWDAP1
+  |  C                     SETON                     80
+  |  C                     ENDIF
+  |  C           WSWMTH    IFEQ SWMTH2
+  |  C           WSWTIM    ANDEQSWTIM2
+  |  C           WSWDAP    ANDEQSWDAP2
+  |  C                     SETON                     80
+  |  C                     ENDIF
+  |  C           WSWMTH    IFEQ SWMTH3
+  |  C           WSWTIM    ANDEQSWTIM3
+  |  C           WSWDAP    ANDEQSWDAP3
+  |  C                     SETON                     80
+  |  C                     ENDIF
+  |  C           WSWMTH    IFEQ SWMTH4
+  |  C           WSWTIM    ANDEQSWTIM4
+  |  C           WSWDAP    ANDEQSWDAP4
+  |  C                     SETON                     80
+  |  C                     ENDIF
+  |  C           WSWMTH    IFEQ SWMTH5
+  |  C           WSWTIM    ANDEQSWTIM5
+  |  C           WSWDAP    ANDEQSWDAP5
+  |  C                     SETON                     80
+  |  C                     ENDIF
+  |  C                     ENDIF                            Day=' '
+  |  C*
+  |  C* Only Day<>0 & Time<>0
+  |  C           WSWMTH    IFEQ 0
+  |  C           WSWDAY    ANDNE*BLANK
+  |  C           WSWTIM    ANDNE0
+  |  C           WSWDAP    ANDEQ*BLANK
+  |  C*
+  |  C           WSWDAY    IFEQ SWDAY1
+  |  C           WSWTIM    ANDEQSWTIM1
+  |  C                     SETON                     80
+  |  C                     ENDIF
+  |  C           WSWDAY    IFEQ SWDAY2
+  |  C           WSWTIM    ANDEQSWTIM2
+  |  C                     SETON                     80
+  |  C                     ENDIF
+  |  C           WSWDAY    IFEQ SWDAY3
+  |  C           WSWTIM    ANDEQSWTIM3
+  |  C                     SETON                     80
+  |  C                     ENDIF
+  |  C           WSWDAY    IFEQ SWDAY4
+  |  C           WSWTIM    ANDEQSWTIM4
+  |  C                     SETON                     80
+  |  C                     ENDIF
+  |  C           WSWDAY    IFEQ SWDAY5
+  |  C           WSWTIM    ANDEQSWTIM5
+  |  C                     SETON                     80
+  |  C                     ENDIF
+  |  C                     ENDIF                           Day/Tim<>''
+  |  C*
+  |  C* Only Day=0  & Time=0, Mth<>0 & Am/PM <>' '
+  |  C           WSWMTH    IFNE 0
+  |  C           WSWDAY    ANDEQ*BLANK
+  |  C           WSWTIM    ANDEQ0
+  |  C           WSWDAP    ANDNE*BLANK
+  |  C*
+  |  C           WSWMTH    IFEQ SWMTH1
+  |  C           WSWDAP    ANDEQSWDAP1
+  |  C                     SETON                     80
+  |  C                     ENDIF
+  |  C           WSWMTH    IFEQ SWMTH2
+  |  C           WSWDAP    ANDEQSWDAP2
+  |  C                     SETON                     80
+  |  C                     ENDIF
+  |  C           WSWMTH    IFEQ SWMTH3
+  |  C           WSWDAP    ANDEQSWDAP3
+  |  C                     SETON                     80
+  |  C                     ENDIF
+  |  C           WSWMTH    IFEQ SWMTH4
+  |  C           WSWDAP    ANDEQSWDAP4
+  |  C                     SETON                     80
+  |  C                     ENDIF
+  |  C           WSWMTH    IFEQ SWMTH5
+  |  C           WSWDAP    ANDEQSWDAP5
+  |  C                     SETON                     80
+  |  C                     ENDIF
+  |  C                     ENDIF                           Day/Tim=' '
+  |  C*
+  |  C*
+  |  C* Only Time<>0
+  |  C           WSWMTH    IFEQ 0
+  |  C           WSWDAY    ANDEQ*BLANK
+  |  C           WSWTIM    ANDNE0
+  |  C           WSWDAP    ANDEQ*BLANK
+  |  C*
+  |  C           WSWTIM    IFEQ SWTIM1
+  |  C           WSWTIM    OREQ SWTIM2
+  |  C           WSWTIM    OREQ SWTIM3
+  |  C           WSWTIM    OREQ SWTIM4
+  |  C           WSWTIM    OREQ SWTIM5
+  |  C                     SETON                     80
+  |  C                     ENDIF
+  |  C                     ENDIF                           Time<>0
+  |  C* Only Time =0
+  |  C           WSWMTH    IFNE 0
+  |  C           WSWDAY    ANDNE*BLANK
+  |  C           WSWTIM    ANDEQ0
+  |  C           WSWDAP    ANDNE*BLANK
+  |  C*
+  |  C           WSWMTH    IFEQ SWMTH1
+  |  C           WSWDAY    ANDEQSWDAY1
+  |  C           WSWDAP    ANDEQSWDAP1
+  |  C                     SETON                     80
+  |  C                     ENDIF
+  |  C           WSWMTH    IFEQ SWMTH2
+  |  C           WSWDAY    ANDEQSWDAY2
+  |  C           WSWDAP    ANDEQSWDAP2
+  |  C                     SETON                     80
+  |  C                     ENDIF
+  |  C           WSWMTH    IFEQ SWMTH3
+  |  C           WSWDAY    ANDEQSWDAY3
+  |  C           WSWDAP    ANDEQSWDAP3
+  |  C                     SETON                     80
+  |  C                     ENDIF
+  |  C           WSWMTH    IFEQ SWMTH4
+  |  C           WSWDAY    ANDEQSWDAY4
+  |  C           WSWDAP    ANDEQSWDAP4
+  |  C                     SETON                     80
+  |  C                     ENDIF
+  |  C           WSWMTH    IFEQ SWMTH5
+  |  C           WSWDAY    ANDEQSWDAY5
+  |  C           WSWDAP    ANDEQSWDAP5
+  |  C                     SETON                     80
+  |  C                     ENDIF
+  |  C                     ENDIF                           WTIM=0
+  |  C* Only AM/PM <>' '
+  |  C           WSWMTH    IFEQ 0
+  |  C           WSWDAY    ANDEQ*BLANK
+  |  C           WSWTIM    ANDEQ0
+  |  C           WSWDAP    ANDNE*BLANK
+  |  C*
+  |  C           WSWDAP    IFEQ SWDAP1
+  |  C           WSWDAP    OREQ SWDAP2
+  |  C           WSWDAP    OREQ SWDAP3
+  |  C           WSWDAP    OREQ SWDAP4
+  |  C           WSWDAP    OREQ SWDAP5
+  |  C                     SETON                     80
+  |  C                     ENDIF
+  |  C                     ENDIF                           AP<>' '
+  |  C*
+  |  C* Only AM/PM = ' '
+  |  C           WSWMTH    IFNE 0
+  |  C           WSWDAY    ANDNE*BLANK
+  |  C           WSWTIM    ANDNE0
+  |  C           WSWDAP    ANDEQ*BLANK
+  |  C*
+  |  C           WSWMTH    IFEQ SWMTH1
+  |  C           WSWDAY    ANDEQSWDAY1
+  |  C           WSWTIM    ANDEQSWTIM1
+  |  C                     SETON                     80
+  |  C                     ENDIF
+  |  C           WSWMTH    IFEQ SWMTH2
+  |  C           WSWDAY    ANDEQSWDAY2
+  |  C           WSWTIM    ANDEQSWTIM2
+  |  C                     SETON                     80
+  |  C                     ENDIF
+  |  C           WSWMTH    IFEQ SWMTH3
+  |  C           WSWDAY    ANDEQSWDAY3
+  |  C           WSWTIM    ANDEQSWTIM3
+  |  C                     SETON                     80
+  |  C                     ENDIF
+  |  C           WSWMTH    IFEQ SWMTH4
+  |  C           WSWDAY    ANDEQSWDAY4
+  |  C           WSWTIM    ANDEQSWTIM4
+  |  C                     SETON                     80
+  |  C                     ENDIF
+  |  C           WSWMTH    IFEQ SWMTH5
+  |  C           WSWDAY    ANDEQSWDAY5
+  |  C           WSWTIM    ANDEQSWTIM5
+  |  C                     SETON                     80
+  |  C                     ENDIF
+  |  C                     ENDIF                           WDAP=' '
+  |  C*
+  |  C* Only Time & AM/PM <>' '
+  |  C           WSWMTH    IFEQ 0
+  |  C           WSWDAY    ANDEQ*BLANK
+  |  C           WSWTIM    ANDNE0
+  |  C           WSWDAP    ANDNE*BLANK
+  |  C*
+  |  C           WSWTIM    IFEQ SWTIM1
+  |  C           WSWDAP    ANDEQSWDAP1
+  |  C           WSWTIM    OREQ SWTIM2
+  |  C           WSWDAP    ANDEQSWDAP2
+  |  C           WSWTIM    OREQ SWTIM3
+  |  C           WSWDAP    ANDEQSWDAP3
+  |  C           WSWTIM    OREQ SWTIM4
+  |  C           WSWDAP    ANDEQSWDAP4
+  |  C           WSWTIM    OREQ SWTIM5
+  |  C           WSWDAP    ANDEQSWDAP5
+  |  C                     SETON                     80
+  |  C                     ENDIF
+  |  C                     ENDIF                           Tim/AP<>''
+  |  C*
+  |  C*
+  |  C*
+  |  C* Day & Time & AM/PM =' '  or Only Mth <>0
+  |  C           WSWMTH    IFNE 0
+  |  C           WSWDAY    ANDEQ*BLANK
+  |  C           WSWTIM    ANDEQ0
+  |  C           WSWDAP    ANDEQ*BLANK
+  |  C           WSWMTH    IFEQ SWMTH1
+  |  C           WSWMTH    OREQ SWMTH2
+  |  C           WSWMTH    OREQ SWMTH3
+  |  C           WSWMTH    OREQ SWMTH4
+  |  C           WSWMTH    OREQ SWMTH5
+  |  C                     SETON                     80
+  |  C                     ENDIF
+  |  C                     ENDIF                           WDAP&TIM<>''
+08109C                     ENDSR
+     C*----------------------------------------------------------------
+** DSC 8901234567890123456789012345678901234567890123456
+Blank for all authorised schools                             01
+Blank for all courses                                        02
+** ERR 8901234567890123456789012345678901234567890123456
+    Please enter valid school number.                        01
+    Please enter valid course code.                          02
+   You are not authorised to access this school.             03

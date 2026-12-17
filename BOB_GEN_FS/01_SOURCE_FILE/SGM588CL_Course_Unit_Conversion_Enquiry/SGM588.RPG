@@ -1,0 +1,238 @@
+    šH**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     H**  Program Name  :  SGM588                                    **
+    šH**  Created On    :  12/12/2000                                **
+    šH**  Created By    :  Janice Tay                                **
+    šH**  Notes         :  Search For Course Unit Conversion         **
+    šH**                                                             **
+    šH**  Modified On   :  02/01/2001  Janice Tay                    **
+    šH*--------------------------------------------------------------**
+    šH**  Date    Name     Description                               **
+    šH**  050621  TAYLH    Add CL for enquiry                        **
+    šH*--------------------------------------------------------------**
+     FSGM588FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN2
+     FMENUCTL IF  E                    DISK                           UC
+     FSGMCCU  IF  E           K        DISK
+     FSGMCCUL1IF  E           K        DISK
+     F            RSGMCCU                           KRENAMECCUL1
+     FSGMCCV  IF  E           K        DISK
+    šI**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šI** subfile location
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           *ENTRY    PLIST
+     C                     PARM           OUTNM1  60       CourseUnit
+     C                     PARM           OUTNM2  60       UnitCovTo
+     C                     PARM           OUTCD3  1
+    šC*
+     C                     Z-ADDOUTNM1    WGUNUM  60
+     C                     Z-ADD*ZEROS    WGUNCX
+     C                     Z-ADD*ZEROS    OUTNM1           Course unit
+     C                     Z-ADD*ZEROS    OUTNM2           unit convert to
+    šC*
+     C           WGUNUM    IFNE *ZEROS
+     C                     MOVEL*BLANK    WGUSNM
+     C           WGUNUM    CHAINSGMCCU               99
+     C  N99                MOVELSGUSNM    WGUSNM
+     C                     ENDIF
+    šC*
+    šC** to initialise variables
+    šC*
+     C           KEYDTL    KLIST
+     C                     KFLD           WGUNUM
+     C                     KFLD           WGUNCX  60
+    šC*
+    šC*
+     C                     Z-ADD0         C1      10       counter 1
+     C                     Z-ADD0         SCRNSZ  50       screen size
+     C                     Z-ADD14        SCRNSZ           screen size
+    šC*
+    šC** menu control file
+    šC*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+    šC*
+     C* Get the screen system date in DDMMYYYY format
+     C                     CALL 'DATE10'
+     C                     PARM           SCDATE           DDMMYYYY
+    šC*
+    šC* save screen system date to YYYYMMDD format
+    šC*
+     C                     CALL 'DAT507'
+     C                     PARM SCDATE    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C                     PARM           YYMMDD  80
+     C*
+     C* If called by mtd program, then set on indicator 60
+     C           OUTCD3    IFEQ 'I'
+     C                     SETOF                     60
+     C                     ELSE
+     C                     SETON                     60
+     C                     ENDIF
+    šC*
+    ˜C           START     TAG
+     C                     EXSR NEWOPT                     new sel opt
+     C                     Z-ADD1         SFSTRT           sfl start
+    šC*
+    šC**++++++++++++++  s  c  r  e  e  n      o  n  e  ++++++++++++++**
+    ˜C           SCR1      TAG
+     C                     WRITESCRN3
+     C                     EXFMTSCRN1
+    šC*
+     C                     Z-ADDSFLLOC    SFSTRT           sfl start
+    šC** Cmd 01 = Return
+     C   KA                GOTO END                        KA
+    šC*
+    šC*---- NEW SEARCH FIELD ENTERED
+    -C   02                DO                              02 = CHG ON SCR
+   | C                     EXSR NEWOPT
+   | C                     GOTO SCR1
+    -C                     ENDDO                           02
+    šC*
+    šC*---- ROLLUP KEY ACTIVATED, LOAD NEXT PAGE
+    -C   03                DO
+   | C                     EXSR LDSFLE
+   | C                     GOTO SCR1
+    -C                     ENDDO                           03
+     C*
+     C** š Subfile empty ?
+     C  N51                GOTO SCR1                        NO DETAIL
+     C*                                                     RECORDS
+     C*----------------------------------------------------------------
+     C* PROCESS DETAIL RECORDS - FIND OUT IF ANY WERE SELECTED
+     C*
+     C                     SETOF                     99
+     C                     READCSCRN2                    99
+     C           *IN,99    DOWEQ'0'
+     C           SEL       IFEQ 'X'
+     C                     Z-ADDXGUNUM    OUTNM1
+     C                     Z-ADDXGUNCX    OUTNM2
+     C                     GOTO END
+     C                     ENDIF                           SEL = X
+     C           SEL       IFNE 'X'
+     C                     MOVE *BLANK    SEL
+     C                     UPDATSCRN2
+     C                     END
+     C                     READCSCRN2                    99
+     C                     ENDDO                           END DO 99
+    šC*
+     C                     GOTO SCR1
+    šC*
+    ˜C           END       TAG
+     C                     SETON                     LR
+    šC*
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** newopt -- new selection option                              **
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           NEWOPT    BEGSR
+     C                     Z-ADD0         RRN     50
+     C                     Z-ADD0         SAVRRN  50
+     C                     SETON                     50
+     C                     WRITESCRN1
+     C                     SETOF                     505551
+     C                     SETOF                     61    Load Hdr Dsc
+    šC*
+    šC** Set SGMCCV to before first rec of key WGUNUM
+     C                     Z-ADD*ZEROS    WGUNUM
+     C                     MOVEL*BLANKS   WGUDSC
+     C           WGUSNM    IFNE *BLANK
+     C           WGUSNM    CHAINSGMCCUL1             99
+     C  N99                Z-ADDSGUNUM    WGUNUM
+     C  N99                MOVELSGUDSC    WGUDSC
+     C                     ENDIF
+    šC*
+    šC** Set SGMCCUL1 to before first rec of key WGUNUM
+     C                     Z-ADD0         ZGUNUM
+05061C***60      WGUSNM    SETLLSGMCCUL1
+05061C           WGUSNM    SETLLSGMCCUL1
+    šC*
+    šC*
+    šC** Set SGMCCV to before first rec of key WGUNUM
+05061C**N60      WGUNUM    SETLLSGMCCV
+    šC*
+    šC** load subfile
+     C                     EXSR LDSFLE
+     C                     ENDSR                           newopt
+    šC*
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** ldsfle -- load one page of subfile                          **
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           LDSFLE    BEGSR
+    šC*
+     C                     Z-ADDSAVRRN    RRN
+    šC*
+    šC*If this is MTD/ENQ
+05061C***60                DO
+     C                     EXSR INITDT
+     C                     READ SGMCCUL1                 66
+     C           *IN66     DOWEQ'0'
+     C                     Z-ADDSGUNUM    ZGUNUM  60
+     C           ZGUNUM    SETLLSGMCCV
+     C           ZGUNUM    READESGMCCV                   55
+     C           *IN55     DOWEQ'0'
+     C                     EXSR WRTDTL
+     C                     EXSR INITDT
+     C           ZGUNUM    READESGMCCV                   55
+     C                     ENDDO                            Do 55
+     C                     READ SGMCCUL1                 66
+     C                     ENDDO                            Do 66
+05061C***                  ENDDO                            Do 60
+     C*
+    šC*
+    šC*If this is ENQ,
+05061C**N60                DO
+  |  C*                    EXSR INITDT
+  |  C***        WGUNUM    READESGMCCV                   55
+  |  C*          *IN55     DOWEQ'0'
+  |  C*                    EXSR WRTDTL
+  |  C*                    EXSR INITDT
+  |  C*          WGUNUM    READESGMCCV                   55
+  |  C*                    ENDDO
+05061C***                  ENDDO
+    šC*
+    šC*
+    ˜C           ENDDTL    TAG
+     C                     Z-ADD1         SFSTRT           sfl start
+     C                     Z-ADDRRN       SAVRRN
+    šC*
+     C                     ENDSR                           ldsfle
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC* To initialise details list  b/f load data into subfile
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           INITDT    BEGSR
+     C                     Z-ADD*ZEROS    SGUNCX           Unit Convert to
+     C                     Z-ADD*ZEROS    XGUNUM           Unit Convert to
+     C                     Z-ADD*ZEROS    XGUNCX           Unit Convert to
+     C                     MOVEL*BLANK    XGUSNM           Unit ShortN
+     C                     MOVEL*BLANK    XGUNSX           ConvertShrtN
+     C                     MOVEL*BLANK    XGUDSC           UnitDesc
+     C                     MOVEL*BLANK    XGUNCT           Convert Text
+     C                     ENDSR
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC* To write details list
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           WRTDTL    BEGSR
+     C                     MOVE *BLANKS   SEL
+     C                     Z-ADDSGUNUM    XGUNUM
+     C                     MOVEL*BLANKS   XGUSNM
+     C                     MOVEL*BLANKS   XGUDSC
+     C           XGUNUM    CHAINSGMCCU               99
+     C  N99                MOVELSGUSNM    XGUSNM
+     C  N99                MOVELSGUDSC    XGUDSC
+    šC*
+     C                     Z-ADDSGUNCX    XGUNCX
+     C                     MOVEL*BLANKS   XGUNSX
+     C                     MOVEL*BLANKS   XGUNCT
+     C           XGUNCX    CHAINSGMCCU               99
+     C  N99                MOVELSGUSNM    XGUNSX
+     C  N99                MOVELSGUDSC    XGUNCT
+     C*
+    šC* write to subfile
+     C  N51                SETON                     51
+     C*
+     C                     ADD  1         RRN
+     C                     WRITESCRN2
+     C                     ENDSR

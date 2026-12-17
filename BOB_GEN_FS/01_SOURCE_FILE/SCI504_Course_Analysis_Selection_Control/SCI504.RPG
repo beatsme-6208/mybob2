@@ -1,0 +1,226 @@
+    šF**************************************************************
+    šF* PROGRAM NAME: SCI504                                       *
+    šF* CREATED ON  : 27/11/2001                                   *
+    šF* PROGRAMMER  : LIM SWEE ANN                                 *
+    šF* YAMAHA REQ  :                                              *
+    šF* NOTES       : INCOME INQUIRY OPTIONS SELECTION CONTROL     *
+    šF*               MAINTENANCE.                                 *
+    š * ***************************************************************
+    š * Date    Name   Description                                    *
+    š * 240204  TAYLH  Change program title                           *
+    š * ***************************************************************
+    šF**************************************************************
+     FSCI504FMCF  E                    WORKSTN
+     FMENUCTL IF  E                    DISK                           UC
+     FSCICTL  IF  E           K        DISK
+     FSCISEL  UF  E           K        DISK                      A
+     E*****************************************************************
+     E                    MSG     1   8 60
+     C*****************************************************************
+     C*
+    šC* Get the screen system date with the century inclusive
+     C                     CALL 'DATE10'
+     C                     PARM           SCDATE           With Century
+ ˆ    *
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+     C*
+     C           *LIKE     DEFN SCICOD    PARMCD
+     C           *LIKE     DEFN SCICOD    WSNUMB
+     C*
+     C           START     TAG
+     C                     EXFMTSCRN1
+     C                     MOVEA'000'     *IN,21
+     C                     MOVE *BLANKS   ERROR
+     C*
+     C*----- Cmd 01 = Exit
+     C   KA                GOTO END
+     C*
+     C*---- pagedown....
+     C   89                DO
+     C                     SETOF                     99
+     C           SCRCOD    IFEQ 0
+     C           SCRCOD    SETLLSCISEL
+     C                     READ SCISEL                   99
+     C  N99                Z-ADDSCICOD    SCRCOD
+     C                     ELSE
+     C           SCRCOD    SETLLSCISEL
+     C                     READPSCISEL                   99
+     C  N99                Z-ADDSCICOD    SCRCOD
+     C                     END
+     C                     GOTO START
+     C                     END
+     C*
+     C*---- pageup.....
+     C   88                DO
+     C                     SETOF                     99
+     C           SCRCOD    IFEQ 0
+     C           *HIVAL    SETGTSCISEL
+     C                     READPSCISEL                   99
+     C  N99                Z-ADDSCICOD    SCRCOD
+     C                     ELSE
+     C           SCRCOD    SETGTSCISEL
+     C                     READ SCISEL                   99
+     C  N99                Z-ADDSCICOD    SCRCOD
+     C                     END
+     C                     GOTO START
+     C                     END
+     C*
+     C*---- Cmd 05 = Print Selection codes
+     C   KE                DO
+     C                     MOVEL'SCI506  'PGNAME 10
+     C                     CALL 'SBMPGM'
+     C                     PARM           PGNAME
+     C                     GOTO END
+     C                     END
+     C*
+     C*---- Cmd 03 = Selection code search
+     C   KC                DO
+     C                     Z-ADDSCRCOD    PARMCD
+     C                     CALL 'SCI505'
+     C                     PARM           PARMCD
+     C           PARMCD    CABEQ0         START
+     C                     Z-ADDPARMCD    SCRCOD
+     C                     END
+     C*
+     C** manual entry for code.
+     C           SCRCOD    IFEQ *ZERO
+     C                     SETON                     21
+     C                     MOVELMSG,1     ERROR
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C           SCRCOD    CHAINSCISEL               99
+     C   99                DO
+JW   C                     Z-ADD1         SNLVL
+JW   C                     Z-ADD1         SCRALW
+     C                     MOVE *BLANKS   SCRDSC
+     C                     MOVE *BLANKS   SCRD10
+     C                     MOVE *BLANKS   SCRTYP
+     C                     MOVE *BLANKS   SCRPER
+     C                     GOTO TAG02
+     C                     END
+     C  N99                DO
+     C                     MOVE SCIALW    SCRALW
+     C                     MOVE SCIDSC    SCRDSC
+     C                     MOVE SCID10    SCRD10
+     C                     MOVE SCITYP    SCRTYP
+     C                     MOVE SCIPER    SCRPER
+JW   C                     Z-ADDSCILVL    SNLVL
+     C                     GOTO TAG02
+     C                     END
+     C*
+     C*****************************************************************
+     C           TAG02     TAG
+     C                     EXFMTSCRN2
+     C                     MOVEA'00000'   *IN,21
+     C                     MOVE *BLANKS   ERROR
+     C*
+     C*----- Cmd 01 = Exit...
+     C   KA                DO
+     C                     Z-ADD0         SCRCOD
+     C                     GOTO START
+     C                     END
+     C*
+     C*----- Cmd 24 = Delete...
+     C   KY                DO
+     C           SCRCOD    CHAINSCISEL               99
+     C   99                DO
+     C                     MOVELMSG,5     ERROR
+     C                     GOTO TAG02
+     C                     END
+     C  N99                DO
+     C           *LOVAL    SETLLSCICTL
+     C                     READ SCICTL                   99
+     C                     SETOF                     40
+     C           *IN99     DOWEQ'0'
+     C           *IN40     ANDEQ'0'
+     C           SCISL1    IFEQ SCRCOD
+     C           SCISL2    OREQ SCRCOD
+     C           SCISL3    OREQ SCRCOD
+     C           SCISL4    OREQ SCRCOD
+     C           SCISL5    OREQ SCRCOD
+     C           SCISL6    OREQ SCRCOD
+     C                     SETON                     40
+     C                     END
+     C                     READ SCICTL                   99
+     C                     END
+     C*
+     C           *IN40     IFEQ '1'
+     C                     MOVELMSG,7     ERROR
+     C                     GOTO START
+     C                     ELSE
+     C                     DELETSCISEL
+     C                     MOVELMSG,3     ERROR
+     C                     Z-ADD0         SCRCOD
+     C                     GOTO START
+     C                     END
+     C*
+     C                     END
+     C                     END
+     C*------validation
+     C*
+     C           SCRALW    IFLE 0
+     C                     SETON                     23
+     C                     MOVE MSG,4     ERROR
+     C                     GOTO TAG02
+     C                     END
+     C*
+JW   C           SNLVL     IFLE 0
+     C                     SETON                     25
+     C                     MOVE MSG,8     ERROR
+     C                     GOTO TAG02
+     C                     END
+     C*
+     C           SCRDSC    IFEQ *BLANKS
+     C                     SETON                     21
+     C                     MOVE MSG,2     ERROR
+     C                     GOTO TAG02
+     C                     END
+     C*
+     C           SCRD10    IFEQ *BLANKS
+     C                     SETON                     22
+     C                     MOVE MSG,2     ERROR
+     C                     GOTO TAG02
+     C                     END
+     C*
+     C           SCRPER    IFNE 'Y'
+     C           SCRPER    ANDNE'N'
+     C                     SETON                     24
+     C                     MOVE MSG,6     ERROR
+     C                     GOTO TAG02
+     C                     END
+     C*
+     C  NKG                GOTO TAG02
+     C*
+     C*---- Cmd 07 = Accept...
+     C           SCRCOD    CHAINSCISEL               99
+     C                     MOVE SCRCOD    SCICOD
+     C                     MOVE SCRALW    SCIALW
+     C                     MOVE SCRDSC    SCIDSC
+     C                     MOVE SCRD10    SCID10
+     C                     MOVE SCRTYP    SCITYP
+     C                     MOVE SCRPER    SCIPER
+JW   C                     Z-ADDSNLVL     SCILVL
+     C   99                WRITERSCISEL
+     C  N99                DO
+     C                     UPDATRSCISEL
+     C                     END
+     C                     Z-ADD0         SCRCOD
+     C                     GOTO START
+     C*
+     C*---- End the Program
+     C           END       TAG
+     C                     SETON                     LR
+     C*
+     C*****************************************************************
+** MSG 89012345678901234567890123456789012345678901234567890
+ Please enter value for code.                               01
+ Please enter description.                                  02
+ Record is deleted.                                         03
+ Please enter within 1 to 9 only !                          04
+ Record does not exist, deletion not allowed.               05
+ Please enter Y or N only.                                  06
+ Record in SCICTL contains this code, deletion not allowed. 07
+ Please enter within range 1 to 9.                          08

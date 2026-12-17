@@ -1,0 +1,264 @@
+     F*****************************************************************
+     F*****************************************************************
+     F*                                                               *
+     F*  PROGRAM DOES THE FOLLOWING:                                  *
+     F*                                                               *
+     F*  COURSE FEE MAINTENANCE
+     F*                                                               *
+    ›F* Created By   : Tee Chong Hong                                 *
+    ›F* Creation Date: 28/12/2005                                     *
+    ›F* Description  : Royalty Receive Percentage Search              *
+    ›F*                                                               *
+     F* ------------------------------------------------------------------
+     F* Date     Name    Description                                  *
+     F* 010216   TAYLH   Amend program logic                          *
+     F* 140717   TAYLH   Allow FID to be changed                      *
+     F* ------------------------------------------------------------------
+     FSFC659FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN2
+     FMENUCTL IF  E                    DISK                           UC
+     FSFCCSU  IF  E           K        DISK
+     FSGMCCUL1IF  E           K        DISK
+     FSFCMST  IF  E           K        DISK
+     F*
+    šF*****************************************************************
+     E                    ERR     1  15 60               ERROR MESSAGE
+    šE*****************************************************************
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+     C*****************************************************************
+     C           *ENTRY    PLIST
+     C                     PARM           FID
+     C                     PARM           SFCCUN
+     C                     PARM           SFCUSD
+     C                     PARM           CMDKEY
+     C*
+     C                     MOVEL'KA'      CMDKEY
+     C*
+     C                     Z-ADD13        SCRNSZ  30
+     C*
+     C                     SETOF                     12
+14077C           FID       IFEQ 999
+  |  C                     Z-ADD0         FID
+  |  C                     MOVEL*BLANK    FNAME
+  |  C                     SETON                     12
+14077C                     ELSE
+     C           FID       CHAINSFCMST               96
+     C  N96                MOVELSFFRDS    FNAME
+14077C                     ENDIF
+     C*
+     C           RTRCDE    KLIST
+     C                     KFLD           FID
+     C                     KFLD           CUNIT
+     C*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+     C***
+    šC* Get the screen system date with the century inclusive
+     C*
+     C                     CALL 'DAT508'
+     C                     PARM           SCDATE           With Century
+     C*
+     C                     EXSR NEWOPT
+     C*
+     C           START     TAG
+     C                     Z-ADD1         SFSTRT
+     C                     WRITESCRN3
+     C                     EXFMTSCRN1                      SCRN1
+     C                     MOVEA'0000000' *IN,21
+     C                     MOVEL*BLANKS   ERROR
+     C*
+     C   KA                DO
+     C                     MOVEL'KA'      CMDKEY
+     C                     GOTO END
+     C                     ENDDO
+     C*
+    šC* Valid Licensee Id,
+     C*
+14077C           FID       IFEQ 0
+     C                     MOVEL*BLANKS   FNAME
+     C                     MOVELERR,2     ERROR
+     C                     SETON                     22
+     C                     GOTO START
+     C                     ELSE
+     C           FID       CHAINSFCMST               98
+     C  N98                MOVELSFFRDS    FNAME
+     C   98                DO
+     C                     MOVEL*BLANKS   FNAME
+     C                     MOVELERR,3     ERROR
+     C                     SETON                     22
+     C                     GOTO START
+     C                     ENDDO
+     C                     ENDIF
+     C*
+     C*
+     C           CUNIT     IFNE *BLANKS
+     C           CUNIT     CHAINSGMCCUL1             99
+     C  N99                Z-ADDSGUNUM    INCDE
+     C  N99                MOVELSGUDSC    CUDSC
+     C   99                DO
+     C                     Z-ADD0         INCDE
+     C                     MOVEL*BLANK    CUDSC
+     C                     MOVELERR,1     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDDO
+     C                     ENDIF
+     C*
+    šC*================================================================
+    šC** Search Course Unit
+    šC*================================================================
+    šC*
+    šC*  Cmd 03 = Search Course Unit
+     C   KC                DO
+     C                     Z-ADD0         XGUNUM
+     C                     MOVEL*BLANK    XGUSNM
+     C                     CALL 'SGM551'
+     C                     PARM           XGUNUM  60
+     C                     PARM CUNIT     XGUSNM  8
+     C           XGUSNM    CABEQ*BLANK    START
+     C                     MOVELXGUSNM    CUNIT
+     C                     Z-ADDXGUNUM    INCDE
+     C                     EXSR NEWOPT
+     C                     GOTO START
+     C                     END
+    šC*
+     C                     Z-ADDSFLLOC    SFSTRT
+     C*
+     C*-------------------------------------------------------
+     C* NEW SEARCH FIELD ENTERED?
+     C*
+     C   02                DO                              02 = CHG ON SCR
+     C                     EXSR NEWOPT
+     C                     GOTO START
+     C                     END
+     C*
+     C*-------------------------------------------------------
+     C* ROLLUP KEY ACTIVATED, LOAD NEXT PAGE
+     C*
+     C   03                DO
+     C                     EXSR NEWOPT
+     C                     EXSR LDSFLE
+     C                     GOTO START
+     C                     END
+     C*
+     C*-------------------------------------------------------
+     C* SEE IF THERE WAS A SELECTION (IF SUBFILE NOT EMPTY)
+     C*
+     C  N51                GOTO START                       NO DETAIL
+     C*                                                     RECORDS
+     C*----------------------------------------------------------------
+     C* PROCESS DETAIL RECORDS - FIND OUT IF ANY WERE SELECTED
+     C*
+     C                     SETOF                     99
+     C                     READCSCRN2                    99
+     C           *IN,99    DOWEQ'0'
+     C*
+     C           SEL       IFEQ 'X'
+14077C           *IN12     ANDEQ'0'
+     C*
+     C                     Z-ADDSGUNUM    CU#     60
+     C                     MOVELSGUSNM    CUNIT
+     C*
+     C                     MOVEL'KG'      CMDKEY  2
+     C*
+     C                     GOTO END
+     C                     ENDIF
+     C*
+     C                     READCSCRN2                    99
+     C                     ENDDO                           END DO 99
+     C*
+     C*-------------------------------------------------------
+     C*
+     C                     GOTO START
+     C*
+     C           END       TAG
+     C                     SETON                     LR
+     C                     RETRN
+     C*****************************************************************
+     C* A NEW SELECTION OPTION WAS SPECIFIED SO GO AND REDISPLAY THE
+     C* SUBFILE
+     C*
+     C           NEWOPT    BEGSR
+     C*
+     C           CUNIT     CHAINSGMCCUL1             99
+     C  N99                Z-ADDSGUNUM    INCDE
+     C  N99                MOVELSGUDSC    CUDSC
+     C   99                Z-ADD0         INCDE
+     C   99                MOVEL*BLANK    CUDSC
+     C*
+     C           RTRCDE    SETLLSFCCSU
+     C                     Z-ADD0         RRN     50
+     C                     Z-ADD0         SAVRRN  50
+     C                     SETON                     50
+     C                     WRITESCRN1
+     C                     SETOF                     505155
+     C                     EXSR LDSFLE
+     C                     ENDSR
+     C********************************************************************
+     C* LDSFLE - LOAD ONE PAGE OF SUBFILE.                               *
+     C********************************************************************
+     C           LDSFLE    BEGSR
+     C*
+     C                     Z-ADDSAVRRN    RRN
+     C           1         DO   SCRNSZ
+     C*
+     C           READER    TAG
+     C                     SETOF                     55
+01026C***                  READ SFCCSU                   55
+     C           NXTREC    TAG
+01026C           FID       READESFCCSU                   55
+     C           *IN55     DOWEQ'0'
+     C*
+     C                     Z-ADD0         SDATE
+     C                     CALL 'DAT507'
+     C                     PARM SFCUSD    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C                     PARM           SDATE
+     C*
+     C                     Z-ADD0         ENDDTE
+     C                     CALL 'DAT507'
+     C                     PARM SFCUED    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C                     PARM           ENDDTE
+     C*
+     C                     Z-ADD0         CREDTE
+     C                     CALL 'DAT507'
+     C                     PARM SFCCDT    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C                     PARM           CREDTE
+     C*
+     C                     Z-ADD0         UPDDTE
+     C                     CALL 'DAT507'
+     C                     PARM SFCUDT    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C                     PARM           UPDDTE
+     C*
+     C  N51                SETON                     51
+     C                     ADD  1         RRN
+     C*
+     C                     MOVE *BLANK    SEL
+     C                     WRITESCRN2
+     C*
+01026C           FID       READESFCCSU                   55
+01026C***                  READ SFCCSU                   55
+     C  N55                ENDDO
+     C                     ENDDO
+     C*
+     C                     Z-ADDRRN       SFSTRT
+     C                     Z-ADDRRN       SAVRRN
+     C*
+     C                     ENDSR
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C*****************************************************************
+     O* T A B L E S
+     O*=====================================================================
+**
+Course Unit Code not found.                             01
+Franchise/Licensee cannot be blank.                     02
+Franchise/Licensee does not exist,pls check.            03

@@ -1,0 +1,490 @@
+    šF**++++++++++++++++++++++++++++++++++++++++++**++++++++++++++****
+    šF*  Created By   : Tay Lai Hoon Janice                          **
+    šH** Created On   : 09/06/2003                                   **
+    šH** Created By   : Janice Tay                                   **
+    šH** Yamaha Req   : School RAS to AP                             **
+    šH*                                                              **
+    šH*  Date   Name   Description                                    *
+    šH* 100212  TAYLH  Include check for sales team/staff file for    *
+    šH*                user access stores                             *
+    šF**++++++++++++++++++++++++++++++++++++++++++**++++++++++++++****
+     FSPM729FMCF  E                    WORKSTN
+     FMENUCTL IF  E                    DISK                           UC
+     FMENUPRF IF  E           K        DISK
+     FSCHUSR  IF  E           K        DISK
+10022F*SCHUAL IF  E           K        DISK
+     FTBLSTR  IF  E           K        DISK
+     FSSTMST  IF  E           K        DISK
+     FSPMRPH  UF  E           K        DISK                      A
+     FSPMRPD  O   E           K        DISK                      A
+     FWRKSCH  O   E           K        DISK                      A
+     F*=====================================================================
+     E                    ERR     1  20 60               ERROR MESSAGES
+     F*=====================================================================
+    šI** WRKSCH Description
+     I            DS
+     I                                        1  40 TXNDSC
+     I                                        7  16 TXND1
+     I                                       17  24 TXND2
+     I           SDS
+     I*           PROGRAM DATA STRUCTURE
+     I                                     *PROGRAM QPROG                 Screen
+     I                                     *PARMS   QPARMS                Number
+     I                                      244 253 TERMID                System
+     I                                      254 263 USERID                System
+     I*=====================================================================
+     C           *ENTRY    PLIST
+     C                     PARM           KEY1    2
+     C*
+     C           KEYS1     KLIST
+     C                     KFLD           INUSR#
+     C                     KFLD           WPRSTR
+     C*
+    šC* Get the screen system date with the century inclusive
+     C                     CALL 'DAT508'
+     C                     PARM           SCDATE  80       With Century
+     C*
+     C                     Z-ADD0         WSYSD   80
+     C                     CALL 'DAT507'
+     C                     PARM SCDATE    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C           WSYSD     PARM           OTDATE  80       YYYYMMDD    d
+    šC*
+     C*
+     C           USERID    CHAINMENUPRF              97
+     C  N97                Z-ADDMENUSR    INUSR#  50
+     C   97                Z-ADD0         INUSR#
+    šC*
+    šC** menu control file
+    šC*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              97
+     C                     CLOSEMENUCTL
+    šC*
+    ˜C           START     TAG
+     C                     MOVEL*BLANK    KEY1
+     C                     Z-ADD0         WPRNUM
+    šC*
+    ˜C           SCR01     TAG
+     C                     SETOF                     51
+     C                     EXFMTSCRN1
+     C                     MOVEA'0000'    *IN,21
+     C                     MOVEL*BLANKS   ERROR
+    šC*
+    šC*  Cmd 01 = Return
+     C   KA                DO
+     C                     MOVEL'KA'      KEY1
+     C                     GOTO END                        CMD 01 - EXIT
+     C                     ENDDO
+      *
+    šC*
+    šC*  Cmd 02 = Search AP Batch #
+     C   KB                DO
+     C                     Z-ADD0         XTNUMB
+     C                     CALL 'SPM671'
+     C                     PARM           INUSR#
+     C                     PARM           XTNUMB  80
+     C                     PARM '1'       XTYPE   1
+     C                     GOTO SCR01
+     C                     ENDDO
+    šC*
+    šC*  Cmd 09 = Add new rec
+     C   KI                DO                              CMD 05
+     C                     SETON                     51
+     C                     Z-ADD0         WPRNUM
+     C                     GOTO GETREC
+     C                     ENDDO
+      *----------------------------------------------------
+    šC*
+    šC* Validate AP Batch #
+     C           WPRNUM    IFEQ *ZEROS
+     C                     MOVELERR,1     ERROR
+     C                     SETON                     21
+     C                     GOTO SCR01
+     C                     ELSE
+     C           WPRNUM    CHAINSPMRPH               96
+     C  N96                DO
+     C           SPRSRC    IFNE 54
+     C                     MOVELERR,3     ERROR
+     C                     SETON                     21
+     C                     GOTO SCR01
+     C                     ENDIF
+     C                     ENDDO
+     C   96                DO
+     C                     MOVELERR,2     ERROR
+     C                     SETON                     21
+     C                     GOTO SCR01
+     C                     ENDDO
+     C                     ENDIF
+    šC*
+    šC*  If Not Cmd 07
+     C  NKG                GOTO SCR01
+     C*
+    ˜C           GETREC    TAG
+     C                     Z-ADD*ZEROS    WPRSRC
+     C                     MOVEL*BLANK    WPRSRT
+     C                     MOVEL*BLANK    WPRSTF
+     C                     MOVEL*BLANK    WPRSTT
+     C                     Z-ADD*ZEROS    WTNUMB
+     C                     MOVEL*BLANK    WPRSTY
+     C                     MOVEL*BLANK    WPTYPE
+     C                     Z-ADD*ZEROS    WPRSTR
+     C                     MOVEL*BLANK    WTNAME
+     C                     MOVEL*BLANK    WTRNAM
+     C                     Z-ADD*ZEROS    WPRRAA
+     C                     Z-ADD*ZEROS    VPRUDT
+     C                     Z-ADD*ZEROS    WPRUID
+     C                     MOVEL*BLANK    WPRUIT
+     C                     Z-ADD*ZEROS    WPRUTI
+    ˜C           RETRY     TAG
+     C           WPRNUM    CHAINSPMRPH               9998
+     C   98                DO
+     C                     MOVE *BLANKS   PGMNAM
+     C                     MOVE *BLANKS   FILNAM
+     C                     MOVEL'SPM729'  PGMNAM
+     C                     MOVEL'SPMRPH'  FILNAM
+     C                     MOVE 'Y'       CMD01
+     C                     MOVELERR,4     WRNMSG
+     C                     CALL 'DEV500'
+     C                     PARM           CMDKEY  1
+     C                     PARM           PGMNAM 10
+     C                     PARM           FILNAM 10
+     C                     PARM           CMD01   1
+     C                     PARM           WRNMSG 60
+     C           CMDKEY    IFEQ '1'
+     C                     GOTO SCR01
+     C                     ELSE
+     C                     GOTO RETRY
+     C                     ENDIF                           END IF CMDKY
+     C                     ENDDO                           END DO 98
+    šC*
+    šC*  If rec was found, then
+     C  N99                DO                              EXIST
+     C                     Z-ADDSPRSRC    WPRSRC
+     C                     MOVEL*BLANK    WPRSRT
+     C                     MOVEL'SZASRC'  TBLNAM
+     C                     MOVEL*BLANKS   TBLVAL
+     C                     MOVELSPRSRC    TBLVAL
+     C                     CALL 'TBLF04'
+     C                     PARM           TBLNAM  6
+     C                     PARM           TBLVAL  6
+     C                     PARM           TBLDSC 35
+     C                     PARM           TBLYN   1
+     C                     MOVELTBLDSC    WPRSRT
+     C*
+     C                     MOVELSPRSTF    WPRSTF
+     C                     MOVEL*BLANK    WPRSTT
+     C                     MOVEL'SPRSTF'  TBLNAM
+     C                     MOVEL*BLANKS   TBLVAL
+     C                     MOVELSPRSTF    TBLVAL
+     C                     CALL 'TBLF04'
+     C                     PARM           TBLNAM
+     C                     PARM           TBLVAL
+     C                     PARM           TBLDSC 35
+     C                     PARM           TBLYN   1
+     C                     MOVELTBLDSC    WPRSTT
+     C*
+     C                     Z-ADDSTNUMB    WTNUMB
+     C                     MOVEL*BLANK    NAME1
+     C           WTNUMB    CHAINSSTMST               96
+     C  N96                DO
+     C                     CALL 'ARR004'
+     C                     PARM           SSFNAM
+     C                     PARM           SSLNAM
+     C                     PARM           SSONAM
+     C                     PARM           NAME1  40
+     C                     MOVELNAME1     WTNAME
+     C                     ENDDO
+     C*
+     C                     MOVELSPRSTY    WPRSTY
+     C                     MOVEL*BLANK    WPTYPE
+     C                     MOVEL'STTYPE'  TBLNAM
+     C                     MOVEL*BLANKS   TBLVAL
+     C                     MOVELSPRSTY    TBLVAL
+     C                     CALL 'TBLF04'
+     C                     PARM           TBLNAM
+     C                     PARM           TBLVAL
+     C                     PARM           TBLDSC 35
+     C                     PARM           TBLYN   1
+     C                     MOVELTBLDSC    WPTYPE
+     C*
+     C                     Z-ADDSPRSTR    WPRSTR
+     C           WPRSTR    CHAINTBLSTR               97
+     C  N97                MOVELSTRNAM    WTRNAM
+     C*
+     C                     Z-ADDSPRRAA    WPRRAA
+     C*
+     C* Updated Date, ID, Time
+     C                     CALL 'DAT507'
+     C                     PARM SPRUDT    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           VPRUDT    PARM           OTDATE  80       End Dt      d
+     C                     Z-ADDSPRUTI    WPRUTI
+     C                     Z-ADDSPRUID    WPRUID
+     C*
+     C           SPRUID    CHAINSCHUSR               97
+     C  N97                MOVELSCHNAM    WPRUIT
+     C                     ENDDO                           do N99
+     C*
+     C*  If new rec,
+     C   99 51             DO                              EXIST
+     C                     Z-ADD54        WPRSRC
+     C                     MOVEL*BLANK    WPRSRT
+     C                     MOVEL'SZASRC'  TBLNAM
+     C                     MOVEL*BLANKS   TBLVAL
+     C                     MOVELWPRSRC    TBLVAL
+     C                     CALL 'TBLF04'
+     C                     PARM           TBLNAM
+     C                     PARM           TBLVAL
+     C                     PARM           TBLDSC 35
+     C                     PARM           TBLYN   1
+     C                     MOVELTBLDSC    WPRSRT
+     C*
+     C                     MOVEL'A'       WPRSTF
+     C                     MOVEL*BLANK    WPRSTT
+     C                     MOVEL'SPRSTF'  TBLNAM
+     C                     MOVEL*BLANKS   TBLVAL
+     C                     MOVELWPRSTF    TBLVAL
+     C                     CALL 'TBLF04'
+     C                     PARM           TBLNAM
+     C                     PARM           TBLVAL
+     C                     PARM           TBLDSC 35
+     C                     PARM           TBLYN   1
+     C                     MOVELTBLDSC    WPRSTT
+     C*
+     C                     MOVEL'1'       WPRSTY
+     C                     MOVEL*BLANK    WPTYPE
+     C                     MOVEL'STTYPE'  TBLNAM
+     C                     MOVEL*BLANKS   TBLVAL
+     C                     MOVELWPRSTY    TBLVAL
+     C                     CALL 'TBLF04'
+     C                     PARM           TBLNAM
+     C                     PARM           TBLVAL
+     C                     PARM           TBLDSC 35
+     C                     PARM           TBLYN   1
+     C                     MOVELTBLDSC    WPTYPE
+     C                     ENDDO                           Do  99
+      *
+     C* = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+     C*
+    ˜C           SCR02     TAG
+     C                     EXFMTSCRN2
+     C                     MOVEA'000000'  *IN,21
+     C                     MOVEL*BLANKS   ERROR
+    šC*
+    šC*  Cmd 01 = Return
+     C   KA                GOTO SCR01
+    šC*
+    šC*  Cmd 02 = Search Student#
+     C   KB                DO
+     C                     Z-ADD0         ZTNUMB
+     C                     CALL 'SST501'
+     C                     PARM WTNUMB    ZTNUMB  80
+     C           ZTNUMB    CABEQ*ZEROS    SCR02
+     C                     Z-ADDZTNUMB    WTNUMB
+     C           WTNUMB    CHAINSSTMST              N99
+     C  N99                DO
+     C                     MOVEL*BLANK    NAME1
+     C                     CALL 'ARR004'
+     C                     PARM           SSFNAM
+     C                     PARM           SSLNAM
+     C                     PARM           SSONAM
+     C                     PARM           NAME1  40
+     C                     MOVELNAME1     WTNAME
+     C                     ENDDO
+     C                     ENDDO
+    šC*
+    šC*  Cmd 03 = Search School
+     C   KC                DO
+     C                     Z-ADD*ZEROS    OUTNMA
+     C                     Z-ADD*ZEROS    ZPRSTR
+     C                     CALL 'SGM526'
+     C                     PARM INUSR#    OUTNMA  50       User#
+     C                     PARM WPRSTR    ZPRSTR  30       Sch#
+     C           ZPRSTR    CABEQ*ZEROS    SCR02
+     C                     Z-ADDZPRSTR    WPRSTR
+     C                     MOVEL*BLANK    WTRNAM
+     C           WPRSTR    CHAINTBLSTR               96
+     C  N96                MOVELSTRNAM    WTRNAM
+     C                     GOTO SCR02
+     C                     ENDDO
+    šC*
+    šC* For New rec
+     C   51                DO
+    šC* Validate Student number
+     C                     MOVEL*BLANK    WTNAME
+     C           WTNUMB    IFEQ *ZEROS
+     C                     MOVELERR,5     ERROR
+     C                     SETON                     21
+     C                     GOTO SCR02
+     C                     ELSE
+     C           WTNUMB    CHAINSSTMST               96
+     C  N96                DO
+     C                     CALL 'ARR004'
+     C                     PARM           SSFNAM
+     C                     PARM           SSLNAM
+     C                     PARM           SSONAM
+     C                     PARM           NAME1  40
+     C                     MOVELNAME1     WTNAME
+     C                     ENDDO
+     C   96                DO                               Do N96
+     C                     MOVELERR,6     ERROR
+     C                     SETON                     21
+     C                     GOTO SCR02
+     C                     ENDDO                            Do 96
+     C                     ENDIF
+    šC*
+    šC* Validate school
+     C                     MOVEL*BLANK    WTRNAM
+     C           WPRSTR    IFEQ 0
+     C                     MOVELERR,7     ERROR
+     C                     SETON                     23
+     C                     GOTO SCR02
+     C                     ELSE
+     C           WPRSTR    CHAINTBLSTR               96
+     C  N96                MOVELSTRNAM    WTRNAM
+     C   96                DO
+     C                     MOVELERR,8     ERROR
+     C                     SETON                     23
+     C                     GOTO SCR02
+     C                     ENDDO
+10022C***        KEYS1     CHAINSCHUAL               95
+  |  C***95                DO
+  |  C                     MOVEL*BLANK    OUTCDA
+  |  C                     CALL 'SGM527'
+  |  C                     PARM INUSR#    QNUSR#  50        User#
+  |  C                     PARM WPRSTR    QTRNUM  30        SchoolCde
+  |  C                     PARM           OUTCDA  1         Y-OK,N-Err
+10022C           OUTCDA    IFNE 'Y'
+     C                     MOVELERR,9     ERROR
+     C                     SETON                     23
+     C                     GOTO SCR02
+10022C                     ENDIF
+     C****                 ENDDO                            Do  95
+     C                     ENDIF
+    šC*
+    šC* Validate Payable amount
+     C           WPRRAA    IFEQ 0
+     C                     MOVELERR,10    ERROR
+     C                     SETON                     24
+     C                     GOTO SCR02
+     C                     ENDIF
+     C                     ENDDO                            Do 51
+     C*
+     C  NKG                GOTO SCR02
+     C*
+     C   51                DO                              EXIST
+     C                     Z-ADD0         SPRPIN
+     C                     Z-ADD*HIVAL    WPRNUM
+     C           WPRNUM    SETGTSPMRPH
+     C                     READPSPMRPH              N    55
+     C  N55      SPRNUM    ADD  1         WPRNUM
+     C   55                Z-ADD1         WPRNUM
+     C                     Z-ADDWPRNUM    SPRNUM
+     C                     Z-ADD54        SPRSRC
+     C                     MOVEL'V'       SPRSTF
+     C                     Z-ADDWTNUMB    STNUMB
+     C                     MOVELWPRSTY    SPRSTY
+     C                     Z-ADD0         SPRCLN
+     C                     Z-ADDWPRSTR    SPRSTR
+     C                     Z-ADD0         SPRCSD
+     C                     Z-ADDWPRRAA    SPRRAA
+     C                     Z-ADD0         SPRRPA
+     C                     Z-ADD0         SPRRDA
+     C                     Z-ADDWSYSD     SPRCDT
+     C                     TIME           TTIME   60
+     C                     Z-ADDTTIME     SPRCTI
+     C                     Z-ADDINUSR#    SPRCID
+     C                     Z-ADDWSYSD     SPRUDT
+     C                     Z-ADDTTIME     SPRUTI
+     C                     Z-ADDINUSR#    SPRUID
+     C                     WRITERSPMRPH
+     C                     Z-ADD1         SPRPIN
+     C                     MOVEL*BLANK    SPRTRM
+     C                     Z-ADD0         SPRHNM
+     C           WSYSD     DIV  100       SPRIYM
+     C                     MOVEL'C'       SPRTYP
+     C                     Z-ADD0         SPRITC
+     C                     Z-ADDWPRRAA    SPRITA
+     C                     Z-ADD0         SPRGST
+     C                     Z-ADDWPRRAA    SPRBAL
+     C                     Z-ADD0         SPRBGS
+     C                     Z-ADD0         SPRQIA
+     C                     Z-ADD0         SPRQGS
+     C                     WRITERSPMRPD
+     C                     SETOF                     51
+     C                     EXSR CRTSTX
+     C                     MOVEL'KG'      KEY1
+     C                     ENDDO
+     C*
+    ˜C           END       TAG
+     C                     SETON                     LR
+    šC*************************************************************
+    šC** CRTSTX - Create School Transaction file                **
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           CRTSTX    BEGSR
+     C                     MOVEL*BLANK    TXNDSC           clear dsc
+     C                     MOVEL*BLANK    STRDSC
+     C           WPRSTR    CHAINTBLSTR               98
+     C  N98                MOVELSTRHDO    STRLTP
+     C                     Z-ADDWPRSTR    STRLOC
+     C                     Z-ADD0         STITEM
+     C                     Z-ADD52        STXTYP
+     C*
+     C           WSYSD     IFGE 20000000
+     C                     Z-ADD1         STRCEN
+     C                     ELSE
+     C                     Z-ADD0         STRCEN
+     C                     ENDIF
+     C                     Z-ADD0         STXDAT
+     C                     MOVE WSYSD     STXDAT
+     C                     Z-ADD1         STRQTY
+     C                     Z-ADDWPRRAA    STRRET
+     C                     Z-ADDWPRRAA    STRCST
+     C                     MOVEL*BLANK    TXNDSC
+     C                     MOVEL'AP # '   TXNDSC
+     C                     MOVEL*BLANK    TXND1
+     C                     MOVELSPRNUM    TXND1
+     C                     MOVEL*BLANK    TXND2
+     C                     MOVELTXNDSC    STRDSC
+     C                     Z-ADD0         SGBNUM
+     C                     Z-ADD0         SGBSBS
+     C                     Z-ADD0         SGBCAT
+     C                     Z-ADD0         SGBSCT
+     C                     MOVEL*BLANK    STRREF
+     C                     MOVE STNUMB    STRREF
+     C                     Z-ADD0         STDAMT
+     C                     MOVELINUSR#    STSTNM           User#
+     C                     MOVEL*BLANK    STFLAG
+     C                     Z-ADD0         STPCEN
+     C                     Z-ADD0         STPDTE
+     C                     Z-ADD0         STPPID
+     C                     WRITERWRKSCH                98
+     C   98                DO                              Err crtstx
+     C                     MOVELERR,11    ERROR
+     C                     SETON                     212223
+     C                     GOTO SCR02
+     C                     ENDDO                           98 Do
+     C  N98                DO                              If OK
+     C           SPRNUM    CHAINSPMRPH               96
+     C  N96                DO
+     C                     MOVEL'A'       SPRSTF
+     C                     UPDATRSPMRPH
+     C                     ENDDO                            Do N96
+     C                     ENDDO                            Do N98
+     C                     ENDSR
+     C**===============================================================
+**   ERROR MESSAGES TABLE........60 LENGTH..................
+  Payable batch # must be entered.                              01
+  Payable batch # is not valid.                                 02
+Payable record must be created by AFD.                          03
+Determine who is using payable rec before pressing Cmd 05.      04
+Student # must be entered.                                      05
+Student # is not valid.                                         06
+School code must be entered.                                    07
+School code is not valid.                                       08
+You are not authorised to access this school.                   09
+Payable amount must not be zeros.                               10
+Error in creating SCHAUD.Pls check with ITD.                    11

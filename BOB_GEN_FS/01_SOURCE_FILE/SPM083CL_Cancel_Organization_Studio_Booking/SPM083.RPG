@@ -1,0 +1,188 @@
+    šH****************************************************************
+     H* Program Name : SPM083
+     H* Written By   : TEECH
+    šH* Written On   : 14 July 2011                                  *
+    šH* Description  : Cancel Organization StudioBooking.Cancellation*
+    šH*                only allowed for booking before Billing.Other-*
+    šH*                wise cannot cancel.                           *
+    šH*--------------------------------------------------------------*
+    šH* Modified By  : TeeCH                                         *
+    šH* Modified On  : 23 Sept 2013                                  *
+    šH* Description  : Take away validation on records in SRODTL     *
+    šH*                where records with INVOICE# exist. Validation *
+    šH*                will be added in SPM084, the next screen      *
+    šH*--------------------------------------------------------------*
+     FSPM083FMCF  E                    WORKSTN
+     FMENUCTL IF  E                    DISK
+     FINVDAT  IF  E                    DISK                           UC
+     FSPMPAX  IF  E           K        DISK
+     FSRODTL  IF  E           K        DISK
+     FSROHDRL1IF  E           K        DISK
+    šF*******************************************************
+     E                    ERR     1  15 60               ERROR MESSAGE
+    šE*******************************************************
+     I           SDS
+     I*           PROGRAM DATA STRUCTURE
+     I                                     *PROGRAM QPROG                 Screen
+     I                                     *PARMS   QPARMS                Number
+     I                                      254 263 QUSER                 System
+     I*=====================================================================
+     C           *ENTRY    PLIST
+     C                     PARM           INNUMB  50
+     C***
+     C           1         CHAINMENUCTL              99
+ ˆ   C*
+     C                     OPEN INVDAT
+     C           1         CHAININVDAT               99
+     C                     CLOSEINVDAT
+ ˆ   C*
+    šC* Get the screen system date with the century inclusive
+     C                     CALL 'DAT508'
+     C                     PARM           SCDATE           With Century
+     C                     TIME           TTIME   60
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM SCDATE    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C                     Z-ADDOTDATE    CURDTE  80       System Date
+     C*
+     C                     MOVEL'0'       STYPE   1
+     C*
+     C           RTRKEY    KLIST
+     C                     KFLD           PAYNUM
+     C                     KFLD           STYPE
+     C*
+     C*To Initialize Screen Variables For Inputting New Records
+ ˆ   C*
+     C           START     TAG
+     C                     EXFMTSCRN1
+     C                     MOVEA'0000000' *IN,21
+     C                     MOVEL*BLANKS   ERROR
+ ˆ   C*
+     C   KA                DO
+     C                     MOVE 'KA'      KEY3    2
+     C                     GOTO END                        CMDF01
+     C                     ENDDO
+ ˆ   C*
+     C*CMD 02 = SEARCH Payer
+ ˆ   C*
+     C   KB                DO
+     C                     CALL 'SPM064'
+     C                     PARM           PAYNUM  80
+     C           PAYNUM    CHAINSPMPAX               86
+     C  N86                DO
+     C                     Z-ADDSPXAR#    ECUS#
+     C                     MOVEL*BLANKS   PAYNAM
+     C                     MOVELSPXNAM    PAYNAM
+     C                     ENDDO
+ ˆ   C*
+     C                     ENDDO
+ ˆ   C*
+     C           PAYNUM    IFEQ 0
+     C*          SURNAM    ANDEQ*BLANK
+     C                     MOVELERR,1     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDIF
+ ˆ   C*
+     C*To retrieve  Payer#
+     C*
+     C           PAYNUM    IFNE 0
+     C           PAYNUM    CHAINSPMPAX               88
+     C  N88                DO
+     C                     Z-ADDSPXAR#    ECUS#
+     C                     MOVEL*BLANKS   PAYNAM
+     C                     MOVELSPXNAM    PAYNAM
+     C                     ENDDO
+     C   88                DO
+     C                     MOVEL*BLANK    PAYNAM
+     C                     MOVELERR,2     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDDO
+     C                     ELSE
+     C*
+     C                     MOVELERR,1     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C                     MOVEL*BLANK    GOTREC  1
+     C                     MOVEL*BLANK    GOTINV  1
+     C           PAYNUM    SETLLSROHDRL1
+     C           NXTHDR    TAG
+     C           PAYNUM    READESROHDRL1                 93
+     C  N93                DO
+     C           SRHSTS    IFEQ 'W'
+     C*
+     C*Booking already billed?
+     C*
+     C           SRHNU#    SETLLSRODTL
+     C           NXTDTL    TAG
+     C           SRHNU#    READESRODTL                   92
+     C  N92                DO
+     C           SRDINV    IFNE 0
+     C                     MOVEL'Y'       GOTREC
+     C                     MOVEL'Y'       GOTINV
+     C                     GOTO OUTDTL
+     C                     ENDIF
+     C                     GOTO NXTDTL
+     C                     ENDDO
+     C*
+     C                     MOVEL'Y'       GOTREC
+     C                     GOTO OUTHDR
+     C                     ENDIF
+     C                     GOTO NXTHDR
+     C                     ENDDO
+     C*
+     C           OUTHDR    TAG
+     C           GOTREC    IFEQ *BLANK
+     C                     MOVELERR,3     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C           OUTDTL    TAG
+     C           GOTINV    IFNE *BLANK
+     C*                    MOVELERR,4     ERROR
+     C*                    SETON                     21
+     C*                    GOTO START
+     C                     ENDIF
+ ˆ   C*
+     C  NKG                GOTO START
+ ˆ   C***
+     C*Studio Booking next screen
+     C*
+     C           NXTSCR    TAG
+     C                     CALL 'SPM084'
+     C                     PARM           INNUMB  50
+     C                     PARM           PAYNUM
+     C*
+     C           KEY3      IFEQ 'KA'
+     C                     GOTO END                        CMDF01
+     C                     ELSE
+     C                     Z-ADD0         PAYNUM
+     C                     MOVEL*BLANKS   PAYNAM
+     C                     Z-ADD0         ECUS#
+     C                     GOTO START
+     C                     ENDIF
+ ˆ   C*
+     C           KEY3      IFEQ 'TA'
+ ˆ   C*
+     C                     GOTO START
+     C                     ENDIF
+    šC*
+     C           END       TAG
+     C                     SETON                     LR
+     C                     RETRN
+     C*
+     C*=====================================================================
+     O* T A B L E S
+     O*=====================================================================
+**
+Payer Number cannot be blank !                              01
+Payer Number not exist, please check !                      02
+Payer has no BOOKING to cancel, please check !              03
+Studio Booking Batch already process, CANCEL not allow !    04

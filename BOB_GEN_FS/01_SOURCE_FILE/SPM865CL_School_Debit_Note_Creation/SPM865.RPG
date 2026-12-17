@@ -1,0 +1,585 @@
+    šF**++++++++++++++++++++++++++++++++++++++++++**++++++++++++++****
+    šH*  Created By   : Tay Lai Hoon Janice                          **
+    šH*  Created On   : 25/05/2005                                   **
+    šH*  Created By   : Janice Tay                                   **
+    šH*  Yamaha Req   : Create Debit Note                            **
+    šH*                                                              **
+    šH*--------------------------------------------------------------**
+    šH*  Date     Name   Description                                  *
+    šH*  220515   TAYLH  Create non-student payer#                    *
+    šH*  070120   TAYLH  Add non class O/S                            *
+    šH**++++++++++++++++++++++++++++++++++++++++++**++++++++++++++****
+     FSPM865FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN4
+     FMENUCTL IF  E                    DISK                           UC
+     FMENUPRF IF  E           K        DISK
+07010FTBLFLD  IF  E           K        DISK
+     FSCHUALL1IF  E           K        DISK
+     FARCUST  IF  E           K        DISK
+     FSSTMST  IF  E           K        DISK
+     FSGMCLS  IF  E           K        DISK
+     FSGMCCU  IF  E           K        DISK
+22055FSPMPAY  UF  E           K        DISK                      A
+  |  FSPMPAX  O   E           K        DISK
+  |  FSPMPAXL1IF  E           K        DISK
+  |  F            RSPMPAX                           KRENAMEPMPAXL1
+22055FMKTCIDL1IF  E           K        DISK
+     FSPMDNH  UF  E           K        DISK                      A
+     FSPMDNHL1IF  E           K        DISK
+     F            RSPMDNH                           KRENAMEDNHL1
+     FSPMDND  O   E           K        DISK                      A
+     FSPMDNDL1IF  E           K        DISK
+     F            RSPMDND                           KRENAMEDNDL1
+     FSPMIVHL1IF  E           K        DISK
+     FSPMIVD  IF  E           K        DISK
+     FSPMSPR  IF  E           K        DISK
+     F*=====================================================================
+     E                    ERR     1  20 60               ERROR MESSAGES
+     F*=====================================================================
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+     I           SDS
+     I*           PROGRAM DATA STRUCTURE
+     I                                     *PROGRAM QPROG                 Screen
+     I                                     *PARMS   QPARMS                Number
+     I                                      244 253 QJOBN                 System
+     I                                      254 263 QUSER                 System
+     I*=====================================================================
+     C*
+     C           RTRMEM    KLIST
+     C                     KFLD           SRC
+     C                     KFLD           WPSSNM
+     C                     MOVEL'B'       SRC     1
+      *
+    šC** menu control file
+     C*
+     C           KUSR      KLIST
+     C                     KFLD           INUSR#
+     C                     KFLD           WDFLG
+     C                     MOVEL'Y'       WDFLG   1
+    šC*
+     C*
+     C           KSTUC2    KLIST
+     C                     KFLD           WPSBCH
+     C                     KFLD           WPSSNM
+     C                     KFLD           XPSSTN
+     C                     KFLD           XPSCLN
+     C*
+     C           KSTUOS    KLIST
+     C                     KFLD           XPSSTN
+     C                     KFLD           XSTTYP
+     C                     KFLD           XPSCLN
+     C                     MOVEL'1'       XSTTYP  1
+     C*
+07010C           KSTUO2    KLIST
+  |  C                     KFLD           XPSSTN
+07010C                     KFLD           XSTTYP
+     C*
+07010C           TYPCDE    KLIST
+  |  C                     KFLD           FLD1    6
+  |  C                     KFLD           FLD2    6
+07010C                     MOVEL'SPGTYP'  FLD1
+     C*
+     C           KINV      KLIST
+     C                     KFLD           SIHNUM
+     C                     KFLD           SIDSEQ
+     C*
+     C           QUSER     CHAINMENUPRF              95
+     C  N95                Z-ADDMENUSR    INUSR#  50
+     C   95                Z-ADD0         INUSR#
+     C*
+     C           KUSR      CHAINSCHUALL1             95
+     C  N95                Z-ADDSTRNUM    WTRNUM  30
+     C   95                Z-ADD0         WTRNUM
+     C*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+      *
+     C*
+    šC* Get the screen system date with the century inclusive
+     C                     CALL 'DAT508'
+     C                     PARM           SCDATE  80       With Century
+     C*
+     C                     Z-ADD0         SYSDAT  80
+     C                     CALL 'DAT507'
+     C                     PARM SCDATE    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C           SYSDAT    PARM           OTDATE  80
+    šC*
+     C                     TIME           TTIME   60
+     C                     Z-ADD0         XPSSTN
+     C                     Z-ADD0         XPSCLN
+     C                     MOVEL*BLANK    XPSSTT
+     C                     MOVEL*BLANK    XPSCLT
+     C                     EXSR INITS2                     Init Scr 2
+     C                     SETOF                     70    Prt DN
+    šC*
+    ˜C           START     TAG
+     C                     EXFMTSCRN1
+     C                     MOVEA'0000'    *IN,20
+     C                     MOVEA'00'      *IN,61
+     C                     MOVEL*BLANKS   ERROR
+    šC*
+    šC*  Cmd 01 = Return
+     C   KA                GOTO END                        CMD 01 - EXIT
+      *
+    šC*
+    šC*  Cmd 02 = Search Batch #
+     C   KB                DO
+     C                     Z-ADD*ZEROS    XPSBCH
+     C                     CALL 'SPM864'
+     C                     PARM           XPSBCH  80
+     C                     PARM 'M'       XFLAG   1         For Mtd
+     C           XPSBCH    CABEQ*ZEROS    START
+     C                     Z-ADDXPSBCH    WPSBCH
+     C                     GOTO START
+     C                     ENDDO
+    šC*
+    šC*  Rollup/RollDown Processing -----------------------
+     C   88                DO
+     C                     SETOF                     55
+     C                     READ SPMSPR              N    55
+     C   55                Z-ADD*ZEROS    WPSBCH  80
+     C   55      WPSBCH    SETLLSPMSPR
+     C   55                READ SPMSPR              N    55
+     C  N55                DO
+     C                     Z-ADDSPSBCH    WPSBCH
+     C                     GOTO START
+     C                     ENDDO
+     C                     GOTO START
+     C                     ENDDO                             Do 88
+     C*
+     C   89                DO
+     C                     SETOF                     55
+     C                     READPSPMSPR              N    55
+     C   55                Z-ADD*HIVAL    WPSSNM
+     C   55      WPSBCH    SETGTSPMSPR
+     C   55                READPSPMSPR              N    55
+     C  N55                DO
+     C                     Z-ADDSPSBCH    WPSBCH
+     C                     GOTO START
+     C                     ENDDO
+     C                     GOTO START
+     C                     ENDDO
+      *----------------------------------------------------
+    šC*
+    šC*    Validate batch
+     C           WPSBCH    IFEQ *ZEROS
+     C                     MOVELERR,11    ERROR
+     C                     SETON                     20
+     C                     GOTO START
+     C                     ELSE
+     C           WPSBCH    CHAINSPMSPR              N99
+     C   99                DO
+     C                     MOVELERR,12    ERROR
+     C                     SETON                     20
+     C                     GOTO START
+     C                     ENDDO
+     C  N99                DO
+     C           SPSCLN    CHAINSGMCLS               92
+     C  N92                DO
+     C* Check user authority for the store
+     C                     MOVEL*BLANK    QUTCDA
+     C                     CALL 'SGM527'
+     C                     PARM INUSR#    QNUSR#  50        User#
+     C                     PARM STRNUM    QTRNUM  30        SchoolCde
+     C                     PARM           QUTCDA  1         Y-OK,N-Err
+     C           QUTCDA    IFNE 'Y'
+     C                     SETON                     20
+     C                     MOVELERR,16    ERROR
+     C                     GOTO START
+     C                     ENDIF
+     C                     ENDDO                           Do N92
+     C                     ENDDO                           Do N99
+     C                     ENDIF
+    šC*
+    šC*    Validate customer
+22055C                     Z-ADDSPSSNM    WPSSNM
+  |  C           WPSSNM    CHAINARCUST               96
+  |  C   96                DO
+  |  C                     MOVELERR,17    ERROR
+  |  C                     GOTO START
+  |  C                     ENDDO
+  |  C           RTRMEM    CHAINMKTCIDL1             97
+  |  C   97                DO
+  |  C                     MOVELERR,18    ERROR
+  |  C                     GOTO START
+22055C                     ENDDO
+  |  C  N97                DO
+  |  C           CIDSTS    IFNE 'A'
+  |  C                     MOVELERR,19    ERROR
+  |  C                     GOTO START
+  |  C                     ENDIF
+22055C                     ENDDO
+    šC* If Not Cmd 07
+     C  NKG                GOTO START
+     C*
+     C                     EXSR LDSFLE
+     C*
+     C* If no o/s found,
+     C           WOSTOT    IFLE 0
+     C           WPSSNM    SETLLSPMDNHL1
+     C           WPSSNM    READESPMDNHL1                 91
+     C           *IN91     DOWEQ'0'
+     C           SPDSTS    IFNE 'V'
+     C           SPDBCH    ANDEQSPSBCH
+     C                     MOVELERR,15    ERROR
+     C                     GOTO START
+     C                     ENDIF
+     C           WPSSNM    READESPMDNHL1                 91
+     C                     ENDDO
+     C                     MOVELERR,13    ERROR
+     C                     GOTO START
+     C                     ENDIF
+     C*
+    ˜C           SCR01     TAG
+     C                     WRITESCRN5
+     C                     EXFMTSCRN3                      SCRN1
+     C                     MOVEA'00000'   *IN,21
+     C                     MOVEL*BLANK    ERROR
+    šC*
+    šC*  Cmd 01 = Return
+     C   KA                GOTO START                      CMD 01 - EXIT
+    šC*
+     C  NKH 52             GOTO SCR01
+    šC*
+    šC* Process details records
+     C*
+22055C           WPSSNM    CHAINSPMPAXL1             96
+22055C   96                EXSR WRTPAX
+     C*
+     C                     SETOF                     41    Crt Hdr
+     C           1         DO   SAVRRN    XRRN    50
+     C           XRRN      CHAINSCRN4                92
+     C           *IN92     IFEQ '0'
+     C           XIDAMT    IFNE 0
+     C                     EXSR CRTDND
+     C                     SETON                     70
+     C                     ENDIF
+     C                     ENDIF
+     C                     ENDDO
+     C   70                DO
+     C                     CALL 'SPM869CL'
+     C                     PARM           WPDNUM
+     C                     MOVELERR,14    ERROR
+     C                     Z-ADD0         WPDNUM
+     C                     ENDDO
+     C                     GOTO START
+    ˜C           END       TAG
+     C                     SETON                     LR
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** LDSFLE -- load sub-file                                     **
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           LDSFLE    BEGSR
+     C*
+     C                     MOVEL*BLANK    WIHGCD
+     C                     Z-ADD0         WIHRAT
+     C                     Z-ADD0         WOSTOT
+     C                     Z-ADD0         WOSAMT  72
+     C                     Z-ADD0         WOSGST  72
+     C                     Z-ADD0         WSTUCN
+     C                     Z-ADD0         XTNUMB  80
+22055C                     Z-ADD0         WPSSNM
+     C           WPSBCH    CHAINSPMSPR              N99
+     C  N99                DO
+     C                     Z-ADDSPSSNM    WPSSNM
+     C           WPSSNM    CHAINARCUST               96
+     C  N96                DO
+     C           CSBUSN    IFNE *BLANK
+     C                     MOVELCSBUSN    WPSSNT
+     C                     ELSE
+     C                     MOVEL*BLANK    NAME1
+     C                     CALL 'ARR004'
+     C                     PARM           CSFRST
+     C                     PARM           CSLAST
+     C                     PARM           CSMAID
+     C                     PARM           NAME1  40
+     C                     MOVELNAME1     WPSSNT
+     C                     ENDIF
+     C                     ENDDO                            Do N96
+     C                     ENDDO                            Do N99
+     C*
+     C           WPSBCH    SETLLSPMSPR
+     C*
+     C                     Z-ADD0         RRN     50
+     C                     Z-ADD0         SAVRRN  50
+     C                     SETON                     50
+     C                     WRITESCRN3
+     C                     SETOF                     505155
+     C                     SETOF                     52    O/S>0
+     C                     Z-ADDSAVRRN    RRN
+     C*
+     C           WPSBCH    READESPMSPR                   55
+     C           *IN55     DOWEQ'0'
+     C                     Z-ADDSPSSTN    XPSSTN
+     C                     Z-ADDSPSCLN    XPSCLN
+     C                     MOVEL*BLANK    XPSSTT
+     C           XPSSTN    CHAINSSTMST               91
+     C  N91                DO
+     C                     MOVEL*BLANK    NAME1
+     C                     CALL 'ARR004'
+     C                     PARM           SSFNAM
+     C                     PARM           SSLNAM
+     C                     PARM           SSONAM
+     C                     PARM           NAME1  40
+     C                     MOVELNAME1     XPSSTT
+     C                     ENDDO
+     C                     Z-ADDSPSCLN    XPSCLN
+     C                     MOVEL*BLANK    XPSCLT
+     C           XPSCLN    CHAINSGMCLS               91
+     C  N91                DO
+     C           WTRNUM    IFEQ 0
+     C                     Z-ADDSTRNUM    WTRNUM
+     C                     ENDIF
+     C           SGUNUM    CHAINSGMCCU               92
+     C  N92                MOVELSGUSNM    XPSCLT
+     C                     ENDDO                           Do N91
+     C*
+     C           KSTUOS    SETLLSPMIVHL1
+     C           KSTUOS    READESPMIVHL1                 57
+   --C           *IN57     DOWEQ'0'
+   | C           SIHNUM    SETLLSPMIVD
+   | C           SIHNUM    READESPMIVD                   58
+   | C           *IN58     DOWEQ'0'
+   | C           SIDBAL    IFGT 0
+   | C           SIDSTS    ANDEQ'A'
+   | C           SIDTYP    ANDEQ'C'
+   | C           KINV      CHAINSPMDNDL1             56
+   | C  N56                GOTO NXTDTL
+   | C   56                DO
+   | C           WIHGCD    IFEQ *BLANK
+   | C           WIHRAT    ANDEQ0
+   | C                     MOVELSIHGCD    WIHGCD  2
+   | C                     Z-ADDSIHRAT    WIHRAT  52
+   | C                     ELSE
+   | C           WIHGCD    IFNE SIHGCD
+   | C           WIHRAT    ORNE SIHRAT
+   | C                     GOTO NXTDTL
+   | C                     ENDIF
+   | C                     ENDIF
+   | C                     Z-ADDSIDYMN    XIDYMN
+   | C                     Z-ADDSIDBAL    XAMT
+   | C                     ADD  SIDBGS    XAMT
+   | C                     ADD  XAMT      WOSTOT
+   | C                     Z-ADDSIDBAL    XIDAMT
+   | C                     ADD  XIDAMT    WOSAMT
+   | C                     Z-ADDSIDBGS    XIDGST
+   | C                     ADD  XIDGST    WOSGST
+   | C                     Z-ADDSIHCSD    XPDSSD
+   | C                     Z-ADDSIHNUM    XPDINV
+   | C                     Z-ADDSIDSEQ    XPDISQ
+   | C           XTNUMB    IFNE STNUMB
+   | C                     ADD  1         WSTUCN
+   | C                     Z-ADDSTNUMB    XTNUMB
+   | C                     ENDIF
+   | C                     SETON                     52    O/S>0
+   | C  N51                SETON                     51    Rec exist
+   | C                     ADD  1         RRN
+   | C                     WRITESCRN4
+   | C                     EXSR INITS2
+   | C                     SETON                     31
+   | C                     ENDDO
+   | C                     ENDIF
+   |šC           NXTDTL    TAG
+   | C           SIHNUM    READESPMIVD                   58
+   | C                     ENDDO
+   | C           KSTUOS    READESPMIVHL1                 57
+   --C                     ENDDO
+     C*
+07010C           KSTUO2    SETLLSPMIVHL1
+   | C           KSTUO2    READESPMIVHL1                 57
+   | C           *IN57     DOWEQ'0'
+   | C           SCLNUM    IFNE 0
+   | C                     GOTO NXTHR2
+   | C                     ENDIF
+   | C                     Z-ADDSCLNUM    XPSCLN
+   | C                     MOVEL*BLANK    XPSCLT
+   | C           SIHNUM    SETLLSPMIVD
+   | C           SIHNUM    READESPMIVD                   58
+   | C           *IN58     DOWEQ'0'
+   | C           SIDBAL    IFGT 0
+   | C           SIDSTS    ANDEQ'A'
+   | C           SIDTYP    ANDNE'C'
+   | C           KINV      CHAINSPMDNDL1             56
+   | C  N56                GOTO NXTDT2
+   | C   56                DO
+   | C                     MOVELSIDTYP    FLD2
+   | C           TYPCDE    CHAINTBLFLD               99
+   | C  N99                MOVELTBLDSC    XPSCLT
+   | C           WIHGCD    IFEQ *BLANK
+   | C                     MOVELSIHGCD    WIHGCD  2
+   | C                     Z-ADDSIHRAT    WIHRAT  52
+   | C                     ENDIF
+   | C                     Z-ADDSIDYMN    XIDYMN
+   | C                     Z-ADDSIDBAL    XAMT
+   | C                     ADD  SIDBGS    XAMT
+   | C                     ADD  XAMT      WOSTOT
+   | C                     Z-ADDSIDBAL    XIDAMT
+   | C                     ADD  XIDAMT    WOSAMT
+   | C                     Z-ADDSIDBGS    XIDGST
+   | C                     ADD  XIDGST    WOSGST
+   | C                     Z-ADDSIHCSD    XPDSSD
+   | C                     Z-ADDSIHNUM    XPDINV
+   | C                     Z-ADDSIDSEQ    XPDISQ
+   | C           XTNUMB    IFNE STNUMB
+   | C                     ADD  1         WSTUCN
+   | C                     Z-ADDSTNUMB    XTNUMB
+   | C                     ENDIF
+   | C                     SETON                     52    O/S>0
+   | C  N51                SETON                     51    Rec exist
+   | C                     ADD  1         RRN
+   | C                     WRITESCRN4
+   | C                     EXSR INITS2
+   | C                     SETON                     31
+   | C                     ENDDO
+   | C                     ENDIF
+   |šC           NXTDT2    TAG
+   | C           SIHNUM    READESPMIVD                   58
+   | C                     ENDDO
+   |šC           NXTHR2    TAG
+   | C           KSTUO2    READESPMIVHL1                 57
+07010C                     ENDDO
+     C*
+     C           WPSBCH    READESPMSPR                   55
+     C  N55                ENDDO                           Do N55
+     C*
+     C                     Z-ADD1         SFSTRT
+     C                     Z-ADDRRN       SAVRRN
+     C*
+     C                     ENDSR
+     C**===============================================================
+     C* Create Debit Note details
+     C**===============================================================
+     C           CRTDND    BEGSR
+     C  N41                EXSR CRTDNH
+     C                     ADD  1         SPDNSQ
+     C                     Z-ADDXPSSTN    SPDSTN
+     C                     Z-ADDXPSCLN    SPDCLN
+     C                     Z-ADDXPDSSD    SPDSSD
+     C                     MOVEL'C'       SPDDST
+     C                     Z-ADDXPDINV    SPDINV
+     C                     Z-ADDXPDISQ    SPDISQ
+     C                     Z-ADDXIDAMT    SPDAMT
+     C                     Z-ADDXIDGST    SPDGST
+     C                     WRITERSPMDND
+     C                     ENDSR
+     C**===============================================================
+     C* Create Debit Note Header
+     C**===============================================================
+     C           CRTDNH    BEGSR
+     C                     Z-ADD0         XPDNUM
+     C                     Z-ADD*HIVAL    XPDNUM  80
+     C           XPDNUM    SETGTSPMDNH
+     C                     READPSPMDNH              N    99
+     C  N99      SPDNUM    ADD  1         WPDNUM  80
+     C   99                Z-ADD1         WPDNUM  80
+     C                     Z-ADDWPDNUM    SPDNUM
+     C                     Z-ADDWPSSNM    SPDCSM
+     C                     Z-ADDWPSBCH    SPDBCH
+     C                     Z-ADDWTRNUM    SPDSTR
+     C                     MOVELWIHGCD    SPDGCD
+     C                     Z-ADDWIHRAT    SPDRAT
+     C                     Z-ADDWSTUCN    SPDSCN
+     C                     Z-ADDWOSAMT    SPDTAM
+     C                     Z-ADDWOSGST    SPDTGS
+     C                     MOVEL'C'       SPDSTS
+     C                     Z-ADD0         SPDRPT
+     C                     Z-ADDSYSDAT    SPDCDT
+     C                     Z-ADDTTIME     SPDCTI
+     C                     Z-ADDINUSR#    SPDCID
+     C                     WRITERSPMDNH
+     C                     Z-ADD0         SPDNSQ
+     C                     SETON                     41
+     C                     ENDSR
+     C**===============================================================
+     C* Initialise Scr 2 variables
+     C**===============================================================
+     C           INITS2    BEGSR
+     C                     Z-ADD0         XIDYMN
+     C                     Z-ADD0         XIDAMT
+     C                     Z-ADD0         XIDGST
+     C                     Z-ADD0         XAMT
+     C                     Z-ADD0         XPDSSD
+     C                     Z-ADD0         XPDINV
+     C                     Z-ADD0         XPDISQ
+     C                     Z-ADD0         SPDNUM
+     C                     Z-ADD0         SPDNSQ
+     C                     Z-ADD0         SPDSTN
+     C                     Z-ADD0         SPDCLN
+     C                     Z-ADD0         SPDSSD
+     C                     Z-ADD0         SPDINV
+     C                     Z-ADD0         SPDISQ
+     C                     Z-ADD0         SPDAMT
+     C                     Z-ADD0         SPDGST
+     C                     ENDSR
+     C**===============================================================
+     C* Create Organisanizer Payer rec
+     C**===============================================================
+     C           WRTPAX    BEGSR
+     C*
+     C           RTRMEM    CHAINMKTCIDL1             97
+     C   97                Z-ADD0         CIDNUM
+     C*
+     C           *HIVAL    SETGTSPMPAY
+     C                     READPSPMPAY                   95
+     C  N95      SPPNUM    ADD  1         SPPNUM
+     C   95                Z-ADD1         SPPNUM
+     C*
+     C* Assign value to write to file SPMPAY
+     C*
+     C                     MOVELCSFRST    SPFRSM
+     C                     MOVELCSLAST    SPLASM
+     C                     MOVELCSMAID    SPMMIM
+     C                     MOVEL*BLANK    SPTELN
+     C                     MOVEL*BLANK    SPTELO
+     C                     MOVELCSTELF    SPTELO
+     C                     MOVEL*BLANK    SPPHPN
+     C                     MOVEL*BLANK    SPEMIL
+     C                     MOVEL' '       SPMBRN
+     C*
+     C                     Z-ADDTTIME     SPMSCH
+     C                     Z-ADDSYSDAT    SPMSCD
+     C                     Z-ADDINUSR#    SPMSCM
+     C                     Z-ADDTTIME     SPMSUH
+     C                     Z-ADDSYSDAT    SPMSUD
+     C                     Z-ADDINUSR#    SPMSUM
+     C                     WRITERSPMPAY
+     C*
+     C*write AR record to SPMPAX
+     C                     Z-ADDSPPNUM    SPXNUM
+     C                     Z-ADDWPSSNM    SPXAR#
+     C                     MOVEL*BLANKS   SPXNAM
+     C                     MOVELCSBUSN    SPXNAM
+     C                     Z-ADDCIDNUM    SPXMEM
+     C*
+     C                     Z-ADDTTIME     SPXSCH
+     C                     Z-ADDSYSDAT    SPXSCD
+     C                     Z-ADDINUSR#    SPXSCM
+     C                     Z-ADDTTIME     SPXSUH
+     C                     Z-ADDSYSDAT    SPXSUD
+     C                     Z-ADDINUSR#    SPXSUM
+     C                     WRITERSPMPAX
+     C                     ENDSR
+     C**===============================================================
+**   ERROR MESSAGES TABLE........60 LENGTH..................
+     Customer # must be entered.                                01
+     Customer # is not valid.                                   02
+     Student # must be entered.                                 03
+     Student # is not valid.                                    04
+Determine who is using student rec before pressing Cmd 05       05
+     Class # is not valid.                                      06
+Corporate student class rec does not exist.                     07
+Debit note record exist not allow to delete this record.        08
+Active student class record not found.                          09
+Corporate student record exist not allow to create rec.         10
+     Batch # must be entered.                                   11
+     Batch # is not valid.                                      12
+There is no O/S. Not allow to create debit note.                13
+   Debit note created and printed.                              14
+Debit Note already created for this batch. Pls check.           15
+You are not authorised to create D/N for this batch#.           16
+Customer does not exist.                                        17
+Customer not found in membership file.                          18
+Membership not in 'Active' status.                              19

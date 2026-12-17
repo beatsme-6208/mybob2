@@ -1,0 +1,348 @@
+     F*****************************************************************
+     F*****************************************************************
+     F*                                                               *
+     F*  PROGRAM DOES THE FOLLOWING:                                  *
+     F*                                                               *
+     F*  Select Batches To Certificate Work File
+     F*                                                               *
+    ›F* Created By   : Tee Chong Hong                                 *
+    ›F* Date Modified: 24/07/2002                                     *
+    ›F* Notes        : Select Batches To Certificate Work File        *
+    ›F*****************************************************************
+    ›F* Modified By  : Tee Chong Hong                                 *
+    ›F* Date Modified: 08/03/2004                                     *
+    ›F* Notes        : Change printing to DDS format                  *
+    ›F*---------------------------------------------------------------*
+    ›F* Modified By  : Tee Chong Hong                                 *
+    ›F* Date Modified: 16/02/2005                                     *
+    ›F* Notes        : Change printing due to new certificate         *
+    ›F*---------------------------------------------------------------*
+    ›F* Modified By  : Tee Chong Hong                                 *
+    ›F* Date Modified: 04/02/2007                                     *
+    ›F* Notes        : To eliminate printing of blank pages.          *
+    ›F*****************************************************************
+    šH*---------------------------------------------------------------*
+    šH*  Date    Name    Description                                  *
+    šH*  090919  TAYLH   Add field to SSTCPD                          *
+    šH*---------------------------------------------------------------*
+     FSST702FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN2
+     FSSTCPH  IF  E           K        DISK
+     FSSTCPD  IF  E           K        DISK
+     FSCHUSR  IF  E           K        DISK
+     FMENUCTL IF  E                    DISK                           UC
+     F*
+    šF*******************************************************
+     E                    ERR     1  15 60               ERROR MESSAGE
+    šE*****************************************************************
+     E*                   MTH     1  12 10               Month Array
+    šE*******************************************************
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+    šI** Year/Month
+     I            DS
+     I                                        1   80SCPYMD
+     I                                        1   40XYY
+     I                                        5   60XMM
+     I                                        7   80XDD
+     C*
+     C*****************************************************************
+     C           *ENTRY    PLIST
+     C                     PARM           INNUMB  50
+     C*
+     C                     Z-ADD12        SCRNSZ  30
+     C                     Z-ADD0         BATCH#
+     C                     MOVEL*BLANK    FIRST   1
+     C                     MOVEL*BLANK    GOTREC  1
+     C                     MOVEL'A'       STS
+     C                     Z-ADD0         REC#
+     C*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+     C***
+    šC* Get the screen system date with the century inclusive
+     C                     CALL 'DATE10'
+     C                     PARM           SCDATE           With Century
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM SCDATE    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C                     Z-ADDOTDATE    CURDTE  80       System Date
+     C*
+09099C           RLOAD     TAG
+     C                     EXSR NEWOPT
+     C*
+     C           START     TAG
+     C                     WRITESCRN3
+     C                     MOVEA'000000'  *IN,21
+     C                     MOVEL*BLANKS   ERROR
+     C                     EXFMTSCRN1                      SCRN1
+     C*
+     C   KA                GOTO END
+     C*
+     C                     Z-ADDSFLLOC    SFSTRT
+     C*                                                     RECORDS
+     C*--------------------Validate Input
+     C*                                                     RECORDS
+     C           STS       IFNE 'A'
+     C           STS       ANDNE'C'
+     C           STS       ANDNE*BLANK
+     C                     MOVELERR,2     ERROR
+     C                     SETON                     22
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C*-------------------------------------------------------
+     C* NEW SEARCH FIELD ENTERED?
+     C*
+     C   02                DO                              02 = CHG ON SCR
+     C                     EXSR NEWOPT
+     C                     GOTO START
+     C                     END
+     C*
+     C*-------------------------------------------------------
+     C* ROLLUP KEY ACTIVATED, LOAD NEXT PAGE
+     C*
+     C   03                DO
+     C                     EXSR LDSFLE
+     C                     GOTO START
+     C                     END
+     C*
+     C*-------------------------------------------------------
+     C* SEE IF THERE WAS A SELECTION (IF SUBFILE NOT EMPTY)
+     C*
+     C  N51                GOTO START                       NO DETAIL
+     C*                                                     RECORDS
+     C*----------------------------------------------------------------
+     C* PROCESS DETAIL RECORDS - FIND OUT IF ANY WERE SELECTED
+     C*
+     C                     EXSR VALID
+     C*
+     C*Printing Of Certificate
+     C*
+     C   KE                DO
+09099C***                  EXSR VALID
+     C*
+     C*Issue message when no recs being selected
+     C*
+     C           GOTREC    IFEQ *BLANK
+     C                     MOVELERR,5     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C           1         DO   SAVRRN    XRRN    50
+     C*
+     C           XRRN      CHAINSCRN2                98
+     C           *IN98     IFEQ '0'
+     C           SEL       IFEQ 'X'
+09099C                     CALL 'SST709'
+  |  C                     PARM           SCPNUM
+  |  C***                  CALL 'SST708CL'
+  |  C***                  PARM           SCPNUM
+  |  C                     ENDIF
+  |  C           SEL       IFEQ 'F'
+  |  C                     CALL 'SST848CL'
+  |  C                     PARM           SCPNUM
+09099C                     ENDIF
+     C                     ENDIF
+     C*
+     C                     ENDDO                           END OF SUBFILE
+     C*
+09099C***                  GOTO END
+09099C                     GOTO RLOAD
+     C*
+     C                     ENDDO
+     C*
+     C                     GOTO START
+     C*
+     C           END       TAG
+     C                     SETON                     LR
+     C                     RETRN
+     C*****************************************************************
+     C* A NEW SELECTION OPTION WAS SPECIFIED SO GO AND REDISPLAY THE
+     C* SUBFILE
+     C*
+     C           NEWOPT    BEGSR
+     C*
+     C           BATCH#    SETLLSSTCPH
+     C*
+     C                     Z-ADD0         RRN     50
+     C                     Z-ADD0         SAVRRN  50
+     C                     SETON                     50
+     C                     WRITESCRN1
+     C                     SETOF                     505155
+     C                     EXSR LDSFLE
+     C*
+     C                     ENDSR
+     C********************************************************************
+     C* LDSFLE - LOAD ONE PAGE OF SUBFILE.                               *
+     C********************************************************************
+     C           LDSFLE    BEGSR
+     C*
+     C                     Z-ADDSAVRRN    RRN
+     C*
+     C           1         DO   SCRNSZ
+     C*
+     C           READER    TAG
+     C                     SETOF                     55
+     C*
+     C*--------------------Beginning Of retrieve records
+     C*
+     C                     READ SSTCPH                   55
+     C*
+     C  N55                DO
+     C*
+     C           STS       IFEQ *BLANK
+     C                     ELSE
+     C           STS       IFNE SCPSTS
+     C                     GOTO READER
+     C                     ENDIF
+     C                     ENDIF
+     C*
+     C                     Z-ADDSCPNUM    B#      80
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM SCPDTE    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C                     Z-ADDOTDATE    CRTDTE
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM SCPYMD    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C                     Z-ADDOTDATE    CLSDTE
+     C*
+     C           SCPBID    CHAINSCHUSR               97
+     C  N97                MOVELSCHNAM    CNAME
+     C   97                MOVEL*BLANK    CNAME
+     C*
+     C                     Z-ADD0         REC#
+     C*
+     C           B#        SETLLSSTCPD
+     C           XX        TAG
+     C           B#        READESSTCPD                   94
+     C  N94                DO
+     C                     ADD  1         REC#
+     C                     GOTO XX
+     C                     ENDDO
+     C*
+     C  N51                SETON                     51
+     C                     ADD  1         RRN
+     C*
+     C                     MOVE *BLANK    SEL
+     C                     WRITESCRN2
+     C                     ENDDO
+     C  N55                END
+     C*
+     C                     Z-ADDRRN       SFSTRT
+     C                     Z-ADDRRN       SAVRRN
+    šC*
+     C                     ENDSR
+     C********************************************************************
+     C* VALIDATE RECORDS SELECTED                                        *
+     C********************************************************************
+     C           VALID     BEGSR
+     C*
+     C           GOTREC    IFEQ *BLANK
+     C                     MOVEL*BLANK    GOTREC
+     C                     ENDIF
+     C*
+     C                     SETOF                     99
+     C                     READCSCRN2                    99
+     C*
+     C           *IN,99    DOWEQ'0'
+     C                     SETOF                     21
+     C*
+     C*--------------------Validate key in value
+     C*
+     C           SEL       IFNE 'I'
+     C           SEL       ANDNE'X'
+09099C           SEL       ANDNE'F'
+     C           SEL       ANDNE*BLANK
+     C                     MOVELERR,1     ERROR
+     C                     SETON                     21
+     C                     UPDATSCRN2
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C           SEL       IFEQ 'X'
+     C           SCPSTS    ANDEQ'C'
+     C                     MOVELERR,3     ERROR
+     C                     SETON                     21
+     C                     MOVEL*BLANK    SEL
+     C                     UPDATSCRN2
+     C                     GOTO START
+     C                     ENDIF
+     C*
+09099C           SEL       IFEQ 'X'
+  |  C           SCPTYP    ANDEQ'F'
+     C                     MOVELERR,6     ERROR
+     C                     SETON                     21
+     C                     MOVEL*BLANK    SEL
+     C                     UPDATSCRN2
+  |  C                     GOTO START
+09099C                     ENDIF
+09099C           SEL       IFEQ 'F'
+  |  C           SCPTYP    IFEQ 'A'
+  |  C           SCPTYP    OREQ 'G'
+     C                     MOVELERR,7     ERROR
+     C                     SETON                     21
+     C                     MOVEL*BLANK    SEL
+     C                     UPDATSCRN2
+  |  C                     GOTO START
+  |  C                     ENDIF
+09099C                     ENDIF
+     C*
+     C           SEL       IFEQ 'I'
+     C                     CALL 'SST549'
+     C                     PARM           SCPNUM
+     C                     PARM           SCPBYM
+     C                     PARM           SCPTYP
+     C                     MOVEL*BLANK    SEL
+     C                     UPDATSCRN2
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C           SEL       IFEQ 'X'
+09099C           SEL       OREQ 'F'
+     C*          GOTREC    IFEQ *BLANK
+     C                     MOVEL'Y'       GOTREC
+     C                     ENDIF
+     C*
+     C                     READCSCRN2                    99
+     C                     ENDDO
+     C                     ENDSR
+     C*
+     C********************************************************************
+     C* CLEAR WORK FILE                                                  *
+     C********************************************************************
+     C*          DFILE     BEGSR
+     C*
+     C*          NXT       TAG
+     C*                    READ WRKCER                   94
+     C*          *IN94     DOWEQ'0'
+     C*                    DELETWRKCER
+     C*                    GOTO NXT
+     C*                    READ WRKCER                   94
+     C*                    ENDDO
+     C*
+     C*                    ENDSR
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C*
+     O* T A B L E S
+     O*=====================================================================
+**
+Please key in X=Print A/G, F=FSS or I=VIEW Details.          1
+     Please key in A=Active, C=Completed, Blanks=All Record !2
+Certification Batch already processed, SELECT is not allowed!3
+   These are not JMC courses, please check Certificate Type !4
+       You've not select any batch for printing !            5
+Not allow to print for certificate type ='F'.                6
+Not allow to print for certificate type ='A'/'G'.            7

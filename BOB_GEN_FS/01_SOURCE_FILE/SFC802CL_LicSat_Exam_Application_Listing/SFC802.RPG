@@ -1,0 +1,282 @@
+    šH****************************************************************
+     H* Program Name : SFC802
+     H* Written By   : TAYLH
+    šH* MODIFIED ON  : 13 Aug 2018
+    šH* NOTE         : Lic/Sat Exam Application Candidate Listing    *
+    šH*--------------------------------------------------------------*/
+     FSFC802FMCF  E                    WORKSTN
+     FMENUCTL IF  E                    DISK
+     FMENUPRF IF  E           K        DISK
+     FSXMEAPL2IF  E           K        DISK
+     FSGMEXML1IF  E           K        DISK
+     FSFCMST  IF  E           K        DISK
+     FSFRUAL  IF  E           K        DISK
+    šF*******************************************************
+     E                    ERR     1  15 60               ERROR MESSAGE
+    šE*******************************************************
+     I           SDS
+     I*           PROGRAM DATA STRUCTURE
+     I                                     *PROGRAM QPROG                 Screen
+     I                                     *PARMS   QPARMS                Number
+     I                                      244 253 QJOBN                 System
+     I                                      254 263 QUSER                 System
+    šI** DATE - YYYYMMDD
+     I            DS
+     I                                        1   80TEMDAT
+     I                                        1   60TEMMM
+     I                                        7   80TEMDD
+     I*=====================================================================
+     C           *ENTRY    PLIST
+     C                     PARM           WTRNO
+     C                     PARM           WYYMM
+     C                     PARM           WEXNUM  60
+     C                     PARM           SEL     1
+     C                     PARM           KEY1    2
+     C*
+     C           RTRREC    KLIST
+     C                     KFLD           WTRNO
+     C                     KFLD           WYYMM
+     C*
+     C           KEYSTR    KLIST
+     C                     KFLD           INUSR#
+     C                     KFLD           WTRNO
+     C***
+     C           1         CHAINMENUCTL              99
+     C***
+     C*
+     C           QUSER     CHAINMENUPRF              97
+     C  N97                Z-ADDMENUSR    INUSR#  50
+     C   97                Z-ADD0         INUSR#
+    šC*
+    šC* Get the screen system date with the century inclusive
+     C***
+     C                     CALL 'DATE10'
+     C                     PARM           SCDATE           With Century
+     C                     TIME           TTIME   60
+ ˆ   C*
+     C           START     TAG
+     C                     EXFMTSCRN1
+     C                     MOVEA'0000000' *IN,21
+     C                     MOVEA'0000000' *IN,28
+     C                     MOVEL*BLANKS   ERROR
+     C*
+    šC*  Cmd 01 = Return
+     C   KA                DO
+     C                     MOVEL'KA'      KEY1
+     C                     GOTO END                        CMD 01
+     C                     ENDDO
+    šC*
+    šC* Cmd 02 = Search Licensee/Satelite School
+     C   KB                DO
+     C                     Z-ADD0         WTRNO
+     C                     CALL 'SFC667'
+     C                     PARM           WTRNO   30
+     C                     PARM           ZFLOCN  30
+     C*
+     C           WTRNO     IFEQ *ZERO
+     C                     MOVEL*BLANKS   WFFRDS
+     C                     GOTO START
+     C                     ELSE
+     C                     SETOF                     89
+     C           WTRNO     CHAINSFCMST               89
+     C  N89                DO
+     C                     MOVELSFFRDS    WFFRDS
+     C                     GOTO START
+     C                     ENDDO
+     C   89                DO
+     C                     MOVEL*BLANKS   WFFRDS
+     C                     MOVELERR,1     ERROR
+     C                     SETON                     23
+     C                     GOTO START
+     C                     ENDDO
+     C                     ENDIF
+     C                     ENDDO
+    šC*
+    šC* Cmd 03 = Search Exam Code
+     C   KC                DO
+     C                     CALL 'SXM505'
+     C                     PARM           WEXAM
+     C*
+     C           WEXAM     IFEQ *BLANK
+     C                     MOVEL*BLANK    EXMDSC
+     C                     GOTO START
+     C                     ENDIF
+     C                     SETOF                     95
+     C           WEXAM     CHAINSGMEXML1             95
+     C  N95                DO
+     C                     Z-ADDSXMNUM    WEXNUM
+     C                     MOVELSXMNAM    EXMDSC
+     C                     ENDDO
+     C                     GOTO START
+     C                     ENDDO
+     C*
+     C                     MOVEL*BLANK    FOUND
+ ˆ   C*
+     C           WTRNO     IFEQ *ZERO
+     C                     MOVEL*BLANK    WFFRDS
+     C                     MOVELERR,1     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C           WTRNO     IFNE *ZERO
+     C                     SETOF                     99
+     C           WTRNO     CHAINSFCMST               99
+     C  N99                MOVELSFFRDS    WFFRDS
+     C   99                DO
+     C                     MOVEL*BLANK    WFFRDS
+     C                     MOVELERR,2     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDDO
+     C                     ENDIF
+     C*
+     C                     SETOF                     96
+     C           KEYSTR    CHAINSFRUAL               96
+     C   96                DO
+     C                     MOVELERR,3     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDDO
+    šC*
+     C           WYYMM     IFEQ *ZERO
+     C                     MOVELERR,4     ERROR
+     C                     SETON                     22
+     C                     GOTO START
+     C                     ELSE
+     C                     Z-ADD0         TEMDAT
+     C                     Z-ADD0         TEMMM
+     C                     Z-ADD0         TEMDD
+     C                     Z-ADDWYYMM     TEMMM
+     C                     Z-ADD01        TEMDD
+     C                     Z-ADDTEMDAT    XYYMM   80        YMD
+     C                     Z-ADD0         ZYYMM   80        DMY
+     C                     CALL 'DAT507'
+     C                     PARM XYYMM     INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           ZYYMM     PARM           OTDATE  80        DMY
+     C*
+     C*
+    šC*  In valid DDMMYYYY format
+     C                     MOVEL*BLANKS   ERRFDT
+     C                     CALL 'SGM525'
+     C                     PARM ZYYMM     INDATE  80       DMY
+     C                     PARM           ERRFDT  1
+     C           ERRFDT    IFEQ 'Y'
+     C                     MOVELERR,6     ERROR
+     C                     SETON                     22
+     C                     GOTO START
+     C                     ENDIF
+     C                     ENDIF
+     C*
+     C           WYYMM     IFNE 0
+     C           RTRREC    SETLLSXMEAPL2
+     C           RTRREC    READESXMEAPL2                 98
+     C  N98                DO
+     C                     MOVEL'Y'       FOUND   1
+     C                     GOTO OUT
+     C                     ENDDO
+     C           RTRREC    READESXMEAPL2                 98
+     C                     ENDIF
+     C*
+     C           FOUND     IFEQ *BLANK
+     C                     MOVEL*BLANK    FOUND
+     C                     MOVELERR,5     ERROR
+     C                     SETON                     22
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C           OUT       TAG
+     C*
+     C           WEXAM     IFEQ *BLANKS
+     C                     MOVELERR,7     ERROR
+     C                     SETON                     23
+     C                     GOTO START
+     C                     ELSE
+     C*
+     C                     SETOF                     95
+     C           WEXAM     CHAINSGMEXML1             95
+     C  N95                DO
+     C                     Z-ADDSXMNUM    WEXNUM
+     C                     MOVELSXMNAM    EXMDSC
+     C                     ENDDO
+     C   95                DO
+     C                     Z-ADD0         WEXNUM
+     C                     MOVEL*BLANKS   EXMDSC
+     C                     MOVELERR,8     ERROR
+     C                     SETON                     23
+     C                     GOTO START
+     C                     ENDDO
+     C                     ENDIF
+     C*
+     C*Check printing sorting order selection
+     C*
+     C           SEL1      IFEQ *BLANK
+     C           SEL2      ANDEQ*BLANK
+     C           SEL3      ANDEQ*BLANK
+     C                     MOVELERR,9     ERROR
+     C                     SETON                     242526
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C           SEL1      IFNE *BLANK
+     C           SEL2      ANDNE*BLANK
+     C           SEL3      ANDNE*BLANK
+     C                     MOVELERR,9     ERROR
+     C                     SETON                     242526
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C           SEL1      IFNE *BLANK
+     C           SEL2      ANDNE*BLANK
+     C                     MOVELERR,9     ERROR
+     C                     SETON                     2425
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C           SEL1      IFNE *BLANK
+     C           SEL3      ANDNE*BLANK
+     C                     MOVELERR,9     ERROR
+     C                     SETON                     2426
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C           SEL2      IFNE *BLANK
+     C           SEL3      ANDNE*BLANK
+     C                     MOVELERR,9     ERROR
+     C                     SETON                     2526
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C  NKG                GOTO START
+     C*
+     C           SEL1      IFNE *BLANK
+     C                     MOVEL'1'       SEL
+     C                     ENDIF
+     C*
+     C           SEL2      IFNE *BLANK
+     C                     MOVEL'2'       SEL
+     C                     ENDIF
+     C*
+     C           SEL3      IFNE *BLANK
+     C                     MOVEL'3'       SEL
+     C                     ENDIF
+     C*
+     C                     MOVEL'KG'      KEY1
+     C*
+     C           END       TAG
+     C                     SETON                     LR
+     C*
+     O* T A B L E S
+     O*=====================================================================
+**
+       Exam centre must not be blank.                       01
+       Exam centre does not exist, please check.            02
+     You are not authorised to access this school.          03
+               Exan period must not be blank.               04
+             No candidate found for this period.            05
+                  Invalid date keyed in.                    06
+             Examination Code must not be blank.            07
+             Examination Code not found, please check.      08
+        Please select one Report Sorting Order only.        09

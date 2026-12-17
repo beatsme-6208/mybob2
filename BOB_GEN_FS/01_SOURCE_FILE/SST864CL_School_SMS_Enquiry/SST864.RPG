@@ -1,0 +1,513 @@
+    šH*****************************************************************
+    šH* YAMAHA MUSIC (ASIA) PTE LTD, INFORMATION TECHNOLOGY DIVISION  *
+    šH*---------------------------------------------------------------*
+    šH*****************************************************************
+    šH*  PROGRAM NAME  :  SST864                                      *
+    šH*  DESCRIPTION   :  SMS School Enquiry                          *
+    šH*  DATE WRITTEN  :  01/12/2009                                  *
+    šH*  WRITTEN BY    :  Janice Tay                                  *
+    šH*                                                               *
+    šH*  Date   Name   Description                                    *
+    šH* 020810  TAYLH  Recompile due to MKTSMH text chg frm 160 to 459*
+    šH* 270910  TAYLH  Add input mobile in selection criteria         *
+    šH*                Chg browse list remove Send by Name, Send Time *
+    šH*                add Send by, Mobile#                           *
+    šH* 021110  TAYLH  If mobile#<> sms mobile# or student# <> sms    *
+    šH*                student# skip the rec                          *
+    šH* 290212  TAYLH   Include check for sales team/staff file for   *
+    šH*                 user access stores                            *
+    šH* 260912  TAYLH   Add student/payer type                        *
+    šH* 161214  TAYLH   Chg logical file MKTSMH from L1 to L2         *
+    šH* 020318  TAYLH   Chg logical file for loading file             *
+    šH* 170320  TAYLH   Include Teacher in SMS enquiry                *
+    šF*****************************************************************
+     FSST864FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN2
+     FMENUCTL IF  E                    DISK                           UC
+     FMENUPRF IF  E           K        DISK
+27090F*SCHUSR IF  E           K        DISK
+29022F*SCHUAL IF  E           K        DISK
+     FSCHUALL1IF  E           K        DISK
+29022F*           RSCHUAL                           KRENAMEWCHUALL1
+     FTBLSTR  IF  E           K        DISK
+16124FMKTSMHL2IF  E           K        DISK
+  |  F            RMKTSMH                           KRENAMEWKTSMHL2
+16124F*KTSMHL1IF  E           K        DISK
+27090FMKTSMD  IF  E           K        DISK
+     E***** Array Specification ***************************************
+02038E***                 DSC     1   1 60                             E
+     E                    ERR     1  10 60               error msg     E
+     I********************************************************************
+     I*           I N P U T            S P E C I F I C A T I O N S
+     I* ------------------------------------------------------------------
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+    šI** user id, terminal id
+     I           SDS
+     I*           PROGRAM DATA STRUCTURE
+     I                                     *PROGRAM QPROG                 Screen
+     I                                     *PARMS   QPARMS                Number
+     I                                      244 253 TERMID                System
+     I                                      254 263 USERID                System
+     C*****************************************************************
+     C* I N I T I A L I Z A T I O N
+     C* ------------------------------------------------------------------
+     C*
+     C           *ENTRY    PLIST
+     C                     PARM           INSTR   30
+     C*
+16124C***        KEYS1     KLIST
+  |  C*                    KFLD           QMHTYP  3
+  |  C*                    KFLD           WTESTR
+16124C***                  KFLD           ZFRDAT
+     C*
+16124C           KEYS2     KLIST
+  |  C                     KFLD           QMHTYP  3
+16124C                     KFLD           ZFRDAT
+     C                     MOVEL'SCH'     QMHTYP
+     C*
+     C           KEYSTR    KLIST
+     C                     KFLD           INUSR#
+     C                     KFLD           SMHSTR
+     C*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+     C*
+     C           USERID    CHAINMENUPRF              97
+     C  N97                Z-ADDMENUSR    INUSR#  50
+     C   97                Z-ADD0         INUSR#
+     C*
+     C* if no  school code passed in get default school code,
+     C           INSTR     IFNE 0
+     C                     Z-ADDINSTR     WTESTR
+     C                     ELSE
+     C           INUSR#    CHAINSCHUALL1             97
+     C  N97                Z-ADDSTRNUM    WTESTR
+     C   97                Z-ADD0         WTESTR
+     C                     ENDIF
+     C*
+     C           WTESTR    CHAINTBLSTR               97
+     C  N97                MOVELSTRNAM    WTRNAM
+     C   97                MOVEL*BLANK    WTRNAM
+     C*
+    šC* Get the screen system date with the century inclusive
+     C                     CALL 'DATE10'
+     C                     PARM           SCDATE           With Century
+     C*
+27090C****                 Z-ADD9999      SCRNSZ  30
+27090C                     Z-ADD12        SCRNSZ  30
+     C*
+     C                     Z-ADD0         ZTODAT
+     C                     Z-ADD*HIVAL    ZFRDAT
+16124C***        KEYS1     SETGTMKTSMHL1
+  |  C***                  READPMKTSMHL1                 61
+  |  C           KEYS2     SETGTMKTSMHL2
+16124C                     READPMKTSMHL2                 61
+     C  N61                Z-ADDSMHSSD    ZTODAT
+     C*
+     C                     Z-ADDSCDATE    WFRDAT
+     C                     CALL 'DAT507'
+     C                     PARM WFRDAT    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C           ZFRDAT    PARM           OTDATE  80        DMY
+     C*
+     C           ZTODAT    IFLT ZFRDAT
+     C                     Z-ADDZFRDAT    ZTODAT
+     C                     ENDIF
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM ZTODAT    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           WTODAT    PARM           OTDATE  80        DMY
+     C*
+     C                     EXSR NEWOPT
+     C*
+    ˜C           SCR01     TAG
+     C                     WRITESCRN3
+     C                     EXFMTSCRN1
+     C                     MOVEL*BLANK    ERROR
+     C                     MOVEA'000000'  *IN,21
+    šC*  Cmd 01 = Return
+     C   KA                GOTO END
+    šC*
+    šC** Cmd 02 = Search school
+    šC*
+     C   KB                DO
+     C                     CALL 'SGM526'
+     C                     PARM INUSR#    ZNUSR#  50        User#
+     C                     PARM WTESTR    ZTRNUM  30        SchoolCde
+     C           ZTRNUM    IFNE *ZEROS
+     C                     Z-ADDZTRNUM    WTESTR
+     C                     SETON                     02
+     C                     ENDIF
+     C                     ENDDO                           KB
+    šC*
+    šC*  Cmd 04 = View Status
+     C   KD                DO
+     C                     MOVEL*BLANKS   TBLNAM  6
+     C                     MOVEL*BLANKS   TBLVAL  6
+     C                     MOVEL'SMHSTS'  TBLNAM
+     C                     CALL 'TBLF03'
+     C                     PARM           TBLNAM
+     C                     PARM           TBLVAL
+     C                     ENDDO
+    šC*
+    šC* Validate the school code
+     C           WTESTR    IFEQ *ZEROS
+16050C*** 020308           MOVELDSC,1     WTRNAM
+  |  C*                    MOVELERR,10    ERROR
+  |  C*                    SETON                     21
+16050C*** 020308           GOTO SCR01
+     C                     ELSE
+     C           WTESTR    CHAINTBLSTR               96
+     C   96                DO
+     C                     MOVELERR,2     ERROR
+     C                     SETON                     21
+     C                     GOTO SCR01
+     C                     ENDDO
+16050C* Check user authority for the store
+  |  C***                  MOVEL*BLANK    OUTCDA
+     C*                    CALL 'SGM527'
+     C*                    PARM INUSR#    ZNUSR#  50        User#
+     C*                    PARM WTESTR    ZTRNUM  30        SchoolCde
+     C*                    PARM           OUTCDA  1         Y-OK,N-Err
+     C*          OUTCDA    IFNE 'Y'
+     C*                    MOVELERR,3     ERROR
+     C*                    SETON                     21
+  |  C*                    GOTO SCR01
+16050C***                  ENDIF
+     C                     ENDIF
+    šC*
+    šC* Validate Send Date from
+     C                     Z-ADD0         ZFRDAT  80
+     C           WFRDAT    IFEQ *ZERO
+     C                     MOVELERR,4     ERROR
+     C                     SETON                     22
+     C                     GOTO SCR01
+     C                     ENDIF
+     C                     CALL 'DAT507'
+     C                     PARM WFRDAT    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C           ZFRDAT    PARM           OTDATE  80        DMY
+     C*
+    šC*  In valid DDMMYYYY format
+     C                     MOVEL*BLANKS   ERRFDT
+     C                     CALL 'SGM525'
+     C                     PARM WFRDAT    INDATE  80       DMY
+     C                     PARM           ERRFDT  1
+     C           ERRFDT    IFEQ 'Y'
+     C                     MOVELERR,5     ERROR
+     C                     SETON                     22
+     C                     GOTO SCR01
+     C                     ENDIF
+    šC*  in valid year range
+     C                     MOVEL*BLANKS   ERRFDT
+     C                     CALL 'DAT506'
+     C                     PARM WFRDAT    INDATE  80       DMY
+     C                     PARM           ERRFDT  1
+     C                     PARM           ERROR
+     C           ERRFDT    IFEQ 'Y'
+     C                     SETON                     22
+     C                     GOTO SCR01
+     C                     ENDIF
+    šC*
+    šC* Validate txn date to
+     C                     Z-ADD0         ZTODAT  80
+     C           WTODAT    IFEQ *ZERO
+     C                     MOVELERR,6     ERROR
+     C                     SETON                     23
+     C                     GOTO SCR01
+     C                     ENDIF
+     C                     CALL 'DAT507'
+     C                     PARM WTODAT    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C           ZTODAT    PARM           OTDATE  80        DMY
+     C*
+    šC*  In valid DDMMYYYY format
+     C                     MOVEL*BLANKS   ERRFDT
+     C                     CALL 'SGM525'
+     C                     PARM WTODAT    INDATE  80       DMY
+     C                     PARM           ERRFDT  1
+     C           ERRFDT    IFEQ 'Y'
+     C                     MOVELERR,7     ERROR
+     C                     SETON                     23
+     C                     GOTO SCR01
+     C                     ENDIF
+    šC*  in valid year range
+     C                     MOVEL*BLANKS   ERRFDT
+     C                     CALL 'DAT506'
+     C                     PARM WTODAT    INDATE  80       DMY
+     C                     PARM           ERRFDT  1
+     C                     PARM           ERROR
+     C           ERRFDT    IFEQ 'Y'
+     C                     SETON                     23
+     C                     GOTO SCR01
+     C                     ENDIF
+    šC*
+    šC* Validate txn date from < date to
+     C           ZTODAT    IFLT ZFRDAT
+     C                     MOVELERR,8     ERROR
+     C                     SETON                     2223
+     C                     GOTO SCR01
+     C                     ENDIF
+    šC*
+    šC*  Validate rec sts
+     C           WSTS      IFNE *BLANK
+     C           WSTS      IFEQ '?'
+     C                     MOVEL'SMHSTS'  TBLNAM
+     C                     MOVEL*BLANKS   TBLVAL
+     C                     CALL 'TBLF03'
+     C                     PARM           TBLNAM  6
+     C                     PARM           TBLVAL  6
+     C           TBLVAL    IFNE *BLANK
+     C                     MOVELTBLVAL    WSTS
+     C                     SETON                     02
+     C                     ENDIF
+     C                     ENDIF
+     C                     MOVEL*BLANK    TBLYN
+     C                     MOVEL*BLANK    TBLVAL
+     C                     MOVEL*BLANK    TBLDSC
+     C                     MOVELWSTS      TBLVAL
+     C                     CALL 'TBLF04'
+     C                     PARM 'SMHSTS'  TBLNAM
+     C                     PARM           TBLVAL
+     C                     PARM           TBLDSC 35
+     C                     PARM           TBLYN   1
+     C           TBLYN     IFNE 'Y'
+     C                     MOVELERR,1     ERROR
+     C                     SETON                     24
+     C                     GOTO SCR01
+     C                     ENDIF
+     C                     ENDIF
+    šC*
+    šC*  Validate Student/Payer Type
+26092C           WTTYPE    IFNE *BLANK
+  |  C           WTTYPE    IFEQ '?'
+  |  C                     MOVEL'STTYPE'  TBLNAM
+  |  C                     MOVEL*BLANKS   TBLVAL
+  |  C                     CALL 'TBLF03'
+  |  C                     PARM           TBLNAM  6
+  |  C                     PARM           TBLVAL  6
+  |  C           TBLVAL    IFNE *BLANK
+  |  C                     MOVELTBLVAL    WTTYPE
+  |  C                     SETON                     02
+  |  C                     ENDIF
+  |  C                     ENDIF
+  |  C                     MOVEL*BLANK    TBLYN
+  |  C                     MOVEL*BLANK    TBLVAL
+  |  C                     MOVEL*BLANK    TBLDSC
+  |  C                     MOVELWTTYPE    TBLVAL
+  |  C                     CALL 'TBLF04'
+  |  C                     PARM 'STTYPE'  TBLNAM
+  |  C                     PARM           TBLVAL
+  |  C                     PARM           TBLDSC 35
+  |  C                     PARM           TBLYN   1
+  |  C           TBLYN     IFNE 'Y'
+  |  C                     MOVELERR,9     ERROR
+  |  C                     SETON                     27
+  |  C                     GOTO SCR01
+  |  C                     ENDIF
+26092C                     ENDIF
+     C*-------------------------------------------------------
+     C* NEW SEARCH FIELD ENTERED?
+     C*
+     C   02                DO                              02 = CHG ON SCR
+     C                     EXSR NEWOPT
+     C                     GOTO SCR01
+     C                     END
+     C*
+02038C***03                DO                              02 = CHG ON SCR
+02038C   03N71             DO                              02 = CHG ON SCR
+     C                     EXSR LDSFLE
+     C                     GOTO SCR01
+     C                     END
+     C*
+02038C                     Z-ADDSFLLOC    SFSTRT
+     C*
+     C  N51                GOTO SCR01                       NO DETAIL
+     C*
+     C*----------------------------------------------------------------
+     C* PROCESS DETAIL RECORDS - FIND OUT IF ANY WERE SELECTED
+     C*
+     C                     SETOF                     91
+     C                     READCSCRN2                    91
+     C           *IN,91    DOWEQ'0'
+     C*
+     C           SEL       IFEQ 'I'
+     C                     CALL 'SST865'
+     C                     PARM           YMHBCH
+     C                     MOVEL*BLANK    SEL
+     C                     UPDATSCRN2
+     C                     ENDIF
+     C                     READCSCRN2                    91
+     C                     ENDDO                           END DO 99
+     C*
+     C*-------------------------------------------------------
+     C                     GOTO SCR01
+     C*
+    ˜C           END       TAG
+     C                     SETON                     LR
+     C                     RETRN
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** NEWOPT -- New selection criteria                            **
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           NEWOPT    BEGSR
+     C*
+     C*
+     C                     MOVEL*BLANKS   WTRNAM
+     C           WTESTR    IFNE *ZEROS
+     C           WTESTR    CHAINTBLSTR               98
+     C  N98                MOVELSTRNAM    WTRNAM
+     C                     ENDIF
+     C*
+16124C****       WTESTR    IFEQ 0
+  |  C****       QMHTYP    SETLLMKTSMHL1
+  |  C****                 ELSE
+  |  C****       KEYS1     SETLLMKTSMHL1
+  |  C****                 ENDIF
+16124C           KEYS2     SETLLMKTSMHL2
+     C                     Z-ADD0         RRN     50
+27090C                     Z-ADD0         SAVRRN  50
+     C                     SETON                     50
+     C                     WRITESCRN1
+     C                     SETOF                     505155
+02038C                     SETOF                     71
+     C                     EXSR LDSFLE
+02038C                     Z-ADD1         SFSTRT
+     C                     ENDSR
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** LDSFLE -- Load One Page of Subfile                          **
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           LDSFLE    BEGSR
+     C*
+     C*
+27090C                     Z-ADDSAVRRN    RRN
+27090C                     Z-ADD0         RCNT    50
+     C                     SETOF                     55
+16124C***        QMHTYP    READEMKTSMHL1                 55
+16124C           QMHTYP    READEMKTSMHL2                 55
+     C           *IN55     DOWEQ'0'
+     C           ZTODAT    IFLT SMHSSD
+16124C***                  GOTO NXTREC
+02038C                     SETON                     71
+16124C                     GOTO ENDREC
+     C                     ENDIF
+     C           WSTS      IFNE *BLANK
+     C           WSTS      ANDNESMHSTS
+     C                     GOTO NXTREC
+     C                     ENDIF
+     C           WTESTR    IFNE SMHSTR
+     C           WTESTR    ANDNE0
+16124C                     GOTO NXTREC
+16124C***                  GOTO ENDREC
+     C                     ENDIF
+     C*
+     C           ZFRDAT    IFGT SMHSSD
+     C                     GOTO NXTREC
+     C                     ENDIF
+16124C***        ZTODAT    IFLT SMHSSD
+  |  C*          WTESTR    ANDNE0
+  |  C*                    GOTO ENDREC
+16124C***                  ENDIF
+     C*
+29022C***        KEYSTR    CHAINSCHUAL               97
+29022C** 97                GOTO NXTREC
+16050C**** 27022           MOVEL*BLANK    OUTCDA
+  |  C*                    CALL 'SGM527'
+  |  C*                    PARM INUSR#    QNUSR#  50        User#
+  |  C*                    PARM SMHSTR    QTRNUM  30        SchoolCde
+  |  C*                    PARM           OUTCDA  1         Y-OK,N-Err
+  |  C*          OUTCDA    IFNE 'Y'
+  |  C*                    GOTO NXTREC
+16050C**** 29022           ENDIF
+     C*
+27090C           SMHBCH    SETLLMKTSMD
+  |  C           SMHBCH    READEMKTSMD                   91
+  |  C           *IN91     DOWEQ'0'
+  |  C*
+  |  C           WMDTEL    IFNE *BLANK
+27090C           SMDTEL    ANDNEWMDTEL
+02110C****       WMDREF    ANDEQ*ZEROS
+27090C                     GOTO NXTSMD
+  |  C                     ENDIF
+  |  C*
+  |  C           WMDREF    IFNE *ZEROS
+27090C           SMDREF    ANDNEWMDREF
+02110C****       WMDTEL    ANDEQ*BLANK
+27090C                     GOTO NXTSMD
+  |  C                     ENDIF
+  |  C*
+  |  C           WMDTEL    IFNE *BLANK
+  |  C           WMDREF    ANDNE*ZEROS
+  |  C           WMDTEL    ANDNESMDTEL
+  |  C           WMDREF    ANDNESMDREF
+  |  C                     GOTO NXTSMD
+27090C                     ENDIF
+     C*
+26092C           WTTYPE    IFEQ '1'
+  |  C           SMDSRC    ANDNE'C'
+  |  C                     GOTO NXTSMD
+  |  C                     ENDIF
+  |  C           WTTYPE    IFEQ '0'
+  |  C           SMDSRC    ANDEQ'C'
+  |  C                     GOTO NXTSMD
+26092C                     ENDIF
+     C*
+     C                     MOVE *BLANK    SEL
+     C                     Z-ADDSMHBCH    YMHBCH
+     C                     Z-ADDSMHSTR    YMHSTR
+     C                     MOVEL*BLANK    YMHTXT
+     C                     MOVELSMHTXT    YMHTXT
+27090C                     Z-ADD0         YMHSSD
+     C                     CALL 'DAT507'
+     C                     PARM SMHSSD    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           YMHSSD    PARM           OTDATE  80        DMY
+27090C                     Z-ADDSMDREF    YMDREF
+  |  C                     MOVELSMDTEL    YMDTEL
+  |  C***                  Z-ADD0         YMHSST
+  |  C*          SMHSST    DIV  100       YMHSST
+  |  C*                    MOVEL*BLANK    YMHSBT
+  |  C*          SMHSBY    CHAINSCHUSR               96
+27090C**N96                MOVELSCHNAM    YMHSBT
+     C                     MOVELSMHSTS    YMHSTS
+     C  N51                SETON                     51
+     C                     ADD  1         RRN
+27090C                     ADD  1         RCNT
+     C                     WRITESCRN2
+02038C*** 27090  RCNT      CABEQSCRNSZ    ENDREC
+     C*
+    ˜C           NXTSMD    TAG
+  |  C           SMHBCH    READEMKTSMD                   91
+27090C                     ENDDO
+02038C*
+  |  C* Load all detail,
+02038C           RCNT      CABEQSCRNSZ    ENDREC
+    ˜C           NXTREC    TAG
+16124C           QMHTYP    READEMKTSMHL2                 55
+16124C***        QMHTYP    READEMKTSMHL1                 55
+02038C   55                SETON                     71
+     C                     ENDDO
+     C*
+    ˜C           ENDREC    TAG
+02038C***                  Z-ADD1         SFSTRT
+27090C                     Z-ADDRRN       SAVRRN
+     C                     ENDSR
+     C*****************************************************************
+** ERR 89012345678901234567890123456789012345678901234567890
+    Status is invalid.                                           01
+    School number must be valid school number.                   02
+   You are not authorised to access this school.                 03
+   Schedule Send Date from must not be blank !                   04
+   Schedule Send Date from must be in DD/MM/YYYY format.         05
+   Schedule Send Date to m must not be blank !                   06
+   Schedule Send Date to must be in DD/MM/YYYY format.           07
+   Send Date from must be <= Send Date to.                       08
+   Student/Payer type does not exist.                            09
+    School number must not be blank.                             10

@@ -1,0 +1,183 @@
+    šH**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     H**  Program Name  :  SST612                                    **
+    šH**  Created On    :  26/03/2001                                **
+    šH**  Created By    :  Janice Tay                                **
+    šH**  Notes         :  Search For Movement txn code              **
+    šH**                                                             **
+    šF**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     FSST612FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN2
+     FMENUCTL IF  E                    DISK                           UC
+     FSSTMOV  IF  E           K        DISK
+    šI**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šI** subfile location
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           *ENTRY    PLIST
+     C                     PARM           OUTNM1  20       Txn Code
+     C                     PARM           OUTCD3  1        I-Inq/M-Mtd
+    šC*
+    šC*
+    šC** to initialise variables
+    šC*
+     C                     Z-ADD0         C1      10       counter 1
+     C                     Z-ADD0         SCRNSZ  50       screen size
+     C                     Z-ADD14        SCRNSZ           screen size
+    šC*
+    šC** menu control file
+    šC*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+    šC*
+     C* Get the screen system date in DDMMYYYY format
+     C                     CALL 'DATE10'
+     C                     PARM           SCDATE           DDMMYYYY
+    šC*
+    šC* save screen system date to YYYYMMDD format
+    šC*
+     C                     CALL 'DAT507'
+     C                     PARM SCDATE    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C                     PARM           YYMMDD  80
+     C*
+     C* If called by mtd program, then set on indicator 60
+     C           OUTCD3    IFEQ 'M'
+     C                     SETON                     60
+     C                     ELSE
+     C                     SETOF                     60
+     C                     ENDIF
+    šC*
+    ˜C           START     TAG
+     C                     MOVEL*BLANK    WMVDSC
+     C                     Z-ADDOUTNM1    WMVTXN
+     C                     EXSR NEWOPT                     new sel opt
+     C                     Z-ADD1         SFSTRT           sfl start
+    šC*
+    šC**++++++++++++++  s  c  r  e  e  n      o  n  e  ++++++++++++++**
+    ˜C           SCR1      TAG
+     C                     WRITESCRN3
+     C                     EXFMTSCRN1
+    šC*
+     C                     Z-ADDSFLLOC    SFSTRT           sfl start
+    šC** Cmd 01 = Return
+     C   KA                GOTO END                        KA
+    šC*
+    šC*---- NEW SEARCH FIELD ENTERED
+    -C   02                DO                              02 = CHG ON SCR
+   | C                     EXSR NEWOPT
+   | C                     GOTO SCR1
+    -C                     ENDDO                           02
+    šC*
+    šC*---- ROLLUP KEY ACTIVATED, LOAD NEXT PAGE
+    -C   03                DO
+   | C                     EXSR LDSFLE
+   | C                     GOTO SCR1
+    -C                     ENDDO                           03
+     C*
+     C** š Subfile empty ?
+     C  N51                GOTO SCR1                        NO DETAIL
+     C*                                                     RECORDS
+     C*----------------------------------------------------------------
+     C* PROCESS DETAIL RECORDS - FIND OUT IF ANY WERE SELECTED
+     C*
+     C                     SETOF                     99
+     C                     READCSCRN2                    99
+     C           *IN,99    DOWEQ'0'
+     C           SEL       IFEQ 'X'
+01082C** 12/6/12 *IN60     ANDEQ'1'                         Mtd
+     C                     Z-ADDSMVTXN    OUTNM1
+     C                     GOTO END
+12062C                     ELSE
+  |  C**                   ENDIF                           SEL = X
+12062C**         SEL       IFNE 'X'
+     C                     MOVE *BLANK    SEL
+     C                     UPDATSCRN2
+     C                     END
+     C                     READCSCRN2                    99
+     C                     ENDDO                           END DO 99
+    šC*
+     C                     GOTO SCR1
+    šC*
+    ˜C           END       TAG
+     C                     SETON                     LR
+    šC*
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** newopt -- new selection option                              **
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           NEWOPT    BEGSR
+     C                     Z-ADD0         RRN     50
+     C                     Z-ADD0         SAVRRN  50
+     C                     SETON                     50
+     C                     WRITESCRN1
+     C                     SETOF                     505551
+     C                     SETOF                     61    Load Hdr Dsc
+    šC*
+12062C           WMVTXN    CHAINSSTMOV               91
+12062C  N91                MOVELSMVDSC    WMVDSC
+    šC*
+    šC** Set SSTMOV to before first rec of key WMVTXN
+     C           WMVTXN    SETLLSSTMOV
+    šC*
+    šC** load subfile
+     C                     EXSR LDSFLE
+     C                     ENDSR                           newopt
+    šC*
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** ldsfle -- load one page of subfile                          **
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           LDSFLE    BEGSR
+    šC*
+     C                     Z-ADDSAVRRN    RRN
+     C                     Z-ADD0         SCRCTR  20
+     C*
+     C                     EXSR INITDT
+     C                     READ SSTMOV                   55
+     C           *IN55     DOWEQ'0'
+    šC*
+    šC* If display flag is on, then write the rec to list
+     C           SMVDSP    IFEQ 'Y'                         Dsp=Y
+     C           *IN60     OREQ '1'                         Mtd
+    šC* load description, if first time read SSTMOV
+12062C**N61                DO
+  |  C**                   Z-ADDSMVTXN    WMVTXN
+  |  C**                   MOVELSMVDSC    WMVDSC
+  |  C**                   SETON                     61
+12062C**                   ENDDO                           Do N61
+    šC*
+     C                     MOVE *BLANKS   SEL
+     C                     MOVEL*BLANKS   XMVDSC
+     C                     MOVELSMVDSC    XMVDSC
+     C*
+    šC* write to subfile
+     C  N51                SETON                     51
+     C*
+     C                     ADD  1         RRN
+     C                     ADD  1         SCRCTR
+     C                     WRITESCRN2
+     C           SCRCTR    CABGESCRNSZ    ENDDTL
+     C                     EXSR INITDT
+     C                     ENDIF
+     C                     READ SSTMOV                   55
+     C                     ENDDO
+    šC*
+    ˜C           ENDDTL    TAG
+     C                     Z-ADDRRN       SFSTRT           sfl start
+     C                     Z-ADDRRN       SAVRRN
+    šC*
+     C                     ENDSR                           ldsfle
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC* To initialise details list  b/f load data into subfile
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           INITDT    BEGSR
+     C                     Z-ADD*ZEROS    SMVTXN           Txn code     to
+     C                     MOVEL*BLANK    XMVDSC           Description
+     C                     Z-ADD*ZEROS    SMVBCK           Mth backward to
+     C                     Z-ADD*ZEROS    SMVFWD           Mth Forward  to
+     C                     Z-ADD*ZEROS    SMVGAP           Mth Gap      to
+     C                     MOVEL*BLANK    SMVXSH           To oth Sch?
+     C                     MOVEL*BLANK    SMVRSF           Exit Reason?
+     C                     ENDSR
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**

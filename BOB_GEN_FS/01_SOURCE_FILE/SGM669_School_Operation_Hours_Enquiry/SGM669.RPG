@@ -1,0 +1,183 @@
+     F*****************************************************************
+     F*                                                               *
+     F*  PROGRAM DOES THE FOLLOWING:                                  *
+     F*                                                               *
+     F*  School Operation Hours Enquiry                              *
+     F*                                                               *
+     F*****************************************************************
+     F* Created By   : Janice Tay                                     *
+     F* Date Created : 09/09/2011                                     *
+     F* Date Modified:
+     F* Yamaha Req.  :                                                *
+     F* Notes        : School Operation Hours Enquiry                 *
+     F*                                                               *
+     F*****************************************************************
+     FSGM669FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN2
+     FMENUCTL IF  E                    DISK                           UC
+     FTBLSTR  IF  E           K        DISK
+     FSGMOPN  IF  E           K        DISK
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+     C*****************************************************************
+     C*
+     C                     Z-ADD14        SCRNSZ  30
+     C*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+     C***
+    šC* Get the screen system date with the century inclusive
+     C                     CALL 'DATE10'
+     C                     PARM           SCDATE           With Century
+    šC*
+     C                     Z-ADD0         WSYSD   80
+     C                     CALL 'DAT507'
+     C                     PARM SCDATE    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C           WSYSD     PARM           OTDATE  80
+     C*
+     C                     EXSR NEWOPT
+     C*
+    ˜C           START     TAG
+     C                     WRITESCRN3
+     C                     EXFMTSCRN1                      SCRN1
+     C   KA                GOTO END
+     C*
+     C                     Z-ADDSFLLOC    SFSTRT
+     C*
+     C*-------------------------------------------------------
+     C* NEW SEARCH FIELD ENTERED?
+     C*
+     C   02                DO                              02 = CHG ON SCR
+     C                     EXSR NEWOPT
+     C                     GOTO START
+     C                     END
+     C*
+     C*-------------------------------------------------------
+     C* SEE IF THERE WAS A SELECTION (IF SUBFILE NOT EMPTY)
+     C*
+     C  N51                GOTO START                       NO DETAIL
+     C*                                                     RECORDS
+     C*----------------------------------------------------------------
+     C* PROCESS DETAIL RECORDS - FIND OUT IF ANY WERE SELECTED
+     C*
+     C                     SETOF                     99
+     C                     READCSCRN2                    99
+     C           *IN,99    DOWEQ'0'
+    šC*
+     C           SEL       IFEQ 'O'
+     C                     MOVE *BLANK    SEL
+     C                     UPDATSCRN2
+     C                     MOVELSOPCOD    OUTCD1
+     C                     MOVEL*BLANK    OUTCD2
+     C                     Z-ADD*ZEROS    OUTNM3
+     C                     MOVEL'I'       OUTCD4
+     C                     CALL 'SGM548'
+     C                     PARM           OUTCD1  3        Opening code
+     C                     PARM           OUTCD2  1        Day
+     C                     PARM           OUTNM3  40       Start Time
+     C                     PARM           OUTCD4  1        Start Time
+     C                     ENDIF
+    šC*
+     C           SEL       IFEQ 'C'
+     C                     MOVE *BLANK    SEL
+     C                     UPDATSCRN2
+     C                     MOVELSCLCOD    OUTCD1
+     C                     Z-ADD*ZEROS    OUTNM5
+     C                     Z-ADD*ZEROS    OUTNM3
+     C                     MOVEL'I'       OUTCD4
+     C                     CALL 'SGM550'
+     C                     PARM           OUTCD1  3        Closing code
+     C                     PARM           OUTNM5  80
+     C                     PARM           OUTNM3  40
+     C                     PARM           OUTCD4  1
+     C                     ENDIF
+    šC*
+     C           SEL       IFNE *BLANK
+     C                     MOVE *BLANK    SEL
+     C                     UPDATSCRN2
+     C                     ENDIF
+     C*
+     C                     READCSCRN2                    99
+     C                     END                             END DO 99
+     C*
+     C*-------------------------------------------------------
+     C*
+     C                     GOTO START
+     C*
+    ˜C           END       TAG
+     C                     SETON                     LR
+     C                     RETRN
+     C*****************************************************************
+     C* A NEW SELECTION OPTION WAS SPECIFIED SO GO AND REDISPLAY THE
+     C* SUBFILE
+     C*
+     C           NEWOPT    BEGSR
+     C*
+     C                     MOVEL*BLANKS   XTRNAM
+     C                     MOVEL*BLANKS   WTRNAM
+     C           WTRNUM    IFNE *ZEROS
+     C           WTRNUM    CHAINTBLSTR               99
+     C  N99                MOVELSTRNAM    WTRNAM
+     C                     ENDIF
+     C*
+     C           WTRNUM    SETLLSGMOPN
+     C                     Z-ADD0         RRN     50
+     C                     Z-ADD0         SAVRRN  50
+     C                     SETON                     50
+     C                     WRITESCRN1
+     C                     SETOF                     505155
+     C                     EXSR LDSFLE
+     C*
+     C                     ENDSR
+     C********************************************************************
+     C* LDSFLE - LOAD ONE PAGE OF SUBFILE.                               *
+     C********************************************************************
+     C           LDSFLE    BEGSR
+     C*
+     C                     Z-ADDSAVRRN    RRN
+     C*
+     C*
+     C                     SETOF                     55
+     C                     READ SGMOPN                   55
+     C           *IN55     DOWEQ'0'
+     C*
+     C* If operation hours master already ended
+     C           STRNDT    IFNE 0
+     C           STRNDT    ANDLTWSYSD
+     C                     GOTO NXTOPN
+     C                     ENDIF
+     C*
+     C  N51                SETON                     51
+     C                     ADD  1         RRN
+     C*
+     C                     MOVE *BLANK    SEL
+     C                     MOVEL*BLANK    XTRNAM
+     C           STRNUM    CHAINTBLSTR               99
+     C  N99                MOVELSTRNAM    XTRNAM
+     C                     Z-ADD*ZEROS    VTREDT
+     C                     CALL 'DAT507'
+     C                     PARM STREDT    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           VTREDT    PARM           OTDATE  80
+     C                     Z-ADD*ZEROS    VTRNDT
+     C           STRNDT    IFNE *ZEROS
+     C                     CALL 'DAT507'
+     C                     PARM STRNDT    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           VTRNDT    PARM           OTDATE  80
+     C                     ENDIF
+     C                     WRITESCRN2
+    ˜C           NXTOPN    TAG
+     C                     READ SGMOPN                   55
+     C                     ENDDO
+     C*
+     C                     Z-ADD1         SFSTRT
+     C                     Z-ADDRRN       SAVRRN
+     C*
+     C                     ENDSR
+     C*****************************************************************

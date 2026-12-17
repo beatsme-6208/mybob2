@@ -1,0 +1,3045 @@
+    šH*****************************************************************
+    šH*  PROGRAM NAME  :  SST607                                      *
+    šH*  DESCRIPTION   :  STUDENT MOVEMENT                            *
+    šH*  DATE WRITTEN  :  09/03/2001                                  *
+    šH*  WRITTEN BY    :  JANICE TAY                                  *
+    šH*                                                               *
+    šH*  MODIFIED ON   : 12/11/2001 TAYLH Chage to get DAT508,GETDAT  *
+    šH* --------------------------------------------------------------*
+    šH* *IN31 ='1'  Student number is not blank                       *
+    šH*        '0'  Student number is blank                           *
+    šH* *IN41 ='1'  At least one target class                         *
+    šH* *IN43 ='1'  Exit reason code is required                      *
+    šH*                                                               *
+    šH* *IN61 ='1'  ADV Txn - 21                                      *
+    šH* *IN62 ='1'  COV Txn - 22                                      *
+    šH* *IN63 ='1'  CMP Txn - 23                                      *
+    šH* *IN64 ='1'  GRD Txn - 24                                      *
+    šH* *IN65 ='1'  TFR Txn - 25                                      *
+    šH* *IN66 ='1'  TRM Txn - 26                                      *
+    šH* *IN67 ='1'  RET Txn - 27                                      *
+    šH* *IN68 ='1'  CSD Txn - 28                                      *
+    šH* *IN69 ='1'  ADJ Txn - 29                                      *
+    šH* *IN71 ='1'  Course Fee Rec Exist                              *
+    šH*                                                               *
+    šH* Hardcode WMVTXN as '22' for conversion transaction            *
+    šH*          1st lesson  < 08                                     *
+    šH*          2nd lesson  - 15  (half month)                       *
+    šH*          3rd lesson  - 22                                     *
+    šH*          4th lesson  > 23  (full month)                       *
+    šH*                                                               *
+    šH* Date     Name    Description                                  *
+    šH*07/3/02   TAYLH   clear wrkfile WRKSST before add rec to       *
+    šH*                  WRKSST since it was also used by SGM600      *
+    šH*12/6/02   TAYLH   Add Terminal Id in SSTLCK                    *
+    šH*                  Delete SSTLCK if Terminal ID & Student # is  *
+    šH*                  the same.                                    *
+    šH*06/1/03   TAYLH   Skip cancel receipt when check tender mode   *
+    šH*10/11/03  TAYLH   Show reserved count in screen.Inc. res size  *
+    šH*                  when chk for max cnt in new class            *
+    šH*04/05/04  TAYLH   To cater for prompt user for payment mode    *
+    šH*                  and search key for electronic paymt          *
+    šH*10/05/04  TAYLH   change 'Accept' to 'D' -Accept & pay Deposit *
+    šH*                  'G'-Accept & pay GIRO                        *
+    šH*26/10/04  TAYLH   check for 'A' -Accept for lckscl             *
+    šH*03/11/04  TAYLH   Move approved Id (ATNUMB) to SWCNUM          *
+    šH*20/04/05  TAYLH   Add flag for confirmation slip printing (Y/N)*
+    šH*                  For conversion txn set to 'Y' otherwise 'N'  *
+    šH*                  Add rec into WRKDBA to print confirmatn Slip *
+    šH*22/09/05  TAYLH   chg msg 60  description                      *
+    šH*06/03/06  TAYLH   Check for member lock b/f student movement   *
+    šH*09/11/06  TAYLH   Check for class lock b/f student movement    *
+    šH*12/03/07  TAYLH   Check for end date must be between 9 and 15  *
+    šH*                  or between 23 and 31 due adjustment prog are *
+    šH*                  the same                                     *
+    šH* 090707   TAYLH   Recompile due to ARTEND add new field &      *
+    šH*                  field & change fields length                 *
+    šH* 100608   TAYLH   Recompile due to Inv Hdr add new fields      *
+    šH*                  store#                                       *
+    šH* 100708   TAYLH   Unlck class master if exit to scr01          *
+    šH* 300409   TAYLH   Terminate GIRO waiting list if student quit  *
+    šH*                  date <= system date. prompt user if there is *
+    šH*                  account payable and oustanding pending.      *
+    šH*                  For txn by student#, prompt user if there is *
+    šH*                  account payable and oustanding pending if    *
+    šH*                  student not more active.                     *
+    šH*                  All student check payment - GIRO in process  *
+    šH* 100609   TAYLH   Remove school lock if terminal id is the same*
+    šH*                  as program                                   *
+    šH* 080611   TAYLH   Recompile due to added new field, StudentType*
+    šH**                 to work file, WRKDBA                         *
+    šH* 060112   TAYLH   check new student start month active student *
+    šH**                 count so new student can join after old      *
+    šH**                 student terminated.                          *
+    šH* 031012   TAYLH   Pass old class# when call class creation prg *
+    šH* 280114   TAYLH   Do not allow lesson/month<>2/4 to do mid mth *
+    šH*                  termination                                  *
+    šH* 070717   TAYLH   Remove chk GIRO type='40' for deposit        *
+    šH*                  if sel='D' create deposit                    *
+    šH*                  if sel='G' create waiting list/Sel GIRO A/C  *
+    šH*                  if sel='A' only allow for TRM,CMP & GRD      *
+    šH* 310717   TAYLH   For sel='A' move seq# to swpseq              *
+    šH* 211217   TAYLH   For FOC/Dsc Sel='A'                          *
+    šH*                  Auto for Sel GIRO='G',others ='D' or 'A'     *
+    šH*                  Request during meeting on 21/12/17           *
+    šH* 100619   TAYLH   Add check for student end date <>str date    *
+    šH*                  last mth course fee                          *
+    šH*                  skip check if student start date=end date    *
+    šH*                  for end class                                *
+    šH* 310320   TAYLH   Temporary allow back date transaction-TFR    *
+    šH*                  & transferred to same class                  *
+    šH*                  Cashier/Supervisor allow to backdate 1 mth   *
+    šH*                  movement. Due to COVID-19                    *
+    šH* 140520   TAYLH   Remove allow back date transaction-TFR       *
+    šH*                  Add check for Credit card payment-no movement*
+    šH*                  Allow conversion start date=end date         *
+    šH* 030620   TAYLH   Set option read only for non update options  *
+    šH* 220521   TAYLH   Add check for new credit card payment        *
+    šH*                  Allow transfer for credit card for end date  *
+    šH*                  >= 20210501 till 31072021                    *
+    šH*                  Allow conversion start date=end date         *
+    šH*****************************************************************
+     FSST607FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN4
+     FSCHUSR  IF  E           K        DISK                           UC
+     FSCHUAL  IF  E           K        DISK
+     FSCHPAL  IF  E           K        DISK                           UC
+     FOPTIONS UF  E           K        DISK                           UC
+     FWRKSST  UF  E           K        DISK                      A
+30049FWRKCEFL1UF  E           K        DISK                      A
+tlh  FWRKDBA  O   E           K        DISK                      A
+     FSPMAUDL4IF  E           K        DISK
+     FSPMPYH  IF  E           K        DISK
+     FARTENDL6IF  E           K        DISK
+     FTBLSTR  IF  E           K        DISK
+28014FSGMCCA  IF  E           K        DISK
+     FSGMCCT  IF  E           K        DISK
+     FSGMCCV  IF  E           K        DISK
+     FSGMCCU  IF  E           K        DISK
+     FSGMCUF  IF  E           K        DISK
+     FSSTMOV  IF  E           K        DISK
+     FSGMRSN  IF  E           K        DISK
+     FSPMIVHL2IF  E           K        DISK
+30049FSPMIVHL1IF  E           K        DISK
+30049F            RSPMIVH                           KRENAMEWPMIVH1
+     FSPMRPHL1IF  E           K        DISK
+     FSPMIVD  IF  E           K        DISK
+     FSSTPYM  IF  E           K        DISK
+     FSSTMTML2IF  E           K        DISK
+     F            RSSTMTM                           KRENAMEWSTMTM
+     FSSTMTM  IF  E           K        DISK
+     FSSTMST  IF  E           K        DISK
+     FSGMCLS  UF  E           K        DISK
+     FMENUCTL IF  E                    DISK                           UC
+tlh  FMKTCIDL1IF  E           K        DISK
+     FSSTLCK  UF  E           K        DISK                      A
+tlh  FECMLCK  UF  E           K        DISK                      A
+    šE**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     E                    MSG     1   6 12               remark msg    E
+     E                    ERR     1  85 68               error msg     E
+    šI**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+    šI** DATE - DDMMYY
+     I            DS
+     I                                        1   80TEMDAT
+     I                                        1   60TEMMM
+     I                                        7   80TEMDD
+     I*           DS
+     I                                        1   60YYMM
+     I                                        1   20INCEN
+     I                                        3   40INYEAR
+     I                                        5   60INMTH
+    šI** Class Error Msg
+     I            DS
+     I                                        1  68 ERRMSG
+     I                                        7  14 ERRCLS
+    šI** Early & Late Txn Error Msg
+     I            DS
+     I                                        1  68 ERRMSD
+     I                                       17  21 ERRTXT
+     I                                       46  55 ERRDAT
+    šI** For Txn Error Msg
+     I            DS
+     I                                        1  68 ERRMSN
+     I                                        5   7 ERRTXN
+    šI** Member Error Msg
+     I            DS
+     I                                        1  60 ERRMS2
+     I                                       27  36 ERRTEM
+    šI** user id
+     I           SDS
+     I                                      254 263 USERID
+     I*WORKSTATION TREMINAL ID
+     I                                      244 253 TERMID                System
+    šI**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+      *
+     C           *ENTRY    PLIST
+     C                     PARM           INUSR#  50       User#
+     C                     PARM           INNUMB  30       Store#
+     C                     PARM           TARGET  1        Target Class
+     C                     PARM           CLASSF  1        Target Class
+     C                     PARM           OUTSEQ  80       Lck Seq#
+     C                     PARM           WCONF   1        Cofirm Slip
+     C                     PARM           OUTKEY  2        Cancod
+      *
+     C           KEYS1     KLIST
+     C                     KFLD           INUSR#
+     C                     KFLD           XTRNUM
+      *
+     C           KEYS2     KLIST
+     C                     KFLD           XSNUMB
+     C                     KFLD           XCLNUM
+     C*
+     C           KEYS3     KLIST
+     C                     KFLD           WSNUMB
+     C                     KFLD           XCLNUM
+     C                     KFLD           WWMCSD
+     C*
+     C           KEYS4     KLIST
+     C                     KFLD           XRSNAM
+     C                     KFLD           XMTRSN
+     C*
+     C           KEYS5     KLIST
+     C                     KFLD           XGUNUM
+     C                     KFLD           YGUNUM
+     C*
+     C           KEYS6     KLIST
+     C                     KFLD           XSNUMB
+     C                     KFLD           XCLNUM
+     C                     KFLD           XXMCSD
+     C*
+     C           KEYS7     KLIST
+     C                     KFLD           WSNUMB
+     C                     KFLD           YCLNUM
+     C                     KFLD           YYMCSD
+     C*
+     C           KEYS8     KLIST
+     C                     KFLD           WSNUMB
+     C                     KFLD           YCLNUM
+    šC*
+     C                     EXSR INIT                       initialise
+    šC*
+    šC**+++++++++++++++ s  c  r  e  e  n     o  n  e +++++++++++++++**
+     C*
+30049C* If student # <>0, if processed this student chk O/S & AP
+30049C* remind user to process if there is O/S and AP
+ |   C***        XSNUMB    IFNE 0
+ |   C           *LOVAL    SETLLWRKCEFL1
+ |   C                     READ WRKCEFL1                 91
+ |   C           *IN91     DOWEQ'0'
+ |   C           STNUMB    CHAINSSTMST               99
+ |   C  N99                DO
+ |   C           SSQUIT    IFEQ 0
+ |   C                     Z-ADD0         XSNUMB
+ |   C                     GOTO SCR01
+ |   C                     ENDIF
+ |   C                     EXSR GETNAM
+ |   C                     CALL 'DAT507'
+ |   C                     PARM SSQUIT    INDAT8
+ |   C                     PARM 'YMD'     INFORM  3
+ |   C                     PARM 'DMY'     OTFORM  3
+ |   C           XQUITD    PARM           OTDAT8  80
+ |   C                     ENDDO                           Do 99
+ |   C*
+ |   C                     MOVEL*BLANK    ERROR1
+ |   C                     MOVEL*BLANK    ERROR2
+ |   C           STNUMB    CHAINSPMIVHL1             91
+ |   C  N91                MOVELERR,76    ERROR1
+ |   C*
+ |   C           STNUMB    SETLLSPMRPHL1
+ |   C           STNUMB    READESPMRPHL1                 92
+ |   C           *IN92     DOWEQ'0'
+ |   C           SPRSTF    IFEQ 'A'
+ |   C                     MOVELERR,77    ERROR2
+ |   C                     ENDIF
+ |   C           STNUMB    READESPMRPHL1                 92
+ |   C                     ENDDO
+ |   C*
+ |   C* If student has O/S or AP, prompt user
+ |   C           ERROR1    IFNE *BLANK
+ |   C           ERROR2    ORNE *BLANK
+ |   C                     Z-ADDSTNUMB    XSNUMB
+ |  ˜C           SCR00     TAG
+ |   C                     EXFMTSCRN6
+ |   C                     ENDIF
+ |   C                     Z-ADD0         XSNUMB
+30049C*
+ |   C                     READ WRKCEFL1                 91
+ |   C                     ENDDO                           Do 91
+ ----C***                  ENDIF
+30049C                     EXSR DELCEF
+    šC*
+    ˜C           SCR01     TAG
+     C                     EXFMTSCRN1
+    šC*
+     C                     MOVEA'00'      *IN,21
+     C                     MOVEA'00000'   *IN,41
+     C                     MOVEA'00000'   *IN,61
+     C                     MOVEA'0000'    *IN,66
+     C                     MOVEL'N'       TARGET           Target Class
+     C                     MOVEL*BLANK    OUTKEY           Cmd Key
+     C                     MOVEL*BLANK    ERROR            error msg
+     C                     EXSR INITDS
+    šC*
+    šC** Cmd 01 = return
+    šC*
+     C   KA                DO
+     C                     MOVEL'KA'      OUTKEY           command code
+     C                     GOTO END
+     C                     ENDDO                           KA
+    šC*
+    šC** Cmd 02 = Movement Txn Code
+    šC*
+     C   KB                DO
+     C                     MOVEL*BLANK    OUTCD1
+     C                     CALL 'SST612'
+     C                     PARM           WMVTXN  20       MovementTxnCde
+     C                     PARM           OUTCD1  1        Sel TxnCode de
+     C           WMVTXN    CHAINSSTMOV               99
+     C  N99                DO
+     C                     Z-ADDSGLNUM    WGLNUM  60
+     C                     MOVELSMVTGT    WMVTGT  1
+     C                     MOVEL*BLANK    WMVTXT
+     C           SMVDSP    IFEQ 'Y'                         ValidFrMvmt
+     C                     MOVELSMVDSC    WMVTXT
+     C                     ENDIF
+     C                     ENDDO                           DO N99
+     C                     GOTO SCR01
+     C                     ENDDO                           KB
+    šC*
+    šC*  Validate movement txn code
+     C           WMVTXN    IFEQ *ZEROS
+     C                     MOVELERR,1     ERROR
+     C                     SETON                     21
+     C                     GOTO SCR01
+     C                     ENDIF
+     C                     MOVEL*BLANK    WMVTXT
+     C           WMVTXN    CHAINSSTMOV               99
+  ---C  N99                DO
+  |  C                     Z-ADDSGLNUM    WGLNUM
+     C                     MOVELSMVTGT    WMVTGT
+  |  C           SMVDSP    IFEQ 'Y'                         ValidFrMvmt
+  |  C                     MOVELSMVDSC    WMVTXT
+  |  C                     ELSE
+  |  C                     MOVELERR,2     ERROR
+  |  C                     SETON                     21
+  |  C                     GOTO SCR01
+  |  C                     ENDIF
+  |  C* At least one target class
+  |  C           SMVTGT    IFNE '0'
+  |  C                     SETON                     41
+  |  C                     ENDIF
+  |  C* If exit reason is required,
+  |  C           SMVRSF    IFEQ 'Y'
+  |  C                     SETON                     43
+  |  C                     ENDIF
+  |  C*
+  |  C* Compute the earliest and latest student end date
+  |  C                     EXSR STREND
+  ---C                     ENDDO                           N99
+  ---C   99                DO
+  |  C                     MOVELERR,2     ERROR
+  |  C                     SETON                     21
+  |  C                     GOTO SCR01
+  ---C                     ENDDO                            99
+     C*
+     C                     Z-ADD0         WHDAY   20       #DayOnHold
+     C                     MOVEL*BLANK    WHLDF
+     C                     MOVEL*BLANK    WVOUF
+14050C                     MOVEL*BLANK    WCRCD
+     C                     OPEN OPTIONS
+     C           8213      CHAINOPTIONS             N99
+     C  N99                Z-ADDCTLQNV    WHDAY            #DayOnHold
+     C           8221      CHAINOPTIONS             N99
+     C  N99                MOVELCTLQST    WHLDF   1        HoldFlag
+  ---C   99                DO
+  |  C                     MOVELERR,32    ERROR
+  |  C                     SETON                     21
+  |  C                     GOTO SCR01
+  ---C                     ENDDO
+     C           8222      CHAINOPTIONS             N99
+     C  N99                MOVELCTLQST    WVOUF   1        VoucherFlag
+  ---C   99                DO
+  |  C                     MOVELERR,33    ERROR
+  |  C                     SETON                     21
+  |  C                     GOTO SCR01
+  ---C                     ENDDO
+14050C           8315      CHAINOPTIONS             N99
+  |  C  N99                MOVELCTLQST    WCRCD   1        CCardFlag
+  |  C   99                DO
+  |  C                     MOVELERR,81    ERROR
+  |  C                     SETON                     21
+  |  C                     GOTO SCR01
+  ---C                     ENDDO
+     C                     CLOSEOPTIONS
+     C*
+     C* Compute cheque last on-hold date base on system date
+     C                     Z-ADD0         SYSDT6  60
+     C                     CALL 'GETDAT'                   Invdat
+     C                     PARM 0         SYSDT6
+     C*
+     C                     Z-ADD0         HLDDT6  60
+     C                     CALL 'DATE05'
+     C                     PARM SYSDT6    INDAT6  60
+     C           HLDDT6    PARM 0         OTDAT6  60
+     C                     PARM WHDAY     DIFDAY  60
+     C                     PARM 'DMY'     INFORM  3
+     C*
+     C                     Z-ADD0         OTDAT6
+     C                     Z-ADD0         INDAT8  80
+     C                     Z-ADD0         HLDDT8  80
+     C                     CALL 'DAT505'
+     C                     PARM 1         OUTCEN  10
+     C                     PARM HLDDT6    OTDAT6           DDMMYY
+     C           HLDDT8    PARM           INDAT8           DDMMYYYY
+     C*
+     C                     Z-ADD0         HLDEXP  80
+     C                     CALL 'DAT507'
+     C                     PARM HLDDT8    INDAT8
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C           HLDEXP    PARM           OTDAT8  80
+     C*
+     C                     MOVEL'N'       WCONF
+     C*
+     C*ADV txn,
+     C           WMVTXN    IFEQ 21
+     C                     SETON                     61
+     C                     ENDIF
+     C*COV txn,
+     C           WMVTXN    IFEQ 22
+     C                     SETON                     62
+     C                     MOVEL'Y'       WCONF
+     C                     ENDIF
+     C*CMP txn,
+     C           WMVTXN    IFEQ 23
+     C                     SETON                     63
+     C                     ENDIF
+     C*GRD txn,
+     C           WMVTXN    IFEQ 24
+     C                     SETON                     64
+     C                     ENDIF
+     C*TFR txn,
+     C           WMVTXN    IFEQ 25
+     C                     SETON                     65
+     C                     ENDIF
+     C*TRM txn,
+     C           WMVTXN    IFEQ 26
+     C                     SETON                     66
+     C                     ENDIF
+     C*RET txn,
+     C           WMVTXN    IFEQ 27
+     C                     SETON                     67
+     C                     ENDIF
+     C*CSD txn,
+     C           WMVTXN    IFEQ 28
+     C                     SETON                     68
+     C                     ENDIF
+    šC*
+     C  NKG                GOTO SCR01
+    šC*
+     C                     Z-ADD0         XSNUMB
+     C                     MOVEL*BLANK    XSTNAM
+     C                     Z-ADD0         XCLNUM
+     C                     MOVEL*BLANK    XTRNAM
+     C                     Z-ADD0         XGUNUM
+     C                     Z-ADD0         XCLASD
+     C                     Z-ADD0         XCLAED
+     C                     Z-ADD0         XSMCSD
+     C                     Z-ADD0         XSMCED
+     C                     MOVEL*BLANK    XGUDSC
+     C                     MOVEL*BLANK    XGUSNM
+     C                     Z-ADD0         XMTRSN
+     C                     MOVEL*BLANK    XMTRST
+     C                     Z-ADD0         YCLNUM
+     C                     MOVEL*BLANK    YTRNAM
+     C                     Z-ADD0         YGUNUM
+     C                     MOVEL*BLANK    YGUDSC
+     C                     MOVEL*BLANK    XGUSNM
+     C                     Z-ADD0         YCLASD
+     C                     Z-ADD0         YCLAED
+     C                     Z-ADD0         YSMCSD
+     C                     EXSR INTNCL
+     C                     EXSR INTOCL
+    ˜C           SCR02     TAG
+     C                     EXFMTSCRN2
+    šC*
+     C                     MOVEA'000000'  *IN,21
+ tlh C                     MOVEA'00000'   *IN,31
+ tlh C                     MOVEA'000000'  *IN,30
+     C                     MOVEL*BLANK    ERROR            error msg
+     C*
+     C* If input student #, then set 31 on
+     C           XSNUMB    IFNE 0
+     C                     SETON                     31
+     C                     ENDIF
+    šC*
+    šC** Cmd 01 = Return
+    šC*
+     C   KA                DO
+10078C                     UNLCKSGMCLS
+     C                     GOTO SCR01
+     C                     ENDDO                           KB
+    šC*
+    šC** Cmd 02 = Search Student
+     C   KB                DO
+     C                     CALL 'SST501'
+     C                     PARM XSNUMB    OUTNM5           Student#
+     C           OUTNM5    IFNE 0
+     C                     Z-ADDOUTNM5    XSNUMB
+     C                     MOVEL*BLANK    XSTNAM
+     C           XSNUMB    CHAINSSTMST               99
+     C  N99                EXSR GETNAM
+     C                     ENDIF
+     C                     GOTO SCR02
+     C                     ENDDO                           KB
+    šC*
+    šC** Cmd 03 = Student Class
+     C   KC                DO
+     C*
+     C** Validate Student Number
+     C*
+     C           XSNUMB    IFEQ 0
+     C                     Z-ADD0         XSMCSD  80       StuStrDate
+     C                     SETON                     21
+     C                     MOVELERR,3     ERROR            error msg
+     C                     GOTO SCR02
+     C                     ENDIF
+     C           XSNUMB    CHAINSSTMST               99
+     C   99                DO
+     C                     SETON                     21
+     C                     MOVELERR,24    ERROR            error msg
+     C                     GOTO SCR02
+     C                     ENDDO                           Do 99
+     C  N99                DO
+     C* If input student #, then set 31 on
+     C                     SETON                     31
+     C                     EXSR GETNAM
+     C                     ENDDO                            Do N99
+     C*
+     C                     Z-ADD0         OUTNM3
+     C                     Z-ADD0         OUTNM4
+     C                     MOVEL*BLANK    OUTCD1
+     C                     CALL 'SST604'
+     C                     PARM XSNUMB    OUTNM5  80       Student#
+     C                     PARM           OUTNM3  80       Class#
+     C                     PARM           OUTNM4  80       StartDate
+     C                     PARM           OUTCD1  1        Flg-ChgStu#
+     C*
+     C                     Z-ADD0         XSMCSD
+     C           OUTNM3    IFNE 0
+     C           OUTNM4    ANDNE0
+     C                     Z-ADDOUTNM3    XCLNUM
+     C                     Z-ADDOUTNM4    XXMCSD  80
+     C*
+     C                     EXSR INTOCL
+     C                     EXSR OCLASS
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM XXMCSD    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           XSMCSD    PARM           OTDATE  80
+     C*
+     C           KEYS6     CHAINSSTMTM               56
+     C   56                DO
+     C                     SETON                     2122
+     C                     MOVELERR,25    ERROR            error msg
+     C                     ENDDO
+     C  N56                DO
+     C           SSMCED    IFNE 0
+     C                     SETON                     2122
+     C                     MOVELERR,26    ERROR            error msg
+     C                     ENDIF
+     C                     ENDDO                            Do N56
+     C                     ENDIF                            OUTNM3<>0
+     C                     GOTO SCR02
+     C                     ENDDO                           KC
+    šC*
+    šC** Cmd 04 = Search Reason Code
+     C   KD 43             DO
+     C                     Z-ADD*ZEROS    XRSNUM
+     C                     CALL 'SGM504'
+     C                     PARM 'SMTRSN'  XRSNAM  6
+     C                     PARM           XRSNUM  30
+     C           XRSNUM    IFNE *ZEROS
+     C                     Z-ADDXRSNUM    XMTRSN
+     C                     MOVEL*BLANK    XMTRST
+     C                     MOVEL'SMTRSN'  XRSNAM
+     C           KEYS4     CHAINSGMRSN               96
+     C  N96                MOVELSRSDSC    XMTRST
+     C                     ENDIF
+     C                     GOTO SCR02
+     C                     ENDDO                           KD
+    šC*
+    šC** Cmd 05 = Search old Class
+     C   KE                DO
+     C                     Z-ADD*ZEROS    ZCLNUM
+     C                     CALL 'SGM602'
+     C                     PARM INNUMB    ZTRNUM  30
+     C                     PARM XCLNUM    ZCLNUM  80
+     C           ZCLNUM    CABEQ*ZEROS    SCR02
+     C                     Z-ADDZCLNUM    XCLNUM
+09116C******     XCLNUM    CHAINSGMCLS               96
+     C                     EXSR INTOCL
+     C                     EXSR OCLASS
+     C                     GOTO SCR02
+     C                     ENDDO                           KE
+    šC*
+    šC** Cmd 06 = Old Class Details
+     C   KF                DO
+     C           XCLNUM    IFEQ *ZERO
+     C                     SETON                     22
+     C                     MOVELERR,5     ERROR            error msg
+     C                     GOTO SCR02
+     C                     ENDIF
+     C*
+     C                     CALL 'SGM601'
+     C                     PARM XCLNUM    OUTNM3  80       Class#
+     C                     ENDDO                           KF
+    šC*
+    šC** Cmd 08 = Search New Class
+     C   KH 41             DO
+     C                     Z-ADD*ZEROS    ZCLNUM
+     C                     CALL 'SGM602'
+     C                     PARM INNUMB    ZTRNUM  30
+     C                     PARM YCLNUM    ZCLNUM  80
+     C           ZCLNUM    CABEQ*ZEROS    SCR02
+     C                     Z-ADDZCLNUM    YCLNUM
+09116C*******    YCLNUM    CHAINSGMCLS               96
+     C                     EXSR INTNCL
+     C                     EXSR NCLASS
+     C                     GOTO SCR02
+     C                     ENDDO                           KH
+    šC*
+    šC** Cmd 09 = New Class Details
+     C   KI 41             DO
+     C           YCLNUM    IFEQ *ZERO
+     C                     SETON                     25
+     C                     MOVELERR,14    ERROR            error msg
+     C                     GOTO SCR02
+     C                     ENDIF
+     C*
+     C                     CALL 'SGM601'
+     C                     PARM YCLNUM    OUTNM3  80       Class#
+     C                     ENDDO                           KI
+    šC*
+    šC** Cmd 10 = Create New Class
+     C   KJ 41             DO
+     C                     Z-ADD0         OUTNM3
+     C                     MOVEL'A'       OUTCD1
+     C                     MOVEL*BLANK    OUTKEX
+     C                     CALL 'SGM600'
+     C                     PARM INUSR#    OUTNM1  50       User Id
+     C                     PARM INNUMB    OUTUM2  30       Def Str#
+03102C***                  PARM           OUTNM3  80       Class#
+03102C                     PARM XCLNUM    OUTNM3  80       Class#
+     C                     PARM           OUTCD1  1        StatusFlag
+     C                     PARM           OUTKEX  2        Statuscode
+     C           OUTKEX    IFEQ 'OK'                       ClsCrted
+     C                     Z-ADDOUTNM3    YCLNUM           New Class#
+     C                     EXSR INTNCL
+09116C********   YCLNUM    CHAINSGMCLS               96
+     C**N96                EXSR NCLASS
+     C                     EXSR NCLASS
+     C                     ENDIF
+     C                     GOTO SCR02
+     C                     ENDDO                               KJ
+    šC*
+    šC** Validate Student Number
+    šC*
+     C                     MOVEL*BLANK    XSTNAM
+     C*
+     C* Student # is blank, then clear student start date
+     C           XSNUMB    IFEQ 0
+     C                     Z-ADD0         XSMCSD
+     C                     Z-ADD0         XXMCSD
+     C                     ELSE
+     C           XSNUMB    CHAINSSTMST               94
+     C   94                DO
+     C                     SETON                     21
+     C                     MOVELERR,24    ERROR            error msg
+     C                     GOTO SCR02
+     C                     ENDDO                           Do 94
+     C  N94                DO
+     C* If input student #, then set 31 on
+     C                     SETON                     31
+     C                     EXSR GETNAM
+     C                     ENDDO                            Do N94
+     C                     ENDIF                            xsnumb<>0
+    šC*
+    šC*  Validate CURRENT  Class#
+    šC*
+     C           XCLNUM    IFEQ *ZERO
+     C                     EXSR INTOCL
+     C                     SETON                     22
+     C                     MOVELERR,5     ERROR            error msg
+     C                     GOTO SCR02
+     C                     ENDIF
+     C*
+     C                     EXSR INTOCL
+     C           XCLNUM    CHAINSGMCLS              N96
+     C   96                DO
+     C                     Z-ADDXCLNUM    XCLSN  284
+     C                     EXSR GETALP
+     C                     MOVELERR,6     ERRMSG           error msg
+     C                     MOVELXALPHA    ERRCLS           class #
+     C                     MOVELERRMSG    ERROR            error msg
+     C                     SETON                     22
+     C                     GOTO SCR02
+     C                     ENDDO                           96
+    šC*
+     C  N96                DO
+09116C********             EXSR OCLASS
+     C           SCLSTS    IFNE 'A'                        ClassStatus
+     C                     Z-ADDXCLNUM    XCLSN  284
+     C                     EXSR GETALP
+     C                     MOVELERR,7     ERRMSG           error msg
+     C                     MOVELXALPHA    ERRCLS           class #
+     C                     MOVELERRMSG    ERROR            error msg
+     C                     SETON                     22
+     C                     GOTO SCR02
+     C                     ENDIF
+09116C                     EXSR OCLASS
+     C*
+     C           XTRNUM    IFNE WTDSTR                     Not DfdSch
+     C*
+     C* Check user authority for the school
+     C                     MOVEL*BLANK    OUTCD1
+     C                     CALL 'SGM527'
+     C                     PARM INUSR#    OUTNM1  50       User#
+     C                     PARM XTRNUM    OUTNM2  30       School#
+     C                     PARM           OUTCD1  1        StatusFlag
+     C           OUTCD1    IFNE 'Y'                        NotAuthorise
+     C                     SETON                     22
+     C                     MOVELERR,8     ERROR            error msg
+     C                     GOTO SCR02
+     C                     ENDIF
+     C                     ENDIF                           Xtrnum<>DfStum
+     C*
+     C                     ENDDO                               N96
+    šC*
+    šC*  If student # is entered,then
+    šC*  validate active student class record exist
+    šC*
+     C   31                DO
+     C                     Z-ADD0         XSMCSD
+     C           KEYS2     SETLLSSTMTM
+     C           KEYS2     READESSTMTM                   56
+     C           *IN56     DOWEQ'0'
+     C                     SETON                     35     StuClsFound
+     C           SSMCED    IFEQ 0
+     C                     Z-ADDSSMCSD    XXMCSD
+     C                     CALL 'DAT507'
+     C                     PARM XXMCSD    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           XSMCSD    PARM           OTDATE  80
+     C                     SETOF                     35     StuCls=OK
+     C                     GOTO NXTCHK
+     C                     ENDIF
+     C           KEYS2     READESSTMTM                   56
+     C                     ENDDO                            Do 56
+    ˜C           NXTCHK    TAG
+     C*  If student class rec found, but not active
+     C           *IN35     IFEQ '1'
+     C                     SETON                     2122
+     C                     MOVELERR,26    ERROR            error msg
+     C                     GOTO SCR02
+     C                     ENDIF
+     C*  If student class rec not found
+     C           *IN56     IFEQ '1'
+     C                     SETON                     2122
+     C                     MOVELERR,25    ERROR            error msg
+     C                     GOTO SCR02
+     C                     ENDIF
+     C                     ENDDO                            Do 31
+    šC*
+    šC* For COMPLETION Checking,
+     C   63                DO
+     C           XGULVL    IFNE XGCMLV
+     C           XGCMLV    OREQ 1
+     C                     ELSE
+     C                     SETON                     22
+     C                     MOVELERR,51    ERROR            error msg
+     C                     GOTO SCR02
+     C                     ENDIF
+     C                     ENDDO
+    šC*
+    šC* For GRADUATION checking,
+     C   64                DO
+     C           XGULVL    IFNE XGCMLV
+     C                     SETON                     22
+     C                     MOVELERR,54    ERROR            error msg
+     C                     GOTO SCR02
+     C                     ENDIF
+     C                     ENDDO
+    šC*
+    šC*  Validate CURRENT End Date
+    šC*
+     C           XSMCED    IFEQ 0
+     C                     SETON                     23
+     C                     MOVELERR,9     ERROR            error msg
+     C                     GOTO SCR02
+     C                     ENDIF
+     C*
+    šC*  in valid ddmmyyyy format
+     C                     MOVEL*BLANKS   ERRFDT
+     C                     CALL 'SGM525'
+     C                     PARM XSMCED    INDATE  80
+     C                     PARM           ERRFDT  1
+     C           ERRFDT    IFEQ 'Y'
+     C                     MOVELERR,10    ERROR
+     C                     SETON                     23
+     C                     GOTO SCR02
+     C                     ENDIF
+    šC*  in valid year range
+     C                     MOVEL*BLANKS   ERRFDT
+     C                     CALL 'DAT506'
+     C                     PARM XSMCED    INDATE  80
+     C                     PARM           ERRFDT  1
+     C                     PARM           ERROR
+     C           ERRFDT    IFEQ 'Y'
+     C                     SETON                     23
+     C                     GOTO SCR02
+     C                     ENDIF
+     C*
+    šC* Convert End Dt to YYYYMMDD
+     C                     Z-ADD0         XXMCED  80
+     C                     CALL 'DAT507'
+     C                     PARM XSMCED    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C           XXMCED    PARM           OTDATE  80
+     C                     Z-ADDXXMCED    TEMDAT
+     C                     Z-ADDTEMMM     XXMEMM  60
+     C                     Z-ADDTEMDD     XXMEDD  20
+     C*
+    šC* Check end date must be between 9 and 15 or between 23 and 31
+28014C           XGALE#    IFEQ 2
+28014C           XGALE#    ORGE 4
+12037C           XXMCED    IFNE XXMCSD
+     C           XXMEDD    IFLT 15
+     C                     MOVELERR,74    ERROR
+     C                     SETON                     23
+     C                     GOTO SCR02
+     C                     ENDIF
+28014C                     ENDIF
+28014C                     ENDIF
+28014C           XXMCED    IFNE XXMCSD
+     C           XXMEDD    IFGT 15
+     C           XXMEDD    ANDLE22
+     C                     MOVELERR,75    ERROR
+     C                     SETON                     23
+     C                     GOTO SCR02
+     C                     ENDIF
+12037C                     ENDIF
+     C*
+    šC* Check course fee for old class based on end date
+    šC* If student terminated mid-month,need to get course fee for
+    šC* adjustment
+     C           XXMEDD    IFLE 15
+10069C           XXMCSD    ANDNEXXMCED
+     C                     Z-ADDXGUNUM    WGUNUM
+     C                     Z-ADDXXMCED    XSTRD   80
+     C                     Z-ADDXTRNUM    WTRNUM
+     C                     MOVELXCLPEK    WCLPEK
+     C                     EXSR CHKFEE
+     C           *IN71     IFEQ '0'                        FeeNotFound
+     C                     MOVELERR,65    ERROR
+     C                     SETON                     2223
+     C                     GOTO SCR02
+     C                     ENDIF
+     C                     ENDIF
+    šC* Check course fee for old class based on end date
+10069C           XXMCED    IFEQ 0
+  |  C           XXMEDD    ORGT 16
+  |  C           XXMCSD    IFNE XXMCED
+  |  C                     Z-ADDXGUNUM    WGUNUM
+  |  C           XXMCED    IFEQ 0
+  |  C                     Z-ADDSYSDT8    XSTRD   80
+  |  C                     ELSE
+  |  C                     Z-ADDXXMCED    XSTRD   80
+  |  C                     ENDIF
+  |  C                     Z-ADDXTRNUM    WTRNUM
+  |  C                     MOVELXCLPEK    WCLPEK
+  |  C                     EXSR CHKFEE
+  |  C           *IN71     IFEQ '0'                        FeeNotFound
+  |  C                     MOVELERR,65    ERROR
+  |  C                     SETON                     2223
+  |  C                     GOTO SCR02
+  |  C                     ENDIF
+  |  C                     ENDIF
+10069C                     ENDIF
+    šC*
+    šC* If student # is entered, then check student old class end date
+    šC* >= student old start date
+     C           *IN31     IFEQ '1'
+     C           XXMCED    ANDLTXXMCSD
+     C                     SETON                     2223
+     C                     MOVELERR,38    ERROR            error msg
+     C                     GOTO SCR02
+     C                     ENDIF
+    šC*
+     C*
+     C           KEYS1     CHAINSCHUAL               96
+     C   96                Z-ADD0         SCHALN
+    šC*
+    šC* Check end date not earlier than No. of mthds backward.
+    šC* unless user has authority  (Only EDU)
+31030C           SCHALN    IFGE XCHPSL
+     C           XXMCED    IFLT WFRD8
+     C                     SETON                     23
+     C                     MOVE *BLANKS   ERRMSD
+     C                     MOVEL*BLANK    ERRTXT
+     C                     MOVELERR,39    ERRMSD           error msg
+     C                     MOVEL'late '   ERRTXT
+     C                     MOVE WVFRD8    ERRDAT
+     C                     MOVELERRMSD    ERROR            error msg
+     C                     GOTO SCR02
+     C                     ENDIF
+31030C                     ENDIF
+    šC*
+    šC* Check end date not later than No. of mthds forward.
+    šC* unless user has authority
+     C           XXMCED    IFGT WTOD8
+     C           SCHALN    ANDLTYCHPSL
+     C*
+     C* If TRM(26) txn & start date = end date,allow early txn
+     C*
+     C           *IN66     IFEQ '1'
+     C           XXMCSD    ANDEQXXMCED
+     C                     GOTO SKIP1
+     C                     ENDIF
+     C*
+     C                     SETON                     23
+     C                     MOVE *BLANKS   ERRMSD
+     C                     MOVEL*BLANK    ERRTXT
+     C                     MOVELERR,40    ERRMSD           error msg
+     C                     MOVEL'early'   ERRTXT
+     C                     MOVE WVTOD8    ERRDAT
+     C                     MOVELERRMSD    ERROR            error msg
+     C                     GOTO SCR02
+     C                     ENDIF
+    ˜C           SKIP1     TAG
+    šC*
+    šC* Check end Date must lie within class actual start and end date
+    šC*
+     C* Movement txn - TFR(25), TRM(26), RET(27)
+     C   65
+     COR 66
+     COR 67                DO
+     C           XXMCED    IFLT SCLASD
+     C           XXMCED    ORGE SCLAED
+     C                     SETON                     23
+     C                     MOVELERR,11    ERROR            error msg
+     C                     GOTO SCR02
+     C                     ENDIF
+     C                     ENDDO
+    šC*
+     C* Movement txn - RET(27), ADV(21), COV(22)
+     C* Old class end date must not same as old class start date
+     C   67
+     COR 61
+     COR 62                DO
+22051C*** 14050  XXMCED    IFGE 20200501                   COVID-19Perd
+220521*** 14050  XXMCED    ANDLE20200831                   COVID-19Perd
+08022C*** 22022  XXMCED    IFGE 20210501                   COVID-19Perd
+  |  C*** 22022  XXMCED    ANDLE20210731                   COVID-19Perd
+  |  C           XXMCED    IFGE 20220208                   COVID-19Perd -Spec
+08022C           XXMCED    ANDLE20220213                   COVID-19Perd -Spec
+14050C           *IN62     ANDEQ'1'                        COV
+  |  C                     GOTO SKIP2
+14050C                     ELSE
+     C           XXMCED    IFEQ XXMCSD
+     C                     SETON                     23
+     C                     MOVELERR,60    ERROR            error msg
+     C                     GOTO SCR02
+     C                     ENDIF
+14050C                     ENDIF
+     C                     ENDDO
+     C*
+     C* For movement txn - ADV(21), COV(22)
+     C* Allow adv before class actual end date if not individual class
+     C* BUT old class end date must not same as old class start date
+     C   61
+     COR 62                DO
+     C           *IN31     IFEQ '1'
+     C           XGUTYP    ANDNE'I'
+     C           XXMCED    IFGT XXLASD
+     C           XXMCED    ANDLEXXLAED
+     C           XXMCED    ANDNEXXMCSD
+     C                     GOTO SKIP2
+     C                     ELSE
+22051C*** 14050  XXMCED    IFGE 20200501                   COVID-19Perd
+  |  C*** 14050  XXMCED    ANDLE20200831                   COVID-19Perd
+08022C*** 22051  XXMCED    IFGE 20210501                   COVID-19Perd
+  |  C*** 22051  XXMCED    ANDLE20210731                   COVID-19Perd
+  |  C           XXMCED    IFGE 20220208                   COVID-19Perd -Spec
+08022C           XXMCED    ANDLE20220213                   COVID-19Perd -Spec
+14050C           *IN62     ANDEQ'1'                        COV
+  |  C                     GOTO SKIP2
+14050C                     ELSE
+     C                     SETON                     23
+     C                     MOVELERR,48    ERROR            error msg
+     C                     GOTO SCR02
+14050C                     ENDIF
+     C                     ENDIF
+     C                     ENDIF
+     C                     ENDDO
+     C*
+     C* Movement txn - ADV(21), COV(22), CMP(23), GRD(24)
+     C   61
+     COR 62
+     COR 63
+     COR 64                DO
+     C           XXMCED    IFNE XXLAED
+     C                     SETON                     23
+     C                     MOVELERR,47    ERROR            error msg
+     C                     GOTO SCR02
+     C                     ENDIF
+     C                     ENDDO
+    ˜C           SKIP2     TAG
+    šC*
+    šC*  Validate Exit Reason Code, if exit reason is required
+    šC*
+     C   43                DO
+     C*
+     C           XMTRSN    IFEQ *ZEROS
+     C                     SETON                     24
+     C                     MOVELERR,12    ERROR            error msg
+     C                     GOTO SCR02
+     C                     ELSE
+     C                     MOVEL'SMTRSN'  XRSNAM
+     C           KEYS4     CHAINSGMRSN               99
+     C   99                DO
+     C                     MOVELERR,13    ERROR
+     C                     SETON                     24
+     C                     GOTO SCR02
+     C                     ENDDO
+     C  N99                MOVELSRSDSC    XMTRST
+     C                     ENDIF                           xmtrsn<>0
+     C                     ENDDO                           *IN43
+    šC*
+    šC*  Validate New Class#
+    šC*
+     C*If target class >= 1
+     C   41                DO
+     C                     MOVEL'Y'       TARGET           target class
+     C           YCLNUM    IFEQ *ZERO
+     C                     EXSR INTNCL
+     C                     SETON                     25
+     C                     MOVELERR,14    ERROR            error msg
+     C                     GOTO SCR02
+     C                     ENDIF
+     C*
+31030C           WMVTXN    IFNE 25                         Tfr
+     C           YCLNUM    IFEQ XCLNUM
+     C                     SETON                     2225
+     C                     MOVELERR,55    ERROR            error msg
+     C                     GOTO SCR02
+     C                     ENDIF
+31030C                     ENDIF
+     C*
+     C                     EXSR INTNCL
+     C           YCLNUM    CHAINSGMCLS              N96
+     C   96                DO
+     C                     Z-ADDYCLNUM    XCLSN  284
+     C                     EXSR GETALP
+     C                     MOVELERR,15    ERRMSG           error msg
+     C                     MOVELXALPHA    ERRCLS           invoice #
+     C                     MOVELERRMSG    ERROR            error msg
+     C                     SETON                     25
+     C                     GOTO SCR02
+     C                     ENDDO                           96
+    šC*
+     C  N96                DO
+09116C**********           EXSR NCLASS
+     C           SCLSTS    IFNE 'A'                        ClassStatus
+     C                     Z-ADDYCLNUM    XCLSN  284
+     C                     EXSR GETALP
+     C                     MOVELERR,16    ERRMSG           error msg
+     C                     MOVELXALPHA    ERRCLS           class #
+     C                     MOVELERRMSG    ERROR            error msg
+     C                     SETON                     25
+     C                     GOTO SCR02
+     C                     ENDIF
+09116C                     EXSR NCLASS
+     C*
+     C*   Taken out on 2/1/02 TAYLH
+     C*
+     C******     YTRNUM    IFNE WTDSTR                     Not DfdSch
+     C*
+     C* Check user authority for the school
+     C**                   MOVEL*BLANK    OUTCD1
+     C*                    CALL 'SGM527'
+     C*                    PARM INUSR#    OUTNM1  50       User#
+     C*                    PARM YTRNUM    OUTNM2  30       School#
+     C*                    PARM           OUTCD1  1        StatusFlag
+     C*          OUTCD1    IFNE 'Y'                        NotAuthorise
+     C*                    SETON                     25
+     C*                    MOVELERR,17    ERROR            error msg
+     C*                    GOTO SCR02
+     C*                    ENDIF                           outcd1<>'Y'
+     C*
+     C*
+     C* If not allow to move to other school,
+     C           SMVXSH    IFNE 'Y'
+     C           XTRNUM    ANDNEYTRNUM
+     C                     SETON                     2225
+     C                     MOVELERR,56    ERRMSN           error msg
+     C                     MOVELSMVSNM    ERRTXN
+     C                     MOVELERRMSN    ERROR            error msg
+     C                     GOTO SCR02
+     C                     ENDIF
+06012C* Move to after validate new start date
+  |  C* Check new current size + reserve size not >= max. size allowed
+  |  C*                    Z-ADD0         TOTCUR  30
+  |  C*          SCLCUR    ADD  SCLRES    TOTCUR
+  |  C*          SCLMAX    IFLE TOTCUR
+  |  C*                    Z-ADDYCLNUM    XCLSN  284
+  |  C*                    EXSR GETALP
+  |  C*                    MOVELERR,30    ERRMSG           error msg
+  |  C*                    MOVELXALPHA    ERRCLS           class #
+  |  C*                    MOVELERRMSG    ERROR            error msg
+  |  C*                    GOTO SCR02
+06012C****                 ENDIF
+     C*
+     C* New class# cannot same as current class#
+31030C           WMVTXN    IFNE 25
+     C           YCLNUM    IFEQ XCLNUM
+     C                     SETON                     2225
+     C                     MOVELERR,18    ERROR            error msg
+     C                     GOTO SCR02
+     C                     ENDIF
+31030C                     ENDIF
+     C                     ENDDO                               N96
+    šC*
+    šC*  Validate New Class Start Date
+    šC*
+     C           YSMCSD    IFEQ 0
+     C                     SETON                     26
+     C                     MOVELERR,19    ERROR            error msg
+     C                     GOTO SCR02
+     C                     ENDIF
+     C*
+    šC*  in valid ddmmyyyy format
+     C                     MOVEL*BLANKS   ERRFDT
+     C                     CALL 'SGM525'
+     C                     PARM YSMCSD    INDATE  80
+     C                     PARM           ERRFDT  1
+     C           ERRFDT    IFEQ 'Y'
+     C                     SETON                     26
+     C                     MOVELERR,20    ERROR
+     C                     GOTO SCR02
+     C                     ENDIF                           VCLSDT<>' '
+    šC*  in valid year range
+     C                     MOVEL*BLANKS   ERRFDT
+     C                     CALL 'DAT506'
+     C                     PARM YSMCSD    INDATE  80
+     C                     PARM           ERRFDT  1
+     C                     PARM           ERROR
+     C           ERRFDT    IFEQ 'Y'
+     C                     SETON                     26
+     C                     GOTO SCR02
+     C                     ENDIF
+     C*
+    šC* Convert Start Dt to YYYYMMDD
+     C                     Z-ADD0         YYMCSD  80
+     C                     CALL 'DAT507'
+     C                     PARM YSMCSD    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C           YYMCSD    PARM           OTDATE  80                   d
+     C                     Z-ADDYYMCSD    TEMDAT
+     C                     Z-ADDTEMMM     YYMSMM  60
+     C                     Z-ADDTEMDD     YYMSDD  20
+     C**
+06012C                     Z-ADD0         YYASDT  80
+  |  C                     Z-ADD0         YYAEDT  80
+  |  C           YYMSMM    MULT 100       YYASDT
+  |  C                     ADD  1         YYASDT
+  |  C                     Z-ADDYYASDT    YYAEDT
+  |  C                     ADD  30        YYAEDT
+  |  C*
+  |  C* Check current size + reserve size not >= max. size allowed
+  |  C                     Z-ADD0         TOTCUR  30
+  |  C           YCLNUM    SETLLSSTMTML2
+  |  C           YCLNUM    READESSTMTML2                 55
+  |  C           *IN55     DOWEQ'0'
+  |  C           SSMCSD    IFNE SSMCED
+  |  C           SSMCSD    IFLE YYAEDT
+  |  C           SSMCED    IFGE YYASDT
+  |  C           SSMCED    OREQ 0
+  |  C                     ADD  1         TOTCUR
+  |  C                     ENDIF
+  |  C                     ENDIF
+  |  C                     ENDIF
+  |  C           YCLNUM    READESSTMTML2                 55
+  |  C                     ENDDO
+06012C*
+31030C           XCLNUM    IFNE YCLNUM
+  |  C           SCLMAX    IFLE TOTCUR
+  |  C                     Z-ADDYCLNUM    XCLSN  284
+  |  C                     EXSR GETALP
+  |  C                     MOVELERR,30    ERRMSG           error msg
+  |  C                     MOVELXALPHA    ERRCLS           class #
+  |  C                     MOVELERRMSG    ERROR            error msg
+06012C                     GOTO SCR02
+31030C                     ENDIF
+06012C                     ENDIF
+     C*
+    šC* Check course fee for new class based on start date
+     C                     Z-ADDYGUNUM    WGUNUM
+     C                     Z-ADDYYMCSD    XSTRD   80
+     C                     Z-ADDYTRNUM    WTRNUM
+     C                     MOVELYCLPEK    WCLPEK
+     C                     EXSR CHKFEE
+     C           *IN71     IFEQ '0'                        FeeNotFound
+     C                     MOVELERR,66    ERROR
+     C                     SETON                     2526
+     C                     GOTO SCR02
+     C                     ENDIF
+    šC*
+    šC* Check start Date must lie within class actual start & end date
+    šC*
+     C           YYMCSD    IFLT SCLASD
+     C           YYMCSD    ORGT SCLAED
+     C                     SETON                     26
+     C                     MOVELERR,21    ERROR            error msg
+     C                     GOTO SCR02
+     C                     ENDIF
+    šC*
+    šC* For movement txn - ADV(21), TFR(25), RET(27)
+     C   61
+     COR 65
+     COR 67                DO
+     C           XGCNUM    IFNE YGCNUM
+     C                     SETON                     2225
+     C                     MOVELERR,52    ERROR            error msg
+     C                     GOTO SCR02
+     C                     ENDIF
+     C                     ENDDO
+    šC*
+    šC* For ADVANCE Checking,
+     C   61                DO
+     C           *IN31     IFEQ '0'
+     C           XGUNCU    ANDNEYGUNUM
+     C                     SETON                     2225
+     C                     MOVELERR,43    ERROR            error msg
+     C                     GOTO SCR02
+     C                     ENDIF
+     C           *IN31     IFEQ '1'
+     C           XGULVL    IFEQ YGULVL
+     C           XGUNCU    ANDNEYGUNUM
+     C                     SETON                     2225
+     C                     MOVELERR,58    ERROR            error msg
+     C                     GOTO SCR02
+     C                     ENDIF
+     C           XGULVL    IFGT YGULVL
+     C                     SETON                     2225
+     C                     MOVELERR,58    ERROR            error msg
+     C                     GOTO SCR02
+     C                     ENDIF
+     C                     ENDIF
+     C           XGULVL    IFEQ XGCMLV
+     C                     SETON                     22
+     C                     MOVELERR,50    ERROR            error msg
+     C                     GOTO SCR02
+     C                     ENDIF
+     C                     ENDDO                           Do 61
+    šC*
+    šC* For CONVERSION Checking,
+     C   62                DO
+     C           KEYS5     CHAINSGMCCV               91
+     C   91                DO
+     C                     SETON                     2225
+     C                     MOVELERR,42    ERROR            error msg
+     C                     GOTO SCR02
+     C                     ENDDO
+     C                     ENDDO                           Do 62
+    šC*
+    šC* For TRANSFER Checking,
+     C   65                DO
+     C           XGULVL    IFNE YGULVL
+     C                     MOVELERR,44    ERROR            error msg
+     C                     SETON                     2225
+     C                     GOTO SCR02
+     C                     ENDIF
+     C           *IN31     IFEQ '0'
+     C           XGUTYP    ANDNEYGUTYP
+     C                     MOVELERR,53    ERROR            error msg
+     C                     SETON                     2225
+     C                     GOTO SCR02
+     C                     ENDIF
+     C                     ENDDO                           Do 65
+    šC*
+    šC* For RETENSION Checking,
+     C   67                DO
+     C           XGULVL    IFGE YGULVL
+     C           XGUTYP    ORNE YGUTYP
+     C                     SETON                     25
+     C                     MOVELERR,49    ERROR            error msg
+     C                     GOTO SCR02
+     C                     ENDIF
+     C                     ENDDO
+    šC*
+    šC* Check student end date & start Date
+    šC*
+     C* New start date Month > Old end date Month
+   --C           YYMSMM    IFGT XXMEMM                      StrDt<>EnDt
+   | C                     Z-ADD0         WMTHD   30
+   | C           YYMSMM    SUB  XXMEMM    WMTHD
+   | C                     SUB  1         WMTHD
+   | C           WMTHD     DOWGE88
+   | C                     SUB  88        WMTHD
+   | C                     ENDDO
+   | C           WMTHD     IFEQ 0
+   | C           XXMEDD    ANDLE15
+   | C           YYMSDD    ANDGT15
+   | C                     Z-ADD1         WMTHD
+   | C                     ENDIF
+   | C           WMTHD     IFGT SMVGAP
+   | C           SCHALN    ANDLTYCHPSL
+   | C                     SETON                     2326
+   | C                     MOVELERR,41    ERROR            error msg
+   | C                     GOTO SCR02
+   | C                     ENDIF                           Gap>0
+   --C                     ENDIF                           StrM>EndM
+    šC* If to same class, check student old class end date >
+    šC* student new class start date
+31030C           XCLNUM    IFEQ YCLNUM
+  |  C           XXMCED    ANDGTYYMCSD
+  |  C                     SETON                     2326
+  |  C                     MOVELERR,80    ERROR            error msg
+  |  C                     GOTO SCR02
+31030C                     ENDIF
+     C* New start date Month < Old end date Month
+   --C           YYMSMM    IFLT XXMEMM                      StrDt<>EnDt
+   | C* Student# is blank
+   | C  N31                DO
+   | C                     SETON                     2326
+   | C                     MOVELERR,28    ERROR            error msg
+   | C                     GOTO SCR02
+   | C                     ENDDO
+   | C* Student# is not blank
+   | C   31                DO
+   | C                     SETON                     32
+   | C           XXMCED    IFEQ XXMCSD
+   | C           SCHALN    IFGE YCHPSL
+   | C           XXMEMM    ORGE WSYSYM
+   | C                     SETOF                     32
+   | C                     ENDIF
+   | C                     ENDIF
+   | C           *IN32     IFEQ '1'
+   | C                     SETON                     2326
+   | C                     MOVELERR,28    ERROR            error msg
+   | C                     GOTO SCR02
+   | C                     ENDIF                           *in32
+   | C                     ENDDO                           Do 31
+   --C                     ENDIF                           StrM<EndM
+    šC*
+    šC* If student # is entered,
+    šC* check start date and end date not in the same half month unless
+    šC* old class end date = start date
+    šC*
+     C* New start date Month = Old end date Month
+   --C           YYMSMM    IFEQ XXMEMM                      StrDt<>EnDt
+   | C   31                DO
+   | C                     SETOF                     323334
+   | C           XXMCED    IFNE XXMCSD                      StrDt<>EnDt
+   | C*If old class end date DD > new class start date DD
+   | C           XXMEDD    IFGE YYMSDD
+   | C                     SETON                     32
+   | C                     ENDIF
+   | C           XXMEDD    IFLE 15
+   | C           YYMSDD    ANDLE15
+   | C                     SETON                     33
+   | C                     ENDIF
+   | C           XXMEDD    IFGE 16
+   | C           YYMSDD    ANDGE16
+   | C                     SETON                     34
+   | C                     ENDIF
+   | C           *IN32     IFEQ '1'
+   | C           *IN33     OREQ '1'
+   | C           *IN34     OREQ '1'
+   | C                     SETON                     2326
+   | C                     MOVELERR,28    ERROR            error msg
+   | C                     GOTO SCR02
+   | C                     ENDIF                           *IN
+   | C                     ENDIF                           OStDt<>OEndD
+   | C                     ENDDO                           Do 31
+   --C                     ENDIF                           StrM=EndM
+     C                     ENDDO                               *IN41
+28014C*
+  | šC* Check if total no. lessons/mth <>2/4 not allow to do mid mth
+  | šC* termination
+  |  C           XGALE#    IFNE 2
+  |  C           XGALE#    ANDNE4
+  |  C           XXMCED    IFNE XXMCSD                      StrDt<>EnDt
+  |  C           XXMEDD    ANDLE15
+  |  C                     SETON                     23
+  |  C                     MOVELERR,78    ERROR            error msg
+  |  C                     GOTO SCR02
+  |  C                     ENDIF
+  |  C                     ENDIF
+  |  C*
+  |  C           YGALE#    IFNE 2
+  |  C           YGALE#    ANDNE4
+  |  C           YYMSDD    IFGE 16
+  |  C                     SETON                     26
+  |  C                     MOVELERR,78    ERROR            error msg
+  |  C                     GOTO SCR02
+  |  C                     ENDIF
+  |  C                     ENDIF
+28014C*
+    šC*
+    šC* Check end date not earlier than last mth
+    šC* unless user has authority
+     C           XXMCED    IFLT WSHD8
+31030C***        XXMCED    ANDGEWFRD8
+     C           SCHALN    IFGE XCHPCL
+31030C           SCHALN    ANDLTXCHPSL
+31030C***        SCHALN    ANDLTYCHPSL
+     C                     SETON                     23
+     C                     MOVE *BLANKS   ERRMSD
+     C                     MOVEL*BLANK    ERRTXT
+     C                     MOVELERR,39    ERRMSD           error msg
+     C                     MOVEL'late '   ERRTXT
+     C                     MOVE WVSHD8    ERRDAT
+     C                     MOVELERRMSD    ERROR            error msg
+     C                     GOTO SCR02
+     C                     ENDIF
+     C                     ENDIF
+    šC*
+    šC** Validate Confirmation Slip
+    šC*
+     C           WCONF     IFNE 'Y'
+     C           WCONF     ANDNE'N'
+     C                     SETON                     27
+     C                     MOVELERR,70    ERROR            error msg
+     C                     GOTO SCR02
+     C                     ENDIF
+     C*
+     C  NKG                GOTO SCR02
+     C                     Z-ADD0         ATNUMB
+    šC*
+    šC* Check end date not earlier than current mth
+    šC* unless user has authority
+     C           SCHALN    IFLT XCHPCL
+     C           XXMCED    IFLT WUSD8
+     C           XXMCED    ANDGEWSHD8
+     C                     CALL 'SST729'
+     C                     PARM 'SST607C' PRGNAM  8
+     C                     PARM XTRNUM    SCHN    30
+     C                     PARM 0         ATNUMB  50
+     C                     PARM CMDKEY    CMDKEY  1
+     C           CMDKEY    IFNE '2'
+     C                     GOTO SCR02
+     C                     ENDIF
+     C                     ELSE
+     C           XXMCED    IFLT WUSD8
+     C                     SETON                     23
+     C                     MOVE *BLANKS   ERRMSD
+     C                     MOVEL*BLANK    ERRTXT
+     C                     MOVELERR,39    ERRMSD           error msg
+     C                     MOVEL'late '   ERRTXT
+     C                     MOVE WVUSD8    ERRDAT
+     C                     MOVELERRMSD    ERROR            error msg
+     C                     GOTO SCR02
+     C                     ENDIF
+     C                     ENDIF
+     C                     ENDIF
+     C*
+     C                     EXSR LDSFLE
+    šC*
+    ˜C           SCR03     TAG
+     C                     WRITESCRN5
+     C                     EXFMTSCRN3
+    šC*
+     C                     MOVEA'000'     *IN,27
+     C                     MOVEL*BLANK    ERROR            error msg
+     C                     Z-ADDSFLLOC    SFSTRT
+     C*
+    šC** Cmd 01 = Return
+    šC*
+     C   KA                GOTO SCR02
+     C*
+    šC** Cmd 03 = Search payment type
+    šC*
+14050C***KC                DO
+  |  C*                    MOVE *BLANK    TBLVAL  6
+  |  C*                    CALL 'TBLF03'
+  |  C*                    PARM 'SSPTYP'  TBLNAM  6
+  |  C*                    PARM           TBLVAL
+  |  C*                    GOTO SCR03
+14050C****                 ENDDO
+     C*
+     C* process detail
+     C*
+     C                     Z-ADD0         WCOUNT
+     C                     Z-ADD0         RRN1    30
+     C           1         DO   SAVRRN    RRN1
+     C           RRN1      CHAINSCRN4                57
+     C           *IN57     IFEQ '0'
+     C*
+     C* If flag IN12 is '1' then set indicator 12 on
+     C                     SETOF                     12
+     C                     SETOF                     27
+     C           IN12      COMP '1'                      12
+     C           SEL       IFEQ 'D'
+     C           SEL       OREQ 'G'
+     C           SEL       OREQ 'A'
+     C           KEYS3     CHAINSSTMTM               56
+     C   56                DO
+     C                     SETON                     27
+     C                     MOVELERR,25    ERROR            error msg
+21127C***                  MOVEL*BLANK    SEL
+     C                     UPDATSCRN4
+     C                     GOTO SCR03
+     C                     ENDDO                           DO 56
+     C  N56                DO
+     C           SSMCED    IFNE 0
+     C                     SETON                     27
+     C                     MOVELERR,26    ERROR            error msg
+21127C***                  MOVEL*BLANK    SEL
+     C                     UPDATSCRN4
+     C                     GOTO SCR03
+     C                     ENDIF
+     C*
+     C           YYMSMM    IFEQ XXMEMM                      StrDt<>EnDt
+     C           YYMSDD    ANDLTXXMEDD                      StrDt<EnDt
+     C           WWMCSD    ANDNEXXMCED                      SStrD<>CEnD
+     C                     SETON                     2326
+     C                     MOVELERR,28    ERROR            error msg
+     C                     UPDATSCRN4
+     C                     GOTO SCR03
+     C                     ENDIF
+     C*
+     C**********           ENDDO
+     C           KEYS7     CHAINSSTMTM               58
+     C  N58                DO
+     C                     SETON                     27
+     C                     MOVELERR,62    ERROR            error msg
+21127C***                  MOVEL*BLANK    SEL
+     C                     UPDATSCRN4
+     C                     GOTO SCR03
+     C                     ENDDO                           DO 58
+     C*
+     C                     EXSR CHKPAY
+     C           IN12      IFEQ '1'
+     C                     SETON                     27
+     C                     MOVELERR,64    ERROR            error msg
+21127C***                  MOVEL*BLANK    SEL
+     C                     UPDATSCRN4
+     C                     GOTO SCR03
+     C                     ENDIF
+     C*
+31030C           WMVTXN    IFNE 25
+31030C           XCLNUM    ORNE YCLNUM
+     C           KEYS8     SETLLSSTMTM
+     C           KEYS8     READESSTMTM                   58
+     C           *IN58     DOWEQ'0'
+     C           SSMCED    IFEQ 0
+     C                     SETON                     27
+     C                     MOVELERR,63    ERROR            error msg
+21127C***                  MOVEL*BLANK    SEL
+     C                     UPDATSCRN4
+     C                     GOTO SCR03
+     C                     ENDIF
+     C           KEYS8     READESSTMTM                   58
+     C                     ENDDO
+31030C                     ENDIF
+     C*
+     C           WCOUNT    ADD  1         WCOUNT  30
+     C                     ENDDO                           Do N56
+     C                     ENDIF
+     C*
+     C           SEL       IFEQ 'C'
+     C                     MOVEL*BLANK    SEL
+     C                     UPDATSCRN4
+     C                     MOVEL'1'       OUTCD2  1        StudentTyp
+     C                     CALL 'SPM578'
+     C                     PARM WSNUMB    OUTNM5  80
+     C                     PARM           OUTCD2
+     C                     PARM XCLNUM    OUTNM3  80
+     C                     PARM WWMCSD    OUTNM4  80
+     C                     ENDIF
+     C*
+     C           SEL       IFEQ 'S'
+     C                     MOVEL*BLANK    SEL
+     C                     UPDATSCRN4
+     C                     MOVEL'1'       OUTCD2  1        StudentTyp
+     C                     CALL 'SPM580'
+     C                     PARM WSNUMB    OUTNM5  80
+     C                     PARM           OUTCD2
+     C                     PARM XCLNUM    OUTNM3  80
+     C                     PARM WWMCSD    OUTNM4  80
+     C                     ENDIF
+     C*
+     C* For last txn (Trm, Grd,Cmp) not allow Sel = 'G' or 'D'
+     C           SEL       IFEQ 'G'
+     C           SEL       OREQ 'D'
+     C           WGLNUM    IFNE 40
+21127C                     SETON                     27
+     C                     MOVELERR,68    ERROR            error msg
+     C                     UPDATSCRN4
+     C                     GOTO SCR03
+     C                     ENDIF
+     C                     ENDIF
+     C*
+     C           SEL       IFEQ 'A'
+     C           WGLNUM    ANDEQ40
+21127C           WFOCDS    ANDNE'FOC'
+21127C                     SETON                     27
+     C                     MOVELERR,69    ERROR            error msg
+     C                     UPDATSCRN4
+     C                     GOTO SCR03
+     C                     ENDIF
+     C*
+21127C* For Non GIRO , not allow Sel = 'G'
+  |  C           SEL       IFEQ 'G'
+  |  C           WSGIRO    ANDEQ*BLANK
+  |  C                     SETON                     27
+  |  C                     MOVELERR,79    ERROR            error msg
+  |  C                     UPDATSCRN4
+  |  C                     GOTO SCR03
+21127C                     ENDIF
+     C*
+     C           SEL       IFNE *BLANK
+     C           SEL       IFNE 'D'
+     C           SEL       ANDNE'G'
+     C           SEL       ANDNE'A'
+21127C                     SETON                     27
+     C                     MOVELERR,67    ERROR            error msg
+     C                     UPDATSCRN4
+     C                     GOTO SCR03
+     C                     ENDIF
+21127C                     UPDATSCRN4
+     C                     ENDIF
+     C*
+     C                     ENDIF
+     C                     ENDDO                           1 DO SAVRRN
+    šC*
+    šC*  Validate new class current size <= Max size
+    šC*
+     C   41                DO
+     C*
+     C           YCLNUM    CHAINSGMCLS              N96
+     C   96                DO
+     C                     SETON                     29
+     C                     Z-ADDYCLNUM    XCLSN  284
+     C                     EXSR GETALP
+     C                     MOVELERR,15    ERRMSG           error msg
+     C                     MOVELXALPHA    ERRCLS           invoice #
+     C                     MOVELERRMSG    ERROR            error msg
+     C                     GOTO SCR03
+     C                     ENDDO
+     C  N96                DO                              rec found
+06012C**                   Z-ADDSCLCUR    YCLCUR
+  |  C**                   Z-ADDSCLRES    YCLRES
+  |  C**         YCLCUR    ADD  YCLRES    WTOTC   40       New tot stud
+  |  C**         WTOTC     ADD  WCOUNT    WTOTC
+  |  C**         WTOTC     IFGT YCLMAX
+  |  C                     Z-ADD0         WTOTC   40       New tot stud
+06012C           TOTCUR    ADD  WCOUNT    WTOTC
+     C*
+31030C           XCLNUM    IFNE YCLNUM
+     C           WTOTC     IFGT YCLMAX
+     C                     SETON                     29
+     C                     MOVELERR,29    ERROR            error msg
+     C                     GOTO SCR03
+     C                     ENDIF
+31030C                     ENDIF
+     C                     ENDDO                           Do N96
+     C                     ENDDO                           Do 41
+    šC*
+    šC* If Cmd =07 Accept
+     C  NKG                GOTO SCR03
+     C   KG                DO
+     C           WCOUNT    IFEQ 0
+     C                     MOVELERR,59    ERROR            error msg
+     C                     GOTO SCR03
+     C                     ENDIF
+     C                     ENDDO
+09116C*
+tlh ˜C           RETRY     TAG
+     C           XCLNUM    CHAINSGMCLS               9698
+    šC*
+    šC*  If rec was locked,
+     C   98                DO
+     C                     MOVE *BLANKS   PGMNAM
+     C                     MOVE *BLANKS   FILNAM
+     C                     MOVE *BLANKS   CMDKEY
+     C                     MOVEL'SST607'  PGMNAM
+     C                     MOVEL'SGMCLS'  FILNAM
+     C                     MOVE 'Y'       CMD01
+     C                     MOVELERR,23    WRNMSG
+     C                     CALL 'DEV500'
+     C                     PARM           CMDKEY  1
+     C                     PARM           PGMNAM 10
+     C                     PARM           FILNAM 10
+     C                     PARM           CMD01   1
+     C                     PARM           WRNMSG 60
+     C           CMDKEY    IFEQ '1'
+     C                     MOVEL'KA'      OUTKEY           command code
+     C                     GOTO END
+     C                     ELSE
+     C                     GOTO RETRY
+     C                     ENDIF                           END IF CMDKY
+     C                     ENDDO                           END DO 98
+    šC*
+    šC* If rec NOT found, then end
+     C   96                DO                              EXIST
+     C                     MOVEL'KA'      OUTKEY           command code
+     C                     GOTO END
+     C                     ENDDO
+    šC* If rec found, then release lock
+     C  N96                DO
+     C                     UNLCKSGMCLS
+     C                     ENDDO
+    šC*
+    šC* If target class >= 1
+     C   41                DO
+    ˜C           RETRY3    TAG
+     C           YCLNUM    CHAINSGMCLS               9597
+    šC*
+    šC*  If rec was locked,
+     C   97                DO
+     C                     MOVE *BLANKS   CMDKEY
+     C                     MOVE *BLANKS   PGMNAM
+     C                     MOVE *BLANKS   FILNAM
+     C                     MOVEL'SST607'  PGMNAM
+     C                     MOVEL'SGMCLS'  FILNAM
+     C                     MOVE 'Y'       CMD01
+     C                     MOVELERR,73    WRNMSG
+     C                     CALL 'DEV500'
+     C                     PARM           CMDKEY  1
+     C                     PARM           PGMNAM 10
+     C                     PARM           FILNAM 10
+     C                     PARM           CMD01   1
+     C                     PARM           WRNMSG 60
+     C           CMDKEY    IFEQ '1'
+     C                     MOVEL'KA'      OUTKEY           command code
+     C                     GOTO END
+     C                     ELSE
+     C                     GOTO RETRY3
+     C                     ENDIF                           END IF CMDKY
+     C                     ENDDO                           END DO 97
+     C*
+    šC* If rec NOT found, then end
+     C   95                DO                              EXIST
+     C                     MOVEL'KA'      OUTKEY           command code
+     C                     GOTO END
+     C                     ENDDO
+    šC* If rec found, then release lock
+     C  N95                DO
+     C                     UNLCKSGMCLS
+     C                     ENDDO
+     C                     ENDDO                           Do 41
+     C*
+     C* Lock student class records,
+     C                     EXSR DELWRK
+     C                     EXSR LCKSCL
+     C*
+     C* Process student payment mode,
+     C                     Z-ADD0         RRN1
+     C           1         DO   SAVRRN    RRN1    30
+     C           RRN1      CHAINSCRN4                57
+     C           *IN57     IFEQ '0'
+     C           SEL       IFEQ 'D'
+     C           SEL       OREQ 'G'
+     C                     Z-ADD0         QSSEQN
+     C                     Z-ADD0         QWBNUM
+     C* If student select GIRO Payment,
+     C           SEL       IFEQ 'G'
+     C           WSGIRO    ANDEQ*BLANK
+     C                     CALL 'SPM754'
+     C                     PARM WSNUMB    QSNUMB  80       Student#
+     C                     PARM YCLNUM    QCLNUM  80       Class#
+     C                     PARM YYMCSD    QSMCSD  80       Start Date
+     C                     PARM 21        QWGSRC  20       Source
+     C                     PARM 0         QSSEQN  20       Seq#
+     C                     PARM 0         QWBNUM  80       Batch#
+     C                     ENDIF                           Sel='G'
+    šC** Create deposit rec ?
+     C           QSSEQN    IFEQ 0
+     C           QWBNUM    ANDEQ0
+     C           WSGIRO    ANDEQ*BLANK
+     C           WGLNUM    ANDEQ40
+07077C           SEL       OREQ 'D'
+     C                     CALL 'SPM743'
+     C                     PARM WSNUMB    QSNUMB           Student#
+     C                     PARM YCLNUM    QCLNUM           Class#
+     C                     PARM YYMCSD    QSMCSD           Start Date
+     C                     PARM 21        QSRC    20       Source Type
+     C                     ENDIF
+     C                     ENDIF                           Sel='D'/'G'
+     C                     ENDIF                           *IN57
+     C                     ENDDO                           SAVRRN
+     C*
+     C   31                MOVEL'N'       CLASSF
+     C  N31                MOVEL'Y'       CLASSF
+     C                     SETOF                     42    AddRec WRKSST
+     C                     TIME           TTIME   60
+     C                     Z-ADD0         WCOUNT  30       CountOfStudent
+     C                     Z-ADD0         RRN1
+     C           1         DO   SAVRRN    RRN1    30
+     C           RRN1      CHAINSCRN4                57
+     C           *IN57     IFEQ '0'
+     C           SEL       IFEQ 'D'
+     C           SEL       OREQ 'G'
+     C           SEL       OREQ 'A'
+     C           KEYS3     CHAINSSTMTM               56
+     C  N56                DO
+     C                     Z-ADDSSMDAP    SWMDAP
+07077C           SEL       IFEQ 'G'
+  |  C           WSGIRO    IFNE *BLANK
+  |  C                     Z-ADDSSPSEQ    SWPSEQ
+  |  C                     ELSE
+  |  C                     Z-ADDQSSEQN    SWPSEQ
+07077C                     ENDIF
+31077C                     ENDIF
+  |  C** 07077             ELSE
+  |  C           SEL       IFEQ 'A'
+  |  C                     Z-ADDSSPSEQ    SWPSEQ
+  |  C                     ENDIF
+31077C           SEL       IFEQ 'D'
+07077C                     Z-ADD0         SWPSEQ
+07077C                     ENDIF
+     C                     Z-ADDSMTETX    SWTETX
+     C                     Z-ADDSSMLPM    SWMLPM
+     C                     ENDDO
+     C                     MOVEL'1'       SWTYPE           Student= '1'
+     C                     Z-ADDWSNUMB    SWNUMB
+     C                     Z-ADDXTRNUM    SWMOST
+     C                     Z-ADDSSMOCL    SWMOCL
+     C                     Z-ADDXTRNUM    SWMCST
+     C                     Z-ADDXCLNUM    SWMCCL
+     C                     Z-ADDWWMCSD    SWMCSD
+     C                     Z-ADDXXMCED    SWMCED
+     C                     Z-ADDYTRNUM    SWMTST
+     C                     Z-ADDYCLNUM    SWMTCL
+     C                     Z-ADDYYMCSD    SWMTSD
+     C                     Z-ADDWMVTXN    SWTXTX
+     C                     Z-ADDXMTRSN    SWTRSN
+     C                     Z-ADD0         SWUNUM
+     C                     Z-ADDATNUMB    SWCNUM           Aprroved ID
+     C                     Z-ADD0         SWJSTI
+     C                     Z-ADD0         SWJETI
+     C                     Z-ADD0         SWDSTR
+     C                     Z-ADD0         SWDNUM
+     C                     Z-ADD0         SWJTCH
+     C                     Z-ADD0         SWBNUM
+     C                     MOVEL*BLANK    SWJDAY
+     C                     MOVEL'W'       SWPRCF           Working
+     C                     ADD  1         WCOUNT
+     C                     WRITERWRKSST
+     C                     SETON                     42
+     C                     ENDIF                           Sel='D'/'G'
+     C                     ENDIF                           *IN57
+     C                     ENDDO                           SAVRRN
+     C*
+     C* If there is movement txn process,
+     C*
+     C   42                DO
+     C                     Z-ADDTMPSEQ    OUTSEQ  80
+     C                     MOVEL'KG'      OUTKEY           command code
+     C*
+     C*
+     C* Add rec into work list for printing confirmation  slip
+tlh--C           *LOVAL    SETLLWRKSST
+ |   C                     READ WRKSST                   91
+ |   C           *IN91     DOWEQ'0'
+ |   C                     Z-ADDSWNUMB    WSNUMB
+ |   C                     Z-ADDSWMTCL    WCLNUM
+ |   C                     Z-ADDSWMTSD    WSMCSD
+ |   C                     WRITERWRKDBA
+ |   C                     Z-ADDSWNUMB    STNUMB
+ |   C                     WRITERWRKCEF
+ |   C                     READ WRKSST                   91
+ ----C                     ENDDO
+     C                     ENDDO                              Do 42
+     C*
+    ˜C           END       TAG
+     C                     SETON                     LR
+    šC*
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** GETNAM - Get Student Name                                 **
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           GETNAM    BEGSR
+     C                     MOVEL*BLANK    NAME1
+     C                     CALL 'ARR004'
+     C                     PARM           SSFNAM
+     C                     PARM           SSLNAM
+     C                     PARM           SSONAM
+     C                     PARM           NAME1  44
+     C                     MOVELNAME1     XSTNAM
+     C                     ENDSR                           init
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** Init -- program initialisation                              **
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           INIT      BEGSR
+    šC*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+     C***
+    šC* Get the screen system date with the century inclusive
+     C                     Z-ADD0         SCDATE
+     C                     CALL 'DAT508'                   Invdat
+     C                     PARM 0         SCDATE  80       DDMMYYYY
+     C*
+     C                     EXSR INTOCL                     init OldCls
+     C                     EXSR INTNCL                     init NewCls
+     C*
+     C                     Z-ADD0         SYSDT8  80
+     C                     CALL 'DAT507'
+     C                     PARM SCDATE    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C           SYSDT8    PARM           OTDATE  80
+     C*
+     C                     Z-ADDINNUMB    WTDSTR           DefaultSch
+     C                     MOVEL*BLANKS   INNAME
+     C*
+     C                     OPEN SCHUSR
+     C           INUSR#    CHAINSCHUSR               99
+     C  N99                MOVELSCHNAM    INNAME
+     C                     CLOSESCHUSR
+     C                     Z-ADD0         SCHALN
+    šC*
+     C                     OPEN SCHPAL
+     C                     MOVEL'SST607'  SCHPGM
+     C           SCHPGM    CHAINSCHPAL               99
+     C  N99                Z-ADDSCHPSL    YCHPSL  10
+     C   99                Z-ADD9         YCHPSL
+     C*
+     C                     MOVEL'SST607C' SCHPGM
+     C           SCHPGM    CHAINSCHPAL               99
+     C  N99                Z-ADDSCHPCL    XCHPCL  10
+     C  N99                Z-ADDSCHPSL    XCHPSL  10
+     C   99                Z-ADD9         XCHPCL
+     C   99                Z-ADD9         XCHPSL
+     C                     CLOSESCHPAL
+    šC*
+     C                     MOVEL*BLANK    WTDSTT
+     C           WTDSTR    CHAINTBLSTR               99
+     C  N99                MOVELSTRNAM    WTDSTT
+     C*
+     C*
+     C                     MOVEL'1'       WWTYPE  1
+     C                     Z-ADD8         SCRNSZ  30       SCREEN SIZE
+     C                     ENDSR                           init
+    šC*************************************************************
+    šC** Initialise DS information
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           INITDS    BEGSR
+     C                     Z-ADD0         TEMDAT
+     C                     Z-ADD0         TEMMM
+     C                     Z-ADD0         TEMDD
+     C                     Z-ADD0         YYMM
+     C                     Z-ADD0         INCEN
+     C                     Z-ADD0         INYEAR
+     C                     Z-ADD0         INMTH
+     C                     MOVEL*BLANK    ERRMSG
+     C                     MOVEL*BLANK    ERRCLS
+     C                     MOVEL*BLANK    ERRMSD
+     C                     MOVEL*BLANK    ERRTXT
+     C                     MOVEL*BLANK    ERRDAT
+     C                     ENDSR                           init
+    šC*************************************************************
+    šC** Initialise NEW class information
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           INTNCL    BEGSR
+     C                     MOVEL*BLANK    YTRNAM
+     C                     Z-ADD0         YCLCUR
+     C                     Z-ADD0         YCLRES
+     C                     Z-ADD0         YCLMAX
+     C                     Z-ADD0         YYLASD  80
+     C                     Z-ADD0         YCLASD  80
+     C                     Z-ADD0         YYLAED  80
+     C                     Z-ADD0         YCLAED  80
+     C                     Z-ADD0         YGUNUM  60
+     C                     Z-ADD0         YGCNUM  60
+     C                     Z-ADD0         YGULVL  20
+     C                     MOVEL*BLANK    YGUSNM
+     C                     MOVEL*BLANK    YGUTYP  1
+     C                     MOVEL*BLANK    YGUDSC
+     C                     Z-ADD0         YGUNCU  60
+28014C                     Z-ADD0         YGALE#
+     C                     ENDSR                           init
+    šC*************************************************************
+    šC** Initialise OLD class information
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           INTOCL    BEGSR
+     C                     MOVEL*BLANK    XTRNAM
+     C                     Z-ADD0         XCLCUR
+     C                     Z-ADD0         XCLRES
+     C                     Z-ADD0         XCLMIN
+     C                     Z-ADD0         XXLASD  80
+     C                     Z-ADD0         XCLASD  80
+     C                     Z-ADD0         XXLAED  80
+     C                     Z-ADD0         XCLAED  80
+     C                     Z-ADD0         XGUNUM  60
+     C                     Z-ADD0         XGCNUM  60
+     C                     Z-ADD0         XGULVL  20
+     C                     MOVEL*BLANK    XGUTYP  1
+     C                     MOVEL*BLANK    XGUSNM
+     C                     MOVEL*BLANK    XGUDSC
+     C                     Z-ADD0         XGUNCU  60
+28014C                     Z-ADD0         XGALE#
+     C                     ENDSR                           init
+    šC*************************************************************
+    šC** Get old class information
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           OCLASS    BEGSR
+     C*
+tlh ˜C           RETRY2    TAG
+09116C           XCLNUM    CHAINSGMCLS               9698
+    šC*
+    šC*  If rec was locked,
+     C   98                DO
+     C                     MOVE *BLANKS   CMDKEY
+     C                     MOVE *BLANKS   PGMNAM
+     C                     MOVE *BLANKS   FILNAM
+     C                     MOVEL'SST607'  PGMNAM
+     C                     MOVEL'SGMCLS'  FILNAM
+     C                     MOVE 'Y'       CMD01
+     C                     MOVELERR,23    WRNMSG
+     C                     CALL 'DEV500'
+     C                     PARM           CMDKEY  1
+     C                     PARM           PGMNAM 10
+     C                     PARM           FILNAM 10
+     C                     PARM           CMD01   1
+     C                     PARM           WRNMSG 60
+     C           CMDKEY    IFEQ '1'
+     C                     MOVEL'KA'      OUTKEY           command code
+     C                     GOTO END
+     C                     ELSE
+     C                     GOTO RETRY2
+     C                     ENDIF                           END IF CMDKY
+     C                     ENDDO                           END DO 98
+     C*
+     C* If old class rec found,
+     C  N96                DO
+     C*
+     C* Get store name
+     C                     Z-ADDSTRNUM    XTRNUM  30       CurClsSch#
+     C           XTRNUM    CHAINTBLSTR               91
+     C  N91                MOVELSTRNAM    XTRNAM
+     C   91                DO
+     C                     Z-ADDXCLNUM    XCLSN  284
+     C                     EXSR GETALP
+     C                     MOVELERR,35    ERRMSG           error msg
+     C                     MOVELXALPHA    ERRCLS           class #
+     C                     MOVELERRMSG    ERROR            error msg
+     C                     SETON                     22
+     C                     GOTO SCR02
+     C                     ENDDO                           91
+     C* Store Min size and actual student size
+     C                     Z-ADDSCLCUR    XCLCUR
+     C                     Z-ADDSCLRES    XCLRES
+     C                     Z-ADDSCLMIN    XCLMIN
+     C*
+     C* Convert Class Actual Start Dt to YYYYMMDD
+     C                     Z-ADDSCLASD    XXLASD
+     C                     CALL 'DAT507'
+     C                     PARM SCLASD    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           XCLASD    PARM           OTDATE  80                   d
+     C*
+     C* Convert Class Actual End Dt to YYYYMMDD
+     C                     Z-ADDSCLAED    XXLAED  80
+     C                     CALL 'DAT507'
+     C                     PARM SCLAED    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           XCLAED    PARM           OTDATE  80                   d
+     C*
+     C* store class hour type
+     C                     MOVELSCLPEK    XCLPEK  1
+     C*
+     C* Get course unit information
+     C                     Z-ADDSGUNUM    XGUNUM
+     C           XGUNUM    CHAINSGMCCU               99
+  ---C   99                DO
+  |  C                     Z-ADDXCLNUM    XCLSN  284
+  |  C                     EXSR GETALP
+  |  C                     MOVELERR,36    ERRMSG           error msg
+  |  C                     MOVELXALPHA    ERRCLS           class #
+  |  C                     MOVELERRMSG    ERROR            error msg
+  |  C                     SETON                     22
+  |  C                     GOTO SCR02
+  ---C                     ENDDO                            99
+  ---C  N99                DO
+  |  C                     MOVELSGUSNM    XGUSNM
+  |  C                     MOVELSGUDSC    XGUDSC
+  |  C                     Z-ADDSGCNUM    XGCNUM
+  |  C                     Z-ADDSGULVL    XGULVL
+  |  C                     MOVELSGUTYP    XGUTYP
+  |  C                     Z-ADDSGUNCU    XGUNCU
+  ---C                     ENDDO                            99
+     C*
+28014C* Get course unit additional information
+  |  C           XGUNUM    CHAINSGMCCA               99
+  |  C   99                Z-ADD0         XGALE#  20
+28014C  N99                Z-ADDSGALE#    XGALE#
+     C*
+     C* Get course information
+     C           XGCNUM    CHAINSGMCCT               99
+   --C   99                DO
+  |  C                     Z-ADDXCLNUM    XCLSN  284
+  |  C                     EXSR GETALP
+  |  C                     MOVELERR,45    ERRMSG           error msg
+  |  C                     MOVELXALPHA    ERRCLS           class #
+  |  C                     MOVELERRMSG    ERROR            error msg
+  |  C                     SETON                     22
+  |  C                     GOTO SCR02
+   --C                     ENDDO                           99
+     C  N99                Z-ADDSGCMLV    XGCMLV  20
+     C                     ENDDO                            96
+     C                     ENDSR
+    šC*************************************************************
+    šC** Get New class information
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           NCLASS    BEGSR
+     C*
+     C*
+tlh ˜C           RETRY4    TAG
+09116C           YCLNUM    CHAINSGMCLS               9698
+    šC*
+    šC*  If rec was locked,
+     C   98                DO
+     C                     MOVE *BLANKS   CMDKEY
+     C                     MOVE *BLANKS   PGMNAM
+     C                     MOVE *BLANKS   FILNAM
+     C                     MOVEL'SST607'  PGMNAM
+     C                     MOVEL'SGMCLS'  FILNAM
+     C                     MOVE 'Y'       CMD01
+     C                     MOVELERR,73    WRNMSG
+     C                     CALL 'DEV500'
+     C                     PARM           CMDKEY  1
+     C                     PARM           PGMNAM 10
+     C                     PARM           FILNAM 10
+     C                     PARM           CMD01   1
+     C                     PARM           WRNMSG 60
+     C           CMDKEY    IFEQ '1'
+     C                     MOVEL'KA'      OUTKEY           command code
+     C                     GOTO END
+     C                     ELSE
+     C                     GOTO RETRY4
+     C                     ENDIF                           END IF CMDKY
+     C                     ENDDO                           END DO 98
+     C*
+     C* If new class rec found,
+     C  N96                DO
+     C*
+     C* Get store name
+     C                     Z-ADDSTRNUM    YTRNUM  30       CurClsSch#
+     C           YTRNUM    CHAINTBLSTR               91
+     C  N91                MOVELSTRNAM    YTRNAM
+     C   91                DO
+     C                     Z-ADDYCLNUM    XCLSN  284
+     C                     EXSR GETALP
+     C                     MOVELERR,57    ERRMSG           error msg
+     C                     MOVELXALPHA    ERRCLS           class #
+     C                     MOVELERRMSG    ERROR            error msg
+     C                     SETON                     22
+     C                     GOTO SCR02
+     C                     ENDDO                           91
+     C* Store Min size, Max size and actual student size
+     C                     Z-ADDSCLCUR    YCLCUR
+     C                     Z-ADDSCLRES    YCLRES
+     C                     Z-ADDSCLMAX    YCLMAX
+     C*
+     C* Convert Class Actual Start Dt to YYYYMMDD
+     C                     Z-ADDSCLASD    YYLASD
+     C                     CALL 'DAT507'
+     C                     PARM SCLASD    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           YCLASD    PARM           OTDATE  80                   d
+     C*
+     C* Convert Class Actual End Dt to YYYYMMDD
+     C                     Z-ADDSCLAED    YYLAED
+     C                     CALL 'DAT507'
+     C                     PARM SCLAED    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           YCLAED    PARM           OTDATE  80                   d
+     C*
+     C* store class hour type
+     C                     MOVELSCLPEK    YCLPEK  1
+     C*
+     C* Get course unit information
+     C                     Z-ADDSGUNUM    YGUNUM
+     C           YGUNUM    CHAINSGMCCU               99
+  ---C   99                DO
+  |  C                     Z-ADDYCLNUM    XCLSN  284
+  |  C                     EXSR GETALP
+  |  C                     MOVELERR,37    ERRMSG           error msg
+  |  C                     MOVELXALPHA    ERRCLS           class #
+  |  C                     MOVELERRMSG    ERROR            error msg
+  |  C                     SETON                     25
+  |  C                     GOTO SCR02
+  ---C                     ENDDO                            99
+  ---C  N99                DO
+  |  C                     MOVELSGUSNM    YGUSNM
+  |  C                     MOVELSGUDSC    YGUDSC
+  |  C                     Z-ADDSGCNUM    YGCNUM
+  |  C                     Z-ADDSGULVL    YGULVL
+  |  C                     MOVELSGUTYP    YGUTYP
+  |  C                     Z-ADDSGUNCU    YGUNCU
+  ---C                     ENDDO                            99
+     C*
+28014C* Get next course unit additional information
+  |  C           YGUNUM    CHAINSGMCCA               99
+  |  C   99                Z-ADD0         YGALE#  20
+28014C  N99                Z-ADDSGALE#    YGALE#
+     C*
+     C* Get course information
+     C           YGCNUM    CHAINSGMCCT               99
+   --C   99                DO
+  |  C                     Z-ADDYCLNUM    XCLSN  284
+  |  C                     EXSR GETALP
+  |  C                     MOVELERR,46    ERRMSG           error msg
+  |  C                     MOVELXALPHA    ERRCLS           class #
+  |  C                     MOVELERRMSG    ERROR            error msg
+  |  C                     SETON                     25
+  |  C                     GOTO SCR02
+   --C                     ENDDO                           99
+     C  N99                Z-ADDSGCMLV    YGCMLV  20
+14050C  N99                MOVELSGCTYP    YGCTYP  1
+     C                     ENDDO                           Do N96
+     C                     ENDSR
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** Load student class sub-file                                 **
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           LDSFLE    BEGSR
+     C*
+     C                     Z-ADD0         RRN     50
+     C                     Z-ADD0         SAVRRN  50
+     C                     SETON                     50
+     C                     WRITESCRN3
+     C                     SETOF                     505155
+     C*
+     C                     Z-ADDSAVRRN    RRN
+     C                     EXSR INTDTL
+     C*
+     C   31                DO
+     C                     Z-ADDXXMCSD    WWMCSD
+     C                     Z-ADDXSNUMB    WSNUMB
+     C           KEYS3     CHAINSSTMTM               55
+     C           *IN,55    IFEQ '0'
+     C                     MOVEL*BLANK    WREMRK
+     C                     EXSR GETDTL
+30049C****       WSGIRO    IFEQ '40'
+     C                     EXSR CKGIRO
+30049C****                 ENDIF
+     C           IN12      IFEQ *BLANK
+     C                     EXSR CHKPAY
+     C                     ENDIF
+     C*
+     C* If flag IN12 is '1' then set indicator 12 on
+     C                     SETOF                     12
+     C           IN12      COMP '1'                      12
+     C*
+     C                     SETON                     51
+     C                     ADD  1         RRN
+21127C***                  MOVE *BLANKS   SEL
+     C                     WRITESCRN4
+     C                     EXSR INTDTL
+     C                     ENDIF                           *IN55
+     C                     ENDDO                           DO 31
+     C*
+     C  N31                DO
+     C           XCLNUM    SETLLSSTMTML2
+     C           XCLNUM    READESSTMTML2                 55
+     C           *IN,55    DOWEQ'0'
+     C                     MOVEL*BLANK    WREMRK
+     C           SSMCED    IFNE 0
+     C                     GOTO NXTREC
+     C                     ENDIF
+     C*
+     C           SSMCSD    IFGT XXMCED
+     C                     MOVELMSG,1     WREMRK
+     C                     MOVEL'1'       IN12
+     C                     ENDIF
+     C*
+     C                     EXSR GETDTL
+30049C****       WSGIRO    IFEQ '40'
+     C                     EXSR CKGIRO
+30049C****                 ENDIF
+     C           IN12      IFEQ *BLANK
+     C                     EXSR CHKPAY
+     C                     ENDIF
+     C*
+     C* If flag IN12 is '1' then set indicator 12 on
+     C                     SETOF                     12
+     C           IN12      COMP '1'                      12
+     C*
+     C           WREMRK    IFNE *BLANK
+     C                     SETON                     12
+     C                     ELSE
+     C                     SETOF                     12
+     C                     ENDIF
+     C*
+31030C           SSMCSD    IFGT XXMCED
+  |  C           XCLNUM    ANDEQYCLNUM
+  |  C                     MOVEL*BLANK    SEL
+31030C                     ENDIF
+     C*
+     C                     SETON                     51
+     C                     ADD  1         RRN
+21127C***                  MOVE *BLANKS   SEL
+     C                     WRITESCRN4
+     C                     EXSR INTDTL
+     C*
+    ˜C           NXTREC    TAG
+     C           XCLNUM    READESSTMTML2                 55
+     C                     ENDDO                           *in55=0
+     C                     ENDDO                           DO N31
+     C*
+     C                     Z-ADD1         SFSTRT
+     C                     Z-ADDRRN       SAVRRN
+     C                     ENDSR
+     C*
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** Get student class information                               **
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           GETDTL    BEGSR
+      *
+     C           KEYPYM    KLIST
+     C                     KFLD           WSNUMB
+     C                     KFLD           SSPSEQ
+      *
+     C                     Z-ADDSSNUMB    WSNUMB
+     C                     MOVEL*BLANK    WSTNAM
+     C                     MOVEL*BLANK    NAME1
+     C           WSNUMB    CHAINSSTMST              N99
+     C  N99                DO
+     C                     CALL 'ARR004'
+     C                     PARM           SSFNAM
+     C                     PARM           SSLNAM
+     C                     PARM           SSONAM
+     C                     PARM           NAME1
+     C                     MOVELNAME1     WSTNAM
+     C                     ENDDO                           Do N99
+     C*
+     C                     MOVEL*BLANK    WSGIRO
+     C           KEYPYM    CHAINSSTPYM               93
+     C  N93                MOVELSSPTYP    WSGIRO
+21127C           WSGIRO    IFEQ '40'
+  |  C                     MOVEL'G'       SEL
+  |  C                     MOVEL'GIRO'    WXGIRO
+  |  C                     ENDIF
+  |  C*
+  |  C                     Z-ADD0         WDSCRA
+  |  C                     Z-ADD0         WDSCAM
+  |  C                     Z-ADD0         WMAXA
+  |  C                     MOVEL*BLANK    WSTATS
+  |  C                     CALL 'SST609'
+  |  C                     PARM SSMDAP    WWMDAP  60
+  |  C                     PARM SSNUMB    WWNUMB  80
+  |  C                     PARM SSMCCL    WWMTCL  80
+  |  C                     PARM YYMSMM    WYRMTH  60
+  |  C                     PARM           WDSCRA  52
+  |  C                     PARM           WDSCAM  72
+  |  C                     PARM           WMAXA   62
+  |  C                     PARM           WSTATS  1
+  |  C*
+  |  C                     MOVEL*BLANK    WFOCDS
+  |  C           WSTATS    IFEQ 'Y'
+  |  C           WDSCRA    ANDNE0
+  |  C           WDSCRA    IFEQ 100
+  |  C                     MOVEL'FOC'     WFOCDS
+  |  C                     MOVEL'A'       SEL
+  |  C                     ELSE
+  |  C                     MOVEL'DSC'     WFOCDS
+  |  C           SEL       IFEQ *BLANK
+  |  C                     MOVEL'D'       SEL
+  |  C                     ENDIF
+  |  C                     ENDIF
+  |  C                     ELSE
+  |  C           SEL       IFEQ *BLANK
+  |  C                     MOVEL'D'       SEL
+  |  C                     ENDIF
+  |  C                     ENDIF
+  |  C*
+  |  C* If last txn (TRM, CMP, GRD) , Sel='A'
+  |  C           WMVTXN    IFEQ 23
+  |  C           WMVTXN    OREQ 24
+  |  C           WMVTXN    OREQ 26
+  |  C                     MOVEL'A'       SEL
+21127C                     ENDIF
+     C*
+     C*          Convert Start Dt to DDMMYYYY
+     C                     Z-ADD0         WSMCSD           DMY
+     C                     Z-ADDSSMCSD    WWMCSD           YMD
+     C                     CALL 'DAT507'
+     C                     PARM SSMCSD    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           WSMCSD    PARM           OTDATE  80       Start Dt    d
+     C                     Z-ADDSSMLPM    WSMLPM
+     C*
+     C                     Z-ADD0         WSCHKM  60
+ ----C           XXMCED    IFEQ SSMCSD
+ |   C           XXMEMM    SUB  1         WSCHKM  60       Str YM
+ |   C                     Z-ADDWSCHKM    YYMM
+ |   C                     Z-ADDINMTH     WMM     20       MM
+ | --C           WMM       IFGT 12
+ | | C           WMM       ORLT 1
+ | | C                     SUB  88        WSCHKM
+ | --C                     ENDIF
+ ====C                     ELSE
+ | --C           XXMEDD    IFGE 16
+ | | C           XXMEMM    ADD  1         WSCHKM  60       Str YM
+ | | C                     Z-ADD0         YYMM
+ | | C                     Z-ADDWSCHKM    YYMM
+ | | C                     Z-ADDINMTH     WMM     20       MM
+ | | C           WMM       IFGT 13
+ | | C                     ADD  88        WSCHKM
+ | | C                     ENDIF
+ | --C                     ELSE
+ | | C                     Z-ADDXXMEMM    WSCHKM
+ | --C                     ENDIF
+ ----C                     ENDIF
+     C                     ENDSR
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** Get earliest and latest end date allowed for movement       **
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           STREND    BEGSR
+     C*
+     C* Get system date in YYYYMM format
+     C*
+     C                     Z-ADDSYSDT8    TEMDAT
+     C                     Z-ADDTEMMM     WSYSYM  60       YYYYMM
+     C*
+     C* Compute earliest student end date for Cashier/DO
+14050C           WSYSYM    ADD  1         WYYMM6
+14050C** 31030   WSYSYM    ADD  0         WYYMM6
+     C                     Z-ADDWYYMM6    YYMM
+     C                     Z-ADDINMTH     WMM     20       MM
+     C*
+     C           WMM       DOWGT12
+     C                     ADD  88        WYYMM6
+     C                     Z-ADDWYYMM6    YYMM
+     C                     Z-ADDINMTH     WMM     20       MM
+     C                     ENDDO
+     C*
+     C*
+     C                     Z-ADD0         WDMY6            DDMMYY
+     C           INMTH     MULT 100       WDMY6   60       00MM00
+     C                     ADD  INYEAR    WDMY6            00MMYY
+     C                     ADD  10000     WDMY6            01MMYY
+     C*
+     C                     CALL 'DATE05'
+     C                     PARM WDMY6     BEGDAT  60
+     C           WDMY6     PARM           ENDDAT  60
+     C                     PARM 1         DIFDAY  60
+     C                     PARM 'DMY'     FORMAT  3
+     C*
+     C                     Z-ADD0         WVUSD8  80
+     C                     CALL 'DAT505'
+     C                     PARM 1         OUTCEN  10
+     C                     PARM WDMY6     OTDAT6           DDMMYY
+     C           WVUSD8    PARM           INDAT8           DDMMYYYY
+     C*
+     C                     Z-ADD0         WUSD8   80
+     C                     CALL 'DAT507'
+     C                     PARM WVUSD8    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C           WUSD8     PARM           OTDATE  80
+     C*
+     C* Compute earliest student end date for School Exec/Branch head
+     C                     Z-ADDWSYSYM    WYYMM6
+     C                     Z-ADDWYYMM6    YYMM
+     C                     Z-ADDINMTH     WMM     20       MM
+     C*
+     C           WMM       DOWGT12
+     C                     ADD  88        WYYMM6
+     C                     Z-ADDWYYMM6    YYMM
+     C                     Z-ADDINMTH     WMM     20       MM
+     C                     ENDDO
+     C*
+     C                     Z-ADD0         WDMY6            DDMMYY
+     C           INMTH     MULT 100       WDMY6   60       00MM00
+     C                     ADD  INYEAR    WDMY6            00MMYY
+     C                     ADD  10000     WDMY6            01MMYY
+     C*
+     C                     CALL 'DATE05'
+     C                     PARM WDMY6     BEGDAT  60
+     C           WDMY6     PARM           ENDDAT  60
+     C                     PARM 1         DIFDAY  60
+     C                     PARM 'DMY'     FORMAT  3
+     C*
+     C                     Z-ADD0         WVSHD8  80
+     C                     CALL 'DAT505'
+     C                     PARM 1         OUTCEN  10
+     C                     PARM WDMY6     OTDAT6           DDMMYY
+     C           WVSHD8    PARM           INDAT8           DDMMYYYY
+     C*
+     C                     Z-ADD0         WSHD8   80
+     C                     CALL 'DAT507'
+     C                     PARM WVSHD8    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C           WSHD8     PARM           OTDATE  80
+     C*
+     C* Compute earliest student end date for EDU
+     C           WSYSYM    SUB  SMVBCK    WYYMM6  60       YYYYMM
+     C                     Z-ADDWYYMM6    YYMM
+     C                     Z-ADDINMTH     WMM     20       MM
+     C*
+     C           WMM       DOWGT12
+     C           WMM       ORLT 1
+     C                     SUB  88        WYYMM6
+     C                     Z-ADDWYYMM6    YYMM
+     C                     Z-ADDINMTH     WMM     20       MM
+     C                     ENDDO
+     C                     Z-ADDWYYMM6    YYMM
+     C*
+     C                     Z-ADD0         WDMY6            DDMMYY
+     C           INMTH     MULT 100       WDMY6   60       00MM00
+     C                     ADD  INYEAR    WDMY6            00MMYY
+     C                     ADD  10000     WDMY6            01MMYY
+     C*
+     C                     CALL 'DATE05'
+     C                     PARM WDMY6     BEGDAT  60
+     C           WDMY6     PARM           ENDDAT  60
+     C                     PARM 1         DIFDAY  60
+     C                     PARM 'DMY'     FORMAT  3
+     C*
+     C                     Z-ADD0         WVFRD8  80
+     C                     CALL 'DAT505'
+     C                     PARM 1         OUTCEN  10
+     C                     PARM WDMY6     OTDAT6           01MMYY
+     C           WVFRD8    PARM           INDAT8           DDMMYYYY
+     C*
+     C                     Z-ADD0         WFRD8   80
+     C                     CALL 'DAT507'
+     C                     PARM WVFRD8    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C           WFRD8     PARM           OTDATE  80
+     C*
+     C* Compute latest student end date
+     C           WSYSYM    ADD  SMVFWD    WYYMM6  60       YYYYMM
+     C                     ADD  1         WYYMM6
+     C                     Z-ADDWYYMM6    YYMM
+     C                     Z-ADDINMTH     WMM     20       MM
+     C*
+     C           WMM       DOWGT12
+     C                     ADD  88        WYYMM6
+     C                     Z-ADDWYYMM6    YYMM
+     C                     Z-ADDINMTH     WMM     20       MM
+     C                     ENDDO
+     C*
+     C*
+     C                     Z-ADD0         WDMY6            DDMMYY
+     C           INMTH     MULT 100       WDMY6   60       00MM00
+     C                     ADD  INYEAR    WDMY6            00MMYY
+     C                     ADD  10000     WDMY6            01MMYY
+     C*
+     C                     CALL 'DATE05'
+     C                     PARM WDMY6     BEGDAT  60
+     C           WDMY6     PARM           ENDDAT  60
+     C                     PARM 1         DIFDAY  60
+     C                     PARM 'DMY'     FORMAT  3
+     C*
+     C                     Z-ADD0         WVTOD8  80
+     C                     CALL 'DAT505'
+     C                     PARM 1         OUTCEN  10
+     C                     PARM WDMY6     OTDAT6           DDMMYY
+     C           WVTOD8    PARM           INDAT8           DDMMYYYY
+     C*
+     C                     Z-ADD0         WTOD8   80
+     C                     CALL 'DAT507'
+     C                     PARM WVTOD8    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C           WTOD8     PARM           OTDATE  80
+     C                     ENDSR
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** Check Student GIRO processing in-progress                   **
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           CKGIRO    BEGSR
+     C           KEYP2     SETLLSPMIVHL2
+     C           KEYP2     READESPMIVHL2                 91
+     C           *IN91     DOWEQ'0'
+     C           SIHSTS    IFEQ 'W'
+     C           SIHNUM    SETLLSPMIVD
+     C           SIHNUM    READESPMIVD                   92
+     C           *IN92     DOWEQ'0'
+     C           SIDYMN    IFGE WSCHKM
+     C                     MOVELMSG,5     WREMRK
+     C                     MOVEL'1'       IN12
+     C                     GOTO ENCHKG
+     C                     ENDIF
+     C           SIHNUM    READESPMIVD                   92
+     C                     ENDDO
+     C                     ENDIF
+     C           KEYP2     READESPMIVHL2                 91
+     C                     ENDDO
+    ˜C           ENCHKG    TAG
+     C                     ENDSR
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** Get student last payment details                            **
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           CHKPAY    BEGSR
+     C*
+     C           KEYP1     KLIST
+     C                     KFLD           WSNUMB
+     C                     KFLD           WWTYPE
+     C                     KFLD           SSMCCL
+     C                     KFLD           SSMCSD
+     C                     KFLD           WSCHKM
+     C*
+     C           KEYP2     KLIST
+     C                     KFLD           SSNUMB
+     C                     KFLD           WWTYPE
+     C                     KFLD           SSMCCL
+     C                     KFLD           SSMCSD
+     C*
+     C           KEYP3     KLIST
+     C                     KFLD           SPATRM
+     C                     KFLD           SPAPNM
+     C*
+     C           KEYP4     KLIST
+     C                     KFLD           WSNUMB
+     C                     KFLD           WWTYPE
+     C                     KFLD           SSMCCL
+     C                     KFLD           SSMCSD
+     C                     KFLD           WSMLPM
+     C*
+     C           KEYTEN    KLIST
+     C                     KFLD           WDCONT
+     C                     KFLD           SPHLOG
+     C*
+     C*
+     C* If there is no Movement to other class & not allow refund for
+     C* chq on hold OR no movement/refund for voucher payment,Credit Ca
+     C* card payment then check payment mode
+     C           *IN41     IFEQ '0'
+     C           WHLDF     ANDEQ'N'
+     C           WVOUF     OREQ 'N'
+14050C           WCRCD     OREQ 'N'
+     C           KEYP1     SETLLSPMAUDL4
+     C           KEYP2     READESPMAUDL4                 56
+     C           *IN56     DOWEQ'0'
+     C           SPAIYM    IFGE WSCHKM
+     C           SPAUTY    ANDEQ'C'
+     C           SPAPNM    ANDNE*ZEROS
+     C           KEYP3     CHAINSPMPYH               98
+     C  N98                DO
+     C           SPHCDO    IFEQ 0
+     C                     Z-ADD0         WDCONT  80
+     C           KEYTEN    SETLLARTENDL6
+     C           KEYTEN    READEARTENDL6                 91
+     C           *IN91     DOWEQ'0'
+     C*
+     C           WHLDF     IFEQ 'N'
+     C           *IN41     ANDEQ'0'
+     C           SPHDAT    ANDGTHLDEXP
+     C           TDTEND    ANDEQ20
+     C           TDTRAN    ANDGE31
+     C           TDTRAN    ANDLE34
+     C                     MOVELMSG,3     WREMRK
+     C           SCHALN    IFLT YCHPSL
+     C                     MOVEL'1'       IN12
+     C                     ENDIF
+     C                     GOTO ENDCHK
+     C                     ENDIF
+     C*
+     C           WVOUF     IFEQ 'N'
+09077C           TDTEND    IFGE 50
+09077C           TDTEND    ANDLE69
+09077C********** TDTEND    ANDLE70
+09077C           TDTEND    ORGE 100
+09077C           TDTEND    ANDLE999
+     C                     MOVELMSG,4     WREMRK
+     C           SCHALN    IFLT YCHPSL
+     C                     MOVEL'1'       IN12
+     C                     ENDIF
+     C                     GOTO ENDCHK
+09077C                     ENDIF
+     C                     ENDIF
+     C*
+14050C           WCRCD     IFEQ 'N'
+14050C           TDTEND    IFEQ 93
+22051C           TDTEND    ORGE 1300
+  |  C           TDTEND    ANDLE1306
+22051C*** 14050  TDTRAN    ANDGE31
+14050C           TDTRAN    IFGE 31
+  |  C           TDTRAN    ANDLE34
+  |  C                     MOVELMSG,6     WREMRK
+  |  C           SCHALN    IFLT YCHPSL
+  |  C                     MOVEL'1'       IN12
+14051C                     ENDIF
+22051C           *IN41     IFEQ '1'                        move to oth
+08022C*** 22051  XXMCED    ANDGE20210501                   COVID-19Perd
+  |  C*** 22051  XXMCED    ANDLE20210731                   COVID-19Perd
+  |  C           XXMCED    ANDGE20220208                   COVID-19Perd
+08022C           XXMCED    ANDLE20220213                   COVID-19Perd
+22051C                     MOVEL' '       IN12
+22051C                     ENDIF
+14050C                     GOTO ENDCHK
+14050C                     ENDIF
+22051C                     ENDIF
+14050C                     ENDIF
+     C*
+     C           KEYTEN    READEARTENDL6                 91
+     C                     ENDDO                            DO 91
+     C                     ENDIF                            IfSPHCDO=0
+     C                     ENDDO                            Do 98
+     C                     ENDIF
+     C           KEYP2     READESPMAUDL4                 56
+     C                     ENDDO                            Do 56
+     C                     ENDIF                            *in41=0
+     C*
+     C*If movement is not allow for bounced cheque
+     C*
+    ˜C           ENDCHK    TAG
+     C                     ENDSR
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** DELCEF -- Delete workfile WRKCEF                            **
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           DELCEF    BEGSR
+ |   C           *LOVAL    SETLLWRKCEFL1
+     C                     READ WRKCEFL1                 95
+     C           *IN95     DOWEQ'0'
+     C                     DELETRWRKCEF
+     C                     READ WRKCEFL1                 95
+     C                     ENDDO
+     C                     ENDSR
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** DELWRK -- Delete workfile WRKSST                            **
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           DELWRK    BEGSR
+     C           *LOVAL    SETLLWRKSST
+     C                     READ WRKSST                   95
+     C           *IN95     DOWEQ'0'
+     C                     DELETRWRKSST
+     C                     READ WRKSST                   95
+     C                     ENDDO
+     C                     ENDSR
+    šC*****************************************************************
+    šC** LCKSCL - Lock Student Master Rec                            **
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           LCKSCL    BEGSR
+     C*
+     C           KCID      KLIST
+     C                     KFLD           WIDSRC  1
+     C                     KFLD           MBRREF  90
+     C                     MOVEL'C'       WIDSRC
+     C*
+     C                     Z-ADD*ZERO     TMPSEQ  80
+     C*
+     C                     OPEN OPTIONS
+     C           8241      CHAINOPTIONS              99
+     C  N99                DO                                          er
+     C                     Z-ADDCTLQNV    SEQ#             Receipt Number
+     C                     ADD  1         SEQ#    80
+     C                     Z-ADDSEQ#      CTLQNV
+     C                     Z-ADDSEQ#      TMPSEQ
+     C                     UPDATROPTIONS
+     C                     END                                         er
+     C                     CLOSEOPTIONS
+     C*
+     C           1         DO   SAVRRN    RRN1    30
+     C           RRN1      CHAINSCRN4                57
+     C           *IN57     IFEQ '0'
+     C           SEL       IFEQ 'A'
+     C           SEL       OREQ 'D'
+     C           SEL       OREQ 'G'
+     C*
+     C           WSNUMB    CHAINSSTLCK              N17
+     C   17                DO
+     C                     TIME           TTIME
+     C                     Z-ADDWSNUMB    SLCKNU
+     C                     MOVEL*BLANK    SLCKPG
+     C                     MOVEL'SST607'  SLCKPG
+     C                     Z-ADDTTIME     SLCKTI
+     C                     Z-ADDSCDATE    SLCKDT
+     C                     Z-ADDINUSR#    SLCKID
+     C                     Z-ADDTMPSEQ    SLCKSQ
+     C                     MOVELTERMID    SLCKTM
+     C                     WRITERSSTLCK
+     C                     ENDDO
+     C*
+     C  N17                DO
+     C           TMPSEQ    IFNE SLCKSQ
+     C           TERMID    ANDNESLCKTM
+     C                     MOVELERR,61    ERROR
+     C                     SETON                     27
+     C                     UPDATSCRN4
+     C                     EXSR RLSCLK
+     C                     GOTO SCR03
+     C                     ENDIF
+10069C           TERMID    IFEQ SLCKTM
+  |  C                     EXSR RLSCLK
+10069C                     ENDIF
+     C                     ENDDO
+     C*
+tlh--C                     Z-ADDWSNUMB    MBRREF
+60306C*
+     C                     Z-ADD0         CIDNUM
+     C                     Z-ADD0         WIDNUM  90
+     C           KCID      CHAINMKTCIDL1             92
+     C* If member# not found, issue error msg
+     C   92                DO
+     C                     SETON                     27
+     C                     MOVELERR,72    ERROR            error msg
+     C                     UPDATSCRN4
+     C                     EXSR RLSCLK
+     C                     GOTO SCR03
+     C                     ENDDO
+     C*
+     C  N92                DO
+     C                     Z-ADDCIDNUM    WIDNUM
+     C           WIDNUM    CHAINECMLCK              N13
+     C  N13                DO
+     C           TERMID    IFNE ELKTID
+     C                     MOVEL*BLANK    ERRMS2
+     C                     MOVELERR,71    ERRMS2
+     C                     MOVELELKTID    ERRTEM
+     C                     MOVELERRMS2    ERROR
+     C                     SETON                     27
+     C                     UPDATSCRN4
+     C                     EXSR RLSCLK
+     C                     GOTO SCR03
+     C                     ENDIF
+     C                     ENDDO                           Do N13
+     C   13                DO
+     C                     Z-ADDWIDNUM    ELKNUM
+     C                     MOVELTERMID    ELKTID
+     C                     MOVEL'SST607'  ELKPGM
+     C                     Z-ADDSYSDT8    ELKDAT
+     C                     Z-ADDTTIME     ELKTIM
+     C                     Z-ADDINUSR#    ELKUID
+     C                     WRITERECMLCK
+     C                     ENDDO
+     C                     ENDDO                           Do N92
+     C*
+     C                     ENDIF                            Sel='D'/'G'
+     C                     ENDIF                            *In57
+     C                     ENDDO
+     C                     ENDSR                           init
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** RLSCLK - REMOVE REC IN SSTLCK                             **
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           RLSCLK    BEGSR
+     C*
+     C           1         DO   SAVRRN    RRN1    30
+     C           RRN1      CHAINSCRN4                57
+     C           *IN57     IFEQ '0'
+     C*
+     C           WSNUMB    CHAINSSTLCK               17
+     C  N17                DO
+     C           TMPSEQ    IFEQ SLCKSQ
+     C           TERMID    OREQ SLCKTM
+     C                     DELETRSSTLCK
+     C                     ELSE
+     C                     UNLCKSSTLCK
+     C                     ENDIF
+     C                     ENDDO
+     C*
+tlh--C                     Z-ADDWSNUMB    MBRREF
+23036C*
+     C                     Z-ADD0         CIDNUM
+     C                     Z-ADD0         WIDNUM  90
+     C           KCID      CHAINMKTCIDL1             92
+     C  N92                DO
+     C                     Z-ADDCIDNUM    WIDNUM
+     C           WIDNUM    CHAINECMLCK               13
+     C  N13                DO
+     C           TERMID    IFEQ ELKTID
+     C                     DELETRECMLCK
+     C                     ELSE
+     C                     UNLCKECMLCK
+     C                     ENDIF
+     C                     ENDDO                           Do N13
+     C                     ENDDO                           Do N92
+     C*
+     C                     ENDIF
+     C                     ENDDO
+     C*
+     C                     ENDSR                           init
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC****************************************************************
+    šC** GETALP - Change numeric field to alpha character            **
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           GETALP    BEGSR
+     C                     MOVEL*BLANK    XALPHA 30
+     C                     MOVE *BLANKS   ERRMSG
+     C                     CALL 'GETALP'
+     C                     PARM           XCLSN            Input
+     C                     PARM           XALPHA           Output
+     C                     PARM 'L'       JUST    1        'R'ight/'L'eft
+     C                     ENDSR                           init
+    šC****************************************************************
+    šC** INTDTL - Initialise SCRN4 details                          **
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           INTDTL    BEGSR
+     C                     MOVEL*BLANK    IN12
+     C                     MOVEL*BLANK    SEL
+     C                     Z-ADD*ZEROS    WSNUMB
+     C                     MOVEL*BLANK    WSTNAM
+     C                     MOVEL*BLANK    WSGIRO
+     C                     Z-ADD*ZEROS    WSMCSD
+     C                     Z-ADD*ZEROS    WWMCSD
+     C                     Z-ADD*ZEROS    WSMLPM
+     C                     MOVEL*BLANK    WREMRK
+21127C                     MOVEL*BLANK    WXGIRO
+21127C                     MOVEL*BLANK    WFOCDS
+     C                     ENDSR                           init
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** CHKFEE -- Check course unit fee exist for the class         **
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           CHKFEE    BEGSR
+     C*
+     C           KEYFE1    KLIST
+     C                     KFLD           WGUNUM  60
+     C                     KFLD           WTRNUM  30
+     C                     KFLD           WCLPEK  1
+     C*
+     C           KEYFE2    KLIST
+     C                     KFLD           WGUNUM
+     C                     KFLD           QTRNUM  30
+     C                     KFLD           WCLPEK
+     C*
+     C                     Z-ADD*ZEROS    SCFSDT
+     C                     Z-ADD*ZEROS    SCFEDT
+     C                     SETOF                     71    FeeRecNotFnd
+     C*
+     C*
+    šC* Lookup course fee table from default school
+     C           KEYFE1    SETLLSGMCUF
+     C           KEYFE1    READESGMCUF                   93
+    šC*
+    šC* If rec found,
+     C           *IN93     DOWEQ'0'
+     C           *IN71     ANDEQ'0'
+     C           SCFEDT    IFEQ *ZEROS
+     C                     Z-ADD99999999  SCFEDT
+     C                     ENDIF
+     C           XSTRD     IFGE SCFSDT
+     C           XSTRD     ANDLESCFEDT
+     C                     SETON                     71
+     C                     ENDIF
+     C  N71      KEYFE1    READESGMCUF                   93
+     C                     ENDDO                           Do 93
+    šC*
+    šC* If rec not found, lookup all store course fee table
+     C  N71                DO
+     C                     Z-ADD*ZEROS    QTRNUM                       ate
+     C           KEYFE2    SETLLSGMCUF
+     C           KEYFE2    READESGMCUF                   93
+     C           *IN93     DOWEQ'0'
+     C           *IN71     ANDEQ'0'
+     C           SCFEDT    IFEQ *ZEROS
+     C                     Z-ADD99999999  SCFEDT
+     C                     ENDIF
+     C           XSTRD     IFGE SCFSDT
+     C           XSTRD     ANDLESCFEDT
+     C                     SETON                     71
+     C                     ENDIF
+     C  N71      KEYFE2    READESGMCUF                   93
+     C                     ENDDO                           Do 93
+     C                     ENDDO                           Do N71
+     C                     ENDSR
+     C*--1---------2---------3---------4---------5---------6---------7
+** MSG 89012
+StrDt>EndDt                                                  01
+No Lst Pay                                                   02
+Chq On Hold                                                  03
+By Voucher                                                   04
+GIRO In Proc                                                 05
+By CreditCrd                                                 06
+** ERR 890123456789012345678901234567890123456789012345678901234567890
+    Please enter movement transaction code.                          01
+    Movement transaction code is not valid.                          02
+    Please enter student number.                                     03
+    Student number is not valid.                                     04
+    Please enter class number.                                       05
+Class          (old class) does not exist !                          06
+Class          already terminated.                                   07
+You are not authorised to access/maintain this class.                08
+    Student end date must be entered.                                09
+    Student end date must be in DDMMYYYY format.                     10
+End date must be >= class actual start date and < actual end date.   11
+    Please enter exit reason code.                                   12
+    Exit reason code is not valid.                                   13
+    Please enter new class number.                                   14
+Class          (new class) does not exist !                          15
+Class          (new class) already terminated.                       16
+You are not authorised to access this new class.                     17
+Movement to same class is not allowed.                               18
+    Student start date must be entered.                              19
+    Student start date must be in DDMMYYYY format.                   20
+    Start date must be within class start/end date.                  21
+Determine who is using STUDENT master before press Cmd 05.           22
+Determine who is using OLD CLASS MASTER before press Cmd 05.         23
+    Student master does not exist. Please check.                     24
+    Student class rec does not exist. Please check.                  25
+    Student class already terminated.                                26
+    Option entered is not valid.                                     27
+New start date must be greater than old class end date.              28
+New class will reach/excess max. size after transaction.             29
+Class          has reached maximum size, Please check !              30
+You are not authorised to access ANY school.Pls check !              31
+Chq on hold flag for movement txn not in Options file.               32
+Voucher payment flg for movement txn not in Option file.             33
+Bounced cheque flg for movement txn not in Option file.              34
+Class          (old class) school number does not exist.             35
+Class          (old class) course unit does not exist.               36
+Class          (new class) course unit does not exist.               37
+Student end date must be >= student old start date.                  38
+Not allow to do       txn.End date must be >=          .             39
+Not allow to do       txn.End date must be <=          .             40
+Mth gap between two classes excess month gap allowed.                41
+Unit convert to does not exist in conversion table.                  42
+New class course unit is not the next course unit.                   43
+Course level must be the same for transfer txn.                      44
+Class          (old class) course does not exist.                    45
+Class          (new class) course does not exist.                    46
+End date must be same as old class actual end date.                  47
+End date must be between old class actual start date and end date.   48
+New class course unit level must be lower than old class.            49
+Old class level must not be the highest level of the course.         50
+Old class level must be the only level or not highest level.         51
+Old class course number must be the same as new class.               52
+Old class type must be same as new class type.                       53
+Old class level must be the highest level of the course.             54
+No movement is allow within the same class.                          55
+For     movement txn, not allow to move to other school.             56
+Class          (new class) school number does not exist.             57
+New class level must be higher than old class level.                 58
+Please select at least one record for cmd 07(Accept).                59
+Old class end date must not be same as old class start date.         60
+"PAYMENT/MOVEMENT/MAINTENANCE IN PROCESS", Please Check!             61
+Student exist in new class with same start date.                     62
+Student is active in new class.                                      63
+Transaction Not Allow,pls refer remark for reject reason.            64
+Course fee for old class based on end date not found.                65
+Course fee for new class based on start date not found.              66
+Opt must be 'C'-ClsPymt,'S'-O/S,'A'-Accept,'D'-Deposit or 'G'-GIRO.  67
+Opt 'G'-Pay GIRO or 'D'- Pay by Deposit is not allow in this txn.    68
+Opt 'A'-Accept is not allow in this txn.                             69
+Please enter valid option.                                           70
+Student record in used by           .Pls check !                     71
+Student is not a valid member.                                       72
+Determine who is using NEW CLASS MASTER before press Cmd 05.         73
+Pls enter 15MMYYYY for end date if student end in mid of the month.  74
+Pls enter last day for end date if student end in end of the month.  75
+Student has outstanding payment.                                     76
+Student has payment to be refunded.                                  77
+This txn is not allow for total no. of lessons/Mth <> 2 or 4.        78
+Opt 'G'-Pay GIRO is not allow for this rec. Non GIRO student.        79
+Student new class start date must > student old class end date.      80
+Credit card payment flg for movement txn not in Option file.         81
