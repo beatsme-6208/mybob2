@@ -1,0 +1,562 @@
+    šH*****************************************************************
+     H** Program Name  :  SCH504                                     **
+    šH** Created On    :  22nd October 2001                          **
+    šH** Created By    :  Chua Ee Shan                               **
+    šH** Description   :  g/l interface number maintenance           **
+    šH*--------------------------------------------------------------**
+    šH* Date     Name     Description                                 *
+    šH* 161115   TAYLH    Chg Cmd 03 =Search GL in SCH504FM to Cmd 05 *
+    šH*****************************************************************
+     FSCH504FMCF  E                    WORKSTN
+     FGLCNTL  IF  E           K        DISK
+     FGLMSTR  IF  E           K        DISK
+     FGLMSTRL3IF  E           K        DISK
+     F            RGLMSTR                           KRENAMESTRL3
+     FGLMSTRL5IF  E           K        DISK
+     F            RGLMSTR                           KRENAMESTRL5
+     FMENUCTL IF  E                    DISK                           UC
+     FMENUPRF IF  E           K        DISK                           UC
+     FSCHGLI  IF  E           K        DISK
+     FSCHGLIL1IF  E           K        DISK
+     F            RSCHGLI                           KRENAMEGLIL1
+     FSCHGLR  UF  E           K        DISK                      A
+    šE*****************************************************************
+     E                    ERR     1  10 60               error messages
+    šI*****************************************************************
+    šI** user id
+     I           SDS
+     I                                      254 263 USERID
+    šC*****************************************************************
+    šC*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+    šC*
+    šC** to retrieve current system date
+    šC*
+     C                     Z-ADD0         SYSDAT           system date
+     C                     CALL 'DATE10'
+     C                     PARM 0         SYSDAT           system date
+    šC*
+    šC** to retrieve company no.
+    šC*
+     C                     Z-ADD0         XCMP#   30       company #
+     C                     READ GLCNTL                   99
+     C  N99                Z-ADDGLCMP#    XCMP#            company #
+    šC*
+    šC** to retrieve user no.
+    šC*
+     C                     OPEN MENUPRF
+     C           USERID    CHAINMENUPRF              99
+     C  N99                Z-ADDMENUSR    XUSER#  50       user #
+     C                     CLOSEMENUPRF
+    šC*
+    šC** key lists
+    šC*
+     C           KEYAC1    KLIST
+     C                     KFLD           XCMP#            company #
+     C                     KFLD           XMAJOR           major #
+     C                     KFLD           XMINOR           minor #
+     C                     KFLD           XSTORE           store #
+    šC*
+     C           KEYAC2    KLIST
+     C                     KFLD           XCMP#            company #
+     C                     KFLD           XMAJOR           major #
+     C                     KFLD           XMINOR           minor #
+    šC*
+     C           KEYAC3    KLIST
+     C                     KFLD           XCMP#            company #
+     C                     KFLD           XSTORE           store #
+     C                     KFLD           XMINOR           minor #
+    šC*
+     C           KEYAC4    KLIST
+     C                     KFLD           XCMP#            company #
+     C                     KFLD           XMINOR           minor #
+    šC*
+     C           KEYGLR    KLIST
+     C                     KFLD           GLINT#           interface #
+     C                     KFLD           WAVE#            wave #
+    šC*
+    šC*****  s c r e e n    o n e  *****
+    šC*
+    šC** to initialise program variables of screen 1
+    šC*
+     C                     Z-ADD0         GLINT#           interface #
+     C                     MOVEL*BLANK    INTDSC           int desc
+     C                     Z-ADD0         WAVE#            wave #
+     C                     MOVEL*BLANK    SCHDSC           wave desc
+    šC*
+    ˜C           SCR1      TAG
+     C                     EXFMTSCRN1
+     C                     MOVEA'00'      *IN,20
+     C                     MOVEL*BLANK    ERROR
+    šC*
+    šC** cmd 01 = return
+    šC*
+     C   KA                GOTO END                        ka
+    šC*
+    šC** cmd 03 = interface no. search
+    šC*
+     C   KC                DO
+     C                     CALL 'SCH503'
+     C                     PARM 0         XINT#   60       interface #
+     C                     PARM 0         XWAVE   20       wave #
+    šC*
+     C           XINT#     IFNE 0
+     C           XWAVE     ANDNE0
+     C                     Z-ADDXINT#     GLINT#           interface #
+     C                     Z-ADDXWAVE     WAVE#            wave #
+     C                     ELSE                            xint#=0
+     C                     GOTO SCR1
+     C                     ENDIF                           xint#<>0
+     C                     ENDDO                           kc
+    šC*
+    šC** cmd 04 = wave search
+    šC*
+     C   KD                DO
+     C                     CALL 'SCH501'
+     C                     PARM 0         XTYPE   20       wave #
+    šC*
+     C           XTYPE     IFNE 0
+     C           XTYPE     CHAINSCHGLI               99
+     C  N99                Z-ADDSCHBCH    WAVE#            wave #
+     C                     ENDIF                           xtype<>0
+    šC*
+     C                     GOTO SCR1
+     C                     ENDDO                           kd
+    šC*
+    šC** cmd 05 = print file
+    šC*
+     C   KE                DO
+     C                     CALL 'SBMPGM'
+     C                     PARM 'SCH505  'PGMNAM 10        program name
+     C                     GOTO SCR1
+     C                     ENDDO                           ke
+    šC*
+    šC** roll forward
+    šC*
+     C   88                DO
+     C                     Z-ADD0         GLINT#           interface #
+    šC*
+     C                     READ SCHGLR              N    99
+     C           *IN99     IFEQ '1'
+     C           *LOVAL    SETLLSCHGLR
+     C                     READ SCHGLR              N    99
+     C                     ENDIF                           *in99='1'
+    šC*
+     C                     Z-ADDSGLNUM    GLINT#           interface #
+     C                     MOVEL*BLANK    INTDSC           int desc
+     C                     MOVELSGLDSC    INTDSC           int desc
+    šC*
+     C                     Z-ADDSGLBCH    WAVE#            wave #
+     C                     MOVEL*BLANK    SCHDSC           wave desc
+     C           WAVE#     CHAINSCHGLIL1             99
+    šC*
+     C                     GOTO SCR1
+     C                     ENDDO                           88
+    šC*
+    šC** roll backward
+    šC*
+     C   89                DO
+     C                     Z-ADD0         GLINT#           interface #
+    šC*
+     C                     READPSCHGLR              N    99
+     C           *IN99     IFEQ '1'
+     C           *HIVAL    SETGTSCHGLR
+     C                     READPSCHGLR              N    99
+     C                     ENDIF                           *in99='1'
+    šC*
+     C                     Z-ADDSGLNUM    GLINT#           interface #
+     C                     MOVEL*BLANK    INTDSC           int desc
+     C                     MOVELSGLDSC    INTDSC           int desc
+    šC*
+     C                     Z-ADDSGLBCH    WAVE#            wave #
+     C                     MOVEL*BLANK    SCHDSC           wave desc
+     C           WAVE#     CHAINSCHGLIL1             99
+    šC*
+     C                     GOTO SCR1
+     C                     ENDDO                           89
+    šC*
+    šC** to validate interface no.
+    šC*
+     C           GLINT#    IFEQ 0
+     C                     SETON                     20
+     C                     MOVELERR,1     ERROR
+     C                     MOVEL*BLANK    INTDSC           int desc
+     C                     GOTO SCR1
+     C                     ENDIF                           glint#=0
+    šC*
+    šC** to validate txn wave no.
+    šC*
+     C           WAVE#     IFEQ 0
+     C                     SETON                     21
+     C                     MOVELERR,2     ERROR
+     C                     MOVEL*BLANK    SCHDSC           wave desc
+     C                     GOTO SCR1
+     C                     ELSE                            wave#<>0
+    šC*
+     C                     MOVEL*BLANK    SCHDSC           wave desc
+     C           WAVE#     CHAINSCHGLIL1             99
+     C   99                DO
+     C                     SETON                     21
+     C                     MOVELERR,2     ERROR
+     C                     GOTO SCR1
+     C                     ENDDO                           99
+     C                     ENDIF                           wave#=0
+    šC*
+    šC** to initialise program variables of screen 2
+    šC*
+     C                     MOVEL*BLANK    INTDSC           int desc
+     C                     Z-ADD0         DRMAJ#           dr major #
+     C                     Z-ADD0         DRMIN#           dr minor #
+     C                     Z-ADD0         DRSTR#           dr store #
+     C                     Z-ADD0         CRMAJ#           cr major #
+     C                     Z-ADD0         CRMIN#           cr minor #
+     C                     Z-ADD0         CRSTR#           cr store #
+    šC*
+    šC** to retrieve values of screen 2 if record found
+    šC*
+     C           KEYGLR    CHAINSCHGLR               91
+     C  N91                DO
+     C                     MOVEL*BLANK    INTDSC           int desc
+     C                     MOVELSGLDSC    INTDSC           int desc
+     C                     Z-ADDSGLDM1    DRMAJ#           dr major #
+     C                     Z-ADDSGLDM2    DRMIN#           dr minor #
+     C                     Z-ADDSGLDM3    DRSTR#           dr store #
+     C                     Z-ADDSGLCM1    CRMAJ#           cr major #
+     C                     Z-ADDSGLCM2    CRMIN#           cr minor #
+     C                     Z-ADDSGLCM3    CRSTR#           cr store #
+     C                     ENDDO                           n91
+    šC*
+     C                     SETOF                     85
+    šC*
+    šC*****  s c r e e n    t w o  *****
+    šC*
+    ˜C           SCR2      TAG
+     C                     EXFMTSCRN2
+     C                     MOVEA'0000000' *IN,22
+     C                     MOVEL*BLANK    ERROR
+    šC*
+    šC** cmd 01 = return
+    šC*
+     C   KA                DO
+     C                     Z-ADD0         GLINT#           interface #
+     C                     MOVEL*BLANK    INTDSC           int desc
+     C                     Z-ADD0         WAVE#            wave #
+     C                     MOVEL*BLANK    SCHDSC           wave desc
+    šC*
+     C                     GOTO SCR1
+     C                     ENDDO                           ka
+    šC*
+    šC** cmd 05 = g/l account search
+    šC*
+     C   KE                DO
+     C                     CALL 'GL0087'
+     C                     PARM           XCMP#            company #
+     C                     PARM 0         XXACT1  40       major #
+     C                     PARM 0         XXACT2  30       minor #
+     C                     PARM 0         XXACT3  30       store #
+     C                     PARM *BLANK    CANCOD  6        cancel code
+    šC*
+     C           XXACT1    IFNE 0
+     C           XXACT2    ANDNE0
+     C           XXACT3    ANDNE0
+    šC*
+     C           DRMAJ#    IFEQ 0
+     C           DRMIN#    ANDEQ0
+     C           DRSTR#    ANDEQ0
+     C                     Z-ADDXXACT1    DRMAJ#           dr major #
+     C                     Z-ADDXXACT2    DRMIN#           dr minor #
+     C                     Z-ADDXXACT3    DRSTR#           dr store #
+     C                     ELSE                            drmaj#<>0
+    šC*
+     C           CRMAJ#    IFEQ 0
+     C           CRMIN#    ANDEQ0
+     C           CRSTR#    ANDEQ0
+     C                     Z-ADDXXACT1    CRMAJ#           cr major #
+     C                     Z-ADDXXACT2    CRMIN#           cr minor #
+     C                     Z-ADDXXACT3    CRSTR#           cr store #
+     C                     ENDIF                           crmaj#=0
+    šC*
+     C                     ENDIF                           drmaj#=0
+     C                     ENDIF                           xxact1<>0
+    šC*
+     C                     GOTO SCR2
+     C                     ENDDO                           ke
+    šC*
+    šC** cmd 24 = delete
+    šC*
+     C   KYN91             DO
+     C           *IN85     IFEQ '0'
+     C                     SETON                     85
+     C                     MOVELERR,10    ERROR
+     C                     GOTO SCR2
+     C                     ELSE                            *in85<>'0'
+    šC*
+     C                     DELETRSCHGLR                    del schglr
+    šC*
+     C                     Z-ADD0         GLINT#           interface #
+     C                     MOVEL*BLANK    INTDSC           int desc
+     C                     Z-ADD0         WAVE#            wave #
+     C                     MOVEL*BLANK    SCHDSC           wave desc
+    šC*
+     C                     GOTO SCR1
+     C                     ENDIF                           *in85='0'
+     C                     ENDDO                           ky n91
+    šC*
+     C                     SETOF                     85
+    šC*
+    šC** to validate description
+    šC*
+     C           INTDSC    IFEQ *BLANK
+     C                     SETON                     28
+     C                     MOVELERR,9     ERROR
+     C                     GOTO SCR2
+     C                     ENDIF                           intdsc=' '
+    šC*
+    šC** to validate g/l debit account no.
+    šC*
+     C           DRMAJ#    IFEQ 0
+     C           DRMIN#    ANDEQ0
+     C           DRSTR#    ANDEQ0
+     C                     GOTO SKIPDR
+     C                     ENDIF                           drmaj#=0
+    šC*
+     C                     Z-ADDDRMAJ#    XMAJOR  40       major #
+     C                     Z-ADDDRMIN#    XMINOR  30       minor #
+     C                     Z-ADDDRSTR#    XSTORE  30       store #
+    šC*
+     C           DRMAJ#    IFNE 0
+     C           DRMIN#    IFNE 0
+     C           DRSTR#    IFNE 0
+    šC*
+    šC** major, minor, store
+    šC*
+     C           KEYAC1    CHAINGLMSTR               92
+     C   92                DO
+     C                     SETON                     222324
+     C                     MOVELERR,5     ERROR
+     C                     GOTO SCR2
+     C                     ENDDO                           92
+    šC*
+     C                     ELSE                            drstr#=0
+    šC*
+    šC** major, minor, no store
+    šC*
+     C           KEYAC2    CHAINGLMSTR               92
+     C   92                DO
+     C                     SETON                     2223
+     C                     MOVELERR,6     ERROR
+     C                     GOTO SCR2
+     C                     ENDDO                           92
+     C                     ENDIF                           drstr#<>0
+    šC*
+     C                     ELSE                            drmin#=0
+    šC*
+    šC** major, no minor, store or no store
+    šC*
+     C                     SETON                     23
+     C                     MOVELERR,3     ERROR
+     C                     GOTO SCR2
+     C                     ENDIF                           drmin#<>0
+    šC*
+     C                     ELSE                            drmaj#=0
+    šC*
+    šC** no major
+    šC*
+     C           DRMIN#    IFNE 0
+     C           DRSTR#    IFNE 0
+    šC*
+    šC** no major, minor, store
+    šC*
+     C           KEYAC3    CHAINGLMSTRL3             92
+     C   92                DO
+     C                     SETON                     2324
+     C                     MOVELERR,7     ERROR
+     C                     GOTO SCR2
+     C                     ENDDO                           92
+    šC*
+     C                     ELSE                            drstr#=0
+    šC*
+    šC** no major, minor, no store
+    šC*
+     C           KEYAC4    CHAINGLMSTRL5             92
+     C   92                DO
+     C                     SETON                     23
+     C                     MOVELERR,4     ERROR
+     C                     GOTO SCR2
+     C                     ENDDO                           92
+     C                     ENDIF                           drstr#<>0
+    šC*
+     C                     ELSE                            drmin#=0
+    šC*
+    šC** no major, no minor
+    šC*
+     C           DRSTR#    IFNE 0
+    šC*
+    šC** no major, no minor, store
+    šC*
+     C                     SETON                     222324
+     C                     MOVELERR,8     ERROR
+     C                     GOTO SCR2
+     C                     ENDIF                           drstr#<>0
+     C                     ENDIF                           drmin#<>0
+     C                     ENDIF                           drmaj#<>0
+    šC*
+    ˜C           SKIPDR    TAG
+    šC*
+    šC** to validate g/l credit account no.
+    šC*
+     C           CRMAJ#    IFEQ 0
+     C           CRMIN#    ANDEQ0
+     C           CRSTR#    ANDEQ0
+     C                     GOTO SKIPCR
+     C                     ENDIF                           crmaj#=0
+    šC*
+     C                     Z-ADDCRMAJ#    XMAJOR           major #
+     C                     Z-ADDCRMIN#    XMINOR           minor #
+     C                     Z-ADDCRSTR#    XSTORE           store #
+    šC*
+     C           CRMAJ#    IFNE 0
+     C           CRMIN#    IFNE 0
+     C           CRSTR#    IFNE 0
+    šC*
+    šC** major, minor, store
+    šC*
+     C           KEYAC1    CHAINGLMSTR               93
+     C   93                DO
+     C                     SETON                     252627
+     C                     MOVELERR,5     ERROR
+     C                     GOTO SCR2
+     C                     ENDDO                           93
+    šC*
+     C                     ELSE                            crstr#=0
+    šC*
+    šC** major, minor, no store
+    šC*
+     C           KEYAC2    CHAINGLMSTR               93
+     C   93                DO
+     C                     SETON                     2526
+     C                     MOVELERR,6     ERROR
+     C                     GOTO SCR2
+     C                     ENDDO                           93
+     C                     ENDIF                           crstr#<>0
+    šC*
+     C                     ELSE                            crmin#=0
+    šC*
+    šC** major, no minor, store or no store
+    šC*
+     C                     SETON                     26
+     C                     MOVELERR,3     ERROR
+     C                     GOTO SCR2
+     C                     ENDIF                           crmin#<>0
+    šC*
+     C                     ELSE                            crmaj#=0
+    šC*
+    šC** no major
+    šC*
+     C           CRMIN#    IFNE 0
+     C           CRSTR#    IFNE 0
+    šC*
+    šC** no major, minor, store
+    šC*
+     C           KEYAC3    CHAINGLMSTRL3             93
+     C   93                DO
+     C                     SETON                     2627
+     C                     MOVELERR,7     ERROR
+     C                     GOTO SCR2
+     C                     ENDDO                           93
+    šC*
+     C                     ELSE                            crstr#=0
+    šC*
+    šC** no major, minor, no store
+    šC*
+     C           KEYAC4    CHAINGLMSTRL5             93
+     C   93                DO
+     C                     SETON                     26
+     C                     MOVELERR,4     ERROR
+     C                     GOTO SCR2
+     C                     ENDDO                           93
+     C                     ENDIF                           crstr#<>0
+    šC*
+     C                     ELSE                            crmin#=0
+    šC*
+    šC** no major, no minor
+    šC*
+     C           CRSTR#    IFNE 0
+    šC*
+    šC** no major, no minor, store
+    šC*
+     C                     SETON                     252627
+     C                     MOVELERR,8     ERROR
+     C                     GOTO SCR2
+     C                     ENDIF                           crstr#<>0
+     C                     ENDIF                           crmin#<>0
+     C                     ENDIF                           crmaj#<>0
+    šC*
+    ˜C           SKIPCR    TAG
+    šC*
+     C  NKG                GOTO SCR2
+    šC*
+    šC** cmd 07 = accept
+    šC*
+     C   KG                DO
+     C                     MOVEL*BLANK    SGLDSC           int desc
+     C                     MOVELINTDSC    SGLDSC           int desc
+     C                     Z-ADDDRMAJ#    SGLDM1           dr major #
+     C                     Z-ADDDRMIN#    SGLDM2           dr minor #
+     C                     Z-ADDDRSTR#    SGLDM3           dr store #
+     C                     Z-ADDCRMAJ#    SGLCM1           cr major #
+     C                     Z-ADDCRMIN#    SGLCM2           cr minor #
+     C                     Z-ADDCRSTR#    SGLCM3           cr store #
+    šC*
+     C                     Z-ADD0         XSYSDT  80       system date
+     C                     CALL 'DAT507'
+     C                     PARM SYSDAT    INDATE  80       in date
+     C                     PARM 'DMY'     INFORM  3        in format
+     C                     PARM 'YMD'     OTFORM  3        out format
+     C           XSYSDT    PARM 0         OTDATE  80       out date
+    šC*
+     C           *IN91     IFEQ '0'
+     C                     Z-ADDXSYSDT    SGLUDT           updated date
+     C                     TIME           SGLUTI           updated time
+     C                     Z-ADDXUSER#    SGLUID           updated by
+    šC*
+     C                     UPDATRSCHGLR                    upd schglr
+     C                     ELSE                            *in91<>'0'
+    šC*
+     C                     Z-ADDGLINT#    SGLNUM           interface #
+     C                     Z-ADDWAVE#     SGLBCH           wave #
+     C                     Z-ADDXSYSDT    SGLCDT           created date
+     C                     TIME           SGLCTI           created time
+     C                     Z-ADDXUSER#    SGLCID           created by
+     C                     Z-ADD0         SGLUDT           updated date
+     C                     Z-ADD0         SGLUTI           updated time
+     C                     Z-ADD0         SGLUID           updated by
+    šC*
+     C                     WRITERSCHGLR                    write schglr
+     C                     ENDIF                           *in91='0'
+    šC*
+     C                     Z-ADD0         GLINT#           interface #
+     C                     MOVEL*BLANK    INTDSC           int desc
+     C                     Z-ADD0         WAVE#            wave #
+     C                     MOVEL*BLANK    SCHDSC           wave desc
+    šC*
+     C                     GOTO SCR1
+     C                     ENDDO                           kg
+    šC*
+    ˜C           END       TAG
+     C                     SETON                     LR
+    šC*
+    šC*****************************************************************
+** ERR 89012345678901234567890123456789012345678901234567890
+                Please enter Interface no.                          01
+                 Invalid Wave no. entered.                          02
+             G/L Account Minor must be entered.                     03
+            Invalid G/L Account Minor entered.                      04
+                Invalid G/L Account entered.                        05
+              Invalid Major or Minor entered.                       06
+              Invalid Minor or Store entered.                       07
+       Both Major & Minor, or Minor must be entered.                08
+                Description must be entered.                        09
+Enter Cmd 24 again to accept deletion of this Interface no.         10

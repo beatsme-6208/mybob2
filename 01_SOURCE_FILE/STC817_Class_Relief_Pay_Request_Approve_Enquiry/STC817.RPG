@@ -1,0 +1,406 @@
+     F*****************************************************************
+    šH** Program Name : STC817                                       **
+    šH** Created On   : 07/12/2016                                   **
+    šH** Created By   : TAYLH                                        **
+    šH** Yamaha Req   : Class Relief Payment Require Approval from   **
+    šH**                EDU Enquiry                                  **
+    šH**                                                             **
+    šH** NOTE:          Rate of Relief Teacher > Comm. Rate of       **
+    šH**                Teacher On leave or Fixed Pay Relief Teacher **
+    šH**                was paid for relief lessons.                 **
+    šH** 21/6/17        Fixed Pay Teacher on leave & relief by comm. **
+    šH**                teacher also require approval.-HRD & EDU     **
+    šH**-------------------------------------------------------------**
+    šH** Note : OPTION 8310 - Max of Days allow relief payment from  **
+    šH**                      leave applied date                     **
+    šH**                      load file base on the date computed    **
+    šH**-------------------------------------------------------------**
+    šH** Date    Name    Description                                 **
+    šH*--------------------------------------------------------------*
+     FSTC817FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN2
+     FOPTIONS IF  E           K        DISK                           UC
+     FMENUCTL IF  E                    DISK                           UC
+     FMENUPRF IF  E           K        DISK
+     FSGMTRD  IF  E           K        DISK
+     FSTCRELL4IF  E           K        DISK
+     FSTCMST  IF  E           K        DISK
+     FSTCAPL  IF  E           K        DISK
+     FSTCCNT  IF  E           K        DISK
+     FSTCREX  IF  E           K        DISK
+    šI**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     I           SDS
+     I                                      254 263 QUSER                 System
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+     C*****************************************************************
+     C*
+     C           KREX      KLIST
+     C                     KFLD           YCAPP#
+     C                     KFLD           YCASQ#
+     C*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+     C*
+     C           QUSER     CHAINMENUPRF              95
+     C  N95                Z-ADDMENUSR    INUSR#  50
+     C   95                Z-ADD0         INUSR#
+     C*
+     C                     OPEN OPTIONS
+     C           8310      CHAINOPTIONS              99
+     C   99                GOTO END
+     C  N99                Z-ADDCTLQNV    WBDAY   50       #DayBckWrd
+     C                     CLOSEOPTIONS
+     C*
+     C                     Z-ADD0         SYSDT6  60
+     C                     CALL 'GETDAT'                   Invdat
+     C                     PARM 0         SYSDT6
+     C*
+     C                     Z-ADD0         BCKDT6  60
+     C                     CALL 'DATE05'
+     C                     PARM SYSDT6    INDAT6  60
+     C           BCKDT6    PARM 0         OTDAT6  60
+     C                     PARM WBDAY     DIFDAY  60
+     C                     PARM 'DMY'     INFORM  3
+     C*
+     C                     Z-ADD0         OTDAT6
+     C                     Z-ADD0         INDAT8  80
+     C                     Z-ADD0         BCKDMY  80
+     C                     CALL 'DAT505'
+     C                     PARM 1         OUTCEN  10
+     C                     PARM BCKDT6    OTDAT6           DDMMYY
+     C           BCKDMY    PARM           INDAT8           DDMMYYYY
+     C*
+     C                     Z-ADD0         WBYMD8  80
+     C                     CALL 'DAT507'
+     C                     PARM BCKDMY    INDAT8
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C           WBYMD8    PARM           OTDAT8  80
+     C***
+    šC* Get the screen system date with the century inclusive
+     C***
+     C                     CALL 'DATE10'
+     C                     PARM           SCDATE  80       With Century
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM SCDATE    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C                     Z-ADDOTDATE    CURDTE  80       System Date
+     C           CURDTE    DIV  100       CURYM   60       System YM
+     C*
+     C                     Z-ADDCURDTE    WLYMD8  80
+     C           CURYM     CHAINSGMTRD               87
+     C  N87                DO
+     C                     Z-ADD0         WLYMD8
+     C           CURYM     MULT 100       WLYMD8
+     C                     ADD  SGMPRD    WLYMD8
+     C                     ENDDO
+     C           WLYMD8    IFLT CURDTE
+     C                     Z-ADD0         WLYMD8
+     C           CURYM     MULT 100       WLYMD8
+     C                     ADD  31        WLYMD8
+     C                     ENDIF
+     C*
+     C*
+     C           KEYFLD    KLIST
+     C                     KFLD           INUSR#
+     C                     KFLD           SCCSTR
+     C*
+    ˜C           RESTR     TAG
+     C                     EXSR NEWOPT
+     C                     Z-ADD1         SFSTRT
+     C*
+    ˜C           START     TAG
+     C                     WRITESCRN3
+     C                     EXFMTSCRN1                      SCRN1
+     C*
+     C                     MOVEL*BLANK    ERROR
+     C                     Z-ADDSFLLOC    SFSTRT
+     C*
+    šC* Cmd 01 = Return
+     C   KA                GOTO END
+     C*
+    šC* Cmd 02 = Search School
+     C   KB                DO
+     C                     Z-ADDWTRNUM    OUTNM2
+     C                     CALL 'TBL009'
+     C                     PARM           OUTNM2  30
+     C           OUTNM2    IFNE *ZEROS
+     C           OUTNM2    ANDNEWTRNUM
+     C                     Z-ADDOUTNM2    WTRNUM
+     C                     SETON                     02
+     C                     ENDIF
+     C                     ENDDO                           KB
+     C*
+     C* SEE IF THERE WAS A SELECTION (IF SUBFILE NOT EMPTY)
+     C*
+     C   02                DO
+     C                     EXSR NEWOPT
+     C                     ENDDO
+     C*                                                     RECORDS
+     C  N51                GOTO START                       NO DETAIL
+     C*                                                     RECORDS
+     C*----------------------------------------------------------------
+     C* PROCESS DETAIL RECORDS - FIND OUT IF ANY WERE
+     C*
+     C                     SETOF                     18
+     C                     SETOF                     99
+     C           1         DO   SAVRRN    XRRN    50
+     C           XRRN      CHAINSCRN2                99
+     C           *IN99     IFEQ '0'
+     C*
+     C           SEL       IFEQ 'I'
+     C                     MOVEL*BLANK    SEL
+     C                     UPDATSCRN2
+     C                     CALL 'STC732'
+     C                     PARM           INNUMB  50
+     C                     PARM           YCAPP#
+     C                     PARM           YCASQ#
+     C                     ENDIF
+     C*
+     C           SEL       IFNE *BLANK
+     C                     MOVE *BLANK    SEL
+     C                     UPDATSCRN2
+     C                     ENDIF
+     C                     ENDIF
+     C                     ENDDO                           END DO 99
+     C                     GOTO START
+     C*
+     C*
+    ˜C           END       TAG
+     C                     SETON                     LR
+     C                     RETRN
+     C*****************************************************************
+     C* NEWOPT : New Load/Reload                                      *
+     C*****************************************************************
+     C           NEWOPT    BEGSR
+     C                     MOVEL'C'       RELSTS  1
+     C*
+     C           RELSTS    SETLLSTCRELL4
+     C                     Z-ADD0         RRN     50
+     C                     Z-ADD0         SAVRRN  50
+     C                     SETON                     50
+     C                     WRITESCRN1
+     C                     SETOF                     505155
+     C                     EXSR LDSFLE
+     C                     ENDSR
+     C********************************************************************
+     C* LDSFLE - LOAD ONE PAGE OF SUBFILE.                               *
+     C********************************************************************
+     C           LDSFLE    BEGSR
+     C*
+     C                     SETOF                     55
+     C           RELSTS    READESTCRELL4                 55
+     C           *IN55     DOWEQ'0'
+     C*
+     C           SCRSTS    IFNE 'C'
+     C                     GOTO READER
+     C                     ENDIF
+     C*
+     C* Skip leave application date < Earliest Date for special approve
+     C           SCLADT    IFLT WBYMD8
+     C                     GOTO READER
+     C                     ENDIF
+     C*
+     C           SCRDTE    IFGT WLYMD8
+     C                     GOTO READER
+     C                     ENDIF
+     C*
+     C* If Relief not pay, skip special approve
+     C           SCRPAY    IFEQ 'N'
+     C                     GOTO READER
+     C                     ENDIF
+     C*
+     C           WTRNUM    IFNE *ZEROS
+     C           WTRNUM    ANDNESCCSTR
+     C                     GOTO READER
+     C                     ENDIF
+     C*
+     C* Check user authority for the school
+     C                     MOVEL*BLANK    OUTCD1
+     C                     CALL 'SGM527'
+     C                     PARM INUSR#    OUTNM1  50       User#
+     C                     PARM SCCSTR    OUTNM2  30       School#
+     C                     PARM           OUTCD1  1        StatusFlag
+     C           OUTCD1    IFNE 'Y'                        NotAuthorise
+     C                     GOTO READER
+     C                     ENDIF
+     C*
+     C           SCAPP#    CHAINSTCAPL              N91
+     C  N91                MOVELSAPLVT    YAPLVT  2
+     C*
+     C                     Z-ADDSCAPP#    YCAPP#
+     C                     Z-ADDSCASEQ    YCASQ#
+     C                     Z-ADDSCCCS#    YCCCS#
+     C                     MOVELSCCDAY    YCCDAY
+     C                     MOVELSCCRSC    YCCRSC
+     C                     Z-ADDSCCSTR    YCCSTR
+     C                     Z-ADD0         YCLADT
+     C                     CALL 'DAT507'
+     C                     PARM SCLADT    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C                     Z-ADDOTDATE    YCLADT
+     C*
+     C                     MOVELSCRDAY    YCRDAY
+     C                     Z-ADDSCRRER    YCRRER
+     C                     Z-ADD0         YCRDTE  80
+     C                     CALL 'DAT507'
+     C                     PARM SCRDTE    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C                     Z-ADDOTDATE    YCRDTE
+     C*
+     C*
+     C                     MOVEL*BLANKS   MTCHNM
+     C                     MOVEL*BLANKS   TCHNAX 44
+     C           SCMTC#    CHAINSTCMST               92
+     C  N92                DO
+     C                     CALL 'SST508'
+     C                     PARM           STFNAM 12
+     C                     PARM           STLNAM 16
+     C                     PARM           STONAM 16
+     C                     PARM           TCHNAX
+     C                     MOVELTCHNAX    MTCHNM
+     C                     ENDDO
+     C*
+     C                     MOVEL*BLANKS   RTCHNM
+     C                     MOVEL*BLANKS   TCHNAX 44
+     C           SCRTC#    CHAINSTCMST               92
+     C  N92                DO
+     C                     CALL 'SST508'
+     C                     PARM           STFNAM 12
+     C                     PARM           STLNAM 16
+     C                     PARM           STONAM 16
+     C                     PARM           TCHNAX
+     C                     MOVELTCHNAX    RTCHNM
+     C                     ENDDO
+     C*
+     C                     SETOF                     14
+     C*
+     C                     MOVEL*BLANK    WRTCTF  1
+     C                     MOVEL*BLANK    RFIXED
+     C                     EXSR CHKTCT
+     C                     MOVELWRTCTF    RFIXED
+     C           WRTCTF    IFEQ 'Y'
+     C                     SETON                     14
+     C                     ENDIF
+     C*
+     C                     MOVEL*BLANK    MFIXED
+     C                     Z-ADD0         YXRRER
+     C           KREX      CHAINSTCREX              N92
+     C  N92                DO
+     C*
+     C* If MC teacher is fixed pay teacher, skip special approve
+     C*
+     C                     MOVEL*BLANK    WMTCTF  1
+     C                     MOVEL*BLANK    MFIXED
+     C                     EXSR CHKMTC
+     C                     MOVELWMTCTF    MFIXED
+     C           WMTCTF    IFNE 'Y'
+     C                     Z-ADDSXRRER    YXRRER
+     C                     ENDIF
+     C*
+     C* If Relief Teacher Rate > MC teacher, special approval req
+     C           SCRRER    IFGT SXRRER
+     C                     SETON                     14
+     C                     ENDIF
+     C*
+     C* If MC Tchr=Fixed Pay & Relief Tchr<>Fixed pay,No approval req
+21067C* Chg to req approval wef 21/6/17 (HRD & EDU)
+     C                     MOVEL*BLANK    WMTCTF  1
+     C                     EXSR CHKMTC
+  |  C           WMTCTF    IFEQ 'Y'
+  |  C           WRTCTF    ANDNE'Y'                          + pay='Y'
+21067C***                  SETOF                     14
+21067C                     SETON                     14
+     C                     ENDIF
+     C*
+    ˜C           NXTCHK    TAG
+     C           SXPADT    IFGT SCPUDT
+     C                     SETOF                     14
+     C                     ELSE
+     C           SXPADT    IFEQ SCPUDT
+     C           SXPATI    ANDGTSCPUTI
+     C                     SETOF                     14
+     C                     ENDIF
+     C                     ENDIF
+     C                     ENDDO                           Do N92
+    ˜C           ENDCHK    TAG
+     C*
+     C           *IN14     IFEQ '0'
+     C                     GOTO READER
+     C                     ENDIF
+     C*
+     C  N51                SETON                     51
+     C                     ADD  1         RRN
+     C                     MOVE *BLANK    SEL
+     C                     WRITESCRN2
+     C*                    ENDIF
+    ˜C           READER    TAG
+     C           RELSTS    READESTCRELL4                 55
+     C                     ENDDO
+     C*
+     C                     Z-ADD1         SFSTRT
+     C                     Z-ADDRRN       SAVRRN
+     C*
+     C                     ENDSR
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** CHKTCT - Check Teacher is contract teacher or not          ***
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           CHKTCT    BEGSR
+     C*
+     C                     MOVEL'N'       WRTCTF
+     C           SCRTC#    SETLLSTCCNT
+     C           SCRTC#    READESTCCNT                   94
+     C           *IN94     DOWEQ'0'
+     C           STNSDT    IFEQ STNEDT
+     C                     GOTO NXTCNT
+     C                     ENDIF
+     C*
+     C           STNEDT    IFEQ 0
+     C                     Z-ADD99999999  STNEDT
+     C                     ENDIF
+     C*
+     C           SCRDTE    IFGE STNSDT
+     C           SCRDTE    ANDLESTNEDT
+     C                     MOVEL'Y'       WRTCTF
+     C                     LEAVE
+     C                     ENDIF
+    ˜C           NXTCNT    TAG
+     C           SCRTC#    READESTCCNT                   94
+     C                     ENDDO
+     C                     ENDSR
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** CHKMTC - Check MC Teacher is contract teacher or not    ***
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           CHKMTC    BEGSR
+     C*
+     C                     MOVEL'N'       WMTCTF
+     C           SCMTC#    SETLLSTCCNT
+     C           SCMTC#    READESTCCNT                   94
+     C           *IN94     DOWEQ'0'
+     C           STNSDT    IFEQ STNEDT
+     C                     GOTO NXTCN2
+     C                     ENDIF
+     C*
+     C           STNEDT    IFEQ 0
+     C                     Z-ADD99999999  STNEDT
+     C                     ENDIF
+     C*
+     C           SCLADT    IFGE STNSDT
+     C           SCLADT    ANDLESTNEDT
+     C                     MOVEL'Y'       WMTCTF
+     C                     LEAVE
+     C                     ENDIF
+    ˜C           NXTCN2    TAG
+     C           SCMTC#    READESTCCNT                   94
+     C                     ENDDO
+     C                     ENDSR
+     O*=====================================================================

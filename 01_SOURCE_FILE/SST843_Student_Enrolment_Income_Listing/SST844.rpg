@@ -1,0 +1,213 @@
+    H**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     H** Program Name : SST844                                       **
+     H** Created On   : 02/12/2008                                   **
+     H** Created By   : TAYLH                                        **
+     H** Yamaha Req   : Print Students Enrolment and Income Listing  **
+     H*                                                               *
+     H*--------------------------------------------------------------*/
+     H** Modified On  : 08/06/2011                                   */
+     H** Modified By  : TEECH                                        */
+     H** Description  : Recompile due to added new field, StudentType*/
+     H**                to work file, WRKDBT                         */
+      *--------------------------------------------------------------*/
+      ** Modified On  : 28/02/2012                                   */
+      ** Modified By  : Janice Tay                                   */
+      ** Description  : Include check for sales team/staff file for  */
+      *                 user access stores                           */
+    F**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     FMENUPRF IF  E           K        DISK
+     FTBLSTR  IF  E           K        DISK
+     FTBLFLD  IF  E           K        DISK
+28022F*SCHUAL IF  E           K        DISK
+     FSGMCCTL3IF  E           K        DISK
+     FSGMCCUL2IF  E           K        DISK
+     FSGMCLSL1IF  E           K        DISK
+     FSGMCLJL1IF  E           K        DISK
+     FWRKDLC  UF  E           K        DISK                      A
+     FWRKDPT  UF  E           K        DISK                      A
+     FWRKDBT  UF  E           K        DISK                      A
+     FWRKMPY  UF  E           K        DISK                      A
+    I**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    I** user id
+     I           SDS
+     I                                      254 263 USERID
+    I** DATE - YYYYMM
+     I            DS
+     I                                        1   60TEMYM
+     I                                        1   40TEMYY
+     I                                        5   60TEMMM
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           *ENTRY    PLIST
+     C                     PARM           XTRNUM  1        Sel Sch?
+     C                     PARM           XCRSCD  1        Sel CrsUnt
+     C                     PARM           XDAY    1        Sel Day
+     C                     PARM           XRPYM   60       YYYYMM
+     C                     PARM           XSTTM   40       Start time
+     C                     PARM           XENTM   40       Start time
+     C*
+    C           START     TAG
+     C*
+     C* Delete recs before process new recs
+     C           *LOVAL    SETLLWRKDBT
+     C                     READ WRKDBT                   55
+     C           *IN55     DOWEQ'0'
+     C                     DELETWRKDBT
+     C                     READ WRKDBT                   55
+     C                     ENDDO
+     C*
+     C                     Z-ADD0         WSTRDT  80
+     C                     Z-ADD0         WENDDT  80
+     C                     Z-ADD0         WMIDDT  80
+     C           XRPYM     MULT 100       WSTRDT
+     C                     ADD  1         WSTRDT
+     C                     Z-ADDWSTRDT    WENDDT
+     C                     Z-ADDWSTRDT    WMIDDT
+     C                     ADD  14        WMIDDT
+     C                     ADD  30        WENDDT
+     C*
+     C           USERID    CHAINMENUPRF              97
+     C  N97                Z-ADDMENUSR    INUSR#  50
+     C   97                Z-ADD0         INUSR#
+     C*
+     C           KEYSTR    KLIST
+     C                     KFLD           INUSR#
+     C                     KFLD           STRNUM
+     C*
+tlh--C           XTRNUM    IFEQ 'N'
+04046C           *LOVAL    SETLLTBLSTR
+     C                     READ TBLSTR                   98
+     C           *IN98     DOWEQ'0'
+28022C***        KEYSTR    CHAINSCHUAL               97
+  |  C***        *IN97     IFEQ '0'
+  |  C                     MOVEL*BLANK    OUTCDA
+  |  C                     CALL 'SGM527'
+  |  C                     PARM INUSR#    QNUSR#  50        User#
+  |  C                     PARM STRNUM    QTRNUM  30        SchoolCde
+  |  C                     PARM           OUTCDA  1         Y-OK,N-Err
+28022C           OUTCDA    IFEQ 'Y'
+     C           STRNUM    CHAINWRKDLC               99
+     C           *IN99     IFEQ '1'
+     C                     Z-ADDSTRNUM    WSTORE
+     C                     WRITERWRKDLC
+     C                     ENDIF                                     99
+     C                     ENDIF                                     97
+     C                     READ TBLSTR                   98
+     C                     ENDDO
+     C                     ENDIF
+     C*
+     C           XCRSCD    IFEQ 'N'
+     C           *LOVAL    SETLLSGMCCTL3
+     C                     READ SGMCCTL3                 98
+     C           *IN98     DOWEQ'0'
+     C           SGCNUM    SETLLSGMCCUL2
+     C           SGCNUM    READESGMCCUL2                 96
+     C           *IN96     DOWEQ'0'
+     C                     Z-ADDSGUNUM    ASNUM
+     C                     Z-ADD0         IDEPT
+     C                     Z-ADD0         ISDEPT
+     C                     Z-ADD0         ICLAS
+     C                     Z-ADD0         ISCLAS
+     C                     WRITERWRKDPT
+     C           SGCNUM    READESGMCCUL2                 96
+     C                     ENDDO
+     C                     READ SGMCCTL3                 98
+     C                     ENDDO
+     C                     ENDIF
+     C*
+     C           KEYMPY    KLIST
+     C                     KFLD           YSWNMB  80
+     C                     KFLD           YSWTYP  1
+     C                     Z-ADD0         YSWNMB
+     C*
+     C                     MOVEL'SZDAYC'  XBLNAM  6
+     C*
+tlh--C           XDAY      IFEQ 'N'
+04046C           XBLNAM    SETLLTBLFLD
+     C           XBLNAM    READETBLFLD                   98
+     C           *IN98     DOWEQ'0'
+     C                     MOVELTBLVAL    YSWTYP  1
+     C           KEYMPY    CHAINWRKMPY               99
+     C           *IN99     IFEQ '1'
+     C                     Z-ADD0         SSWNMB
+     C                     MOVELTBLVAL    SSWTYP
+     C                     WRITERWRKMPY
+     C                     ENDIF                                     99
+     C           XBLNAM    READETBLFLD                   98
+     C                     ENDDO
+     C                     ENDIF
+     C*
+     C           *LOVAL    SETLLWRKDLC
+     C                     READ WRKDLC                   53
+     C           *IN53     DOWEQ'0'
+     C           WSTORE    SETLLSGMCLSL1
+     C           WSTORE    READESGMCLSL1                 55
+     C           *IN55     DOWEQ'0'
+     C           SGUNUM    CHAINWRKDPT               96
+     C  N96                DO
+     C                     Z-ADDSTRNUM    WTRNUM
+     C                     Z-ADDSCLNUM    WCLNUM
+     C                     Z-ADDSCLASD    WSMCSD
+     C                     Z-ADDSGUNUM    WITEMN
+     C                     MOVEL*BLANK    WSTELF
+     C                     MOVELSCLPEK    WSTELF
+     C*
+     C* Get teacher information
+     C                     SETOF                     52
+     C           SCLNUM    SETLLSGMCLJL1
+     C           SCLNUM    READESGMCLJL1                 57
+     C           *IN57     DOWEQ'0'
+     C           SCJEDT    IFLT WSTRDT
+     C           SCJSDT    ORGT WENDDT
+     C           SCJSDT    OREQ SCJEDT
+     C                     GOTO NXTSUB
+     C                     ENDIF
+     C* Skip if teacher end mid of the month
+     C           SCJEDT    IFLE WMIDDT
+     C                     GOTO NXTSUB
+     C                     ENDIF
+     C* Skip if start time is not within user specified start time
+     C           SCJSTI    IFLT XSTTM
+     C           SCJSTI    ORGT XENTM
+     C                     GOTO NXTSUB
+     C                     ENDIF
+     C                     MOVELSCJDAY    YSWTYP
+     C           KEYMPY    CHAINWRKMPY               93
+     C   93                GOTO NXTSUB
+     C*
+     C                     SETON                     52
+     C                     LEAVE
+    C           NXTSUB    TAG
+     C           SCLNUM    READESGMCLJL1                 57
+     C                     ENDDO
+     C  N52                DO
+     C           SCLNUM    SETLLSGMCLJL1
+     C           SCLNUM    READESGMCLJL1                 57
+     C  N57                DO
+     C                     MOVELSCJDAY    YSWTYP
+     C           KEYMPY    CHAINWRKMPY               93
+     C   93                GOTO NXTCLS
+     C* Skip if start time is not within user specified start time
+     C           SCJSTI    IFGE XSTTM
+     C           SCJSTI    ANDLEXENTM
+     C                     SETON                     52
+     C                     ENDIF
+     C                     ENDDO                           Do N57
+     C                     ENDDO                           Do N52
+     C   52                DO
+     C                     Z-ADDSCJSTI    WFYYMM
+     C                     Z-ADDSCJETI    WTYYMM
+     C                     MOVEL*BLANK    WSTELH
+     C                     MOVELSCJDAY    WSTELH
+     C                     Z-ADDSCJTCH    WCJTCH
+     C                     WRITERWRKDBT
+     C                     ENDDO                           Do 52
+     C                     ENDDO                           Do 96
+    C           NXTCLS    TAG
+     C           WSTORE    READESGMCLSL1                 55
+     C                     ENDDO
+     C                     READ WRKDLC                   53
+     C                     ENDDO                            Do 53
+    C*
+    C           END       TAG
+     C                     SETON                     LR
+     C                     RETRN

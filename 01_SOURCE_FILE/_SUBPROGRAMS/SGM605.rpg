@@ -1,0 +1,131 @@
+     F**************************************************************
+     F* CREATED ON  : 06/07/2001                                   *
+     F* PROGRAMMER  : JANICE TAY                                   *
+     F* YAMAHA REQ  :                                              *
+     F* NOTES       : CHECK TEACHER AVAILABLE TIME SLOT            *
+     F**************************************************************
+     FSGMSTCL1IF  E           K        DISK
+29050FSGMCLS  IF  E           K        DISK
+   |  FSGMCCT  IF  E           K        DISK
+29050FSGMCCU  IF  E           K        DISK
+    E**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     E                    ERR     1   2 60
+    E**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    I** Class Error Msg
+     I            DS
+     I                                        1  60 ERRMSG
+     I                                       43  50 ERRCLS
+    I**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           *ENTRY    PLIST
+     C                     PARM           WTCNUM  50       Teacher#
+     C                     PARM           WCJDAY  1        Day
+     C                     PARM           WCJSTI  40       Str Time
+     C                     PARM           WCJETI  40       End Time
+     C                     PARM           WCJSDT  80       Str Date
+     C                     PARM           WCJEDT  80       End Date
+     C                     PARM           WCLNUM  80       Class#
+     C                     PARM           ERROR  60        Error
+     C                     PARM           ERRFLG  1        Y-Clash,N-OK
+     C*
+     C           TCDAY     KLIST
+     C                     KFLD           WTCNUM
+     C                     KFLD           WCJDAY
+     C*
+     C                     MOVEL'N'       ERRFLG
+     C           TCDAY     SETLLSGMSTCL1
+    C           READN     TAG
+     C           TCDAY     READESGMSTCL1                 99
+     C                     SETOF                     1011
+     C           *IN,99    DOWEQ'0'
+     C**
+29050C           SCLNUM    IFNE *ZERO
+     C           SCLNUM    CHAINSGMCLS               95
+     C  N95                DO
+     C           SGUNUM    CHAINSGMCCU               96
+     C  N96                DO
+     C           SGCNUM    CHAINSGMCCT               97
+     C  N97                DO
+     C           SGCTYP    IFEQ 'O'
+     C                     GOTO READN
+     C                     ENDIF
+     C                     ENDDO                           DO N97
+     C                     ENDDO                           DO N96
+     C                     ENDDO                           DO N95
+29050C                     ENDIF
+     C*
+     C* Skip :Start date = End date
+     C*       Where Class# <>0 (course classes)
+     C*       Continue if startdate=enddate & class=0,(Studio Booking)
+     C*
+     C           STOSDT    IFEQ STOEDT
+     C           SCLNUM    ANDNE*ZERO
+     C                     GOTO READN
+     C                     ENDIF                           stosdt=stoedt
+     C*
+     C* Skip :Cls_Pass_in = Read_Cls and Cls_Pass_in                   <>0
+     C* For Class Clashes, sholud not check against own class#
+     C*
+     C           WCLNUM    IFNE *ZERO
+     C           WCLNUM    ANDEQSCLNUM
+     C                     GOTO READN
+     C                     ENDIF                                       t
+     C*
+     C*--------------------Compare the time
+     C*
+     C           WCJSTI    IFGE STOSTI
+     C           WCJSTI    ANDLTSTOETI
+     C           WCJETI    ORGT STOSTI
+     C           WCJETI    ANDLESTOETI
+     C           WCJSTI    ORLT STOSTI
+     C           WCJETI    ANDGTSTOETI
+     C                     SETON                     10
+     C*
+     C*--------------------Compare the date
+     C*
+     C           WCJSDT    IFGE STOSDT
+     C           WCJSDT    ANDLESTOEDT
+     C           WCJEDT    ORGE STOSDT
+     C           WCJEDT    ANDLESTOEDT
+     C           WCJSDT    ORLT STOSDT
+     C           WCJEDT    ANDGTSTOEDT
+     C                     SETON                     11
+     C*If detected there is class clash, leave the checking loop
+     C   10 11             LEAVE
+     C                     ENDIF                           Compare Date
+     C                     ENDIF                           Compare Time
+     C*
+     C           TCDAY     READESGMSTCL1                 99
+     C                     SETOF                     1011
+     C*
+     C                     ENDDO
+     C*
+     C*Check indicator 10,11 for clashes
+     C*
+     C   10 11             DO
+     C*
+     C                     MOVEL'Y'       ERRFLG
+     C*If ERRFLG='Y' means time clash with other studio booking
+     C*
+     C           SCLNUM    IFNE 0
+     C                     Z-ADDSCLNUM    XCLSN  284
+     C                     MOVEL*BLANK    XALPHA 30
+     C                     MOVE *BLANKS   ERRMSG
+     C                     MOVEL*BLANK    ERRCLS
+     C                     CALL 'GETALP'
+     C                     PARM           XCLSN            Input
+     C                     PARM           XALPHA           Output
+     C                     PARM 'L'       JUST    1        'R'ight/'L'eft
+     C                     MOVELERR,1     ERRMSG           error msg
+     C                     MOVELXALPHA    ERRCLS           class #
+     C                     MOVELERRMSG    ERROR  60        error msg
+     C                     ELSE
+     C                     MOVELERR,2     ERROR
+     C                     ENDIF
+     C                     ENDDO
+     C*
+    C           END       TAG
+     C                     SETON                     LR
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+** ERR 89012345678901234567890123456789012345678901234567890
+Teacher's class timing clash with class #         .                01
+Teacher's class timing clash with other studio booking.            02

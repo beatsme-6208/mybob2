@@ -1,0 +1,531 @@
+    F**++++++++++++++++++++++++++++++++++++++++++**++++++++++++++****
+    F* Created By   : Tay Lai Hoon Janice                          **
+    H* Created On   : 09/07/2004                                   **
+    H* Created By   : Janice Tay                                   **
+    H* Yamaha Req   : Course Unit Extension Maintenance            **
+    H*                                                             **
+    F**++++++++++++++++++++++++++++++++++++++++++**++++++++++++++****
+    F* Date     Name    Description                                 *
+    F* 09/06/06 TAYLH   Add param New Course Unit                   *
+    F*--------------------------------------------------------------*
+    F* Date     Name    Description                                 *
+    F* 07/01/11 TeeCH   Added additional input field, Enrollment    *
+    F*                  report printing, Yes or blanks.             *
+    F**++++++++++++++++++++++++++++++++++++++++++**++++++++++++++****
+     FSGM637FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN3
+     FMENUCTL IF  E                    DISK                           UC
+     FINVMST  IF  E           K        DISK
+     FSGMCCT  IF  E           K        DISK
+     FSGMCCU  IF  E           K        DISK
+     FSGMCCUL1IF  E           K        DISK
+     F            RSGMCCU                           KRENAMECCUL1
+     FSGMCUX  UF  E           K        DISK                      A
+     F*=====================================================================
+     E                    ERR     1  12 60               ERROR MESSAGES
+     F*=====================================================================
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+     I           SDS
+     I*           PROGRAM DATA STRUCTURE
+     I                                     *PROGRAM QPROG                 Screen
+     I                                     *PARMS   QPARMS                Number
+     I                                      244 253 TERMID                System
+     I                                      254 263 QUSER                 System
+     I*=====================================================================
+      *
+     C           *ENTRY    PLIST
+     C*                    PARM           QGUSNM  8        Old CrseUnit
+     C                     PARM           YGUSNM  8        New CrseUnit
+     C                     PARM           FLAG    1        CALL BY
+     C*
+     C           KEYCUX    KLIST
+     C                     KFLD           WGUNUM
+     C                     KFLD           WGUMTH
+     C                     KFLD           WGUBKC
+     C*
+     C                     Z-ADD4         SCRNSZ  30
+    C*
+    C** menu control file
+    C*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              97
+     C                     CLOSEMENUCTL
+      *
+    C* Get the screen system date with the century inclusive
+     C                     CALL 'DAT508'
+     C                     PARM           SCDATE  80       With Century
+    C*
+     C                     Z-ADD0         WSYSD   80
+     C                     CALL 'DAT507'
+     C                     PARM SCDATE    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C           WSYSD     PARM           OTDATE  80
+     C*
+     C                     Z-ADD0         WSYSM   60
+     C           WSYSD     DIV  100       WSYSM
+    C*
+     C                     TIME           TTIME   60
+    C*
+     C                     SETOF                     61
+     C*
+     C*          QGUSNM    IFNE *BLANK
+     C*                    SETON                     61    OldUnitExist
+     C*          QGUSNM    CHAINSGMCCUL1             96
+     C* N96                Z-ADDSGUNUM    QGUNUM  60
+     C*                    ENDIF
+     C*
+     C*          YGUSNM    IFNE *BLANK
+     C*          QGUNUM    CHAINSGMCUX               99
+     C           FLAG      IFEQ 'Y'
+     C           YGUSNM    CHAINSGMCCUL1             96
+     C  N96                Z-ADDSGUNUM    QGUNUM  60
+     C           SGUNUM    CHAINSGMCUX               99
+     C   99                GOTO END
+     C  N99                DO
+     C                     MOVELYGUSNM    WGUSNM
+     C                     GOTO GETREC
+     C                     GOTO SCR02
+     C                     ENDDO
+     C*
+     C                     ELSE
+     C                     MOVEL*BLANK    WGUSNM
+     C                     ENDIF
+    C           SCR01     TAG
+     C                     EXFMTSCRN1
+     C                     MOVEA'0'       *IN,21
+     C                     MOVEL*BLANKS   ERROR
+     C                     Z-ADD0         WGUNUM
+     C                     SETON                     63
+    C*
+    C*  Cmd 01 = Return
+     C   KA                GOTO END
+      *
+    C*
+    C*  Cmd 02 = Search Unit Extension
+     C   KB                DO
+     C                     MOVEL*BLANK    XGUSNM
+     C                     CALL 'SGM638'
+     C                     PARM WGUSNM    XGUSNM  8
+     C                     PARM 'M'       XMTDEQ  1
+     C           XGUSNM    CABEQ*BLANK    SCR01
+     C                     MOVELXGUSNM    WGUSNM
+     C                     GOTO GETREC
+     C                     ENDDO                           KB
+    C*
+    C*  Cmd 03 = Search Course Unit
+     C   KC                DO
+     C                     Z-ADD0         XGUNUM
+     C                     MOVEL*BLANK    XGUSNM
+     C                     CALL 'SGM551'
+     C                     PARM           XGUNUM  60
+     C                     PARM WGUSNM    XGUSNM  8
+     C           XGUSNM    CABEQ*BLANK    SCR01
+     C                     MOVELXGUSNM    WGUSNM
+     C                     GOTO GETREC
+     C                     ENDDO
+    C*
+    C*  Rollup/RollDown Processing -----------------------
+     C   88                DO
+     C                     SETOF                     57
+     C                     READ SGMCCUL1                 57
+     C   57                MOVEL*BLANK    WGUSNM
+     C   57      WGUSNM    SETLLSGMCCUL1
+     C   57                READ SGMCCUL1                 57
+     C  N57                MOVELSGUSNM    WGUSNM
+     C  N57                Z-ADDSGUNUM    WGUNUM
+     C                     GOTO SCR01
+     C                     ENDDO
+     C*
+     C   89                DO
+     C                     SETOF                     57
+     C                     READPSGMCCUL1                 57
+     C   57                MOVEL*HIVAL    WGUSNM
+     C   57      WGUSNM    SETGTSGMCCUL1
+     C   57                READPSGMCCUL1                 57
+     C  N57                MOVELSGUSNM    WGUSNM
+     C  N57                Z-ADDSGUNUM    WGUNUM
+     C                     GOTO SCR01
+     C                     ENDDO
+      *----------------------------------------------------
+    C*
+    C*    Validate the course unit short name
+     C           WGUSNM    IFEQ *BLANK
+     C                     MOVELERR,1     ERROR
+     C                     SETON                     21
+     C                     GOTO SCR01
+     C                     ELSE
+     C           WGUSNM    CHAINSGMCCUL1             96
+     C  N96                SETOF                     51    rec found
+     C  N96                MOVELSGUDSC    WGUDSC
+     C  N96                Z-ADDSGUNUM    WGUNUM
+     C   96                DO
+     C                     MOVELERR,2     ERROR
+     C                     SETON                     21
+     C                     GOTO SCR01
+     C                     ENDDO
+     C                     ENDIF
+    C*
+    C*  If Not Cmd 07
+     C  NKG                GOTO SCR01
+     C*
+    C           GETREC    TAG
+     C                     EXSR INTHDR                     Init Scr 2
+    C           RETRY     TAG
+     C           WGUSNM    CHAINSGMCCUL1             96
+     C  N96                DO
+     C                     EXSR LDHDR
+     C*
+     C           WGUNUM    CHAINSGMCUX               9998
+     C   98                DO
+     C                     MOVE *BLANKS   PGMNAM
+     C                     MOVE *BLANKS   FILNAM
+     C                     MOVEL'SGM637'  PGMNAM
+     C                     MOVEL'SGMCUX'  FILNAM
+     C                     MOVE 'Y'       CMD01
+     C                     MOVELERR,3     WRNMSG
+     C                     CALL 'DEV500'
+     C                     PARM           CMDKEY  1
+     C                     PARM           PGMNAM 10
+     C                     PARM           FILNAM 10
+     C                     PARM           CMD01   1
+     C                     PARM           WRNMSG 60
+     C           CMDKEY    IFEQ '1'
+     C                     GOTO SCR01
+     C                     ELSE
+     C                     GOTO RETRY
+     C                     ENDIF                           END IF CMDKY
+     C                     ENDDO                           END DO 98
+     C                     EXSR LDDTL
+     C                     ENDDO                           Do 96
+     C* = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+     C*
+    C           SCR02     TAG
+     C                     WRITESCRN4
+     C                     EXFMTSCRN2
+     C                     MOVEA'00000'   *IN,31
+     C                     MOVEL*BLANK    ERROR
+    C*
+    C*  Cmd 01 = Return
+     C   KA                DO
+     C           YGUSNM    IFNE *BLANK
+     C                     GOTO END
+     C                     ENDIF
+     C                     GOTO SCR01
+     C                     ENDDO
+    C*
+    C*  Cmd 02 = Search Book
+     C   KB                DO
+     C                     MOVEL'SGUBKC'  TBLNAM
+     C                     MOVEL*BLANKS   TBLVAL
+     C                     CALL 'TBLF03'
+     C                     PARM           TBLNAM  6
+     C                     PARM           TBLVAL  6
+     C           TBLVAL    IFNE *BLANK
+     C           XXRN      CHAINSCRN3                91
+     C           *IN91     IFEQ '0'
+     C                     MOVELTBLVAL    WGUBKC
+     C                     CALL 'TBLF04'
+     C                     PARM           TBLNAM
+     C                     PARM           TBLVAL
+     C                     PARM           TBLDSC 35
+     C                     PARM           TBLYN   1
+     C           TBLYN     IFEQ 'Y'
+     C                     MOVELTBLDSC    WGUBKT
+     C                     ENDIF
+     C                     UPDATSCRN3
+     C                     ENDIF                           *in91='0'
+     C                     ENDIF                           tblval<>' '
+     C                     GOTO SCR02
+     C                     ENDDO
+    C*
+    C*  Cmd 03 = Search SKU#
+     C   KC                DO
+     C                     Z-ADD0         XGUSKU  60
+     C                     CALL 'INV002'
+     C                     PARM WGUSKU    XGUSKU
+     C           XGUSKU    IFNE *ZEROS
+     C           XXRN      CHAINSCRN3                91
+     C           *IN91     IFEQ '0'
+     C                     MOVELXGUSKU    WGUSKU
+     C           WGUSKU    CHAININVMST               93
+     C  N93                MOVELIDESCR    WGUSKT
+     C   93                MOVEL*BLANK    WGUSKT
+     C                     UPDATSCRN3
+     C                     ENDIF                           *in91='0'
+     C                     ENDIF                           tblval<>' '
+     C                     GOTO SCR02
+     C                     ENDDO
+     C*
+     C* Validate details records
+     C*
+     C           1         DO   SAVRRN    XRRN    50
+     C           XRRN      CHAINSCRN3                92
+     C           *IN92     IFEQ '0'
+     C           WGUMTH    IFNE *ZEROS
+     C           WGUBKC    ORNE *BLANK
+     C           WGUSKU    ORNE *ZEROS
+    C*
+    C*    Validate Mth Start
+     C           WGUMTH    IFEQ *ZEROS
+     C           WGUBKC    ANDNE*BLANK
+     C                     MOVELERR,8     ERROR
+     C                     SETON                     31
+     C                     Z-ADDXRRN      SFSTRT
+     C                     UPDATSCRN3
+     C                     GOTO SCR02
+     C                     ENDIF
+     C           WGUMTH    IFNE *ZEROS
+     C           WGUMTH    ANDGT40
+     C                     MOVELERR,4     ERROR
+     C                     SETON                     31
+     C                     Z-ADDXRRN      SFSTRT
+     C                     UPDATSCRN3
+     C                     GOTO SCR02
+     C                     ENDIF
+    C*
+    C*  Validate Book
+     C           WGUMTH    IFNE *ZEROS
+     C           WGUBKC    IFEQ *BLANK
+     C                     MOVELERR,6     ERROR
+     C                     SETON                     32
+     C                     Z-ADDXRRN      SFSTRT
+     C                     UPDATSCRN3
+     C                     GOTO SCR02
+     C                     ENDIF
+     C                     MOVEL*BLANKS   WGUBKT
+     C                     MOVEL'SGUBKC'  TBLNAM
+     C                     MOVEL*BLANKS   TBLVAL
+     C                     MOVELWGUBKC    TBLVAL
+     C                     CALL 'TBLF04'
+     C                     PARM           TBLNAM
+     C                     PARM           TBLVAL
+     C                     PARM           TBLDSC 35
+     C                     PARM           TBLYN   1
+     C           TBLYN     IFEQ 'Y'
+     C                     MOVELTBLDSC    WGUBKT
+     C                     ELSE
+     C                     MOVELERR,5     ERROR
+     C                     SETON                     32
+     C                     Z-ADDXRRN      SFSTRT
+     C                     UPDATSCRN3
+     C                     GOTO SCR02
+     C                     ENDIF
+     C                     ENDIF
+    C*
+    C*  Validate SKU#
+     C           WGUSKU    IFNE *ZEROS
+     C           WGUSKU    CHAININVMST               93
+     C  N93                MOVELIDESCR    WGUSKT
+     C   93                DO
+     C                     MOVEL*BLANK    WGUSKT
+     C                     MOVELERR,10    ERROR
+     C                     SETON                     33
+     C                     Z-ADDXRRN      SFSTRT
+     C                     UPDATSCRN3
+     C                     GOTO SCR02
+     C                     ENDDO
+     C                     ENDIF                           SKU#<>' '
+     C                     ENDIF                           mth/bk<>' '
+     C                     UPDATSCRN3
+     C                     ENDIF                           Do 92
+     C                     ENDDO                           Do SAVRRN
+    C*
+    C*  If Not Cmd 07
+     C  NKG                GOTO SCR02
+     C                     EXSR DELDTL
+     C                     Z-ADDWGUNUM    SGUNUM
+     C           1         DO   SAVRRN    XRRN    50
+     C           XRRN      CHAINSCRN3                92
+     C           *IN92     IFEQ '0'
+     C           WGUMTH    IFNE *ZEROS
+     C           WGUBKC    ORNE *BLANK
+    C*
+    C*  Check for duplicate
+     C           KEYCUX    CHAINSGMCUX               97
+     C  N97                DO
+     C                     MOVELERR,7     ERROR
+     C                     SETON                     3132
+     C                     Z-ADDXRRN      SFSTRT
+     C                     UPDATSCRN3
+     C                     GOTO SCR02
+     C                     ENDDO
+     C                     Z-ADDWGUMTH    SGUMTH
+     C                     MOVELWGUBKC    SGUBKC
+     C                     Z-ADDWGUSKU    SGUSKU
+ Tee C                     MOVELFORRPT    SGURPT
+     C                     WRITERSGMCUX
+     C                     ENDIF
+     C                     ENDIF
+     C                     ENDDO
+     C           YGUSNM    IFNE *BLANK
+     C                     GOTO END
+     C                     ELSE
+     C                     GOTO SCR01
+     C                     ENDIF
+     C*
+    C           END       TAG
+     C                     SETON                     LR
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    C** DELDTL -- Delete details records                            **
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           DELDTL    BEGSR
+     C           WGUNUM    SETLLSGMCUX
+     C           WGUNUM    READESGMCUX                   95
+     C           *IN95     DOWEQ'0'
+     C                     DELETRSGMCUX
+     C           WGUNUM    READESGMCUX                   95
+     C                     ENDDO
+     C                     ENDSR
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    C** INTHDR -- Initial SGMCCU Header                             **
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           INTHDR    BEGSR
+     C                     MOVEL*BLANK    WGUDSC
+     C                     Z-ADD0         WGULVL
+     C                     MOVEL*BLANK    WGUTYP
+     C                     MOVEL*BLANKS   WGUTYT
+     C                     Z-ADD0         WGUMAX
+     C                     Z-ADD0         WGUMIN
+     C                     Z-ADD0         WGUNCU
+     C                     MOVEL*BLANK    WGUNUT
+     C                     MOVEL*BLANK    WGUNSN
+     C                     MOVEL*BLANK    WGUCTY
+     C                     MOVEL*BLANKS   WGUCTT
+     C                     MOVEL*BLANK    WGCDSC
+     C                     MOVEL*BLANK    WGCSNM
+     C                     ENDSR
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    C** INTDTL -- Initial  Details                                  **
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           INTDTL    BEGSR
+     C                     Z-ADD0         WGUMTH
+     C                     MOVEL*BLANK    WGUBKC
+     C                     MOVEL*BLANK    WGUBKT
+     C                     Z-ADD0         WGUSKU
+     C                     MOVEL*BLANK    WGUSKT
+     C                     MOVEL*BLANK    FORRPT
+     C                     ENDSR
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    C** LDDTL  -- Load SGMCUX Details                               **
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           LDDTL     BEGSR
+     C                     Z-ADD0         RRN     50
+     C                     Z-ADD0         SAVRRN  50
+     C                     SETON                     50
+     C                     WRITESCRN2
+     C                     SETOF                     505155
+     C*
+     C* If Old course unit exist,move old course unit to working
+     C* course unit for new unit
+     C   61                Z-ADDQGUNUM    ZGUNUM  60           old
+     C  N61                Z-ADDWGUNUM    ZGUNUM
+     C*
+     C           ZGUNUM    SETLLSGMCUX
+     C                     EXSR INTDTL
+     C           ZGUNUM    READESGMCUX                   55
+     C           *IN55     DOWEQ'0'
+     C  N51                SETON                     51
+     C                     ADD  1         RRN
+     C                     Z-ADDSGUMTH    WGUMTH
+     C                     MOVELSGUBKC    WGUBKC
+     C                     MOVEL*BLANKS   WGUBKT
+     C                     MOVEL'SGUBKC'  TBLNAM  6
+     C                     MOVEL*BLANKS   TBLVAL  6
+     C                     MOVELSGUBKC    TBLVAL
+     C                     CALL 'TBLF04'
+     C                     PARM           TBLNAM
+     C                     PARM           TBLVAL
+     C                     PARM           TBLDSC 35
+     C                     PARM           TBLYN   1
+     C           TBLYN     IFEQ 'Y'
+     C                     MOVELTBLDSC    WGUBKT
+     C                     ENDIF
+     C                     Z-ADDSGUSKU    WGUSKU
+ Tee C                     MOVELSGURPT    FORRPT
+     C           WGUSKU    CHAININVMST               93
+     C  N93                MOVELIDESCR    WGUSKT
+     C   93                MOVEL*BLANK    WGUSKT
+     C                     WRITESCRN3
+     C                     EXSR INTDTL
+     C           ZGUNUM    READESGMCUX                   55
+     C                     ENDDO
+     C* Add new lines
+     C           1         DO   2
+     C  N51                SETON                     51
+     C                     ADD  1         RRN
+     C           RRN       IFEQ 1
+     C                     Z-ADD1         WGUMTH
+     C                     ENDIF
+     C                     WRITESCRN3
+     C                     EXSR INTDTL
+     C                     ENDDO
+     C*
+     C                     Z-ADD1         SFSTRT
+     C                     Z-ADDRRN       SAVRRN
+     C                     ENDSR
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    C** LDHDR -- Load SGMCCU Header                                 **
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           LDHDR     BEGSR
+     C                     Z-ADDSGUNUM    WGUNUM
+     C                     MOVELSGUDSC    WGUDSC
+     C                     MOVELSGUSNM    WGUSNM
+     C                     Z-ADDSGULVL    WGULVL
+     C                     MOVELSGUTYP    WGUTYP
+     C                     Z-ADDSGUMAX    WGUMAX
+     C                     Z-ADDSGUMIN    WGUMIN
+     C                     Z-ADDSGUNCU    WGUNCU
+     C                     MOVELSGUCTY    WGUCTY
+     C*
+     C                     MOVEL*BLANKS   WGUTYT
+     C                     MOVEL'SGUTYP'  TBLNAM
+     C                     MOVEL*BLANKS   TBLVAL
+     C                     MOVELWGUTYP    TBLVAL
+     C                     CALL 'TBLF04'
+     C                     PARM           TBLNAM
+     C                     PARM           TBLVAL
+     C                     PARM           TBLDSC 35
+     C                     PARM           TBLYN   1
+     C           TBLYN     IFEQ 'Y'
+     C                     MOVELTBLDSC    WGUTYT
+     C                     ENDIF
+     C*
+     C                     MOVEL*BLANKS   WGUCTT
+     C           WGUCTY    IFNE *BLANK
+     C                     MOVEL'SGUCTY'  TBLNAM
+     C                     MOVEL*BLANKS   TBLVAL
+     C                     MOVELWGUCTY    TBLVAL
+     C                     CALL 'TBLF04'
+     C                     PARM           TBLNAM
+     C                     PARM           TBLVAL
+     C                     PARM           TBLDSC 35
+     C                     PARM           TBLYN   1
+     C           TBLYN     IFEQ 'Y'
+     C                     MOVELTBLDSC    WGUCTT
+     C                     ENDIF
+     C                     ENDIF
+     C                     MOVEL*BLANK    WGUNSN
+     C           WGUNCU    CHAINSGMCCU               96
+     C  N96                MOVELSGUDSC    WGUNUT
+     C  N96                MOVELSGUSNM    WGUNSN
+    C* course unit course code  in course master
+     C           SGCNUM    CHAINSGMCCT               97
+     C  N97                DO
+     C                     MOVELSGCDSC    WGCDSC
+     C                     MOVELSGCSNM    WGCSNM
+     C                     ENDDO
+     C                     ENDSR
+     C**===============================================================
+ **   ERROR MESSAGES TABLE........60 LENGTH..................
+     Course unit short name must be entered.                    01
+     Course unit short name does not exist.                     02
+ Determine who is using course unit before pressing Cmd 05       03
+     Start month must not > 40.                                 04
+     Book code does not exist in table.                         05
+     Book code must be entered if start month <>0.              06
+     Course unit with this start month already exist !          07
+     Start month must be entered if book code <> blank.         08
+     SKU#  must be entered if start month <>0.                  09
+     SKU#  does not exist in inventory master file.             10

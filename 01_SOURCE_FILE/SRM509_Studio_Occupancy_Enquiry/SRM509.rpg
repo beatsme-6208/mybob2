@@ -1,0 +1,282 @@
+     F*****************************************************************
+     F*                                                               *
+     F*  PROGRAM DOES THE FOLLOWING:                                  *
+     F*                                                               *
+     F*  Studio Booking Charge Rate Search                            *
+     F*                                                               *
+     F*****************************************************************
+     F* Created By   : Janice Tay                                     *
+     F* Date Created : 30/10/2000                                     *
+     F* Date Modified:                                                *
+     F* Yamaha Req.  :                                                *
+     F* Notes        : Studio Booking Charge Header/Details           *
+     F* Date     Name    Description                                  *
+     F* 110424   TAYLH   Load Studio charge table by fee status       *
+     F*****************************************************************
+     FSRM509FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN2
+     FMENUCTL IF  E                    DISK                           UC
+     FSGMSRH  IF  E           K        DISK
+11044FSGMSRD  IF  E           K        DISK
+     FINVDPT  IF  E           K        DISK
+     F*=====================================================================
+     E                    ERR     1   1 60               ERROR MESSAGES
+     F*=====================================================================
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+     C*****************************************************************
+     C           *ENTRY    PLIST
+     C                     PARM           INNUMA  50       User#
+     C                     PARM           XNNUMB  60       Charge#
+     C*
+    C* initialise variables
+11044C***                  Z-ADD12        SCRNSZ  30
+     C*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+     C***
+    C* Get the screen system date with the century inclusive
+     C                     CALL 'DATE10'
+     C                     PARM           SCDATE           With Century
+     C*
+11044C                     Z-ADD0         WSYSD   80
+  |  C                     CALL 'DAT507'
+  |  C                     PARM SCDATE    INDATE  80
+  |  C                     PARM 'DMY'     INFORM  3
+  |  C                     PARM 'YMD'     OTFORM  3
+11044C           WSYSD     PARM           OTDATE  80
+     C*
+     C* At begining, set GL status to 'A' - Active
+     C                     MOVEL'A'       XRHSTS
+     C                     EXSR NEWOPT
+     C*
+    C           START     TAG
+     C                     WRITESCRN3
+     C                     EXFMTSCRN1                      SCRN1
+     C                     MOVEA'0'       *IN,21
+     C                     MOVEL*BLANKS   ERROR
+      *
+     C   KA                GOTO END
+    C*
+    C*    Validate status
+     C           XRHSTS    IFNE *BLANK
+     C           XRHSTS    ANDNE'A'
+     C           XRHSTS    ANDNE'I'
+     C                     MOVELERR,1     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     END
+     C*
+     C                     Z-ADDSFLLOC    SFSTRT
+     C*
+     C*-------------------------------------------------------
+     C* NEW SEARCH FIELD ENTERED?
+     C*
+     C   02                DO                              02 = CHG ON SCR
+     C                     EXSR NEWOPT
+     C                     GOTO START
+     C                     END
+     C*
+     C*-------------------------------------------------------
+     C* ROLLUP KEY ACTIVATED, LOAD NEXT PAGE
+     C*
+     C   03                DO
+     C                     EXSR LDSFLE
+     C                     GOTO START
+     C                     END
+     C*
+     C*-------------------------------------------------------
+     C* SEE IF THERE WAS A SELECTION (IF SUBFILE NOT EMPTY)
+     C*
+     C  N51                GOTO START                       NO DETAIL
+     C*                                                     RECORDS
+     C*----------------------------------------------------------------
+     C* PROCESS DETAIL RECORDS - FIND OUT IF ANY WERE SELECTED
+     C*
+     C                     SETOF                     99
+     C                     READCSCRN2                    99
+     C           *IN,99    DOWEQ'0'
+     C*
+     C           SEL       IFEQ 'X'
+11044C***                  Z-ADDSRHNUM    XNNUMB
+11044C                     Z-ADDWRHNUM    XNNUMB
+     C                     GOTO END
+     C                     END
+     C           SEL       IFEQ 'I'
+     C                     MOVE *BLANK    SEL
+     C                     UPDATSCRN2
+11044C***                  Z-ADDSRHNUM    INNUMB
+11044C                     Z-ADDWRHNUM    INNUMB
+     C                     Z-ADD0         INNUMC
+     C                     MOVEL*BLANK    INCDED
+     C                     Z-ADD0         INNUME
+     C                     MOVEL'I'       INCDEF
+     C*Direct to respective screen
+11044C***        SRHSTU    IFNE *BLANK
+11044C           WRHSTU    IFNE *BLANK
+     C                     CALL 'SRM510'
+     C                     PARM           INNUMA  50       User #
+     C                     PARM           INNUMB  60       Charge #
+     C                     PARM           INNUMC  30       School#
+     C                     PARM           INCDED  1        HrIndicator
+     C                     PARM           INNUME  80       StartDate
+     C                     PARM           INCDEF  1        I-Enq,M-Mtd
+     C                     Z-ADD*ZEROS    INNUMB
+     C                     MOVEL*BLANK    INCDEF
+     C                     ELSE
+     C*                    Z-ADD*ZEROS    C#
+11044C***                  CALL '*RM530'
+  |  C*                    PARM           INNUMA
+  |  C*                    PARM           INNUMB
+11044C***                  PARM           INNUMC  30       School#
+     C                     ENDIF
+     C                     END
+     C*
+     C                     READCSCRN2                    99
+     C                     END                             END DO 99
+     C*
+     C*-------------------------------------------------------
+     C*
+     C                     GOTO START
+     C*
+    C           END       TAG
+     C                     SETON                     LR
+     C                     RETRN
+     C*****************************************************************
+     C* A NEW SELECTION OPTION WAS SPECIFIED SO GO AND REDISPLAY THE
+     C* SUBFILE
+     C*
+     C           NEWOPT    BEGSR
+     C*
+     C                     MOVEL*BLANK    XRHDSC
+     C           XRHNUM    IFNE *ZEROS
+     C           XRHNUM    CHAINSGMSRH               99
+     C  N99                MOVELSRHDSC    XRHDSC
+     C                     ENDIF
+     C*
+     C           XRHNUM    SETLLSGMSRH
+     C                     Z-ADD0         RRN     50
+     C                     Z-ADD0         SAVRRN  50
+     C                     SETON                     50
+     C                     WRITESCRN1
+     C                     SETOF                     505155
+     C                     EXSR LDSFLE
+     C*
+11044C                     Z-ADD1         SFSTRT
+     C                     ENDSR
+     C********************************************************************
+     C* LDSFLE - LOAD ONE PAGE OF SUBFILE.                               *
+     C********************************************************************
+     C           LDSFLE    BEGSR
+     C*
+     C           KEYDPT    KLIST
+     C                     KFLD           STIDPT
+     C                     KFLD           WSDEPT  30
+     C                     KFLD           WCLAS   30
+     C                     KFLD           WSCLAS  30
+     C                     Z-ADD*ZEROS    WSDEPT
+     C                     Z-ADD*ZEROS    WCLAS
+     C                     Z-ADD*ZEROS    WSCLAS
+     C*
+     C                     Z-ADDSAVRRN    RRN
+11044C***        1         DO   SCRNSZ
+     C*
+    C           READER    TAG
+     C                     SETOF                     55
+     C                     READ SGMSRH                   55
+11044C**N55                DO
+11044C           *IN55     DOWEQ'0'
+     C*
+     C* If Organisation charge (SRHSTU = 0), skip rec
+     C           SRHSTU    IFEQ *BLANK
+     C                     GOTO READER
+     C                     ENDIF
+     C*
+     C           XRHSTS    IFNE *BLANK
+     C           XRHSTS    ANDNESRHSTS
+     C                     GOTO READER
+     C                     ENDIF
+     C*
+     C                     SETOF                     13    rec fnd
+     C*
+     C           XRHSTS    IFEQ *BLANK
+     C                     SETON                     13
+     C                     GOTO ENDSRD
+     C                     ENDIF
+     C*
+     C           SRHNUM    SETLLSGMSRD
+    C           NXTRSD    TAG
+     C           SRHNUM    READESGMSRD                   65
+     C           *IN65     DOWEQ'0'
+     C*
+     C           SRDEDT    IFEQ 0
+     C                     Z-ADD99999999  SRDEDT
+     C                     ENDIF
+     C*
+     C           XRHSTS    IFEQ 'A'
+     C           SRDSDT    IFGT WSYSD
+     C           SRDEDT    ORLT WSYSD
+     C                     GOTO NXTRSD
+     C                     ENDIF
+     C                     SETON                     13
+     C                     GOTO ENDSRD
+     C                     ENDIF
+     C*
+     C           XRHSTS    IFEQ 'I'
+     C           SRDSDT    IFLE WSYSD
+     C           SRDEDT    ANDGEWSYSD
+     C                     GOTO NXTRSD
+     C                     ENDIF
+     C                     SETON                     13
+     C                     GOTO ENDSRD
+     C                     ENDIF
+     C*
+     C           SRHNUM    READESGMSRD                   65
+     C                     ENDDO
+     C*
+    C           ENDSRD    TAG
+     C* If record found,
+     C   13                DO
+     C  N51                SETON                     51
+     C                     ADD  1         RRN
+     C*
+11044C                     Z-ADDSRHNUM    WRHNUM
+11044C                     MOVELSRHSTU    WRHSTU
+11044C                     MOVELSRHGRP    WRHGRP
+11044C                     MOVELSRHUSG    WRHUSG
+11044C                     MOVELSTIMOD    WTIMOD
+11044C                     Z-ADDSRHHRS    WRHHRS
+11044C                     MOVELSRHSTS    WRHSTS
+     C                     MOVE *BLANK    SEL
+     C                     MOVE *BLANK    WTIDPT
+     C           KEYDPT    CHAININVDPT               97
+     C  N97                MOVELDPTSHT    WTIDPT
+     C*
+     C                     MOVEL*BLANK    WTIMOT
+     C                     MOVEL'STIMOD'  TBLNAM
+     C                     MOVEL*BLANK    TBLVAL
+     C                     MOVELSTIMOD    TBLVAL
+     C                     CALL 'TBLF04'
+     C                     PARM           TBLNAM  6
+     C                     PARM           TBLVAL  6
+     C                     PARM           TBLDSC 35
+     C                     PARM           TBLYN   1
+     C           TBLYN     IFNE 'Y'
+     C                     MOVEL*BLANK    TBLDSC
+     C                     ENDIF
+     C                     MOVELTBLDSC    WTIMOT
+     C                     MOVELSRHDSC    WRHDSC
+     C                     WRITESCRN2
+11044C                     ENDDO                           Do 13
+11044C                     READ SGMSRH                   55
+     C                     ENDDO
+11044C**N55                ENDDO
+     C*
+11044C***                  Z-ADDRRN       SFSTRT
+     C                     Z-ADDRRN       SAVRRN
+     C*
+     C                     ENDSR
+     C**===============================================================
+**   ERROR MESSAGES TABLE........60 LENGTH..................
+     Status must be A, I or Blank.                              01

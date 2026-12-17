@@ -1,0 +1,510 @@
+    H****************************************************************
+    H* Program Name : SGM698                                        *
+    H* Modified On  : 08 Apr 2021                                   *
+    H* Modified By  : TAYLH                                         *
+    H* Description  : Search for New Course fee request             *
+    H*--------------------------------------------------------------*
+    H* Date    Name    Description                                  *
+    H*--------------------------------------------------------------*
+     FSGM698FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN2
+     FINVDAT  IF  E                    DISK
+     FMENUCTL IF  E                    DISK                           UC
+     FSCHUSR  IF  E           K        DISK
+     FSGMCFF  IF  E           K        DISK
+     FSGMCCUL1IF  E           K        DISK
+     FSGMCCT  IF  E           K        DISK
+     FTBLSTR  IF  E           K        DISK
+     FOPTIONS IF  E           K        DISK
+     F*
+    E**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     E                    ERR     1  10 70               error messages
+    I**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+     C*****************************************************************
+     C           *ENTRY    PLIST
+     C                     PARM           INCDE
+     C                     PARM           INNUMB  50
+     C                     PARM           FLG     1
+     C*
+     C                     Z-ADD14        SCRNSZ  30
+     C*
+     C           FLG       IFEQ 'M'
+     C                     SETON                     63
+     C                     ELSE
+     C                     SETOF                     63
+     C                     ENDIF
+     C*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+     C***
+    C* Get the screen system date with the century inclusive
+     C*
+     C                     CALL 'DAT508'
+     C                     PARM           SCDATE           With Century
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM SCDATE    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C                     Z-ADDOTDATE    CURDTE  80       System Date
+     C*
+     C                     EXSR RTRGST
+     C                     EXSR NEWOPT
+     C                     Z-ADD1         SFSTRT
+     C*
+    C           START     TAG
+     C                     WRITESCRN3
+     C                     EXFMTSCRN1                      SCRN1
+     C                     MOVEA'000000'  *IN,21
+     C                     MOVEL*BLANKS   ERROR  60
+     C*
+    C** Cmd 01 = Return
+     C   KA                GOTO END
+     C*
+    C** Search Course Unit
+     C   KC                DO
+     C                     Z-ADD0         XGUNUM
+     C                     MOVEL*BLANK    XGUSNM
+     C                     CALL 'SGM551'
+     C                     PARM           XGUNUM  60
+     C                     PARM INCDE     XGUSNM  8
+     C           XGUSNM    CABEQ*BLANK    START
+     C                     MOVELXGUSNM    INCDE
+     C                     Z-ADDXGUNUM    UNIT#
+     C                     EXSR NEWOPT
+     C                     GOTO START
+     C                     ENDDO
+     C*
+    C** Print New Course Unit Fee Request
+     C   KE                DO
+     C                     EXSR PRTFEE
+     C                     GOTO START
+     C                     ENDDO
+    C*
+    C** Add New Rec
+     C   KI 63             DO
+     C                     CALL 'SGM697'
+     C                     PARM 0         QFUNUM  60
+     C                     PARM 0         QFRNUM  30
+     C                     PARM ' '       QFFPEK  1
+     C                     PARM 0         QFFSDT  80
+     C                     PARM 'A'       QMTDF   1
+     C                     EXSR NEWOPT
+     C                     GOTO START
+     C                     ENDDO
+    C*
+     C                     Z-ADDSFLLOC    SFSTRT
+     C*
+     C*-------------------------------------------------------
+     C* NEW SEARCH FIELD ENTERED?
+     C   02                DO                              02 = CHG ON SCR
+     C                     EXSR NEWOPT
+     C                     GOTO START
+     C                     END
+     C*-------------------------------------------------------
+     C* ROLLUP KEY ACTIVATED, LOAD NEXT PAGE
+     C*
+     C   03                DO
+     C                     EXSR LDSFLE
+     C                     GOTO START
+     C                     END
+     C*
+     C*-------------------------------------------------------
+     C* SEE IF THERE WAS A SELECTION (IF SUBFILE NOT EMPTY)
+     C*
+     C*-------------------------------------------------------
+     C* SEE IF THERE WAS A SELECTION (IF SUBFILE NOT EMPTY)
+     C*
+     C  N51                GOTO START                       NO DETAIL
+     C*
+     C                     SETOF                     98
+     C           1         DO   SAVRRN    XRRN    50
+     C           XRRN      CHAINSCRN2                98
+     C           *IN98     IFEQ '0'
+     C*
+     C           SEL       IFNE *BLANK
+     C           SEL       ANDNE'X'
+     C           SEL       ANDNE'I'
+     C                     MOVELERR,7     ERROR
+     C                     SETON                     21
+     C                     Z-ADDRRN       SFSTRT           sfl start
+     C                     UPDATSCRN2
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C           SEL       IFEQ 'I'
+     C                     EXSR DSPFEE
+     C                     MOVEL*BLANK    SEL
+     C                     UPDATSCRN2
+     C                     ENDIF
+     C           SEL       IFEQ 'X'
+     C           FLG       IFEQ 'M'
+     C                     CALL 'SGM697'
+     C                     PARM YFUNUM    QFUNUM  60
+     C                     PARM YFRNUM    QFRNUM  30
+     C                     PARM YFFPEK    QFFPEK  1
+     C                     PARM YFFSDT    QFFSDT  80
+     C                     PARM 'M'       QMTDF   1
+     C                     MOVEL*BLANK    SEL
+     C                     UPDATSCRN2
+     C                     EXSR NEWOPT
+     C                     GOTO START
+     C                     ENDIF
+     C                     MOVEL*BLANK    SEL
+     C                     UPDATSCRN2
+     C                     GOTO START
+     C                     ENDIF
+     C                     ENDIF
+     C                     ENDDO
+     C*
+     C                     GOTO START
+     C*
+    C           END       TAG
+     C                     SETON                     LR
+     C                     RETRN
+     C*****************************************************************
+     C* A NEW SELECTION OPTION WAS SPECIFIED SO GO AND REDISPLAY THE
+     C* SUBFILE
+     C*****************************************************************
+     C           NEWOPT    BEGSR
+     C*
+     C                     MOVEL*BLANK    CRSDSC
+     C                     Z-ADD*ZERO     UNIT#
+     C           INCDE     CHAINSGMCCUL1             97
+     C  N97                DO
+     C                     MOVELSGUDSC    CRSDSC
+     C                     Z-ADDSGUNUM    UNIT#   60
+     C                     ENDDO
+     C*
+     C           INCDE     SETLLSGMCCUL1
+     C*
+     C                     Z-ADD0         RRN     50
+     C                     Z-ADD0         SAVRRN  50
+     C                     SETON                     50
+     C*
+     C                     WRITESCRN1
+     C                     SETOF                     505155
+     C                     EXSR LDSFLE
+     C*
+     C                     ENDSR
+     C********************************************************************
+     C* LDSFLE - LOAD ONE PAGE OF SUBFILE.                               *
+     C********************************************************************
+     C           LDSFLE    BEGSR
+     C*
+     C                     Z-ADDSAVRRN    RRN
+     C                     Z-ADD0         SCRCTR  20
+     C*
+    C           READER    TAG
+     C                     SETOF                     55
+     C                     READ SGMCCUL1                 55
+     C           *IN55     DOWEQ'0'
+     C                     MOVEL*BLANK    YGUSNM
+     C                     MOVEL*BLANK    YGUDSC
+     C                     MOVELSGUSNM    YGUSNM
+     C                     MOVELSGUDSC    YGUDSC
+     C*
+     C                     SETOF                     90
+     C           SGUNUM    SETLLSGMCFF
+     C           SGUNUM    READESGMCFF                   90
+     C           *IN90     DOWEQ'0'
+     C           SFFSTS    IFEQ 'W'
+     C                     Z-ADD0         X
+     C           SFFTUT    ADD  SFFFAC    X       72
+     C           SFFMSC    ADD  X         X
+     C           SFFASF    ADD  X         X
+     C                     Z-ADDX         FEETOT
+     C*
+     C*compute fee with GST
+     C*
+     C                     Z-ADD0         GAMT
+     C                     Z-ADD0         BYY
+     C                     Z-ADD100       XX      52
+     C           GSTRAT    DIV  XX        BYY    155H
+     C           FEETOT    MULT BYY       GAMT    72H
+     C*
+     C                     Z-ADD0         TOTFEE
+     C           FEETOT    ADD  GAMT      FEWGST  72H
+     C                     Z-ADDFEWGST    TOTFEE
+     C*
+     C                     MOVEL*BLANK    YFSHRT
+     C           SFRNUM    IFNE 0
+     C           SFRNUM    CHAINTBLSTR               96
+     C  N96                MOVELSTSHRT    YFSHRT
+     C                     ENDIF
+     C*
+     C                     Z-ADDSFUNUM    YFUNUM
+     C                     Z-ADDSFRNUM    YFRNUM
+     C                     MOVEL*BLANK    YFFPEK
+     C                     MOVELSFFPEK    YFFPEK
+     C                     MOVELSFFSTS    YFFSTS
+     C                     Z-ADDSFFSDT    YFFSDT
+     C                     Z-ADD0         VFFSDT
+     C                     CALL 'DAT507'
+     C                     PARM SFFSDT    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C                     PARM           VFFSDT
+     C*
+     C  N51                SETON                     51
+     C                     ADD  1         RRN
+     C                     ADD  1         SCRCTR
+     C                     WRITESCRN2
+     C*
+04043C****       SCRCTR    CABGESCRNSZ    ENDSCR
+     C                     ENDIF
+     C           SGUNUM    READESGMCFF                   90
+     C                     ENDDO
+     C*
+     C                     READ SGMCCUL1                 55
+     C                     ENDDO
+     C*
+    C           ENDSCR    TAG
+04043C***                  Z-ADDRRN       SFSTRT
+04043C                     Z-ADD1         SFSTRT
+     C                     Z-ADDRRN       SAVRRN
+     C*
+     C                     ENDSR
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    C** To retrieve GST rate - for advance payment only (no invoice)
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           RTRGST    BEGSR
+     C*
+     C                     Z-ADD0         QDATE
+     C                     Z-ADD0         ICENT
+     C*
+     C           1         CHAININVDAT               99
+     C  N99                Z-ADDDATCUR    QDATE   60       YMD
+     C  N99                Z-ADDDATCEN    ICENT   10       YMD-CENTRY
+     C*
+     C           7503      CHAINOPTIONS              99
+     C  N99                MOVELCTLQAL    VCODE   2
+     C   99                MOVEL*BLANK    VCODE
+     C*
+     C                     CALL 'GETGST'
+     C                     PARM           VCODE
+     C                     PARM           ICENT
+     C                     PARM           QDATE
+     C                     PARM           IRATE   52
+     C                     PARM           IVALID  1
+     C                     MOVE IRATE     GSTRAT  52
+     C*
+     C                     ENDSR
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    C** To get NEW COURSE UNIT REQUEST                           *
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           DSPFEE    BEGSR
+     C*
+     C           TBLF04    PLIST
+     C                     PARM           TBLNAM  6
+     C                     PARM           TBLVAL  6
+     C                     PARM           TBLDSC 35
+     C                     PARM           TBLYN   1
+     C*
+     C           KCUF      KLIST
+     C                     KFLD           YFUNUM
+     C                     KFLD           YFRNUM
+     C                     KFLD           YFFPEK
+     C                     KFLD           YFFSDT           Start Date
+     C*
+     C*
+     C                     Z-ADD0         WGCNUM
+     C                     MOVEL*BLANK    WGCSNM
+     C                     MOVEL*BLANK    WGUDSC
+     C                     MOVELYGUSNM    WGUSNM
+     C                     Z-ADDYFUNUM    WGUNUM
+     C           YGUSNM    CHAINSGMCCUL1             91
+     C  N91                DO
+     C                     MOVELSGUDSC    WGUDSC
+     C           SGCNUM    CHAINSGMCCT               92
+     C  N92                DO
+     C                     Z-ADDSGCNUM    WGCNUM
+     C                     MOVELSGCSNM    WGCSNM
+     C                     ENDDO                            Do N92
+     C                     ENDDO                            Do N91
+     C*
+     C           KCUF      CHAINSGMCFF               93
+     C  N93                DO
+     C                     Z-ADDSFUNUM    WGUNUM
+     C                     Z-ADDSFRNUM    WFRNUM
+     C                     MOVELSFFPEK    WFFPEK
+     C                     MOVEL*BLANK    WFFPET
+     C                     MOVEL'SOPTYP'  TBLNAM
+     C                     MOVE *BLANKS   TBLVAL
+     C                     MOVELWFFPEK    TBLVAL
+     C                     CALL 'TBLF04'  TBLF04
+     C                     MOVELTBLDSC    WFFPET
+     C*
+     C                     Z-ADDSFFTUT    WFFTUT
+     C                     Z-ADDSFFMSC    WFFMSC
+     C                     Z-ADDSFFFAC    WFFFAC
+     C                     Z-ADDSFFASF    WFFASF
+     C                     Z-ADDSFRYPP    WFRYPP
+     C                     MOVEL*BLANK    WTRNAM
+     C           SFRNUM    CHAINTBLSTR               96
+     C  N96                MOVELSTRNAM    WTRNAM
+     C*
+     C                     Z-ADD0         WFEE    72
+     C                     Z-ADD0         X
+     C           SFFTUT    ADD  SFFFAC    X       72
+     C           SFFMSC    ADD  X         X
+     C           SFFASF    ADD  X         X
+     C                     Z-ADDX         WFEE
+     C*
+     C*compute fee with GST
+     C*
+     C                     Z-ADD0         GAMT
+     C                     Z-ADD0         BYY
+     C                     Z-ADD100       XX      52
+     C           GSTRAT    DIV  XX        BYY    155H
+     C           FEETOT    MULT BYY       GAMT    72H
+     C*
+     C                     Z-ADD0         WTOT
+     C           WFEE      ADD  GAMT      FEWGST  72H
+     C                     Z-ADDFEWGST    WTOT
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM SFFSDT    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C                     PARM           UPDDTD  80
+     C                     Z-ADDUPDDTD    VFFSDT  80
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM SFFEDT    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C                     PARM           UPDDTD  80
+     C                     Z-ADDUPDDTD    VFFEDT  80
+     C*
+     C                     Z-ADDSFFCID    WFFCID
+     C                     MOVEL*BLANK    WFFUIT
+     C           SFFCID    CHAINSCHUSR               99
+     C  N99                MOVELSCHNAM    WFFCIT
+     C                     Z-ADDSFFCTI    WFFCTI
+     C                     Z-ADD0         VFFCDT
+     C                     CALL 'DAT507'
+     C                     PARM SFFCDT    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C                     PARM           UPDDTD  80
+     C                     Z-ADDUPDDTD    VFFCDT  80
+     C*
+     C                     Z-ADDSFFUID    WFFUID
+     C                     MOVEL*BLANK    WFFUIT
+     C           SFFUID    CHAINSCHUSR               99
+     C  N99                MOVELSCHNAM    WFFUIT
+     C                     Z-ADDSFFUTI    WFFUTI
+     C                     Z-ADD0         VFFUDT
+     C                     CALL 'DAT507'
+     C                     PARM SFFUDT    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C                     PARM           UPDDTD  80
+     C                     Z-ADDUPDDTD    VFFUDT  80
+     C*
+     C* Dislay Fee details
+     C                     EXFMTSCRN4                      SCRN1
+    C** Cmd 01 = Return
+     C   KA                GOTO ENDDSP
+     C                     ENDDO
+     C*
+     C           ENDDSP    ENDSR
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    C** To print new course unit fee request                     *
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           PRTFEE    BEGSR
+     C*
+     C                     Z-ADD999       ZTRNUM
+     C                     MOVELERR,1     ZTRNAM
+     C*
+    C           PRTSCR    TAG
+     C                     EXFMTSCRN5
+     C                     MOVEL*BLANKS   ERROR
+     C                     MOVEA'0000'    *IN,31
+     C*
+     C* Cmd 01 = Return
+     C   KA                GOTO ENDPRT
+     C*
+    C* Validate Store input                                         *
+     C*
+     C                     MOVEL*BLANK    ZTRNAM
+     C           ZTRNUM    IFNE 0
+     C           ZTRNUM    ANDNE999
+     C           ZTRNUM    CHAINTBLSTR               93
+     C   93                DO
+     C                     MOVELERR,3     ERROR
+     C                     SETON                     31
+     C                     GOTO PRTSCR
+     C                     ENDDO
+     C  N93                MOVELSTRNAM    ZTRNAM
+     C                     ENDIF
+     C*
+     C           ZTRNUM    IFEQ 999
+     C                     MOVELERR,1     ZTRNAM
+     C                     ENDIF
+     C           ZTRNUM    IFEQ 0
+     C                     MOVELERR,2     ZTRNAM
+     C                     ENDIF
+     C*
+    C* Validate Start Date                                          *
+     C           ZFFSDT    IFNE 0
+     C*
+    C*  in valid ddmmyyyy format
+     C                     MOVEL*BLANKS   ERRFDT
+     C                     CALL 'SGM525'
+     C                     PARM ZFFSDT    INDATE  80
+     C                     PARM           ERRFDT  1
+     C           ERRFDT    IFEQ 'Y'
+     C                     MOVELERR,4     ERROR
+     C                     SETON                     32
+     C                     GOTO PRTSCR
+     C                     ENDIF                           VCLSDT<>' '
+    C*  in valid year range
+     C                     MOVEL*BLANKS   ERRFDT
+     C                     CALL 'DAT506'
+     C                     PARM ZFFSDT    INDATE  80
+     C                     PARM           ERRFDT  1
+     C                     PARM           ERROR
+     C           ERRFDT    IFEQ 'Y'
+     C                     SETON                     32
+     C                     GOTO PRTSCR
+     C                     ENDIF
+     C*
+    C* Convert Str Dt to YYYYMMDD
+     C                     Z-ADD0         ZZFSDT  80
+     C                     CALL 'DAT507'
+     C                     PARM ZFFSDT    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C           ZZFSDT    PARM           OTDATE  80                   d
+     C*
+     C           ZZFSDT    IFLT CURDTE
+     C                     MOVELERR,5     ERROR
+     C                     SETON                     32
+     C                     GOTO PRTSCR
+     C                     ENDIF
+     C                     ENDIF
+     C*
+     C  NKG                GOTO PRTSCR
+     C*
+     C                     CALL 'SGM699'
+     C                     PARM           ZTRNUM
+     C                     PARM           ZZFSDT
+     C                     MOVELERR,6     ERROR
+     C*
+     C           ENDPRT    ENDSR
+     C*****************************************************************
+    C*O*+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++*
+**  
+( All Stores )                                              01
+(Store = 0 )                                                02
+Store does not exist, please check.                         03
+Invalid Start Date.                                         04
+Start date must be >= current Date.                         05
+Printing completed.                                         06
+Please select by 'X' only !                                 07

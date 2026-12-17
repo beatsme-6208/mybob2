@@ -1,0 +1,603 @@
+    šF**++++++++++++++++++++++++++++++++++++++++++**++++++++++++++****
+    šF*  Created By   : Tay Lai Hoon Janice                          **
+    šH** Created On   : 07/08/2003                                   **
+    šH** Created By   : Janice Tay                                   **
+    šH** Yamaha Req   : Examiner Master Maintenance                  **
+    šH*--------------------------------------------------------------*
+    šH* Modified On  : 18 Feb 2011                                   *
+    šH* Modified By  : TeeCH                                         *
+    šH* Description  : Compilation due to change in address fields   *
+    šH*                in SXMTCH, from 30 characters to 40 characters*
+    šH*--------------------------------------------------------------*
+    šH* Modified On  : 22 Sep 2016                                   *
+    šH* Modified By  : Janice                                        *
+    šH* Description  : Chk duplicate teacher #/Type                  *
+    šH*--------------------------------------------------------------*
+    šH* Modified On  : 23 Sep 2016                                   *
+    šH* Modified By  : Janice                                        *
+    šH* Description  : Allow to change teacher#/Type if NRIC# same   *
+    šH*--------------------------------------------------------------*
+    šH*  Date    Name    Description                                 *
+    šH* 020919   TAYLH   Chg to last 4 char for NRIC                 *
+    šF**++++++++++++++++++++++++++++++++++++++++++**++++++++++++++****
+     FSXM540FMCF  E                    WORKSTN
+     FMENUCTL IF  E                    DISK                           UC
+     FMENUPRF IF  E           K        DISK
+     FTBLFLD  IF  E           K        DISK
+     FSCHUSR  IF  E           K        DISK
+     FSXMTCH  IF  E           K        DISK
+     FSTCMST  IF  E           K        DISK
+     FSXMIVG  IF  E           K        DISK
+23096F*XMENRL1IF  E           K        DISK
+23096F**          RSXMENR                           KRENAMEXMENRL1
+     FSXMENR  UF  E           K        DISK                      A
+     F*=====================================================================
+     E                    ERR     1  15 60               ERROR MESSAGES
+     F*=====================================================================
+     I           SDS
+     I*           PROGRAM DATA STRUCTURE
+     I                                     *PROGRAM QPROG                 Screen
+     I                                     *PARMS   QPARMS                Number
+     I                                      244 253 QJOBN                 System
+     I                                      254 263 USERID                System
+02099I* NRIC #
+  |  I            DS
+  |  I                                        1   5 XCP1
+  |  I                                        6   9 XCP2
+02099I                                        1   9 XCCHAR
+     I*=====================================================================
+     C*
+    šC* Get the screen system date with the century inclusive
+     C                     CALL 'DAT508'
+     C                     PARM           SCDATE  80       With Century
+    šC*
+     C*
+     C                     Z-ADD0         WSYSD   80
+     C                     CALL 'DAT507'
+     C                     PARM SCDATE    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C           WSYSD     PARM           OTDATE  80       YYYYMMDD    d
+    šC*
+22096C           KENRL1    KLIST
+  |  C                     KFLD           WXETTY
+22096C                     KFLD           WXRTNU
+    šC*
+    šC** menu control file
+    šC*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+     C*
+     C           USERID    CHAINMENUPRF              97
+     C  N97                Z-ADDMENUSR    INUSR#  50
+     C   97                Z-ADD0         INUSR#
+    šC*
+    ˜C           START     TAG
+     C                     MOVEL*BLANK    WXRNAM
+     C                     Z-ADD0         WXRNUM
+    ˜C           SCR01     TAG
+     C                     SETOF                     51
+     C                     EXFMTSCRN1
+     C                     MOVEA'0000'    *IN,20
+     C                     MOVEL*BLANKS   ERROR
+    šC*
+    šC*  Cmd 01 = Return
+     C   KA                GOTO END                        CMD 01 - EXIT
+      *
+    šC*
+    šC*  Cmd 02 = Search Examiner Master
+     C   KB                DO
+     C                     Z-ADD0         OUTNM1
+     C                     CALL 'SXM543CL'
+     C                     PARM WXRNUM    OUTNM1  80       Examiner#
+     C           OUTNM1    CABEQ*ZEROS    SCR01
+     C                     Z-ADDOUTNM1    WXRNUM
+     C           WXRNUM    CHAINSXMENR              N99
+     C  N99                GOTO GETREC
+     C                     ENDDO
+    šC*
+    šC*  Cmd 05 = Print
+     C   KE                DO
+     C                     CALL 'SXM549CL'
+     C                     GOTO SCR01
+     C                     ENDDO
+    šC*
+    šC*  Cmd 09 = Add new rec
+     C   KI                DO                              CMD 05
+     C                     SETON                     51
+     C                     Z-ADD0         WXRNUM
+     C                     GOTO GETREC
+     C                     ENDDO
+    šC*
+    šC*  Rollup/RollDown Processing -----------------------
+     C   88                DO
+     C                     SETOF                     55
+     C                     READ SXMENR              N    55
+     C   55                Z-ADD*ZEROS    WXRNUM
+     C   55      WXRNUM    SETLLSXMENR
+     C   55                READ SXMENR              N    55
+     C  N55                DO
+     C                     Z-ADDSXRNUM    WXRNUM
+     C                     MOVEL*BLANK    WXRNAM
+     C           SXETTY    IFEQ '1'
+     C           SXRTNU    CHAINSTCMST               97
+     C  N97                EXSR GTTNAM
+     C                     ELSE
+     C           SXRTNU    CHAINSXMTCH               97
+     C  N97                EXSR GTNNAM
+     C                     ENDIF
+     C                     ENDDO
+     C                     GOTO SCR01
+     C                     ENDDO
+     C*
+     C   89                DO
+     C                     SETOF                     55
+     C                     READPSXMENR              N    55
+     C   55                Z-ADD*HIVAL    WXRNUM
+     C   55      WXRNUM    SETGTSXMENR
+     C   55                READPSXMENR              N    55
+     C  N55                DO
+     C                     Z-ADDSXRNUM    WXRNUM
+     C                     MOVEL*BLANK    WXRNAM
+     C           SXETTY    IFEQ '1'
+     C           SXRTNU    CHAINSTCMST               97
+     C  N97                EXSR GTTNAM
+     C                     ELSE
+     C           SXRTNU    CHAINSXMTCH               97
+     C  N97                EXSR GTNNAM
+     C                     ENDIF
+     C                     ENDDO
+     C                     GOTO SCR01
+     C                     ENDDO
+      *----------------------------------------------------
+    šC*
+    šC* Validate Examiner id
+     C                     MOVEL*BLANK    WXRNAM
+     C           WXRNUM    IFEQ *ZEROS
+     C                     MOVELERR,1     ERROR
+     C                     SETON                     21
+     C                     GOTO SCR01
+     C                     ELSE
+     C           WXRNUM    CHAINSXMENR              N96
+     C  N96                DO
+     C           SXETTY    IFEQ '1'
+     C           SXRTNU    CHAINSTCMST               97
+     C  N97                EXSR GTTNAM
+     C                     ELSE
+     C           SXRTNU    CHAINSXMTCH               97
+     C  N97                EXSR GTNNAM
+     C                     ENDIF
+     C                     ENDDO
+     C   96                DO
+     C                     MOVELERR,2     ERROR
+     C                     SETON                     21
+     C                     GOTO SCR01
+     C                     ENDDO
+     C                     ENDIF
+    šC*
+    šC*  Cmd 04 = Mtd Examiner Invigilate Grade
+     C   KD                DO                              CMD 04
+22096C***                  CALL 'SXM545'
+22096C                     CALL 'SXM545C2'
+     C                     PARM WXRNUM    OUTNM1  80       Examiner#
+     C                     PARM 999999    OUTNM2  60       Grade#
+     C                     GOTO SCR01
+     C                     ENDDO
+    šC*
+    šC*  If Not Cmd 07
+     C  NKG                GOTO SCR01
+     C*
+    ˜C           GETREC    TAG
+     C                     Z-ADD*ZEROS    WXRTNU
+     C                     MOVEL*BLANK    WXETTY
+22096C                     MOVEL*BLANK    WXRNAM
+23096C                     MOVEL*BLANK    ZXNRIC  9
+23096C                     MOVEL*BLANK    WXNRIC  9
+     C                     MOVEL*BLANK    WXETYT
+     C                     MOVEL*BLANK    WXRDSC
+     C                     Z-ADD*ZEROS    VXLSMR
+     C                     Z-ADD*ZEROS    WXLSMR
+     C                     Z-ADD*ZEROS    VXRSUD
+     C                     MOVEL*BLANK    WXRSUH
+     C                     Z-ADD*ZEROS    WXRSUD
+     C                     MOVEL*BLANK    WXRSUT
+    ˜C           RETRY     TAG
+     C           WXRNUM    CHAINSXMENR               9998
+     C   98                DO
+     C                     MOVE *BLANKS   PGMNAM
+     C                     MOVE *BLANKS   FILNAM
+     C                     MOVEL'SXM540'  PGMNAM
+     C                     MOVEL'SXMENR'  FILNAM
+     C                     MOVE 'Y'       CMD01
+     C                     MOVELERR,10    WRNMSG
+     C                     CALL 'DEV500'
+     C                     PARM           CMDKEY  1
+     C                     PARM           PGMNAM 10
+     C                     PARM           FILNAM 10
+     C                     PARM           CMD01   1
+     C                     PARM           WRNMSG 60
+     C           CMDKEY    IFEQ '1'
+     C                     GOTO SCR01
+     C                     ELSE
+     C                     GOTO RETRY
+     C                     ENDIF                           END IF CMDKY
+     C                     ENDDO                           END DO 98
+    šC*
+    šC*  If rec was found, then
+     C  N99                DO                              EXIST
+     C                     Z-ADDSXRTNU    WXRTNU
+23096C                     Z-ADDSXRTNU    ZXRTNU  50
+     C                     MOVELSXETTY    WXETTY
+23096C                     MOVELSXETTY    ZXETTY  1
+     C           SXETTY    IFEQ '1'
+     C           SXRTNU    CHAINSTCMST               97
+02099C  N97                DO
+  |  C**N97                EXSR GTTNAM
+  |  C                     EXSR GTTNAM
+  |  C**N97  23096         MOVELSTNRIC    ZXNRIC  9
+  |  C                     MOVEL*BLANK    XCCHAR
+  |  C                     MOVEL*BLANK    ZXNRIC
+  |  C                     MOVELSTNRIC    XCCHAR
+  |  C                     MOVE XCP2      ZXNRIC
+02099C                     ENDDO
+     C                     ELSE
+     C           SXRTNU    CHAINSXMTCH               97
+02099C  N97                DO
+  |  C**N97                EXSR GTNNAM
+  |  C                     EXSR GTNNAM
+  |  C**N97 23096          MOVELSXNRIC    ZXNRIC  9
+  |  C                     MOVEL*BLANK    XCCHAR
+  |  C                     MOVEL*BLANK    ZXNRIC
+  |  C                     MOVELSXNRIC    XCCHAR
+  |  C                     MOVE XCP2      ZXNRIC
+02099C                     ENDDO
+     C                     ENDIF
+     C                     MOVELSXRDSC    WXRDSC
+     C*
+     C                     MOVEL*BLANK    WXETYT
+     C                     MOVEL'SXETTY'  TBLNAM
+     C                     MOVEL*BLANKS   TBLVAL
+     C                     MOVELSXETTY    TBLVAL
+     C                     CALL 'TBLF04'
+     C                     PARM           TBLNAM
+     C                     PARM           TBLVAL
+     C                     PARM           TBLDSC 35
+     C                     PARM           TBLYN   1
+     C*
+     C                     MOVELTBLDSC    WXETYT
+     C*
+     C* Last seminar to DDMMYYYY
+     C                     CALL 'DAT507'
+     C                     PARM SXLSMR    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           VXLSMR    PARM           OTDATE  80       End Dt      d
+     C*
+     C* Updated Date, ID, Time
+     C                     CALL 'DAT507'
+     C                     PARM SXRSUD    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           VXRSUD    PARM           OTDATE  80       End Dt      d
+     C                     Z-ADDSXRSUH    WXRSUH
+     C                     Z-ADDSXRSUM    WXRSUD
+     C*
+     C           SXRSUM    CHAINSCHUSR               96
+     C  N96                MOVELSCHNAM    WXRSUT
+     C                     ENDDO                           do N99
+     C*
+     C* For New Rec
+     C   51                DO
+     C                     MOVEL*BLANK    TBLNAM
+     C                     MOVEL'SXETTY'  TBLNAM
+     C           TBLNAM    SETLLTBLFLD
+     C           TBLNAM    READETBLFLD                   91
+     C           *IN91     DOWEQ'0'
+     C           TBLDEF    IFEQ 'Y'
+     C                     MOVELTBLVAL    WXETTY
+     C                     MOVELTBLDSC    WXETYT
+     C                     LEAVE
+     C                     ENDIF
+     C           TBLNAM    READETBLFLD                   91
+     C                     ENDDO
+     C                     ENDDO
+      *
+     C* = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+     C*
+    ˜C           SCR02     TAG
+     C                     EXFMTSCRN2
+     C                     MOVEA'000000'  *IN,21
+     C                     MOVEL*BLANKS   ERROR
+    šC*
+    šC*  Cmd 01 = Return
+     C   KA                GOTO SCR01
+    šC*
+    šC*  Cmd 02 = Search Teacher Master
+    šC*
+   - C   KB                DO
+  |  C                     CALL 'STC501'
+  |  C                     PARM WXRTNU    ZXRTNU  50
+  |  C           ZXRTNU    CABEQ0         SCR02
+  |  C                     Z-ADDZXRTNU    WXRTNU
+  |  C                     MOVEL'1'       WXETTY
+   - C                     END
+    šC* Cmd 03= Search Non-YMS Teacher
+     C*
+     C   KC                DO
+     C                     CALL 'STC621'
+     C                     PARM           ZXRTNU
+     C           ZXRTNU    CABEQ0         SCR02
+     C                     Z-ADDZXRTNU    WXRTNU
+     C                     MOVEL'0'       WXETTY
+     C                     ENDDO
+    šC*
+    šC*  Cmd 24 = Delete examiner master record
+     C   KY                DO
+     C           WXRNUM    CHAINSXMIVG               95
+     C  N95                DO
+     C                     MOVELERR,9     ERROR
+     C                     SETON                     21
+     C                     GOTO SCR02
+     C                     ENDDO
+     C           WXRNUM    CHAINSXMENR               99
+     C  N99                DELETSXMENR
+     C                     GOTO SCR01
+     C                     ENDDO                           Do KY
+    šC*
+    šC* For New rec
+     C   51                DO
+    šC* Validate Examiner Id
+     C           WXRNUM    IFEQ *ZEROS
+     C                     MOVELERR,1     ERROR
+     C                     SETON                     21
+     C                     GOTO SCR02
+     C                     ELSE
+     C           WXRNUM    CHAINSXMENR              N96
+     C  N96                DO
+     C                     MOVELERR,11    ERROR
+     C                     SETON                     21
+     C                     GOTO SCR02
+     C                     ENDDO
+     C                     ENDIF
+23096C                     ENDDO                           Do 51
+    šC*
+    šC*  Validate Teacher #
+     C           WXRTNU    IFEQ 0
+     C                     MOVELERR,5     ERROR
+     C                     SETON                     22
+     C                     GOTO SCR02
+     C                     ENDIF
+    šC*
+    šC*  Validate teacher type
+     C                     MOVEL*BLANK    WXETYT
+     C           WXETTY    IFEQ *BLANK
+     C                     MOVELERR,3     ERROR
+     C                     SETON                     23
+     C                     GOTO SCR02
+     C                     ENDIF
+     C           WXETTY    IFEQ '?'
+     C                     MOVEL'SXETTY'  TBLNAM
+     C                     MOVEL*BLANKS   TBLVAL
+     C                     CALL 'TBLF03'
+     C                     PARM           TBLNAM  6
+     C                     PARM           TBLVAL  6
+     C           TBLVAL    IFNE *BLANK
+     C                     MOVELTBLVAL    WXETTY
+     C                     ELSE
+     C                     MOVELXXETTY    WXETTY
+     C                     ENDIF
+     C                     ENDIF
+     C                     EXSR GETTYP
+     C           TBLYN     IFNE 'Y'
+     C                     MOVELERR,4     ERROR
+     C                     SETON                     23
+     C                     GOTO SCR02
+     C                     ENDIF
+     C                     MOVELWXETTY    XXETTY  1
+     C           WXETTY    IFEQ '1'                        '1'-Student
+     C           WXRTNU    CHAINSTCMST               99
+22096C**N99                EXSR GTTNAM
+  |  C  N99                DO
+22096C                     EXSR GTTNAM
+02099C***                  MOVELSTNRIC    WXNRIC
+  |  C                     MOVEL*BLANK    WXNRIC
+  |  C                     MOVEL*BLANK    XCCHAR
+  |  C                     MOVELSTNRIC    XCCHAR
+02099C                     MOVE XCP2      WXNRIC
+22096C           STQDAT    IFNE 0
+  |  C           STQDAT    ANDLEWSYSD
+  |  C                     MOVELERR,14    ERROR
+  |  C                     SETON                     2223
+  |  C                     GOTO SCR02
+  |  C                     ENDIF
+22096C                     ENDDO
+     C                     ENDIF
+     C           WXETTY    IFEQ '0'                        '0'-NonStu
+     C           WXRTNU    CHAINSXMTCH               99
+02099C  N99                DO
+  |  C**N99                EXSR GTNNAM
+  |  C                     EXSR GTNNAM
+  |  C*** 23096            MOVELSXNRIC    WXNRIC
+  |  C                     MOVEL*BLANK    WXNRIC
+  |  C                     MOVEL*BLANK    XCCHAR
+  |  C                     MOVELSXNRIC    XCCHAR
+  |  C                     MOVE XCP2      WXNRIC
+02099C                     ENDDO
+     C                     ENDIF
+     C   99                DO
+     C                     MOVELERR,6     ERROR
+     C                     SETON                     22
+     C                     GOTO SCR02
+     C                     ENDDO
+    šC*
+    šC*  Validate teacher type chage ? If yes, NRIC MUST be same
+23096C           *IN51     IFEQ '0'
+  |  C           WXETTY    IFNE ZXETTY
+  |  C           WXRTNU    ORNE ZXRTNU
+  |  C           WXNRIC    IFNE ZXNRIC
+  |  C                     MOVELERR,15    ERROR
+  |  C                     SETON                     2223
+  |  C                     GOTO SCR02
+  |  C                     ENDIF
+  |  C                     ENDIF
+23096C                     ENDIF
+    šC*
+    šC*  Validate duplicate teacher#/Type in examiner master
+    šC*  Remove on 23/9/16 , allow to have 2 examiner# 1 for higher
+    šC*  grade and 1 for lower grade
+23096C** 22096   KENRL1    CHAINSXMENRL1             94
+  |  C* N94                DO
+  |  C*                    MOVELERR,13    ERROR
+  |  C*                    SETON                     2223
+  |  C*                    GOTO SCR02
+23096C*****                ENDDO                           Do 94
+23096C****                 ENDDO                           Do 51
+    šC*
+    šC* Validate last seminar attended date
+     C           VXLSMR    IFEQ *ZEROS                     end dt=0
+     C                     MOVELERR,7     ERROR
+     C                     SETON                     24
+     C                     GOTO SCR02
+     C                     ELSE
+     C*  in valid ddmmyyyy format
+     C                     MOVEL*BLANKS   ERRFDT
+     C                     CALL 'SGM525'
+     C                     PARM VXLSMR    INDATE  80
+     C                     PARM           ERRFDT  1
+     C           ERRFDT    IFEQ 'Y'
+     C                     MOVELERR,8     ERROR
+     C                     SETON                     24
+     C                     GOTO SCR02
+     C                     ENDIF
+     C*  in valid year range
+     C                     MOVEL*BLANKS   ERRFDT
+     C                     CALL 'DAT506'
+     C                     PARM VXLSMR    INDATE  80
+     C                     PARM           ERRFDT  1
+     C                     PARM           ERROR
+     C           ERRFDT    IFEQ 'Y'
+     C                     SETON                     24
+     C                     GOTO SCR02
+     C                     ENDIF
+     C*
+     C* Convert period from to YYYYMMDD
+     C                     Z-ADD0         WXLSMR  80
+     C                     CALL 'DAT507'
+     C                     PARM VXLSMR    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C           WXLSMR    PARM           OTDATE  80       End Dt      d
+     C                     ENDIF
+     C*
+     C* Last seminar attended must be <= System date
+     C           WXLSMR    IFGT WSYSD                      end dt=0
+     C                     MOVELERR,12    ERROR
+     C                     SETON                     24
+     C                     GOTO SCR02
+     C                     ENDIF
+     C*
+     C  NKG                GOTO SCR02
+    šC*
+    šC* If chg mode, read the rec again b/f update
+     C  N51                DO
+     C           WXRNUM    CHAINSXMENR               99
+     C  N99                DO
+23096C                     Z-ADDWXRTNU    SXRTNU
+23096C                     MOVELWXETTY    SXETTY
+     C                     Z-ADDWXLSMR    SXLSMR
+     C                     MOVELWXRDSC    SXRDSC
+     C                     Z-ADDWSYSD     SXRSUD
+     C                     TIME           TTIME   60
+     C                     Z-ADDTTIME     SXRSUH
+     C                     Z-ADDINUSR#    SXRSUM
+     C                     UPDATRSXMENR
+     C                     ENDDO
+     C                     ENDDO                           Do N51
+     C   51                DO                              EXIST
+     C                     Z-ADDWXRNUM    SXRNUM
+     C                     Z-ADDWXRTNU    SXRTNU
+     C                     MOVELWXETTY    SXETTY
+     C                     Z-ADDWXLSMR    SXLSMR
+     C                     MOVELWXRDSC    SXRDSC
+     C                     Z-ADDWSYSD     SXRSCD
+     C                     TIME           TTIME
+     C                     Z-ADDTTIME     SXRSCH
+     C                     Z-ADDINUSR#    SXRSCM
+     C                     Z-ADDWSYSD     SXRSUD
+     C                     Z-ADDTTIME     SXRSUH
+     C                     Z-ADDINUSR#    SXRSUM
+     C                     WRITERSXMENR
+     C                     CALL 'SXM545'
+     C                     PARM WXRNUM    OUTNM1           Examiner#
+     C                     PARM 0         OUTNM2           GradeCode
+22096C                     Z-ADD0         WXRNUM
+     C                     GOTO GETREC
+     C                     ENDDO
+     C*
+     C                     GOTO START
+     C*
+    ˜C           END       TAG
+     C                     SETON                     LR
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** GTTNAM - Get Teacher Name                                   **
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           GTTNAM    BEGSR
+     C                     MOVEL*BLANK    NAME1
+     C                     MOVEL*BLANK    WXRNAM
+     C                     CALL 'ARR004'
+     C                     PARM           STFNAM
+     C                     PARM           STLNAM
+     C                     PARM           STONAM
+     C                     PARM           NAME1  44
+     C                     MOVELNAME1     WXRNAM
+     C                     ENDSR                           init
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** GTNNAM - Get Non-Teacher Name                               **
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           GTNNAM    BEGSR
+     C                     MOVEL*BLANK    NAME1
+     C                     MOVEL*BLANK    WXRNAM
+     C                     CALL 'ARR004'
+     C                     PARM           SXFNAM
+     C                     PARM           SXLNAM
+     C                     PARM           SXONAM
+     C                     PARM           NAME1  44
+     C                     MOVELNAME1     WXRNAM
+     C                     ENDSR                           init
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** Get Teacher/Non-teacher description                         **
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           GETTYP    BEGSR
+     C                     MOVEL*BLANK    WXETYT
+     C                     MOVEL*BLANK    TBLYN
+     C                     MOVEL*BLANK    TBLDSC
+     C                     MOVEL*BLANK    TBLVAL
+     C                     MOVELWXETTY    TBLVAL
+     C                     CALL 'TBLF04'
+     C                     PARM 'SXETTY'  TBLNAM
+     C                     PARM           TBLVAL
+     C                     PARM           TBLDSC 35
+     C                     PARM           TBLYN   1
+     C*
+     C           TBLYN     IFEQ 'Y'
+     C                     MOVELTBLDSC    WXETYT
+     C                     ENDIF
+     C                     ENDSR
+     C**===============================================================
+**   ERROR MESSAGES TABLE........60 LENGTH..................
+Examiner Id  must be entered.                                   01
+Examiner Id is not valid.                                       02
+Teacher type must be entered.                                   03
+Teacher type is not valid.                                      04
+Teacher # must be entered.                                      05
+Teacher # is not valid.                                         06
+Last seminar attended date is not valid.                        07
+Last seminar attended date must be in DDMMYYYY format.          08
+Examiner's invigilate grade rec exist.Not allow to delete.      09
+Determine who is using event code before pressing Cmd 05.       10
+Examiner Id already exist.                                      11
+Last seminar attended date must be <= system date.              12
+Teacher#/Type already exist in examiner master.                 13
+Teacher already terminated.                                     14
+Teacher does not have same NRIC no.Not allow to change.         15

@@ -1,0 +1,304 @@
+    H****************************************************************
+    H* Program Name : SPM588                                        *
+    H* Created By   : TEECH                                         *
+    H* Created Date : 9th April 2009                                *
+    H* Description  : To allow AP Payable to be refund on other     *
+    H*                school. Authorisation by user group DO and    *
+    H*                above.                                        *
+    H*---------------------------------------------------------------*
+    H* Modified On : 8 Aug 2012
+    H* Modified By : Janice Tay
+    H* Description : Include check for sales team/staff file for
+    H*               user access stores
+    H*               Change authorise school search program
+    H*               Validate refund authorised to must be valid sch
+    H*--------------------------------------------------------------*
+    H* Date    Name    Description                                  *
+    H* 271114  TAYLH   Amend program bugs                           *
+    H*--------------------------------------------------------------*
+     FSPM588FMCF  E                    WORKSTN
+     FMENUCTL IF  E                    DISK
+     FINVDAT  IF  E                    DISK                           UC
+     FSSTMST  IF  E           K        DISK
+     FSSTMSX  IF  E           K        DISK
+08022F*SCHUAL IF  E           K        DISK
+     FSCHUALL1IF  E           K        DISK
+     F            RSCHUAL                           KRENAMELOGL1
+08022FTBLSTX  IF  E           K        DISK
+     FTBLSTR  IF  E           K        DISK
+     FSPMRAHL1IF  E           K        DISK
+     FSPMRPHL2IF  E           K        DISK
+    F*----------------------------------------------------------------
+     E                    ERR     1  15 60               ERROR MESSAGE
+     E*
+    F*----------------------------------------------------------------
+     I           SDS
+     I*           PROGRAM DATA STRUCTURE
+     I                                     *PROGRAM QPROG                 Screen
+     I                                     *PARMS   QPARMS                Number
+     I                                      254 263 QUSER                 System
+     I*=====================================================================
+     C           *ENTRY    PLIST
+     C                     PARM           INNUMB  50
+     C*
+     C           1         CHAINMENUCTL              99
+    C*
+     C                     Z-ADD0         SYSDT6  60
+     C                     Z-ADD0         SYSCT1  10
+     C*
+     C                     SETOF                     99
+     C                     OPEN INVDAT
+     C           1         CHAININVDAT               99
+     C  N99                Z-ADDDATCUR    SYSDT6  60       YMD
+     C  N99                Z-ADDDATCEN    SYSCT1  10       YMD-CENTRY
+     C                     CLOSEINVDAT
+    C*
+    C* Get the system date from INVCAL file
+     C*
+     C                     CALL 'DAT508'
+     C                     PARM           SCDATE           With Century
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM SCDATE    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C                     Z-ADDOTDATE    CURDTE  80       System Date
+     C*
+     C                     MOVELCURDTE    CURYM   60
+     C*
+     C           APREFD    KLIST
+     C                     KFLD           STUDEN
+     C                     KFLD           TYPE
+     C*
+     C                     MOVEL'Y'       DEFFLG  1
+     C*
+     C           ACCSTR    KLIST
+     C                     KFLD           INNUMB
+     C                     KFLD           DEFFLG
+     C                     KFLD           AUTSTR
+     C*
+     C           APSTR     KLIST
+     C                     KFLD           INNUMB
+     C                     KFLD           SPRSTR
+     C*
+     C                     TIME           TTIME   60
+    C*
+     C           START     TAG
+     C                     EXFMTSCRN2
+     C                     MOVEA'0000000' *IN,21
+     C                     MOVEL*BLANKS   ERROR
+    C*
+     C   KA                DO
+     C                     GOTO END                        CMDF01
+     C                     ENDDO
+     C*----------------------------------------------------------------
+      *CMD 02 = SEARCH Student
+     C*----------------------------------------------------------------
+     C   KB                DO
+     C                     CALL 'SST501'
+     C                     PARM           STUDEN
+     C           STUDEN    IFNE *ZERO
+     C                     GOTO START
+     C*                    GOTO NEXTSC
+     C                     ENDIF
+     C                     ENDDO
+     C*----------------------------------------------------------------
+     C*CMD 03 = Search For Authorised School/Store
+     C*----------------------------------------------------------------
+     C   KC                DO
+     C                     Z-ADD*ZEROS    AUTSTR
+08022C***                  CALL 'TBL009'
+  |  C***                  PARM           AUTSTR
+  |  C                     CALL 'SGM526'
+  |  C                     PARM INNUMB    OUTNMA  50       User#
+  |  C                     PARM 0         ZTRNUM  30       Sch#
+  |  C           ZTRNUM    IFNE *ZEROS
+  |  C                     Z-ADDZTRNUM    AUTSTR
+08022C                     ENDIF
+     C*
+     C                     MOVEL*BLANK    AUTNAM
+     C                     SETOF                     94
+     C           AUTSTR    CHAINTBLSTR               94
+     C  N94                MOVELSTRNAM    AUTNAM
+     C                     GOTO START
+     C                     ENDDO
+     C*----------------------------------------------------------------
+     C*CMD 04 = View Student Authorised refund
+     C*----------------------------------------------------------------
+     C   KD                DO
+     C*
+     C*View any refund authorised for student specify
+     C*
+     C           RTRDEF    KLIST
+     C                     KFLD           INNUMB
+     C                     KFLD           FLAG    1
+     C*
+     C                     MOVEL'Y'       FLAG
+     C           RTRDEF    CHAINSCHUALL1             92
+     C  N92                Z-ADDSTRNUM    STR#    30
+     C                     CALL 'SPM585'
+     C                     PARM           INNUMB  50
+     C                     PARM           STUDEN
+     C                     PARM           STR#
+     C*                    ENDIF
+     C                     ENDDO
+     C*------------------------------------
+     C*Validate Input
+     C*------------------------------------
+     C           STUDEN    IFEQ *ZERO
+     C                     MOVELERR,1     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ELSE
+     C           STUDEN    CHAINSSTMST               91
+     C   91                DO
+     C                     MOVELERR,2     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDDO
+     C                     ENDIF
+    C*
+     C  N91                DO
+     C                     MOVEL*BLANKS   SNAME
+     C           STUDEN    CHAINSSTMSX               95
+     C  N95                MOVELSSNAME    SNAME
+     C*
+     C                     MOVEL'1'       TYPE    1
+     C                     MOVEL*BLANK    GOTAP   1
+     C           APREFD    SETLLSPMRPHL2
+     C           APREC     TAG
+     C           APREFD    READESPMRPHL2                 98
+     C  N98                DO
+     C                     Z-ADDSPRRAA    APAMT   72
+     C*
+     C           SPRSTF    IFNE 'A'
+     C                     GOTO APREC
+     C                     ENDIF
+27114C                     MOVEL'Y'       GOTAP
+     C*
+     C*Student AP must be of user authorised store
+     C*
+27114C                     SETOF                     71    authorise?
+08022C***        APSTR     SETLLSCHUAL
+     C           NXTSCH    TAG
+08022C***        APSTR     READESCHUAL                   97
+  |  C***97                DO
+  |  C                     MOVEL*BLANK    OUTCDA
+  |  C                     CALL 'SGM527'
+  |  C                     PARM INNUMB    QNUSR#  50        User#
+  |  C                     PARM SPRSTR    QTRNUM  30        SchoolCde
+  |  C                     PARM           OUTCDA  1         Y-OK,N-Err
+08022C           OUTCDA    IFNE 'Y'
+     C                     SETON                     71    authorise?
+     C                     MOVELERR,7     ERROR
+     C                     SETON                     21
+27114C                     GOTO APREC
+27114C***                  GOTO START
+08022C                     ENDIF
+08022C***                  ENDDO
+27114C***                  MOVEL'Y'       GOTAP
+  |  C           OUTCDA    IFEQ 'Y'
+  |  C                     SETOF                     2171
+  |  C                     MOVEL*BLANK    ERROR
+  |  C                     GOTO OUTAP
+27114C                     ENDIF
+     C***                  ENDIF
+     C***
+     C                     GOTO APREC
+     C                     ENDDO
+     C                     ENDDO
+     C*
+     C           OUTAP     TAG
+     C           GOTAP     IFNE 'Y'
+     C                     MOVELERR,3     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDIF
+     C*
+27114C   71                GOTO START
+     C*
+     C           AUTSTR    IFEQ 0
+     C                     MOVELERR,4     ERROR
+     C                     SETON                     22
+     C                     GOTO START
+     C                     ENDIF
+     C                     MOVEL*BLANKS   AUTNAM
+     C           AUTSTR    CHAINTBLSTR               96
+     C   96                DO
+     C                     MOVELERR,5     ERROR
+     C                     SETON                     22
+     C                     GOTO START
+     C                     ENDDO
+     C  N96                MOVELSTRNAM    AUTNAM
+08022C           AUTSTR    CHAINTBLSTX               96
+  |  C           *IN96     IFNE '0'
+  |  C           STBSCI    ORNE 'Y'
+  |  C                     MOVELERR,10    ERROR
+  |  C                     SETON                     22
+  |  C                     GOTO START
+08022C                     ENDIF
+     C*
+     C*Authorised school must not be accessible school.
+19080C*
+  |  C**         ACCSTR    CHAINSCHUALL1             93
+  |  C* N93                DO
+  |  C*                    MOVELERR,6     ERROR
+  |  C*                    SETON                     22
+  |  C*                    GOTO START
+19080C***                  ENDDO
+     C*
+     C*Check whether Authorised records ever exist ?
+     C*
+     C                     MOVEL*BLANK    AEXIST  1
+     C           STUDEN    SETLLSPMRAHL1
+     C           NXTAP     TAG
+     C           STUDEN    READESPMRAHL1                 90
+     C  N90                DO
+     C           SPOSTS    IFEQ 'A'
+     C                     MOVEL'Y'       AEXIST
+     C                     GOTO OUTL
+     C                     ENDIF
+     C                     GOTO NXTAP
+     C                     ENDDO
+     C*
+     C           OUTL      TAG
+     C*          AEXIST    IFNE *BLANK
+     C*                    MOVELERR,8     ERROR
+     C*                    SETON                     21
+     C*                    GOTO START
+     C*                    ENDIF
+     C           SPRSTR    IFEQ AUTSTR
+     C                     MOVELERR,9     ERROR
+     C                     SETON                     2122
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C  NKG                GOTO START
+    C*
+     C                     CALL 'SPM587'
+     C                     PARM           INNUMB  50
+     C                     PARM           STUDEN
+     C                     PARM           AUTSTR
+     C                     PARM           CMDKEY  2
+     C*
+     C                     GOTO START
+     C*
+     C           END       TAG
+     C                     SETON                     LR
+     C                     RETRN
+    C*
+     C*=====================================================================
+     O* T A B L E S
+     O*=====================================================================
+**
+        Please key in Student Number !                      01
+              Student not exist, please check !             02
+  Student has no AP to be refunded, please check !          03
+  Please specify the SCHOOL Refund Authorised To !          04
+  School / Store not exist, please check !                  05
+Store Authorised To is your DEFAULT school, cannot proceed !06
+You're not authorised to student AP records, please check ! 07
+Student has authorised refund not process yet, please check!08
+Authorised Store and AP Store are the same, please check!   09
+  School / Store is not valid school. Pls check !           10

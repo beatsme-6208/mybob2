@@ -1,0 +1,237 @@
+    H****************************************************************
+     H* Program Name : SPM038
+     H* Written By   : TEECH
+    H* MODIFIED ON  : 06 Nov 2009                                   *
+    H* NOTE         : On Demand Courses - Lessons Booking.          *
+    H*--------------------------------------------------------------*
+    H* Modified On  : 03 Feb 2010                                   *
+    H* Modidifed By : TeeCH                                         *
+    H* Description  : To block accessing of records if only students*
+    H*                has all the lesson ATTENDED. Booking is not   *
+    H*                counted.                                      *
+    H*--------------------------------------------------------------*
+     FSPM038FMCF  E                    WORKSTN
+     FMENUCTL IF  E                    DISK
+     FSSTMTF  IF  E           K        DISK
+     FSSTMSX  IF  E           K        DISK
+     FSSTLCK  UF  E           K        DISK                      A
+     FOPTIONS UF  E           K        DISK                           UC
+    F*******************************************************
+     E                    ERR     1  15 60               ERROR MESSAGE
+    E*******************************************************
+     I           SDS
+     I*           PROGRAM DATA STRUCTURE
+     I                                     *PROGRAM QPROG                 Screen
+     I                                     *PARMS   QPARMS                Number
+     I                                      244 253 QJOBN                 System
+     I                                      254 263 QUSER                 System
+     I*=====================================================================
+     C           *ENTRY    PLIST
+     C                     PARM           INNUMB  50
+    C*
+     C                     Z-ADD0         STUDN
+     C                     Z-ADD*ZERO     TMPSTU
+     C                     Z-ADD*ZERO     TMPSEQ
+     C                     MOVEL*BLANK    LCKFLG  1
+     C                     MOVELQJOBN     TID    10
+    C*
+     C           1         CHAINMENUCTL              99
+    C*
+    C* Get the screen system date with the century inclusive
+    C*
+     C                     CALL 'DATE10'
+     C                     PARM           SCDATE           With Century
+     C                     TIME           TTIME   60
+    C*
+     C           START     TAG
+     C                     EXFMTSCRN1
+     C                     MOVEA'0000000' *IN,21
+     C                     MOVEL*BLANKS   ERROR
+    C*
+    C*  KA                GOTO END                        CMD 01
+    C*
+     C   KA                DO
+     C                     MOVEL*BLANK    LCKFLG
+     C           STUDN     CHAINSSTLCK               12
+     C  N12                DO
+     C           TMPSEQ    IFEQ SLCKSQ
+     C                     MOVEL'Y'       LCKFLG
+     C                     DELETRSSTLCK
+     C                     GOTO GOOUT1
+     C                     ENDIF
+    C*
+     C           TID       IFEQ SLCKTM
+     C                     MOVEL'Y'       LCKFLG
+     C                     DELETRSSTLCK
+     C                     GOTO GOOUT1
+     C                     ENDIF
+    C*
+     C           GOOUT1    TAG
+     C           LCKFLG    IFEQ *BLANK
+     C                     UNLCKSSTLCK
+     C                     ENDIF
+    C*
+     C                     ENDDO
+     C                     GOTO END                        CMDF01
+     C                     ENDDO
+    C*==========================================================
+      *CMD 02 = SEARCH OnDemand Student Records
+    C*==========================================================
+     C   KB                DO
+     C                     MOVEL'Y'       CALFLG  1
+     C                     CALL 'SPM049'
+     C                     PARM           INNUMB
+     C                     PARM           STUDN
+     C                     PARM           STYPE
+     C                     PARM           CLS#    80
+     C                     PARM           CALFLG
+     C                     GOTO NXTREC
+     C                     ENDDO
+    C*
+     C           STUDN     IFEQ 0
+     C                     MOVEL*BLANK    SNAME
+     C                     MOVELERR,1     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDIF
+    C*
+     C           NXTREC    TAG
+     C                     EXSR CHKREC
+    C*
+     C  NKG                GOTO START
+    C*
+     C           STUDN     CHAINSSTLCK              N12
+     C  N12                DO
+    C*
+     C           TMPSEQ    IFNE SLCKSQ
+     C           TID       ANDNESLCKTM
+    C*          TID       ANDNESLCKTM
+     C                     MOVELERR,5     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDIF
+    C*
+     C                     ENDDO
+    C*
+     C   12                DO
+     C                     TIME           TTIME
+     C                     Z-ADDSTUDN     TMPSTU  80
+     C                     Z-ADDSTUDN     SLCKNU
+     C                     MOVELTID       SLCKTM
+     C                     MOVEL*BLANK    SLCKPG
+     C                     MOVEL'SPM993'  SLCKPG
+     C                     Z-ADDTTIME     SLCKTI
+     C                     Z-ADDSCDATE    SLCKDT
+     C                     Z-ADDINNUMB    SLCKID
+    C*
+     C                     OPEN OPTIONS
+     C           8241      CHAINOPTIONS              99
+     C  N99                DO
+    C*
+     C                     Z-ADDCTLQNV    SEQ#             Receipt Number
+     C                     ADD  1         SEQ#    80
+     C                     Z-ADDSEQ#      CTLQNV
+     C                     Z-ADDSEQ#      SLCKSQ
+    C*
+     C                     UPDATROPTIONS
+     C                     ENDDO
+     C                     CLOSEOPTIONS
+    C*
+     C                     Z-ADDSLCKSQ    TMPSEQ  80
+     C                     WRITERSSTLCK
+     C                     ENDDO
+    C*
+     C           NEXTS     TAG
+     C                     CALL 'SPM041'
+     C                     PARM           INNUMB
+     C                     PARM           STUDN
+     C                     PARM           SNAME
+    C*
+     C                     MOVEL*BLANK    LFLG    1
+    C*
+     C           STUDN     CHAINSSTLCK               12
+     C  N12                DO
+     C           TMPSTU    IFEQ SLCKNU
+     C           TMPSEQ    ANDEQSLCKSQ
+     C                     MOVEL'Y'       LFLG
+     C                     DELETRSSTLCK
+     C                     GOTO GOOUT
+     C                     ENDIF
+    C*
+     C           TMPSTU    IFEQ SLCKNU
+     C           TID       ANDEQSLCKTM
+     C                     MOVEL'Y'       LFLG
+     C                     DELETRSSTLCK
+     C                     GOTO GOOUT
+     C                     ENDIF
+    C*
+     C                     ENDDO
+    C*
+     C           GOOUT     TAG
+     C           LFLG      IFEQ *BLANK
+     C                     UNLCKSSTLCK
+     C                     ENDIF
+    C*
+     C                     GOTO START
+    C*
+     C           END       TAG
+     C                     SETON                     LR
+     C********************************************************************
+     C* CHECK EXISTENCE OF RECORD                                        *
+     C********************************************************************
+     C           CHKREC    BEGSR
+    C*
+     C           GENFDS    KLIST
+     C                     KFLD           STUDN
+     C                     KFLD           STYPE
+    C*
+     C                     MOVEL*BLANK    STYPE   1
+     C                     MOVEL'1'       STYPE
+    C*
+     C                     SETOF                     99
+     C           STUDN     CHAINSSTMSX               99
+     C   99                DO
+     C                     MOVEL*BLANK    SNAME
+     C                     MOVELERR,3     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDDO
+    C*
+     C  N99                DO
+     C           STUDN     CHAINSSTMSX               96
+     C  N96                MOVELSSNAME    SNAME
+     C   96                MOVEL*BLANK    SNAME
+    C*
+     C                     MOVEL*BLANKS   GOTREC  1
+    C*
+     C           STUDN     SETLLSSTMTF
+     C           NXTMTF    TAG
+     C           STUDN     READESSTMTF                   98
+     C  N98                DO
+     C           SFLSTS    IFEQ 'W'
+     C           SFLSTS    OREQ 'B'
+     C                     MOVEL'Y'       GOTREC
+     C                     GOTO ENDREC
+     C                     ENDIF
+     C                     GOTO NXTMTF
+     C                     ENDDO
+    C*
+     C           OUTLP     TAG
+     C           GOTREC    IFEQ *BLANK
+     C                     MOVELERR,4     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDIF
+    C*
+     C                     ENDDO
+    C*
+     C           ENDREC    ENDSR
+    C*
+     O* T A B L E S
+     O*=====================================================================
+**
+         Student Number cannot be blank !                   01
+         Payment Start Date cannot be blank !               02
+         Student Not exist, please check !                  03
+   Student has no Lessons for Booking, please check !       04
+Pls check who is accessing student before pressing Cmd 05.  05

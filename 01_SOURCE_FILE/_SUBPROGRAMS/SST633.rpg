@@ -1,0 +1,444 @@
+     *+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++ *
+     *                YAMAHA MUSIC (ASIA) PTE LTD                   *
+     *+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++ *
+     * Date Written: 15 May 2002                                    *
+     * PROGRAMMER  : Janice Tay                                     *
+     * YAMAHA REQ  :                                                *
+     * NOTES       : This program stores the selected course unit   *
+     *               in the WRKDPT file. (Multi-Member)             *
+     * ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++ *
+     * Date     Name       Description                              *
+     * 180416   TAYLH      Enhance to allow user to sel and view    *
+     *                     selected course unit                     *
+     * 250416   TAYLH      Enhance logic for selected course unit   *
+     * ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++ *
+     FSST633FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN2
+     F                                        RRY   KSFILE SCRN5
+15046F                                        RRQ   KSFILE SCRN8
+     FMENUCTL IF  E                    DISK                           UC
+     FSGMCCTJ1IF  E           K        DISK
+15046FSGMCCT  IF  E           K        DISK
+   |  FSGMCCTL3IF  E           K        DISK
+   |  F            RSGMCCT                           KRENAMECCTL3
+   |  FSGMCCU  IF  E           K        DISK
+   |  FSGMCCUL2IF  E           K        DISK
+   |  F            RSGMCCU                           KRENAMECCUL2
+   |  FSGMCCUL1IF  E           K        DISK
+   |  F            RSGMCCU                           KRENAMECCUL1
+15046FSGMBSE  IF  E           K        DISK
+     FWRKDPT  UF  E           K        DISK                      A
+     E*****************************************************************
+18046E                    CRSU     2000  8               CrseUnit
+     E*****************************************************************
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+    I*****************************************************************
+     *****************************************************************
+     * Mainline Processing
+     *****************************************************************
+     C           *ENTRY    PLIST
+     C                     PARM           CRUSEL  1        Any Selection
+     *
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+     *
+     C                     EXSR INIT
+     C                     EXSR NEWOPT
+     *****************************************************************
+     * Mainline Processing
+     *****************************************************************
+     C           START     TAG
+     C                     WRITESCRN3
+     C                     EXFMTSCRN1
+     C           SCR2      TAG
+     C                     Z-ADDSFLLOC    SFSTRT
+     *
+     * Cmd 01 = Return
+     *
+     C   KA                DO
+     C                     EXSR CLRFLE                     CLR WRKDPT FILE
+     C                     MOVE 'N'       CRUSEL
+     C                     GOTO END1
+     C                     END
+     *
+     * Cmd 02 = Select By Base
+     *
+15046C   KB                DO
+   |  C                     EXSR GETBSE
+   |  C                     EXSR NEWOPT
+   |  C                     GOTO START
+15046C                     ENDDO
+     *
+     C                     EXSR CHKSEL
+     *
+     C   02                DO
+     C                     EXSR WRTFLE
+     C                     EXSR NEWOPT
+     C                     GOTO START
+     C                     END
+     * Rollup Key Activated, Load Next Page
+     C   03                DO
+     C                     EXSR LDSFLE
+     C                     GOTO START
+     C                     ENDDO
+     *
+     * Cmd 06 = View Selected Course Unit
+15046C   KF                DO
+   |  C                     EXSR DSPFL8
+15046C   77                GOTO START
+25046C   78                GOTO END1
+15046C                     ENDDO
+     *
+     *
+     * Cmd 07 = Accept
+     *
+     C   KG                DO
+    C* Clear the WRKDPT file first before writing to it with to new  *
+    C*   selections to avoid previous selection to re-appear         *
+     C                     EXSR WRTFLE
+25046C***        *LOVAL    SETLLWRKDPT
+   |  C*                    READ WRKDPT                   99
+   |  C* N99                MOVE 'Y'       CRUSEL
+25046C***99                MOVE 'N'       CRUSEL
+     C                     EXSR DSPFL8
+     C                     GOTO END1
+     C                     END
+     *
+     C                     GOTO START
+     *****************************************************************
+     * End Routine
+     *****************************************************************
+     C           END1      TAG
+     C                     SETON                     LR
+     C                     RETRN
+     *****************************************************************
+     * LDSFLE - Load one page of subfile
+     *****************************************************************
+     * Set to first record and clear subfile if requested
+     * 50 clears subfile
+     C           LDSFLE    BEGSR
+     C                     Z-ADDSAVRRN    RRN
+     C           1         DO   SCRNSZ
+     C           READER    TAG
+     C                     SETOF                     55
+     *
+     * allow display of subfile if at least 1 record read
+     *
+     C                     EXSR GETDTA
+     C                     END
+     C                     Z-ADDRRN       SFSTRT
+     C                     Z-ADDRRN       SAVRRN
+     C                     ENDSR
+     *****************************************************************
+     * GETDTA - get the data from TBLAUT
+     *****************************************************************
+     C           GETDTA    BEGSR
+     C                     READ SGMCCTJ1                 55
+     C           *IN55     IFNE '1'
+     C           SGUNUM    CHAINWRKDPT               99
+     C           *IN99     IFNE '1'
+     C                     MOVE 'X'       SELECT
+     C                     ELSE
+     C                     MOVE *BLANKS   SELECT
+     C                     END
+     C*
+     C                     Z-ADD0         YGBNUM
+     C                     MOVEL*BLANK    YGBSNM
+     C           SGBNUM    CHAINSGMBSE               91
+     C  N91                Z-ADDSGBNUM    YGBNUM
+     C  N91                MOVELSGBSNM    YGBSNM
+     C                     MOVELSGCSNM    YGCSNM
+     C                     Z-ADDSGUNUM    YGUNUM
+     C                     MOVELSGUSNM    YGUSNM
+     C                     MOVELSGUDSC    YGUDSC
+     C  N51                SETON                     51
+     C                     ADD  1         RRN
+     C                     WRITESCRN2
+     C                     END
+     C                     ENDSR
+     *****************************************************************
+     * INIT - initialization
+     *****************************************************************
+     C           INIT      BEGSR
+     *
+     C           *LIKE     DEFN SFSTRT    SVSTRT
+     C                     Z-ADD11        SCRNSZ  30
+     C                     Z-ADDSCRNSZ    SCRLEN  40
+     C                     Z-ADD0         SFSTRT
+     C*
+    C* Get the screen system date with the century inclusive
+     C                     CALL 'DATE10'
+     C                     PARM           SCDATE           With Century
+     C*
+     C*
+     C                     ENDSR
+     *****************************************************************
+     * NEWOPT - new option
+     *****************************************************************
+     C           NEWOPT    BEGSR
+     C           WGCSNM    SETLLSGMCCTJ1
+     C                     Z-ADD0         RRN     50
+     C                     Z-ADD0         SAVRRN  50
+     C                     SETON                     50
+     C                     WRITESCRN1
+     C                     SETOF                     505155
+     C                     EXSR LDSFLE
+     C                     ENDSR
+     *****************************************************************
+     * CLRFLE - clear the workfile if no selection so that previous
+     *          selection won't stay in the workfile
+     *****************************************************************
+     C           CLRFLE    BEGSR
+     C           *LOVAL    SETLLWRKDPT
+     C                     READ WRKDPT                   99
+     C           *IN99     DOWNE'1'
+     C                     DELETRWRKDPT
+     C                     READ WRKDPT                   99
+     C                     ENDDO
+     C                     ENDSR
+     *****************************************************************
+     * CHKSEL - validates selection input
+     *****************************************************************
+     C           CHKSEL    BEGSR
+     C*                    SETOF                     40
+     C           1         DO   SAVRRN    RRN
+     C           RRN       CHAINSCRN2                9999
+     C  N99                DO
+     *
+     C           SELECT    IFNE 'X'
+     C                     MOVE ' '       SELECT
+     C                     UPDATSCRN2
+     C                     ELSE
+     C*                    SETON                     40    Author Selected
+     C                     END
+     C                     END
+     C                     END
+     C                     ENDSR
+     *****************************************************************
+     * WRTFLE - write selected records to WRKDPT.
+     *          WRKDPT - only store field is used. Don't bother with
+     *                   the other fields
+     *****************************************************************
+     C           WRTFLE    BEGSR
+     C           1         DO   SAVRRN    RRN
+     C           RRN       CHAINSCRN2                99
+     C  N99                DO
+     *
+     C           SELECT    IFEQ 'X'
+15046C***        SGUNUM    CHAINWRKDPT               71
+15046C           YGUNUM    CHAINWRKDPT               71
+     C           *IN71     IFEQ '1'
+15046C***                  Z-ADDSGUNUM    ASNUM
+15046C                     Z-ADDYGUNUM    ASNUM
+     C                     Z-ADD0         IDEPT
+     C                     Z-ADD0         ISDEPT
+     C                     Z-ADD0         ICLAS
+     C                     Z-ADD0         ISCLAS
+     C                     WRITERWRKDPT
+     C                     END
+     C                     ELSE
+15046C***        SGUNUM    CHAINWRKDPT               71
+15046C           YGUNUM    CHAINWRKDPT               71
+     C           *IN71     IFNE '1'
+     C                     DELETRWRKDPT
+     C                     ENDIF
+     C                     ENDIF
+     C                     ENDDO
+     C                     ENDDO
+     C                     ENDSR
+     *****************************************************************
+     * GETBSE - write selected records to WRKDPT Base on Course Base
+     *          selected
+     *****************************************************************
+     C           GETBSE    BEGSR
+     C*
+     C           WGBNUM    SETLLSGMCCTL3
+     C                     Z-ADD0         RRY     50
+     C                     Z-ADD0         SAVRRY  50
+     C                     SETON                     60
+     C                     WRITESCRN4
+     C                     SETOF                     606165
+     C                     EXSR LDSFL5
+     C*
+     C           SCR3      TAG
+     C                     WRITESCRN6
+     C                     EXFMTSCRN4
+     C                     Z-ADDSFLLOC    SFSTR4
+     *
+     * Cmd 01 = Return
+     *
+     C   KA                GOTO ENDBSE
+     *
+     * Cmd 02 = Select All
+     *
+     C   KB                DO
+     C           1         DO   SAVRRY    RRY
+     C           RRY       CHAINSCRN5                99
+     C  N99                DO
+     C                     MOVE 'X'       SEL
+     C                     UPDATSCRN5
+     C                     ENDDO                           Do 99
+     C                     ENDDO                           Do SAVRRY
+     C                     GOTO SCR3
+     C                     ENDDO                           Do KB
+     C*
+     *
+     * Cmd 07 = Accept
+     *
+     C   KG                DO
+15046C***                  EXSR CLRFLE
+     C           1         DO   SAVRRY    RRY
+     C           RRY       CHAINSCRN5                99
+     C  N99                DO
+     *
+     C           SEL       IFEQ 'X'
+     C           SGBNUM    SETLLSGMCCTL3
+     C           SGBNUM    READESGMCCTL3                 71
+     C           *IN71     DOWEQ'0'
+     C           SGCNUM    SETLLSGMCCUL2
+     C           SGCNUM    READESGMCCUL2                 72
+     C           *IN72     DOWEQ'0'
+     C                     Z-ADDSGUNUM    ASNUM
+     C                     Z-ADD0         IDEPT
+     C                     Z-ADD0         ISDEPT
+     C                     Z-ADD0         ICLAS
+     C                     Z-ADD0         ISCLAS
+     C                     WRITERWRKDPT
+     C           SGCNUM    READESGMCCUL2                 72
+     C                     ENDDO
+     C           SGBNUM    READESGMCCTL3                 71
+     C                     ENDDO                            Do 71
+     C                     ENDIF                            SEL='X'
+     C                     ENDDO                            Do 99
+     C                     ENDDO                            Do 1 SAVRRY
+     C                     SETON                     70
+     C                     GOTO ENDBSE
+     C                     ENDDO                            Do KG
+     *
+     C   02                DO
+     C           WGBNUM    SETLLSGMCCTL3
+     C                     Z-ADD0         RRY     50
+     C                     Z-ADD0         SAVRRY  50
+     C                     SETON                     60
+     C                     WRITESCRN4
+     C                     SETOF                     606165
+     C                     EXSR LDSFL5
+     C                     ENDDO
+     C                     GOTO SCR3
+     C*
+     C           ENDBSE    TAG
+     C*
+     C* If base selected, intialise WGBNUM
+     C*
+     C   70                Z-ADD*ZEROS    WGBNUM
+     C                     ENDSR
+     *****************************************************************
+     * LDSFL5 - Load one page of subfile
+     *****************************************************************
+     * Set to first record and clear subfile if requested
+     * 50 clears subfile
+     C           LDSFL5    BEGSR
+     C                     Z-ADDSAVRRY    RRY
+     C                     SETOF                     65
+     C           WGBNUM    SETLLSGMBSE
+     C                     READ SGMBSE                   65
+     C           *IN65     DOWEQ'0'
+     C           SGBSBS    IFEQ 0
+     C           SGBCAT    ANDEQ0
+     C           SGBSCT    ANDEQ0
+     C                     MOVE *BLANKS   SEL
+     C  N61                SETON                     61
+     C                     ADD  1         RRY
+     C                     WRITESCRN5
+     C                     ENDIF
+     C                     READ SGMBSE                   65
+     C                     ENDDO
+     C*
+     C                     Z-ADD1         SFSTR4
+     C                     Z-ADDRRY       SAVRRY
+     C                     ENDSR
+     *****************************************************************
+     * DSPFL8 - Load and displayed selected course units
+     *****************************************************************
+     C           DSPFL8    BEGSR
+     C                     MOVEA*BLANKS   CRSU
+     C                     Z-ADD0         RRQ     50
+     C                     SETON                     80
+     C                     WRITESCRN7
+     C                     SETOF                     808185
+     C                     Z-ADD0         J       40       counter
+     C                     Z-ADD0         B       40       counter
+     C*
+     C           *LOVAL    SETLLWRKDPT
+     C                     READ WRKDPT                   99
+     C           *IN99     DOWEQ'0'
+     C           ASNUM     CHAINSGMCCU               91
+     C  N91                DO
+     C                     Z-ADD1         J                counter
+     C           SGUSNM    LOKUPCRSU,J                   63
+     C  N63                DO
+     C                     ADD  1         B
+     C                     MOVELSGUSNM    CRSU,B
+     C                     ENDDO                           Do N63
+     C                     ENDDO                           Do N91
+     C                     READ WRKDPT                   99
+     C                     ENDDO
+     C*
+     C                     SORTACRSU
+     C*
+     C                     Z-ADD0         C       40
+     C           1         DO   2000      C                counter
+     C                     MOVEL*BLANK    WCRSU   8
+     C                     MOVELCRSU,C    WCRSU
+     C           WCRSU     IFNE *BLANK
+     C                     Z-ADD0         QGBNUM
+     C                     MOVEL*BLANK    QGBSNM
+     C                     MOVEL*BLANK    QGCSNM
+     C                     MOVEL*BLANK    QGUSNM
+     C                     MOVEL*BLANK    QGUDSC
+     C                     Z-ADD0         QGUNUM
+     C           WCRSU     CHAINSGMCCUL1             91
+     C  N91                DO
+     C                     Z-ADDSGUNUM    QGUNUM
+     C                     MOVELSGUSNM    QGUSNM
+     C                     MOVELSGUDSC    QGUDSC
+     C           SGCNUM    CHAINSGMCCT               92
+     C  N92                DO
+     C                     MOVELSGCSNM    QGCSNM
+     C           SGBNUM    CHAINSGMBSE               93
+     C  N93                Z-ADDSGBNUM    QGBNUM
+     C  N93                MOVELSGBSNM    QGBSNM
+     C                     ENDDO                           Do N92
+     C*
+     C  N81                SETON                     81
+     C                     ADD  1         RRQ
+     C                     WRITESCRN8
+     C                     ENDDO                           Do N91
+     C                     ENDIF                           Crsu<>b
+     C                     ENDDO                           Do 2000
+     C*
+     C                     SETON                     85
+     C                     Z-ADD1         SFSTR7
+     C*
+     C           SCR7      TAG
+     C                     WRITESCRN9
+     C                     EXFMTSCRN7
+      *
+      * Cmd 01 = Return/Cmd 07 = Accept
+      *
+25046C           *LOVAL    SETLLWRKDPT
+   |  C                     READ WRKDPT                   99
+   |  C  N99                MOVE 'Y'       CRUSEL
+25046C   99                MOVE 'N'       CRUSEL
+     C*
+     C*
+25046C                     SETOF                     7778
+25046C   KA                SETON                     77
+     C   KA                GOTO ENDFL8
+25046C   KG                SETON                     78
+     C   KG                GOTO ENDFL8
+      *
+     C                     GOTO SCR7
+     C           ENDFL8    ENDSR

@@ -1,0 +1,373 @@
+     F*****************************************************************
+     F*****************************************************************
+     F*                                                               *
+     F*  PROGRAM DOES THE FOLLOWING:                                  *
+     F*                                                               *
+     F*  Retrieve Record to Work File to be able to print Student     *
+     F*  Enrolment Statistics                                         *
+     F*                                                               *
+     F*****************************************************************
+     F* Created By   : Janice Tay                                     *
+     F* Date Created : 20/07/2004                                     *
+     F* Yamaha Req.  :                                                *
+     F* Program      : SST721                                         *
+     F* Notes        :                                                *
+     F* WRKDLC       : Selected Stores                                *
+     F* WRKDPT       : Selected Courses                               *
+     H**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     H** Date    Name    Description                                 **
+     H*  260804  TAYLH   Remove report                               **
+     F*---------------------------------------------------------------*
+     F* Modified By  : TeeCH                                          *
+     F* Modified Date: 7/01/2011                                      *
+     F* Desription   : Added new field in SGMCUX, Flag to print       *
+     F*                Enrollment report, to proceed only if the      *
+     F*                print flag is 'Y', else, skip processing.      *
+    šH*--------------------------------------------------------------*/
+    šH** Modified On  : 08/06/2011                                   */
+    šH** Modified By  : TEECH                                        */
+    šH** Description  : Recompile due to added new field, StudentType*/
+    šH**                to work file, WRKDBT                         */
+     H*--------------------------------------------------------------*/
+     F*  Date    Name    Description                                  *
+     F*****************************************************************
+     FSSTMTML2IF  E           K        DISK
+     FSGMCLSL3IF  E           K        DISK
+     FSGMCCUL2IF  E           K        DISK
+     FSGMCCT  IF  E           K        DISK
+     FSGMCUX  IF  E           K        DISK
+     FSGMCLJ  IF  E           K        DISK
+     FSGMCLJL1IF  E           K        DISK
+     F            RSGMCLJ                           KRENAMEWGMCLJL1
+     FWRKDPT  IF  E           K        DISK
+     FWRKDLC  IF  E           K        DISK
+     FWRKDBT  O   E           K        DISK                      A
+     F*REPORT  O   F     132     OF    LPRINTER
+     L*REPORT   66FL 60OL
+    šE*****************************************************************
+     E                    SDT        30  8 0             Str Dt
+     E                    EDT        30  8 0             End Dt
+     E                    BKC        30  3               Book Code
+    šI**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     I            DS
+     I                                        1   60YYMM
+     I                                        1   20INCEN
+     I                                        3   40INYEAR
+     I                                        5   60INMTH
+     C*****************************************************************
+ ˆ   C*
+     C           *ENTRY    PLIST
+     C                     PARM           PYYMM   60
+     C*
+     C           KCUSTR    KLIST
+     C                     KFLD           SGUNUM
+     C                     KFLD           WSTORE
+     C*
+     C                     Z-ADD0         WSTRD   80
+     C                     Z-ADD0         WSTR15  80
+     C                     Z-ADD0         WSTR28  80
+     C                     Z-ADD0         WENDD   80
+     C           PYYMM     MULT 100       WSTRD
+     C                     ADD  1         WSTRD
+     C           WSTRD     ADD  14        WSTR15
+     C                     Z-ADDWSTRD     WSTR28
+     C                     ADD  27        WSTR28
+     C                     Z-ADDWSTRD     WENDD
+     C                     ADD  30        WENDD
+     C                     MOVEA*ZEROS    SDT
+     C                     MOVEA*ZEROS    EDT
+     C                     MOVEA*BLANK    BKC
+    šC* For report
+     C                     MOVE *ALL'-'   LINE  132        HEADER LINE
+     C                     SETON                     OF
+     C*
+    ˜C           START     TAG
+     C*
+     C                     EXSR INIVAR
+     C*
+     C* Create Student count in WRKDBT,
+     C*
+     C           *LOVAL    SETLLWRKDLC
+     C                     READ WRKDLC                   59
+     C           *IN59     DOWEQ'0'
+     C           *LOVAL    SETLLWRKDPT
+     C                     READ WRKDPT                   56
+     C           *IN56     DOWEQ'0'
+     C           ASNUM     SETLLSGMCCUL2
+     C           ASNUM     READESGMCCUL2                 54
+     C           *IN54     DOWEQ'0'
+     C           SGCNUM    CHAINSGMCCT               96
+     C   96                GOTO NXTCRU
+     C*
+     C* If course unit EXTENSION found,
+     C           SGUNUM    CHAINSGMCUX               96
+     C   96                GOTO NXTCRU
+     C*
+     C*TEE -if rpt status is not ='Y' skip
+     C*
+     C  N96                DO
+     C           SGURPT    IFNE 'Y'
+     C                     GOTO NXTCRU
+     C                     ENDIF
+     C                     ENDDO
+     C           KCUSTR    SETLLSGMCLSL3
+     C           KCUSTR    READESGMCLSL3                 57
+     C           *IN57     DOWEQ'0'
+     C                     EXSR INIVAR
+     C*
+     C* check active student exist in the class
+     C                     SETOF                     72
+     C           SCLNUM    SETLLSSTMTML2
+     C           SCLNUM    READESSTMTML2                 58
+     C           *IN58     DOWEQ'0'
+     C           SSMCSD    IFLE WENDD
+     C           SSMCSD    ANDNESSMCED
+     C           SSMCED    IFGT WSTR15
+     C           SSMCED    OREQ 0
+     C                     SETON                     72
+     C                     ENDIF
+     C                     ENDIF
+     C           SCLNUM    READESSTMTML2                 58
+     C                     ENDDO
+     C  N72                GOTO NXTCLS
+     C                     EXSR CUBOOK
+     C                     SETOF                     68
+     C                     Z-ADD0         WCJTCH
+     C           SCLNUM    SETLLSGMCLJ
+     C           SCLNUM    READESGMCLJ                   99
+     C           *IN99     DOWEQ'0'
+     C           SCJSDT    IFNE SCJEDT
+     C           SCJEDT    IFGE WSTRD
+     C           SCJSDT    ANDLEWENDD
+     C                     SETON                     68
+     C                     LEAVE
+     C                     ENDIF
+     C                     ELSE
+     C           SCJEDT    IFGE WENDD
+     C           SCJSDT    ANDLEWENDD
+     C                     SETON                     68
+     C                     LEAVE
+     C                     ENDIF
+     C                     ENDIF
+     C           SCLNUM    READESGMCLJ                   99
+     C                     ENDDO
+     C   68                Z-ADDSCJTCH    WCJTCH
+     C  N68                DO
+     C           SCLNUM    CHAINSGMCLJL1             97
+     C  N97                Z-ADDSCJTCH    WCJTCH
+     C                     ENDDO
+     C*
+     C*
+     C* Process student count
+     C           SCLNUM    SETLLSSTMTML2
+     C           SCLNUM    READESSTMTML2                 58
+     C           *IN58     DOWEQ'0'
+     C           SSMCSD    IFLE WENDD
+     C           SSMCSD    ANDNESSMCED
+     C           SSMCED    IFGT WSTR15
+     C           SSMCED    OREQ 0
+     C                     Z-ADDSTRNUM    WTRNUM
+     C                     Z-ADDSGBNUM    WGBNUM
+     C                     Z-ADDSGCNUM    WFYYMM
+     C                     Z-ADDSGUNUM    WITEMN
+     C                     Z-ADDSGBNUM    WCLNUM            Base#
+25085C                     Z-ADD0         WITAMT
+25085C                     Z-ADDSCLNUM    WITAMT
+25085C                     Z-ADDSGUNUM    WSNUMB            CrseUnit#
+     C                     Z-ADDSSMCSD    WSMCSD
+     C                     Z-ADDSSMCED    WSMCED
+25085C                     MOVEL*BLANK    WSTELF
+25085C                     MOVELSSNUMB    WSTELF
+     C                     MOVEL*BLANK    WSTELH
+     C                     EXSR ADDCNT
+     C                     ENDIF
+     C                     ENDIF
+    ˜C           NXTSST    TAG
+     C           SCLNUM    READESSTMTML2                 58
+     C                     ENDDO
+    ˜C           NXTCLS    TAG
+     C           KCUSTR    READESGMCLSL3                 57
+     C                     ENDDO
+    ˜C           NXTCRU    TAG
+     C           ASNUM     READESGMCCUL2                 54
+     C                     ENDDO
+     C                     READ WRKDPT                   56
+     C                     ENDDO
+     C                     READ WRKDLC                   59
+     C                     ENDDO
+     C*
+    ˜C           END       TAG
+     C                     SETON                     LR
+     C*
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** To compute and write record to WRKDBT
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           ADDCNT    BEGSR
+     C           1         DO   B         A
+     C                     Z-ADDSDT,A     WSTRD8
+     C                     Z-ADDEDT,A     WYMD8   80
+     C           WSTR28    IFGE WSTRD8
+     C           WSTR28    ANDLEWYMD8
+     C                     MOVELBKC,A     WSTELH
+     C                     WRITERWRKDBT
+     C                     MOVEL*BLANK    WSTELH
+     C                     ENDIF
+     C                     ENDDO
+     C                     ENDSR
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** To get course unit book start and end date
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           CUBOOK    BEGSR
+     C                     MOVEA*ZEROS    SDT
+     C                     MOVEA*ZEROS    EDT
+     C                     MOVEA*BLANK    BKC
+     C                     Z-ADD0         WCLAYM  60
+     C                     Z-ADD1         A       30
+     C           SCLASD    IFNE 0
+     C           SCLASD    DIV  100       WCLAYM
+     C           SGUNUM    SETLLSGMCUX
+     C           NXTCUX    TAG
+     C           SGUNUM    READESGMCUX                   95
+     C           *IN95     DOWEQ'0'
+     C*
+     C*TEE -if rpt status is not ='Y' skip
+     C*
+     C           SGURPT    IFNE 'Y'
+     C                     GOTO NXTCUX
+     C                     ENDIF
+     C           SGUMTH    IFEQ 1
+     C                     Z-ADDSCLASD    SDT,A
+     C                     MOVELSGUBKC    BKC,A
+     C                     ELSE
+     C                     Z-ADD0         WYM     60
+     C                     Z-ADD0         WYMD8
+     C           WCLAYM    ADD  SGUMTH    WYM
+     C                     SUB  1         WYM
+     C                     Z-ADD0         YYMM
+     C                     Z-ADDWYM       YYMM
+     C                     Z-ADDINMTH     MM      20
+     C           MM        DOWGT12
+     C                     ADD  88        WYM
+     C                     Z-ADD0         YYMM
+     C                     Z-ADDWYM       YYMM
+     C                     Z-ADDINMTH     MM
+     C                     ENDDO
+     C           WYM       MULT 100       WYMD8   80
+     C                     ADD  1         WYMD8
+     C                     Z-ADDWYMD8     WSTRD8  80
+     C*
+     C                     Z-ADD0         WDMY8   80
+     C                     CALL 'DAT507'
+     C                     PARM WYMD8     INDAT8
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           WDMY8     PARM           OTDAT8  80
+     C*
+     C                     Z-ADD0         WDMY6   60
+     C                     CALL 'DAT505'
+     C                     PARM 1         OUTCEN  10
+     C           WDMY6     PARM 0         OTDAT6           DDMMYY
+     C                     PARM WDMY8     INDAT8           DDMMYYYY
+     C*
+     C                     Z-ADD0         WEND6   60
+     C                     CALL 'DATE05'
+     C                     PARM WDMY6     INDAT6  60
+     C           WEND6     PARM 0         OTDAT6  60
+     C                     PARM 1         DIFDAY  60
+     C                     PARM 'DMY'     INFORM  3
+     C*
+     C                     Z-ADD0         OTDAT6
+     C                     Z-ADD0         INDAT8  80
+     C                     Z-ADD0         WDMY8
+     C                     CALL 'DAT505'
+     C                     PARM 1         OUTCEN  10
+     C                     PARM WEND6     OTDAT6           DDMMYY
+     C           WDMY8     PARM           INDAT8           DDMMYYYY
+     C*
+     C                     Z-ADD0         WYMD8
+     C                     CALL 'DAT507'
+     C                     PARM WDMY8     INDAT8
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C           WYMD8     PARM           OTDAT8  80
+     C                     Z-ADDWYMD8     EDT,A
+     C                     ADD  1         A
+     C                     Z-ADDWSTRD8    SDT,A
+     C                     MOVELSGUBKC    BKC,A
+     C                     ENDIF
+     C           SGUNUM    READESGMCUX                   95
+     C                     ENDDO
+     C                     ENDIF
+     C                     Z-ADDA         B       30
+     C           1         DO   B         A
+     C                     Z-ADDSDT,A     WSTRD8
+     C                     Z-ADDEDT,A     WYMD8
+     C           WSTRD8    IFEQ 0
+     C           SCLASD    ANDLEWYMD8
+     C                     Z-ADD99999999  SDT,A
+     C                     ENDIF
+     C           WYMD8     IFEQ 0
+     C           SCLAED    ANDGEWSTRD8
+     C                     Z-ADD99999999  EDT,A
+     C                     ENDIF
+     C** OF                EXCPTHEADER
+     C**                   SETOF                     OF
+     C****                 EXCPTDETAIL
+     C                     ENDDO
+     C                     ENDSR
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC* Initialise variables
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           INIVAR    BEGSR
+     C                     Z-ADD0         WTRNUM
+     C                     Z-ADD0         WCLNUM
+     C                     Z-ADD0         WCJTCH
+     C                     Z-ADD0         WSNUMB
+     C                     Z-ADD0         WSMCSD
+     C                     Z-ADD0         WSMCED
+     C                     MOVEL*BLANK    WSTELH
+     C                     MOVEL*BLANK    WSTELF
+     C                     Z-ADD0         WITEMN
+     C                     Z-ADD0         WGBNUM
+     C                     Z-ADD0         WFYYMM
+     C                     Z-ADD0         WTYYMM
+     C                     Z-ADD0         WITAMT
+     C                     Z-ADD0         WITGST
+     C                     Z-ADD0         WAINVA
+     C                     Z-ADD0         W00AMT
+     C                     Z-ADD0         W31AMT
+     C                     Z-ADD0         W61AMT
+     C                     Z-ADD0         W91AMT
+     C                     Z-ADD0         W121MT
+     C                     Z-ADD0         W151MT
+     C                     Z-ADD0         W181MT
+     C                     ENDSR
+     C*
+     C*=====================================================================
+     O*REPORT  E 21             HEADER
+     O**     OR        OF
+     O**                                 10 'CrseUnit'
+     O**                                 14 'Sch'
+     O**                                 25 'Class#'
+     O**                                 35 'ClassStr'
+     O**                                 45 'ClassEnd'
+     O**                                 55 'Str Dt  '
+     O**                                 65 'End Dt  '
+     O**                                 75 'Book    '
+     O**                                 85 'Count   '
+     O**
+     O*REPORT  E 1              HEADER
+     O**     OR        OF
+     O**                       LINE     132
+     O**
+     O**      E 1              DETAIL
+     O**                       SGUSNM    10
+     O**                       STRNUM    14
+     O**                       SCLNUM    25
+     O**                       SCLASD    35
+     O**                       SCLAED    45
+     O**                       SDT,A     55
+     O**                       EDT,A     65
+     O**                       BKC,A     75
+     O******                   A         85
+    šC*****************************************************************

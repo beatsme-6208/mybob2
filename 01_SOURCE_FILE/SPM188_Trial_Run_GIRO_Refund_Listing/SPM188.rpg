@@ -1,0 +1,448 @@
+    F**++++++++++++++++++++++++++++++++++++++++++**++++++++++++++****
+    F* Program      : SPM188                                       **
+    F* Created By   : Janice Tay                                   **
+    H* Created On   : 11/09/2020                                   **
+    H*                                                             **
+    H* Yamaha Req   : Trail Run GIRO Refund & Print Listing        **
+    H*                                                              *
+    H*------------------------------------------------------------- *
+    H*  Date     Name     Description                               *
+    H*------------------------------------------------------------- *
+     FSPM188FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN2
+     FMENUCTL IF  E                    DISK                           UC
+     FMENUPRF IF  E           K        DISK
+     FOPTIONS IF  E           K        DISK
+     FSPMRFH  IF  E           K        DISK
+     FSPMRFHL6IF  E           K        DISK
+     F            RSPMRFH                           KRENAMEXPMRFHL6
+     FSPMPYH  IF  E           K        DISK
+     FSPMRFQ  IF  E           K        DISK
+     FGLCNTL  IF  E           K        DISK
+     FAPBANK  IF  E           K        DISK
+     FBNKMST  IF  E           K        DISK
+     FTBLCUR  IF  E           K        DISK
+     FSPMRFWL5IF  E           K        DISK
+     F            RSPMRFW                           KRENAMEXPMRFWL5
+     FSPMRFW  IF  E           K        DISK
+     FWRKLBL  O   E                    DISK                      A
+    F**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     E                    ERR     1  10 68               ERROR MESSAGE
+    I*****************************************************************
+    I** user id
+     I           SDS
+     I                                      254 263 USERID
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+     I            DS
+     I                                        1   40XMAJ
+     I                                        5   70XMIN
+     I                                        8  100XSTR
+     I                                        1  100XBANK1
+     C*****************************************************************
+     C           *ENTRY    PLIST
+     C                     PARM           QPWQDT  80       Value Date
+     C                     PARM           QCODE   2        Cancel Code
+     C*
+     C           KEYBNK    KLIST
+     C                     KFLD           WCMP#
+     C                     KFLD           WAPBK#
+     C*
+     C           KEYMST    KLIST
+     C                     KFLD           WCMP#
+     C                     KFLD           XMAJ
+     C                     KFLD           XMIN
+     C                     KFLD           XSTR
+     C*
+     C*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+     C*
+     C                     Z-ADD0         WCMP#   30
+     C           *LOVAL    SETLLGLCNTL
+     C                     READ GLCNTL                   92
+     C   92                GOTO END
+     C  N92                Z-ADDGLCMP#    WCMP#
+     C*
+    C* Get the default bank account for GIRO Refund
+     C                     MOVE *BLANK    DEFACT 100
+     C           8162      CHAINOPTIONS             N99
+     C  N99                MOVE CTLQNV    DEFACT 100
+     C*
+    C* Is Bank Reconciliation is in used ?
+     C                     SETOF                     60
+     C           8120      CHAINOPTIONS             N99
+    -C  N99      CTLQST    IFEQ 'Y'
+   | C                     SETON                     60
+    -C                     ENDIF
+     C***
+    C* Get the screen system date with the century inclusive
+     C                     CALL 'DAT508'
+     C                     PARM           SCDATE           With Century
+     C                     Z-ADDSCDATE    WPWQDT  80       Val Date
+     C*
+     C                     Z-ADD0         CURDTE  80       System Date
+     C                     CALL 'DAT507'
+     C                     PARM SCDATE    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C                     Z-ADDOTDATE    CURDTE  80       System Date
+     C*
+     C           USERID    CHAINMENUPRF              97
+     C  N97                Z-ADDMENUSR    INUSR#  50
+     C   97                Z-ADD0         INUSR#
+     C*
+     C* Check GIRO Refund pending for updating ?
+     C*
+     C           KRFW5     KLIST
+     C                     KFLD           WSTS
+     C                     KFLD           WTYP
+     C                     MOVEL'G'       WTYP    1
+     C*
+    C           SCR00     TAG
+     C                     MOVEL*BLANK    QCODE
+     C                     SETON                     62
+     C*
+     C* Check any rec pending for EOD updating/submit
+     C                     MOVEL'P'       WSTS    1
+     C           KRFW5     CHAINSPMRFWL5            N91
+     C  N91                DO
+     C                     MOVELERR,8     ERR1
+     C                     MOVELERR,9     ERR2
+     C                     EXFMTSCRN5                      SCRN1
+     C                     GOTO END
+     C                     ENDDO                            Do N91
+     C*
+     C                     MOVEL'S'       WSTS    1
+     C           KRFW5     CHAINSPMRFWL5            N91
+     C  N91                DO
+     C                     MOVELERR,8     ERR1
+     C                     MOVELERR,9     ERR2
+     C                     EXFMTSCRN5                      SCRN1
+     C                     GOTO END
+     C                     ENDDO                            Do N91
+     C*
+     C                     EXSR NEWOPT
+     C*
+     C* If there no rec, issue error message
+     C  N51                DO                               NO DETAIL
+     C                     MOVELERR,8     ERR1
+     C                     MOVELERR,6     ERR2
+     C                     EXFMTSCRN5                      SCRN1
+     C                     GOTO END
+     C                     ENDDO
+     C   91                SETON                     62
+     C*
+    C           START     TAG
+     C           WAPBK#    IFEQ 0
+     C                     Z-ADDDEFACT    WAPBK#           DEFAULT
+     C                     END
+     C*
+    C* Get A/C Number Description
+     C                     MOVEL*BLANK    WPBNAM
+     C           KEYBNK    CHAINAPBANK               99
+     C  N99                MOVELAPBNAM    WPBNAM
+     C*
+     C*
+    C           SCR01     TAG
+     C                     EXFMTSCRN4                      SCRN1
+     C                     MOVEA'000000'  *IN,21
+     C                     MOVEL*BLANK    ERROR
+     C*
+    C*
+    C*  Cmd 01 = Return
+     C   KA                DO
+     C                     MOVEL'KA'      QCODE
+     C                     GOTO END
+     C                     ENDDO
+     C*
+    C* Validate Value  date
+     C           WPWQDT    IFEQ 0
+     C                     SETON                     21
+     C                     MOVELERR,4     ERROR            error msg
+     C                     GOTO SCR01
+     C                     ENDIF
+     C*
+    C*  in valid ddmmyyyy format
+     C                     MOVEL*BLANKS   ERRFDT
+     C                     CALL 'SGM525'
+     C                     PARM WPWQDT    INDATE  80
+     C                     PARM           ERRFDT  1
+     C           ERRFDT    IFEQ 'Y'
+     C                     MOVELERR,5     ERROR
+     C                     SETON                     21
+     C                     GOTO SCR01
+     C                     ENDIF
+    C*  in valid year range
+     C                     MOVEL*BLANKS   ERRFDT
+     C                     CALL 'DAT506'
+     C                     PARM WPWQDT    INDATE  80
+     C                     PARM           ERRFDT  1
+     C                     PARM           ERROR
+     C           ERRFDT    IFEQ 'Y'
+     C                     SETON                     21
+     C                     GOTO SCR01
+     C                     ENDIF
+     C*
+    C* Convert Val Dt to YYYYMMDD
+     C                     Z-ADD0         XPWQDT  80
+     C                     CALL 'DAT507'
+     C                     PARM WPWQDT    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C           XPWQDT    PARM           OTDATE  80
+    C*
+    C* Validate Val Date >= System Date
+     C           XPWQDT    IFLT CURDTE
+     C                     MOVELERR,07    ERROR
+     C                     SETON                     21
+     C                     GOTO SCR01
+     C                     ENDIF
+     C*
+    C* Validate GL Bank A/C #
+     C                     Z-ADDWAPBK#    XBANK1
+     C*
+     C           KEYBNK    CHAINAPBANK               99
+     C   99                DO
+     C                     SETON                     23
+     C                     MOVE ERR,1     ERROR
+     C                     GOTO SCR01
+     C                     ENDDO
+     C  N99                DO
+     C                     Z-ADDWAPBK#    XBANK1
+     C                     MOVEL*BLANK    WPBNAM
+     C                     MOVELAPBNAM    WPBNAM
+     C*
+     C                     MOVEL*BLANK    BKCURC
+     C           *IN60     IFEQ '1'
+     C           KEYMST    CHAINBNKMST               98
+     C   98                DO
+     C                     SETON                     23
+     C                     MOVE ERR,2     ERROR
+     C                     GOTO SCR01
+     C                     ENDDO                           Do 98
+     C*
+     C           BKCURC    CHAINTBLCUR               97
+     C  N97      CURHOM    IFNE 'Y'
+     C                     SETON                     23
+     C                     MOVELERR,3     ERROR
+     C                     GOTO SCR01
+     C                     ENDIF
+     C                     ENDIF                           *IN60
+     C                     ENDDO                           Do N99
+     C*
+     C  NKE                GOTO SCR01
+     C                     EXSR NEWOPT
+     C*
+     C  N51                DO                               NO DETAIL
+     C                     MOVELERR,6     ERROR
+     C                     GOTO SCR01
+     C                     ENDDO
+     C*
+    C           SCR02     TAG
+     C                     WRITESCRN3
+     C                     EXFMTSCRN1                      SCRN1
+     C                     MOVEA'000000'  *IN,21
+     C                     MOVEL*BLANK    ERROR
+    C*
+    C*  Cmd 01 = Return
+     C   KA                GOTO SCR01
+     C*
+     C*
+     C                     Z-ADDSFLLOC    SFSTRT
+     C*
+     C  N51                GOTO SCR01                       NO DETAIL
+     C*
+     C                     Z-ADD0         RRN1    30
+     C           1         DO   SAVRRN    RRN1
+     C           RRN1      CHAINSCRN2                57
+     C           *IN57     IFEQ '0'
+     C           SEL       IFEQ 'I'
+     C                     CALL 'SPM957'
+     C                     PARM YPFNUM    WPFNUM  80
+     C                     MOVEL*BLANK    SEL
+     C                     UPDATSCRN2
+     C                     ENDIF
+     C           SEL       IFNE *BLANK
+     C                     MOVEL*BLANK    SEL
+     C                     UPDATSCRN2
+     C                     ENDIF
+     C                     ENDIF
+     C                     ENDDO                           SAVRRN
+     C*
+    C*
+    C*  Cmd 08 = Sel all rec for print listing
+     C  NKH                GOTO SCR02
+     C*
+     C                     SETOF                     10    Rec exist
+     C           1         DO   SAVRRN    RRN1
+     C           RRN1      CHAINSCRN2                57
+     C           *IN57     IFEQ '0'
+     C                     EXSR CRTLBL
+     C                     ENDIF
+     C                     ENDDO                           SAVRRN
+     C*
+     C* Records exist,
+     C   10                DO
+     C                     Z-ADDXPWQDT    QPWQDT
+     C                     ENDDO
+     C                     MOVEL'OK'      QCODE
+     C*
+    C           END       TAG
+     C                     SETON                     LR
+     C                     RETRN
+     C*****************************************************************
+     C* A NEW SELECTION OPTION WAS SPECIFIED SO GO AND REDISPLAY THE
+     C* SUBFILE
+     C********************************************************************
+     C           NEWOPT    BEGSR
+     C*
+     C           KRFHL6    KLIST
+     C                     KFLD           WTYP
+     C                     KFLD           WRSTS   1
+     C                     MOVEL'G'       WTYP
+     C                     MOVEL'R'       WRSTS
+     C*
+     C           KRFHL6    SETLLSPMRFHL6
+     C*
+     C                     Z-ADD0         RRN     50
+     C                     Z-ADD0         SAVRRN  50
+     C                     SETON                     50
+     C                     WRITESCRN1
+     C                     SETOF                     505155
+     C                     EXSR LDSFLE
+     C                     ENDSR
+     C********************************************************************
+     C* LDSFLE - Load subfile                                            *
+     C********************************************************************
+     C           LDSFLE    BEGSR
+     C*
+     C           PAYHDR    KLIST
+     C                     KFLD           SPFTRM
+     C                     KFLD           SPFPNU
+     C*
+    C           READER    TAG
+     C                     SETOF                     55
+     C           KRFHL6    READESPMRFHL6                 55
+     C           *IN55     DOWEQ'0'
+     C*
+     C           SPFTXN    IFEQ 'G'
+     C           SPFNUM    CHAINSPMRFW              N92
+     C   92                GOTO NXTRFH
+     C  N92                DO
+     C           SPWSTS    IFNE 'R'
+     C           SPWSTS    ANDNE'W'
+     C                     GOTO NXTRFH
+     C                     ENDIF
+     C           SPWTYP    IFNE 'G'
+     C                     GOTO NXTRFH
+     C                     ENDIF
+     C                     ENDDO
+     C*
+     C                     Z-ADDSPFNUM    YPFNUM
+     C                     Z-ADD0         YTNNUM
+     C                     Z-ADD0         YRFAMT
+     C                     Z-ADDSTNUMB    YTNUMB
+     C                     MOVELSTTYPE    YTTYPE
+     C                     MOVEL*BLANK    YPAYE
+     C                     Z-ADDSPFADN    YPFADN
+     C                     MOVELSPFTRM    YPFTRM
+     C                     Z-ADDSPFPNU    YPFPNU
+     C*
+     C           SPFRDA    ADD  SPFGSA    YRFAMT
+     C*
+     C                     MOVELSPFPNM    YPAYE
+     C*
+     C           PAYHDR    CHAINSPMPYH               98
+     C  N98                DO
+     C                     Z-ADDSTNNUM    YTNNUM
+     C                     CALL 'DAT507'
+     C                     PARM SPHCDT    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C                     PARM           UPDDTD  80
+     C                     Z-ADDUPDDTD    YPFCDT
+     C                     Z-ADDSPHCTI    YPFCTI
+     C                     Z-ADDSPHCID    YPFCID
+     C                     ENDDO
+     C*
+     C  N51                SETON                     51
+     C                     ADD  1         RRN
+     C                     MOVE *BLANK    SEL
+     C                     WRITESCRN2
+    C           NXTRFH    TAG
+     C                     EXSR INTDTL
+     C                     ENDIF                           SPFTXN=Q
+     C           KRFHL6    READESPMRFHL6                 55
+     C                     ENDDO
+     C*
+     C                     Z-ADD1         SFSTRT
+     C                     Z-ADDRRN       SAVRRN
+     C                     ENDSR
+     C********************************************************************
+     C* INTDTL - Initialization of details                               *
+     C********************************************************************
+     C           INTDTL    BEGSR
+     C                     Z-ADD0         YPFNUM
+     C                     Z-ADD0         YTNNUM
+     C                     Z-ADD0         YTNUMB
+     C                     MOVEL*BLANK    YTTYPE
+     C                     MOVEL*BLANK    YPAYE
+     C                     Z-ADD0         YPFADN
+     C                     MOVEL*BLANK    YPFTRM
+     C                     Z-ADD0         YPFPNU
+     C                     Z-ADD0         YRFAMT
+     C                     Z-ADD0         YPFCDT
+     C                     Z-ADD0         YPFCTI
+     C                     Z-ADD0         YPFCID
+     C                     ENDSR
+     C********************************************************************
+     C* CRTLBL - Creat records for process GIRO Refund                   *
+     C********************************************************************
+     C           CRTLBL    BEGSR
+     C*
+     C                     Z-ADD0         WSNUMB
+     C                     MOVEL*BLANK    WSNAME
+     C                     MOVEL*BLANK    WSADD1
+     C                     MOVEL*BLANK    WSADD2
+     C                     MOVEL*BLANK    WSADD3
+     C                     MOVEL*BLANK    WSADD4
+     C                     MOVEL*BLANK    WGUSNM
+     C*
+     C           YPFNUM    CHAINSPMRFW               92
+     C  N92                DO
+     C           SPWTYP    IFEQ 'G'
+     C           SPWSTS    IFEQ 'R'
+     C           SPWSTS    OREQ 'W'
+     C*
+     C           YPFNUM    CHAINSPMRFQ               97
+     C  N97                DO
+     C                     MOVELSPFBNK    WSADD1
+     C                     MOVELSPFBRN    WSADD2
+     C                     MOVELSPFCHQ    WSADD3
+     C                     ENDDO                           Do N97
+     C*
+     C           YPFNUM    CHAINSPMRFH               54
+     C  N54                MOVELSPFPNM    WSNAME
+     C*
+     C                     Z-ADDSPFNUM    WSNUMB
+     C                     MOVELSTNUMB    WGUSNM
+     C                     WRITERWRKLBL                    rpt detail
+     C                     SETON                     10    Rec exist
+     C                     ENDIF                           STS='R'
+     C                     ENDIF                           TYP=GIRO Rfd
+     C                     ENDDO                           Do N92
+     C                     ENDSR
+     C*=====================================================================
+**   ERROR MESSAGES TABLE........60 LENGTH..................
+                  Invalid Bank Account Number Entered.               01
+           GL Bank A/C is not found in GL Bank Master file.          02
+                 Only Local Bank is allowed here.                    03
+    Value date must be entered.                                      04
+    Value date must be in DDMMYYYY format.                           05
+    There is no record for GIRO Refund to be processed.              06
+    Value  date must be >= system date.                              07
+    Not allow to run trial run now.                                  08
+    School GIRO Refund Pending for submit/update.                    09

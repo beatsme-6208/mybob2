@@ -1,0 +1,1372 @@
+    F**++++++++++++++++++++++++++++++++++++++++++**++++++++++++++****
+    F*  Created By   : Tay Lai Hoon Janice                          **
+    H*  Created On   : 02/06/2003                                   **
+    H*  Created By   : Janice Tay                                   **
+    H*  Yamaha Req   : General Payment Maintenance                  **
+    H*                                                              **
+    H* *IN53 - Rec is active  and create by user or void   by user  **
+    H*         who is higher authority                              **
+    F* Date     Name    Description                                 **
+    F* 05/07/04 TAYLH   After fetch rec, release lock immediately.  **
+    F*                  to prevent pay and view rec at the same     **
+    F*                  time.                                       **
+    F* 01/11/04 TAYLH   Ensure for check rec exist read w/o lock    **
+    F*                  statement # 34342 ,34378 & 18103            **
+    F* 29/11/04 TAYLH   Allow to create adm. charge/reg fee charge  **
+    F* 29/11/04 TAYLH   Allow to create adm. charge/reg fee charge  **
+    F* 19/06/06 TAYLH   Add GIRO Admin. Charge                      **
+    F* 08/09/06 TAYLH   Chg z-add to add when add amt to wpaya when **
+    F*                  check for deposit payment                   **
+    F* 07/03/07 TAYLH   Remove Void Txn                             **
+    F* 02/07/07 TAYLH   'A','G' item mth cannot < 200707            **
+    F* 18/03/08 TAYLH   Recognize as AR                             **
+    F*                  Add Cmd=06 student class enquiry            **
+    F* 07/07/08 TAYLH   Check duplicate rec                         **
+    F*                  Remove search for payer#, general payment   **
+    F*                  enquiry and add student invoice enquiry     **
+    F* 05/02/09 TAYLH   Only check for active/Waiting GIRO process  **
+    F*                  invoice rec for o/s                         **
+    F* 25/03/09 TAYLH   Only allow school create if student active  **
+    F*                  in their school.                            **
+    F*                  chk deposit payment and o/s exist bf create **
+    F*                  Add cmd 04=Student Class                    **
+    F* 13/07/09 TAYLH   Not allow user input item YM default to     **
+    F*                  system month                                **
+    F* 15/07/09 TAYLH   Skip chk student active YM                  **
+    F* 29/11/10 TAYLH   Allow EDU user input YM and school          **
+    F* 11/05/11 TAYLH   Chg Check program access level for chg sch  **
+    F*                  & check special access level for chg Yr/Mth **
+    F* 04/10/11 TAYLH   Allow user to create reg fee if payment not **
+    F*                  on the same month                           **
+    H* 09/02/12 TAYLH   Include check for sales team/staff file for **
+    H*                  user access stores                          **
+    H* 29/10/25 TAYLH   Add disc flg for Reg Fee -EDU Naidah        **
+    H*****************************************************************
+    H* *IN45 ='1'  Deposit                                           *
+    H* *IN46 ='1'  Registration                                      *
+    H* *IN47 ='1'  Late Admin. Surcharge/GIRO Admin. Surcharge/Others*
+    H**++++++++++++++++++++++++++++++++++++++++++**++++++++++++++****
+     FSPM749FMCF  E                    WORKSTN
+     FMENUPRF IF  E           K        DISK
+     FMENUCTL IF  E                    DISK                           UC
+     FSCHUALL1IF  E           K        DISK                           UC
+25039F            RSCHUAL                           KRENAMECHUALL1
+     FSCHPAL  IF  E           K        DISK                           UC
+     FOPTIONS IF  E           K        DISK
+     F*CHUSR  IF  E           K        DISK
+     FINVDAT  IF  E                    DISK
+     FSGMACT  IF  E           K        DISK
+     F*GMRSN  IF  E           K        DISK
+     FSSTMST  IF  E           K        DISK
+09022FTBLSTX  IF  E           K        DISK
+25039FSSTMTM  IF  E           K        DISK
+09022F*SCHUAL IF  E           K        DISK
+25039FSGMCLS  IF  E           K        DISK
+     F*PMPAY  IF  E           K        DISK
+     FSPMAUDL4IF  E           K        DISK                      A
+     F*PTGENL1IF  E           K        DISK
+     F*PTGENL1UF  E           K        DISK                      A
+18038FGSTGLI  IF  E           K        DISK
+ |   FTBLSTR  IF  E           K        DISK
+ |   FSPMIVHL2IF  E           K        DISK
+ |   F            RSPMIVH                           KRENAMEPMIVHL2
+ |   FSPMIVH  UF  E           K        DISK                      A
+ |   FSPMIVD  IF  E           K        DISK                      A
+tlh  FSCHAUD  O   E           K        DISK                      A
+18038FGSTAUD  O   E           K        DISK                      A
+     F*=====================================================================
+     E                    ERR     1  30 60               ERROR MESSAGES
+     F*=====================================================================
+    I** DATE - DDMMYY
+     I            DS
+     I                                        1   80TEMDAT
+     I                                        1   60TEMMM
+     I                                        7   80TEMDD
+     I           SDS
+     I*           PROGRAM DATA STRUCTURE
+    I** user id
+     I                                     *PROGRAM QPROG                 Screen
+     I                                     *PARMS   QPARMS                Number
+     I                                      244 253 QJOBN                 System
+     I                                      254 263 USERID                System
+    I** Workstation Terminal Id
+     I                                      244 253 TERMID                System
+    I** SCHAUD Description
+     I            DS
+     I                                        1  40 TXNDSC
+     I                                        7  14 INVNUM
+     I*=====================================================================
+     C*
+     C           KEYS1     KLIST
+     C                     KFLD           WTNUMB
+     C                     KFLD           WTTYPE
+     C*
+     C           KEYS2     KLIST
+     C                     KFLD           WTNUMB
+     C                     KFLD           WTTYPE
+     C                     KFLD           WPGTYP
+     C                     KFLD           WPGYMN
+     C                     KFLD           WPGCDT
+     C                     KFLD           WPGCTI
+     C*
+     C           KEYS3     KLIST
+     C                     KFLD           WTNUMB
+     C                     KFLD           WTTYPE
+     C                     KFLD           WPGTYP
+     C*
+     C           KEYS4     KLIST
+     C                     KFLD           WTNUMB
+     C                     KFLD           WTTYPE
+     C                     KFLD           WPGTYP
+     C                     KFLD           WPGYMN
+     C*
+     C           KEYS5     KLIST
+     C                     KFLD           WTNUMB
+     C                     KFLD           WTTYPE
+     C                     KFLD           WCLNUM  80
+     C                     KFLD           WSMCSD  80
+     C                     Z-ADD0         WCLNUM
+     C                     Z-ADD0         WSMCSD
+     C*
+     C           KEYSTR    KLIST
+     C                     KFLD           INUSR#
+     C                     KFLD           STRNUM
+     C*
+     C           RSNCDE    KLIST
+     C                     KFLD           CDE1    6
+     C                     KFLD           SPGWRS  30
+     C                     MOVEL'SPGWRS'  CDE1
+     C*
+    C* Get the screen system date with the century inclusive
+     C                     CALL 'DAT508'
+     C                     PARM           SCDATE  80       With Century
+     C*
+     C                     Z-ADD0         WSYSD   80
+     C                     CALL 'DAT507'
+     C                     PARM SCDATE    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C           WSYSD     PARM           OTDATE  80       YYYYMMDD    d
+     C           WSYSD     DIV  100       WSYSYM  60
+    C*
+    C** menu control file
+    C*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              92
+     C                     CLOSEMENUCTL
+     C*
+     C           USERID    CHAINMENUPRF              97
+     C  N97                Z-ADDMENUSR    INUSR#  50
+     C   97                Z-ADD0         INUSR#
+    C*
+     C                     OPEN SCHPAL
+     C                     MOVEL'SPM749'  SCHPGM
+     C           SCHPGM    CHAINSCHPAL               96
+11051C  N96                Z-ADDSCHPCL    YCHPCL  10
+29110C  N96                Z-ADDSCHPSL    YCHPSL  10
+11051C   96                Z-ADD0         YCHPCL
+29110C   96                Z-ADD0         YCHPSL
+     C                     CLOSESCHPAL
+     C*
+     C                     Z-ADD0         SCHALN
+     C                     OPEN SCHUALL1
+     C           INUSR#    CHAINSCHUALL1             96
+18038C  N96                Z-ADDSTRNUM    WTRNUM  30
+     C                     CLOSESCHUALL1
+29110C                     MOVEL*BLANK    WTRNAM
+  |  C           WTRNUM    CHAINTBLSTR               92
+29110C  N92                MOVELSTRNAM    WTRNAM
+      *
+11051C                     SETOF                     34
+ |   C           SCHALN    IFGE YCHPCL
+ |   C                     SETON                     34
+11051C                     ENDIF
+      *
+29110C                     SETOF                     33
+ |   C           SCHALN    IFGE YCHPSL
+ |   C                     SETON                     33
+29110C                     ENDIF
+      *
+    C*
+    C           START     TAG
+     C                     Z-ADD0         WTNUMB
+     C                     MOVEL*BLANK    WTNAME
+29110C****                 MOVEL*BLANK    WTTYPE
+ |   C                     MOVEL'1'       WTTYPE
+29110C                     MOVEL'1'       XTTYPE
+     C                     MOVEL*BLANK    WTTYPT
+23039C*****                MOVEL'D'       WPGTYP
+23039C                     MOVEL*BLANK    WPGTYP
+     C                     MOVEL*BLANK    WPGTYT
+     C                     Z-ADDWSYSYM    WPGYMN
+     C                     SETOF                     5153
+     C*
+29110C                     MOVEL*BLANK    TBLYN
+  |  C                     MOVEL*BLANK    TBLVAL
+  |  C                     MOVEL*BLANK    TBLDSC
+  |  C                     MOVELWTTYPE    TBLVAL
+  |  C                     MOVEL*BLANK    WTTYPT
+  |  C                     CALL 'TBLF04'
+  |  C                     PARM 'STTYPE'  TBLNAM
+  |  C                     PARM           TBLVAL
+  |  C                     PARM           TBLDSC 35
+  |  C                     PARM           TBLYN   1
+  |  C           TBLYN     IFEQ 'Y'
+  |  C                     MOVELTBLDSC    WTTYPT
+29110C                     ENDIF
+     C*
+    C           SCR01     TAG
+     C                     Z-ADD0         WPGCDT  80
+     C                     Z-ADD0         WPGCTI  60
+     C                     EXFMTSCRN1
+     C                     MOVEA'0000'    *IN,20
+     C                     MOVEL*BLANKS   ERROR
+    C*
+    C*  Cmd 01 = Return
+     C   KA                GOTO END                        CMD 01 - EXIT
+07078C*
+    C*  Cmd 02 = Search General payment rec
+     C*  KB                DO                                          T
+     C*                    CALL 'SPM752'
+     C*                    PARM WTNUMB    XTNUMB
+     C*                    PARM WTTYPE    XTTYPE
+     C*                    PARM           WPGTYP
+     C*                    PARM           WPGYMN
+     C*                    PARM           WPGCDT
+     C*                    PARM           WPGCTI
+     C*          XTNUMB    CABEQ*ZEROS    SCR01
+     C*                    Z-ADDXTNUMB    WTNUMB
+     C*                    MOVELXTTYPE    WTTYPE
+     C*                    MOVEL*BLANK    TBLYN
+     C*                    MOVEL*BLANK    TBLVAL
+     C*                    MOVEL*BLANK    TBLDSC
+     C*                    MOVELWTTYPE    TBLVAL
+     C*                    MOVEL*BLANK    WTTYPT
+     C*                    CALL 'TBLF04'
+     C*                    PARM 'STTYPE'  TBLNAM
+     C*                    PARM           TBLVAL
+     C*                    PARM           TBLDSC 35
+     C*                    PARM           TBLYN   1
+     C*          TBLYN     IFEQ 'Y'
+     C*                    MOVELTBLDSC    WTTYPT
+     C*                    ENDIF
+     C*                    EXSR GETNAM
+     C*                    EXSR TBLDES
+     C*          KEYS2     CHAINSPTGENL1            N99
+     C*          KEYS2     CHAINSPTGENL1             99
+     C*  99                DO                              NOT FOUND
+     C*                    MOVELERR,14    ERROR
+     C*                    SETON                     212223
+     C*                    GOTO SCR01
+     C*                    ENDDO
+     C* N99                GOTO GETREC                         FOUND
+07078C*******              ENDDO
+    C*
+    C*  Cmd 03 = Search Student#
+     C   KC                DO                                          T
+     C                     Z-ADD0         XTNUMB  80
+     C                     CALL 'SST501'
+     C                     PARM           XTNUMB
+     C           XTNUMB    CABEQ*ZEROS    SCR01
+     C                     Z-ADDXTNUMB    WTNUMB
+     C                     MOVEL*BLANK    WTNAME
+     C                     MOVEL'1'       WTTYPE
+     C                     MOVEL'1'       XTTYPE  1
+     C                     EXSR GETNAM
+     C                     GOTO SCR01
+     C                     ENDDO                           KC
+07078C***Cmd 04 = Search Payer#  - REMOVE  7/7/08
+     C** KD                DO                                          T
+     C*                    Z-ADD0         XTNUMB  80
+     C*                    MOVEL*BLANK    SPFRSM
+     C*                    MOVEL*BLANK    SPLASM
+     C*                    MOVEL*BLANK    SPMMIM
+     C*                    CALL 'SPM512'
+     C*                    PARM           XTNUMB
+     C*                    PARM           SPFRSM
+     C*                    PARM           SPLASM
+     C*                    PARM           SPMMIM
+     C*          XTNUMB    CABEQ*ZEROS    SCR01
+     C*                    Z-ADDXTNUMB    WTNUMB
+     C*                    MOVEL'0'       WTTYPE
+     C*                    MOVEL'0'       XTTYPE  1
+     C*                    EXSR GETNAM
+     C*                    GOTO SCR01
+07078C********             ENDDO
+    C*  Cmd 09 = Add new rec
+     C   KI                DO                              CMD 05
+     C                     SETON                     51
+25039C***                  Z-ADD0         WTNUMB
+ |   C*                    MOVEL*BLANK    WTNAME
+ |   C*                    MOVEL*BLANK    WTTYPE
+25039C***                  MOVEL*BLANK    WTTYPT
+     C                     GOTO GETREC
+     C                     ENDDO
+07078C*
+    C** Rollup/RollDown Processing     REMOVE 7/7/08
+     C** 88                DO
+     C*                    SETOF                     55
+     C**********           READ SPTGENL1            N    55
+     C*                    READ SPTGENL1                 55
+     C*  55                DO
+     C*                    Z-ADD*ZEROS    WTNUMB
+     C*                    MOVEL*BLANK    WTTYPE
+     C*          KEYS4     SETLLSPTGENL1
+     C*                    READ SPTGENL1                 55
+     C*                    READ SPTGENL1            N    55
+     C*                    ENDDO                             Do 55
+     C* N55                DO
+     C*                    Z-ADDSTNUMB    WTNUMB
+     C*                    MOVELSTTYPE    WTTYPE
+     C*                    MOVELSPGTYP    WPGTYP
+     C*                    Z-ADDSPGYMN    WPGYMN
+     C*                    Z-ADDSPGCDT    WPGCDT  80
+     C*                    Z-ADDSPGCTI    WPGCTI  60
+     C*                    EXSR GETNAM
+     C*                    EXSR TBLDES
+     C*                    ENDDO                            Do N55
+     C*                    GOTO SCR01
+     C*                    ENDDO                            Do 88
+     C*
+     C** 89                DO
+     C*                    SETOF                     55
+     C*                    READPSPTGENL1                 55
+     C*                    READPSPTGENL1            N    55
+     C*  55                DO
+     C*                    Z-ADD*HIVAL    WTNUMB
+     C*                    MOVEL*HIVAL    WTTYPE
+     C*          KEYS4     SETLLSPTGENL1
+     C*                    READPSPTGENL1                 55
+     C*                    READPSPTGENL1            N    55
+     C*                    ENDDO                             Do 55
+     C* N55                DO
+     C*                    Z-ADDSTNUMB    WTNUMB
+     C*                    MOVELSTTYPE    WTTYPE
+     C*                    MOVELSPGTYP    WPGTYP
+     C*                    Z-ADDSPGYMN    WPGYMN
+     C*                    Z-ADDSPGCDT    WPGCDT
+     C*                    Z-ADDSPGCTI    WPGCTI
+     C*                    EXSR GETNAM
+     C*                    EXSR TBLDES
+     C*                    ENDDO                            Do 55
+     C*                    GOTO SCR01
+07078C******               ENDDO                            Do 89
+      *
+      *----------------------------------------------------
+    C*
+    C*  Validate Payer Type
+     C           WTTYPE    IFEQ *BLANK
+     C                     MOVELERR,1     ERROR
+     C                     SETON                     22
+     C                     GOTO SCR01
+     C                     ENDIF
+     C           WTTYPE    IFEQ '?'
+     C                     MOVEL'STTYPE'  TBLNAM
+     C                     MOVEL*BLANKS   TBLVAL
+     C                     CALL 'TBLF03'
+     C                     PARM           TBLNAM  6
+     C                     PARM           TBLVAL  6
+     C           TBLVAL    IFEQ *BLANK
+     C                     GOTO SCR01
+     C                     ELSE
+     C                     MOVELTBLVAL    WTTYPE
+     C                     ENDIF
+     C                     ENDIF
+     C                     MOVEL*BLANK    TBLYN
+     C                     MOVEL*BLANK    TBLVAL
+     C                     MOVEL*BLANK    TBLDSC
+     C                     MOVELWTTYPE    TBLVAL
+     C                     CALL 'TBLF04'
+     C                     PARM 'STTYPE'  TBLNAM
+     C                     PARM           TBLVAL
+     C                     PARM           TBLDSC 35
+     C                     PARM           TBLYN   1
+     C           TBLYN     IFNE 'Y'
+07078C           WTTYPE    ORNE '1'
+     C                     MOVELERR,2     ERROR
+     C                     SETON                     22
+     C                     MOVEL*BLANK    WTTYPT
+     C                     GOTO SCR01
+     C                     ELSE
+     C                     MOVELTBLDSC    WTTYPT
+     C                     ENDIF
+    C*
+    C*  Validate Student/Payer#
+     C                     MOVEL*BLANK    WTNAME
+     C                     Z-ADD0         SSQUIT
+     C           WTNUMB    IFEQ *ZEROS
+     C                     MOVELERR,3     ERROR
+     C                     SETON                     21
+     C                     GOTO SCR01
+     C                     ENDIF
+     C*
+     C           WTTYPE    IFEQ '1'                        '1'-Student
+     C           WTNUMB    CHAINSSTMST              N91
+     C  N91                EXSR GETNAM
+     C   91                DO
+     C                     MOVELERR,4     ERROR
+     C                     SETON                     2122
+     C                     GOTO SCR01
+     C                     ENDDO
+     C                     ENDIF
+     C*
+07078C****       WTTYPE    IFEQ '0'                        '0'-NonStu
+     C*          WTNUMB    CHAINSPMPAY              N91
+     C* N91                EXSR GETNAM
+     C*  91                DO
+     C*                    MOVELERR,5     ERROR
+     C*                    SETON                     21
+     C*                    GOTO SCR01
+     C*                    ENDDO
+     C****                 ENDIF
+    C*
+    C*  Cmd 02 = Search Student Invoice
+     C   KB                DO                                          T
+     C                     CALL 'SPM955CL'
+     C                     PARM           WTNUMB
+     C                     PARM           WTTYPE
+     C                     GOTO SCR01
+     C                     ENDDO
+    C*
+    C*  Cmd 04 = Search Student Class
+     C   KD                DO                                          T
+     C                     Z-ADD0         OUTNM3
+     C                     Z-ADD0         OUTNM4
+     C                     MOVEL*BLANK    OUTCD1
+     C                     CALL 'SST604'
+     C                     PARM           WTNUMB
+     C                     PARM           OUTNM3  80       Class#
+     C                     PARM           OUTNM4  80       StartDate
+     C                     PARM           OUTCD1  1        Flg-ChgStu#
+     C                     GOTO SCR01
+     C                     ENDDO
+    C*
+    C*  If Not Cmd 07
+07078C***KG                GOTO SCR01
+     C                     GOTO SCR01
+     C*
+    C           GETREC    TAG
+     C                     EXSR INIT
+    C           RETRY     TAG
+     C*
+     C* For New Rec
+     C   51                DO
+     C                     Z-ADDWSYSYM    WPGYMN
+29110C****                 MOVEL'1'       WTTYPE
+25039C                     MOVEL*BLANK    WPGTYP
+25039C****                 MOVEL'D'       WPGTYP
+     C                     ENDDO
+      *
+     C* = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+     C*
+    C           SCR02     TAG
+     C                     EXFMTSCRN2
+     C                     MOVEA'00000'   *IN,21
+     C                     MOVEL*BLANKS   ERROR
+     C                     SETOF                     61
+    C*
+    C*  Cmd 01 = Return
+     C   KA                GOTO SCR01
+    C*
+    C*  Cmd 03 = Search Student#
+     C   KC                DO                                          T
+     C                     Z-ADD0         XTNUMB  80
+     C                     CALL 'SST501'
+     C                     PARM           XTNUMB
+     C           XTNUMB    CABEQ*ZEROS    SCR02
+     C                     Z-ADDXTNUMB    WTNUMB
+     C                     MOVEL*BLANK    WTNAME
+     C                     MOVEL'1'       WTTYPE
+     C                     MOVEL'1'       XTTYPE  1
+     C                     EXSR GETNAM
+     C                     GOTO SCR02
+     C                     ENDDO                           KC
+    C*
+07078C***Cmd 04 = Search Payer#
+     C*  KD                DO                                          T
+     C*                    Z-ADD0         XTNUMB  80
+     C*                    MOVEL*BLANK    SPFRSM
+     C*                    MOVEL*BLANK    SPLASM
+     C*                    MOVEL*BLANK    SPMMIM
+     C*                    CALL 'SPM512'
+     C*                    PARM           XTNUMB
+     C*                    PARM           SPFRSM
+     C*                    PARM           SPLASM
+     C*                    PARM           SPMMIM
+     C*          XTNUMB    CABEQ*ZEROS    SCR02
+     C*                    Z-ADDXTNUMB    WTNUMB
+     C*                    MOVEL'0'       WTTYPE
+     C*                    MOVEL'0'       XTTYPE  1
+     C*                    EXSR GETNAM
+     C*                    GOTO SCR02
+     C******               ENDDO
+    C*
+07037C** Cmd 24 = Void payment rec
+TAYLHC*  KY 53             DO
+     C*          KEYS2     CHAINSPTGENL1             99
+     C* N99                DO
+     C*          SPGSTS    IFEQ 'A'
+     C*                    MOVEL'V'       SPGSTS           V=Void
+     C*                    Z-ADDWSYSD     SPGUDT
+     C*                    TIME           TTIME   60
+     C*                    Z-ADDTTIME     SPGUTI
+     C*                    Z-ADDINUSR#    SPGUID
+     C*                    UPDATRSPTGEN
+     C*                    MOVELERR,12    ERROR
+     C*                    ELSE
+     C*                    UNLCKSPTGENL1
+     C*                    MOVELERR,13    ERROR
+     C*                    ENDIF
+     C*                    GOTO SCR01
+     C*                    ENDDO                           Do 99
+07037C********             ENDDO                           Do KY
+     C*
+     C*  For New rec
+     C   51                DO
+     C                     Z-ADD0         WPGAMT
+     C                     Z-ADD0         WPGGST
+     C                     Z-ADD0         WWAMTA
+     C                     Z-ADD0         WTTAMT
+    C*
+    C*  Validate Payer Type
+     C           WTTYPE    IFEQ *BLANK
+     C                     MOVELERR,1     ERROR
+     C                     SETON                     22
+     C                     GOTO SCR02
+     C                     ENDIF
+     C           WTTYPE    IFEQ '?'
+     C                     MOVEL'STTYPE'  TBLNAM
+     C                     MOVEL*BLANKS   TBLVAL
+     C                     CALL 'TBLF03'
+     C                     PARM           TBLNAM  6
+     C                     PARM           TBLVAL  6
+     C           TBLVAL    IFEQ *BLANK
+     C                     GOTO SCR02
+     C                     ELSE
+     C                     MOVELTBLVAL    WTTYPE
+     C                     ENDIF
+     C                     ENDIF
+     C                     MOVEL*BLANK    TBLYN
+     C                     MOVEL*BLANK    TBLVAL
+     C                     MOVEL*BLANK    TBLDSC
+     C                     MOVELWTTYPE    TBLVAL
+     C                     CALL 'TBLF04'
+     C                     PARM 'STTYPE'  TBLNAM
+     C                     PARM           TBLVAL
+     C                     PARM           TBLDSC 35
+     C                     PARM           TBLYN   1
+     C           TBLYN     IFNE 'Y'
+     C           WTTYPE    ORNE '1'
+     C                     MOVELERR,2     ERROR
+     C                     SETON                     22
+     C                     MOVEL*BLANK    WTTYPT
+     C                     GOTO SCR02
+     C                     ELSE
+     C                     MOVELTBLDSC    WTTYPT
+     C                     ENDIF
+    C*
+    C*  Validate Student/Payer#
+     C                     MOVEL*BLANK    WTNAME
+     C           WTNUMB    IFEQ *ZEROS
+     C                     MOVELERR,3     ERROR
+     C                     SETON                     21
+     C                     GOTO SCR02
+     C                     ENDIF
+     C*
+     C           WTTYPE    IFEQ '1'                        '1'-Student
+     C           WTNUMB    CHAINSSTMST              N91
+     C  N91                EXSR GETNAM
+     C   91                DO
+     C                     MOVELERR,4     ERROR
+     C                     SETON                     2122
+     C                     GOTO SCR02
+     C                     ENDDO
+     C                     ENDIF
+24038C*
+  | C*  Cmd 06 = Student Class
+  |  C   KF 51 61          DO                                          T
+  |  C                     CALL 'SST604'
+  |  C                     PARM           WTNUMB
+  |  C                     PARM 0         CLS#    80
+  |  C                     PARM 0         CDTE    80
+  |  C                     PARM 'I'       FLG     1
+  |  C                     GOTO SCR02
+24038C                     ENDDO
+     C*
+     C*****      WTTYPE    IFEQ '0'                        '0'-NonStu
+     C*          WTNUMB    CHAINSPMPAY              N91
+     C* N91                EXSR GETNAM
+     C*  91                DO
+     C*                    MOVELERR,5     ERROR
+     C*                    SETON                     21
+     C*                    GOTO SCR02
+     C*                    ENDDO
+     C*****                ENDIF
+    C*
+    C* Validate the school code
+29110C                     MOVEL*BLANK    WTRNAM
+  |  C           WTRNUM    IFEQ *ZEROS
+  |  C                     MOVELERR,25    ERROR
+  |  C                     SETON                     25
+  |  C                     GOTO SCR02
+  |  C                     ELSE
+29110C           WTRNUM    CHAINTBLSTR               92
+09022C**N92                MOVELSTRNAM    WTRNAM
+  |  C  N92                DO
+  |  C           WTRNUM    CHAINTBLSTX               93
+  |  C           *IN93     IFNE '0'
+  |  C           STBSCI    ORNE 'Y'
+  |  C                     MOVELERR,26    ERROR
+  |  C                     SETON                     25
+  |  C                     GOTO SCR02
+  |  C                     ENDIF                           *in93
+09022C                     ENDDO
+29110C   92                DO
+  |  C                     MOVEL*BLANK    WTRNAM
+  |  C                     MOVELERR,26    ERROR
+  |  C                     SETON                     25
+  |  C                     GOTO SCR02
+  |  C                     ENDDO
+  |  C* Check user authority for the store
+  |  C                     MOVEL*BLANK    OUTCDA
+  |  C                     CALL 'SGM527'
+  |  C                     PARM INUSR#    QNUSR#  50        User#
+  |  C                     PARM WTRNUM    QTRNUM  30        SchoolCde
+  |  C                     PARM           OUTCDA  1         Y-OK,N-Err
+  |  C           OUTCDA    IFNE 'Y'
+  |  C                     MOVELERR,27    ERROR
+  |  C                     SETON                     25
+  |  C                     GOTO SCR02
+  |  C                     ENDIF
+29110C                     ENDIF
+    C*
+    C*    Validate item type
+     C                     MOVEL*BLANKS   WPGTYT
+     C           WPGTYP    IFEQ *BLANK
+     C                     MOVELERR,6     ERROR
+     C                     SETON                     23
+     C                     GOTO SCR02
+     C                     ELSE
+     C           WPGTYP    IFEQ '?'
+     C                     MOVEL'SPGTYP'  TBLNAM
+     C                     MOVEL*BLANKS   TBLVAL
+     C                     CALL 'TBLF03'
+     C                     PARM           TBLNAM  6
+     C                     PARM           TBLVAL  6
+     C           TBLVAL    IFNE *BLANK
+     C                     MOVELTBLVAL    WPGTYP
+     C                     ELSE
+     C                     MOVELZPGTYP    WPGTYP
+     C                     ENDIF
+     C                     ENDIF
+     C*
+     C                     MOVEL*BLANK    TBLYN
+     C                     MOVEL*BLANK    TBLVAL
+     C                     MOVEL*BLANK    TBLDSC
+     C                     MOVEL'SPGTYP'  TBLNAM
+     C                     MOVELWPGTYP    TBLVAL
+     C                     CALL 'TBLF04'
+     C                     PARM           TBLNAM
+     C                     PARM           TBLVAL
+     C                     PARM           TBLDSC 35
+     C                     PARM           TBLYN   1
+     C*
+     C           TBLYN     IFEQ 'Y'
+     C                     MOVELTBLDSC    WPGTYT
+     C                     ELSE
+     C                     MOVELERR,7     ERROR
+     C                     SETON                     23
+     C                     GOTO SCR02
+     C                     ENDIF
+     C                     ENDIF
+    C*
+    C*    Validate Discount Y/N
+29105C           WDSC      IFEQ 'Y'
+  |  C           WDSC      OREQ 'N'
+  |  C                     ELSE
+  |  C                     MOVEL'N'       WDSC
+29105C                     ENDIF
+     C*
+     C                     MOVELWPGTYP    ZPGTYP  1
+     C                     EXSR GETGST
+     C*
+     C                     Z-ADD0         WPGINM  60
+     C                     SETOF                     454647
+     C* For Deposit,
+     C           WPGTYP    IFEQ 'D'
+     C           8252      CHAINOPTIONS              91
+     C  N91                Z-ADDCTLQNV    WPGINM           Charge#
+     C                     CALL 'SPM744'
+     C                     PARM WPGINM    ZHGNUM  60
+     C                     PARM 0         ZTRNUM  30
+     C                     PARM 0         ZBSENM  30
+     C                     PARM 0         ZGCNUM  60
+     C           WPGAMT    PARM 0         ZAMTA   72
+     C                     SETON                     45
+     C                     ENDIF                           WPGTYP='D'
+     C*
+     C* For Registration
+     C           WPGTYP    IFEQ 'R'
+     C           8218      CHAINOPTIONS              99
+     C  N99                Z-ADDCTLQNV    WPGINM
+     C*
+     C           8202      CHAINOPTIONS              99
+     C  N99                Z-ADDCTLQNV    WPGAMT
+     C*
+08085C                     Z-ADD0         WDISP   52
+29105C           8240      CHAINOPTIONS              99
+  |  C  N99                DO
+  |  C                     Z-ADDCTLQNV    WDISP
+  |  C                     Z-ADD0         WDSCP   52
+  |  C                     Z-ADD0         WDSCR   52
+  |  C           WDSC      IFEQ 'Y'
+  |  C           WDISP     IFNE 0
+  |  C                     Z-ADDWDISP     WDSCP
+  |  C           WDSCP     DIV  100       WDSCR
+  |  C           WPGAMT    MULT WDSCR     WPGAMT
+  |  C                     ENDIF
+  |  C                     ENDIF                            WDSC='Y'
+29105C                     ENDDO
+     C*
+     C                     SETON                     46
+     C                     ENDIF
+     C*
+     C* For Late adminstration charge
+     C           WPGTYP    IFEQ 'A'
+     C           8219      CHAINOPTIONS              91
+     C  N91                Z-ADDCTLQNV    WPGINM
+     C                     SETON                     47
+     C                     ENDIF
+06076C*
+-----C* For GIRO adminstration surcharge
+     C           WPGTYP    IFEQ 'G'
+     C           8279      CHAINOPTIONS              91
+     C  N91                Z-ADDCTLQNV    WPGINM
+     C                     SETON                     47
+-----C                     ENDIF
+     C                     EXSR TBLDES
+    C*
+    C*    Validate Report YM
+     C           WPGYMN    IFEQ *ZERO
+     C                     MOVELERR,8     ERROR
+     C                     SETON                     24
+     C                     GOTO SCR02
+     C                     ENDIF
+     C                     Z-ADD0         TEMDAT
+     C                     Z-ADD0         TEMMM
+     C                     Z-ADD0         TEMDD
+     C                     Z-ADDWPGYMN    TEMMM
+     C                     Z-ADD01        TEMDD
+     C                     Z-ADDTEMDAT    XYYMM   80        YMD
+     C                     Z-ADD0         ZYYMM   80        DMY
+     C                     CALL 'DAT507'
+     C                     PARM XYYMM     INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           ZYYMM     PARM           OTDATE  80        DMY
+     C*
+    C*  In valid DDMMYYYY format
+     C                     MOVEL*BLANKS   ERRFDT
+     C                     CALL 'SGM525'
+     C                     PARM ZYYMM     INDATE  80       DMY
+     C                     PARM           ERRFDT  1
+     C           ERRFDT    IFEQ 'Y'
+     C                     MOVELERR,9     ERROR
+     C                     SETON                     24
+     C                     GOTO SCR02
+     C                     ENDIF
+    C*  in valid year range
+     C                     MOVEL*BLANKS   ERRFDT
+     C                     CALL 'DAT506'
+     C                     PARM ZYYMM     INDATE  80       DMY
+     C                     PARM           ERRFDT  1
+     C                     PARM           ERROR
+     C           ERRFDT    IFEQ 'Y'
+     C                     SETON                     24
+     C                     GOTO SCR02
+     C                     ENDIF
+    C*
+    C* Validate student active status
+     C           WPGTYP    IFEQ 'D'
+     C           WPGTYP    OREQ 'R'
+     C           SSQUIT    IFNE 0
+     C                     MOVELERR,20    ERROR
+     C                     SETON                     2123
+     C                     GOTO SCR02
+     C                     ENDIF
+     C                     ENDIF
+     C*
+    C* If student,then
+    C* valid authorise school and item ym within active period
+25039C* Chk user authorise to crt general payment os for this student
+     C*
+     C           WTTYPE    IFEQ '1'                        '0'-NonStu
+     C                     Z-ADD0         WSMCED  80
+     C                     SETOF                     85    Not OK
+     C           WTNUMB    SETLLSSTMTM
+     C           WTNUMB    READESSTMTM                   58
+     C           *IN58     DOWEQ'0'
+     C           SSMCED    IFNE SSMCSD
+     C           SSMCED    IFEQ 0
+     C                     Z-ADD99999999  WSMCED
+     C                     ELSE
+     C                     Z-ADDSSMCED    WSMCED
+     C                     ENDIF
+     C                     Z-ADD0         WSTRYM  60
+     C                     Z-ADD0         WENDYM  60
+     C           SSMCSD    DIV  100       WSTRYM
+     C           WSMCED    DIV  100       WENDYM
+     C           SSMCCL    CHAINSGMCLS               91
+     C  N91                DO
+09022C**         KEYSTR    CHAINSCHUAL               98
+  |  C**N98                DO
+  |  C                     MOVEL*BLANK    OUTCDA
+  |  C                     CALL 'SGM527'
+  |  C                     PARM INUSR#    QNUSR#  50        User#
+  |  C                     PARM STRNUM    QTRNUM  30        SchoolCde
+  |  C                     PARM           OUTCDA  1         Y-OK,N-Err
+09022C           OUTCDA    IFEQ 'Y'
+15079C****       WPGYMN    IFGE WSTRYM
+  |  C****       WPGYMN    ANDLEWENDYM
+15079C           WPGYMN    IFLE WENDYM
+     C                     SETON                     85
+     C                     GOTO ENDCHK
+     C                     ENDIF
+09022C***                  ENDDO                            Do 98
+09022C                     ENDIF
+     C                     ENDDO                            Do 91
+     C                     ENDIF
+     C           WTNUMB    READESSTMTM                   58
+     C                     ENDDO
+    C           ENDCHK    TAG
+     C           *IN85     IFEQ '0'
+     C                     MOVELERR,24    ERROR
+     C                     SETON                     21
+     C                     GOTO SCR02
+     C                     ENDIF
+     C                     ENDIF                            WTTYPE='1'
+    C* Valid item month
+     C* For admin. charges/GIRO Admin. Charges,
+     C*
+     C           WPGTYP    IFEQ 'A'
+ tlh C           WPGTYP    OREQ 'G'
+     C           WPGYMN    IFGT WSYSYM
+     C                     MOVELERR,19    ERROR
+     C                     SETON                     24
+     C                     GOTO SCR02
+     C                     ENDIF
+     C*
+     C* If item year/month > Quit date year/month
+24038C           WPGYMN    IFGT WQUTYM
+24038C           SSQUIT    ANDNE0
+24038C           WTTYPE    ANDEQ'1'
+  |  C                     MOVELERR,20    ERROR
+  |  C                     SETON                     24
+  |  C                     GOTO SCR02
+24038C                     ENDIF
+02077C           WPGYMN    IFLT 200707
+     C                     MOVELERR,21    ERROR
+     C                     SETON                     24
+     C                     GOTO SCR02
+02077C                     ENDIF
+     C                     ELSE
+     C*
+     C* For deposit,registration fee
+     C           WPGYMN    IFLT WSYSYM
+     C                     MOVELERR,17    ERROR
+     C                     SETON                     24
+     C                     GOTO SCR02
+     C                     ENDIF
+     C                     ENDIF
+     C*
+     C* For Late Admin. Charge/GIRO Admin. Charge
+     C           WPGTYP    IFEQ 'A'
+tlh--C           WPGTYP    OREQ 'G'
+     C           WPGYMN    CHAINSGMACT               97
+     C  N97                DO
+     C                     Z-ADDSACACA    WPGAMT
+     C           WPGAMT    MULT GSTRAT    WWAMTA
+     C           WWAMTA    DIV  100       WPGGST    H
+     C                     Z-ADDWPGAMT    WTTAMT
+     C                     ADD  WPGGST    WTTAMT
+     C                     ENDDO
+     C                     ENDIF
+     C*
+     C*  Check Total amt computed,
+     C                     Z-ADD*ZEROS    WWAMTA 103       Item GST Amt
+     C           WPGAMT    MULT GSTRAT    WWAMTA
+     C           WWAMTA    DIV  100       WPGGST    H
+     C                     Z-ADDWPGAMT    WTTAMT
+     C                     ADD  WPGGST    WTTAMT
+     C           WTTAMT    IFLE 0
+     C                     MOVELERR,18    ERROR
+     C                     SETON                     222324
+     C                     GOTO SCR02
+     C                     ENDIF
+     C*
+     C* If rec already paid, then check it is refunded/Void/Waived?
+     C                     Z-ADD0         WPAYA   82
+04101C           WPGTYP    IFEQ 'D'
+  |  C***        WPGTYP    IFEQ 'R'
+04101C***        WPGTYP    OREQ 'D'
+     C           KEYS1     SETLLSPMAUDL4
+     C           KEYS1     READESPMAUDL4                 56
+     C           *IN56     DOWEQ'0'
+     C           SPAUTY    IFEQ WPGTYP
+     C           SPAPNM    ANDNE*ZEROS
+     C                     SETON                     31     Rec found
+     C**********           Z-ADDSPATUT    WPAYA
+08096C                     ADD  SPATUT    WPAYA
+     C                     ADD  SPAFAC    WPAYA
+     C                     ADD  SPAMSC    WPAYA
+     C                     ADD  SPAASF    WPAYA
+     C                     SUB  SPADSC    WPAYA
+     C                     ADD  SPAGST    WPAYA
+     C                     ENDIF                                TYP=D
+     C           KEYS1     READESPMAUDL4                 56
+     C                     ENDDO
+     C                     ENDIF
+     C           WPGTYP    IFEQ 'A'
+     C           WPGTYP    OREQ 'G'
+04101C           WPGTYP    OREQ 'R'
+     C           KEYS1     SETLLSPMAUDL4
+     C           KEYS1     READESPMAUDL4                 56
+     C           *IN56     DOWEQ'0'
+     C           SPAUTY    IFEQ WPGTYP
+     C           SPAIYM    ANDEQWPGYMN
+     C           SPAPNM    ANDNE*ZEROS
+     C                     SETON                     31     Rec found
+     C**********           Z-ADDSPATUT    WPAYA
+08096C                     ADD  SPATUT    WPAYA
+     C                     ADD  SPAFAC    WPAYA
+     C                     ADD  SPAMSC    WPAYA
+     C                     ADD  SPAASF    WPAYA
+     C                     SUB  SPADSC    WPAYA
+     C                     ADD  SPAGST    WPAYA
+     C                     ENDIF                                TYP=D
+     C           KEYS1     READESPMAUDL4                 56
+     C                     ENDDO
+     C                     ENDIF
+     C*
+     C           WPAYA     IFGT 0
+     C                     MOVELERR,16    ERROR
+     C                     SETON                     2122
+     C                     GOTO SCR02
+     C                     ENDIF                             WPAYA<>P
+     C*
+     C* If rec already exist,
+     C           KEYS5     SETLLSPMIVHL2
+     C           KEYS5     READESPMIVHL2                 56
+     C           *IN56     DOWEQ'0'
+     C           SIHSTS    IFEQ 'A'
+     C           SIHSTS    OREQ 'W'
+05029C*****      SIHSTS    OREQ 'C'
+     C           SIHNUM    SETLLSPMIVD
+     C           SIHNUM    READESPMIVD                   57
+     C           *IN57     DOWEQ'0'
+     C           SIDSTS    IFEQ 'A'
+05029C*****      SIDSTS    OREQ 'C'
+     C           SIDSTS    OREQ 'W'
+     C           WPGTYP    IFEQ 'D'
+     C           WPGTYP    OREQ 'R'
+     C           WPGTYP    IFEQ SIDTYP
+     C           WPGINM    ANDEQSIDCOD
+     C                     MOVELERR,22    ERROR
+     C                     SETON                     2122
+     C                     GOTO SCR02
+     C                     ENDIF
+     C                     ENDIF
+     C                     ENDIF
+     C*
+     C           WPGTYP    IFEQ 'A'
+     C           WPGTYP    OREQ 'G'
+     C           WPGTYP    IFEQ SIDTYP
+     C           WPGINM    ANDEQSIDCOD
+     C           WPGYMN    ANDEQSIDYMN
+     C                     MOVELERR,22    ERROR
+     C                     SETON                     2122
+     C                     GOTO SCR02
+     C                     ENDIF
+     C                     ENDIF
+     C*
+     C           SIHNUM    READESPMIVD                   57
+     C                     ENDDO
+     C                     ENDIF
+     C           KEYS5     READESPMIVHL2                 56
+     C                     ENDDO
+     C                     ENDDO                              Do 51
+     C*
+     C  NKG                GOTO SCR02
+     C*
+     C*  For New rec
+     C   51                DO
+     C                     TIME           TTIME   60
+     C                     Z-ADDWTNUMB    STNUMB
+     C                     MOVELWTTYPE    STTYPE
+     C                     EXSR INVDTL
+     C*****                WRITERSPTGEN
+     C                     EXSR INIT
+     C                     Z-ADD0         WTNUMB
+     C                     MOVEL*BLANK    WTNAME
+     C                     MOVEL*BLANK    WTTYPE
+     C                     MOVEL*BLANK    WTTYPT
+     C                     GOTO SCR02
+     C                     ENDDO                            Do 51
+     C                     GOTO START
+     C*
+    C           END       TAG
+     C                     SETON                     LR
+    C****************************************************************
+    C****  SUBROUTINE  :  GETNAM                                 ****
+    C****  DESCRIPTION :  Retrieve Student Name/Payer Name       ****
+    C****************************************************************
+     C           GETNAM    BEGSR
+     C*
+24038C                     SETOF                     61
+     C                     Z-ADD0         WQUTYM  60
+     C                     MOVEL*BLANK    WTNAME
+     C           WTTYPE    IFEQ '1'
+     C           WTNUMB    CHAINSSTMST               91
+     C  N91                DO
+     C                     CALL 'SST508'
+     C                     PARM           SSFNAM
+     C                     PARM           SSLNAM
+     C                     PARM           SSONAM
+     C           WTNAME    PARM           WTNAME
+     C           SSQUIT    DIV  100       WQUTYM
+24038C                     SETON                     61
+     C                     ENDDO                           Do N91
+07078C*****                ELSE
+     C*****      WTNUMB    CHAINSPMPAY               91
+     C*                    CALL 'SST508'
+     C*                    PARM           SPFRSM
+     C*                    PARM           SPLASM
+     C*                    PARM           SPMMIM
+     C****       WTNAME    PARM           WTNAME
+     C                     ENDIF
+     C                     ENDSR
+     C********************************************************************
+     C* TBLDES - Table Description                                       *
+     C********************************************************************
+     C           TBLDES    BEGSR
+     C                     MOVEL*BLANK    TBLDSC
+     C                     MOVEL*BLANK    TBLVAL
+     C                     MOVEL'SPGTYP'  TBLNAM
+     C                     MOVELWPGTYP    TBLVAL
+     C                     CALL 'TBLF04'
+     C                     PARM           TBLNAM
+     C                     PARM           TBLVAL
+     C                     PARM           TBLDSC 35
+     C                     PARM           TBLYN   1
+     C                     MOVELTBLDSC    WPGTYT
+     C                     ENDSR
+    C*************************************************************
+    C** GETGST - Get GST Rate                                  **
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           GETGST    BEGSR
+     C                     MOVEL*BLANK    VCODE   2
+     C                     Z-ADD*ZEROS    WICENT
+     C                     Z-ADD*ZEROS    WQDATE
+     C                     Z-ADD*ZEROS    IRATE
+     C                     Z-ADD*ZEROS    GSTRAT
+     C                     MOVEL*BLANK    IVALID
+     C*
+     C                     MOVEL*BLANK    VCODE
+     C           WPGTYP    IFEQ 'D'
+     C           9396      CHAINOPTIONS              91
+     C  N91                MOVELCTLQAL    VCODE            GST Code
+     C                     ELSE
+     C           7503      CHAINOPTIONS              91
+     C  N91                MOVELCTLQAL    VCODE   2
+     C                     ENDIF
+     C*
+     C                     Z-ADD0         WQDATE
+     C                     Z-ADD0         WICENT
+     C           1         CHAININVDAT               91
+     C  N91                Z-ADDDATCUR    WQDATE  60       YMD
+     C  N91                Z-ADDDATCEN    WICENT  10       YMD-CENTRY
+     C*
+     C                     CALL 'GETGST'
+     C                     PARM           VCODE
+     C                     PARM           WICENT
+     C                     PARM           WQDATE
+     C                     PARM           IRATE   52
+     C                     PARM           IVALID  1
+     C*
+     C           IVALID    IFEQ 'N'
+     C                     MOVELERR,10    ERROR
+     C                     ELSE
+     C                     Z-ADDIRATE     GSTRAT  52
+     C                     ENDIF
+     C                     ENDSR
+    C*************************************************************
+    C** INIT - Initialise                                      **
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           INIT      BEGSR
+13079C                     MOVEL*BLANK    WPGTYP
+13079C                     MOVEL*BLANK    WPGTYT
+     C                     Z-ADD*ZEROS    WPGWRS
+     C                     MOVEL*BLANK    WPGWRT
+     C                     Z-ADD*ZEROS    WPGAMT
+     C                     Z-ADD*ZEROS    WPGGST
+     C                     Z-ADD*ZEROS    WTTAMT
+     C                     Z-ADD*ZEROS    WPGINM
+     C                     Z-ADD*ZEROS    VPGUDT
+     C                     Z-ADD*ZEROS    WPGUID
+     C                     MOVEL*BLANK    WPGUIT
+     C                     Z-ADD*ZEROS    WPGUTI
+     C                     Z-ADD*ZEROS    WPGUID
+     C                     Z-ADD*ZEROS    WPGAID
+     C                     MOVEL*BLANK    WPGAIT
+     C*
+     C                     ENDSR
+    C****************************************************************
+    C** INVHDR - Create Invoice Header                            **
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           INVHDR    BEGSR
+     C*
+    C*  Get invoice batch # and create header rec
+     C                     Z-ADD*ZEROS    SIHNUM
+     C                     Z-ADD*HIVAL    XIHNUM  80
+     C           XIHNUM    SETGTSPMIVH
+     C                     READPSPMIVH              N    55
+     C           SIHNUM    ADD  1         WIHNUM  80
+     C                     Z-ADDWIHNUM    SIHNUM
+     C                     Z-ADD55        SIHSRC
+     C                     Z-ADDWTNUMB    STNUMB
+     C                     MOVEL'1'       STTYPE
+     C                     MOVEL*BLANK    SIHPTY
+     C                     Z-ADD0         SCLNUM
+     C                     Z-ADD0         STMLOG
+     C                     Z-ADD0         SIHCSD
+     C                     Z-ADD0         SIHAMT
+     C                     Z-ADD0         SIHGST
+     C                     Z-ADD0         SIHBAL
+     C                     Z-ADD0         SIHBGS
+     C                     MOVELVCODE     SIHGCD
+     C                     Z-ADDGSTRAT    SIHRAT
+     C                     MOVEL'P'       SIHSTS            P=Process
+     C                     Z-ADD0         SIHOAD
+     C                     MOVELTERMID    SIHTRM
+     C*
+     C                     Z-ADDWSYSD     SIHDAT
+     C                     Z-ADDWSYSD     SIHCDT
+     C                     Z-ADDWSYSD     SIHADT
+     C                     TIME           TTIME   60
+     C                     Z-ADDTTIME     SIHCTI
+     C                     Z-ADDTTIME     SIHATI
+     C                     Z-ADDINUSR#    SIHCID
+     C                     Z-ADDINUSR#    SIHAID
+10048C                     Z-ADDWTRNUM    SIHSTR
+     C                     WRITERSPMIVH                99
+     C  N99                SETON                     43    Crt Successful
+    C* If invoice created not successful, go to end
+     C   99                GOTO END
+     C                     Z-ADD*ZEROS    SIDSEQ
+     C                     Z-ADD0         WIHAMT  72
+     C                     Z-ADD0         WIHGST  72
+     C                     ENDSR
+    C*************************************************************
+    C** INVDTL - Initial Invoice Details                           **
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           INVDTL    BEGSR
+     C*
+     C  N43                EXSR INVHDR                     Crt inv hdr
+     C                     ADD  1         SIDSEQ
+     C                     Z-ADDWPGYMN    SIDYMN
+     C                     MOVELWPGTYP    SIDTYP                       ee
+     C                     Z-ADDWPGINM    SIDCOD
+     C                     Z-ADD1         SIDQTY
+     C                     Z-ADDWPGAMT    SIDTUT
+     C                     Z-ADD0         SIDFAC
+     C                     Z-ADD0         SIDMSC
+     C                     Z-ADD0         SIDASF
+     C                     Z-ADD0         SIDDSC           *TO BE COMP
+     C                     Z-ADDWPGGST    SIDGST
+     C                     Z-ADD0         SIDVOD
+     C                     Z-ADD0         SIDVGS
+     C                     Z-ADD0         SIDVDT
+     C                     Z-ADD0         SIDVTI
+     C                     Z-ADD0         SIDVID
+     C                     Z-ADDWPGAMT    SIDBAL
+     C                     Z-ADDWPGGST    SIDBGS
+     C                     MOVEL'A'       SIDSTS           A=ActiveRec
+     C                     WRITERSPMIVD                98
+     C   98                GOTO END
+     C*
+     C* Accumulate header total amt
+     C                     ADD  SIDBAL    WIHAMT
+     C                     ADD  SIDGST    WIHGST
+     C*
+     C                     EXSR CRTSTX                     Crt txn dtl
+     C                     EXSR CRTPTX                     Crt pay txn
+     C                     EXSR CRTGST                     Crt GST aud
+     C   43                DO
+     C           SIHNUM    CHAINSPMIVH               97
+     C  N97                DO
+     C                     Z-ADDWIHAMT    SIHAMT
+     C                     Z-ADDWIHGST    SIHGST
+     C                     Z-ADDWIHAMT    SIHBAL
+     C                     Z-ADDWIHGST    SIHBGS
+     C                     MOVEL'A'       SIHSTS            A=Active
+     C                     UPDATRSPMIVH
+     C                     SETOF                     43
+     C                     ENDDO                            Do 97
+     C                     ENDDO                            DO 43
+     C                     ENDSR
+    C*************************************************************
+    C** CRTSTX - Initial School Transaction file                   **
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           CRTSTX    BEGSR
+     C           WTRNUM    CHAINTBLSTR               96
+     C  N96                MOVELSTRHDO    STRLTP
+     C                     Z-ADDWTRNUM    STRLOC
+     C                     Z-ADDWPGINM    STITEM
+     C*
+     C   45                Z-ADD11        STXTYP           Deposit
+     C   46                Z-ADD05        STXTYP           Reg Fee
+     C   47                Z-ADD06        STXTYP           Late/GIRO
+     C                     Z-ADDWICENT    STRCEN
+     C                     Z-ADDWQDATE    STXDAT
+     C                     Z-ADD1         STRQTY
+     C                     Z-ADDWPGAMT    STRCST
+     C                     Z-ADDWPGAMT    STRRET
+     C                     MOVEL*BLANK    STRDSC
+     C                     MOVEL*BLANK    TXNDSC           clear dsc
+     C                     MOVEL'INV #'   TXNDSC                 dsc
+     C                     MOVELSIHNUM    INVNUM
+     C                     MOVELTXNDSC    STRDSC
+     C                     Z-ADDSIDDSC    STDAMT
+     C                     Z-ADD*ZEROS    SGBNUM
+     C                     Z-ADD*ZEROS    SGBSBS
+     C                     Z-ADD*ZEROS    SGBCAT
+     C                     Z-ADD*ZEROS    SGBSCT
+     C                     MOVEL*BLANK    STFLAG
+     C                     Z-ADD*ZEROS    STPCEN
+     C                     Z-ADD*ZEROS    STPDTE
+     C                     MOVEL*BLANK    STRREF
+     C                     MOVE WTNUMB    STRREF
+     C                     MOVELINUSR#    STSTNM           User#
+     C                     WRITERSCHAUD                98
+     C                     ENDSR
+    C*****************************************************************
+    C** CRTPTX - Initial Payment Transaction file                   **
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           CRTPTX    BEGSR
+     C                     Z-ADDWSYSD     SPACDT
+     C                     Z-ADDTTIME     SPACTI
+     C                     Z-ADDINUSR#    SPACID
+     C                     Z-ADDSIHSRC    SPASRC                       ion
+     C                     Z-ADDWTNUMB    STNUMB
+     C                     MOVEL'1'       STTYPE
+     C                     Z-ADD0         SPABSN
+     C                     Z-ADD0         SPASBS
+     C                     Z-ADD0         SPACAT
+     C                     Z-ADD0         SPASCT
+     C                     Z-ADD0         SPATXN
+     C                     Z-ADDWTRNUM    STRNUM
+     C                     Z-ADD*ZEROS    SPALOG
+     C                     Z-ADD*ZEROS    SPASEQ
+     C                     Z-ADDSIHNUM    SPAINM
+     C                     MOVEL*BLANK    SPATRM
+     C                     Z-ADD*ZEROS    SPAPNM
+     C                     Z-ADD0         SPACSD
+     C                     MOVELSIDTYP    SPAUTY
+     C                     Z-ADDSIDCOD    SPANUM
+     C                     Z-ADDSIDQTY    SPAQTY
+     C                     Z-ADDSIDYMN    SPAIYM
+     C                     Z-ADDSIDTUT    SPATUT
+     C                     Z-ADDSIDFAC    SPAFAC
+     C                     Z-ADDSIDMSC    SPAMSC
+     C                     Z-ADDSIDASF    SPAASF
+     C                     Z-ADDSIDDSC    SPADSC
+     C                     MOVELSIHGCD    SPAGCD
+     C                     Z-ADDSIHRAT    SPARAT
+     C                     Z-ADDSIDGST    SPAGST
+     C                     Z-ADD*ZEROS    SPATCN
+     C                     Z-ADD*ZEROS    SPATPM
+     C                     Z-ADD*ZEROS    SPATPA
+     C                     Z-ADD*ZEROS    SPARYM
+     C                     Z-ADD*ZEROS    SPARYA
+     C                     Z-ADD*ZEROS    SPAGLN
+     C                     Z-ADDSTXTYP    SPAGLN
+     C                     MOVEL'X'       SPAGLI
+     C                     Z-ADDWSYSD     SPAUDT
+     C                     Z-ADDTTIME     SPAUTI
+     C                     Z-ADDINUSR#    SPAUID
+     C                     WRITERSPMAUD                98
+     C                     ENDSR
+    C*****************************************************************
+    C* Subroutine  : CRTGST                                          *
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           CRTGST    BEGSR
+     C                     Z-ADD0         TAXGST 132
+     C   45                Z-ADD63        GSTTXN           Deposit
+     C   46                Z-ADD62        GSTTXN           Reg Fee
+     C   47                Z-ADD62        GSTTXN           Late/GIRO
+     C                     Z-ADDSIDGST    GSTTAX                       AMT
+     C                     Z-ADDSIDBAL    GSTTAM           GST TAX AMT
+     C                     Z-ADDSIDGST    GSTAMT           GST AMT (INPUT)
+     C                     Z-ADDSIDBAL    GSTTOT           GST TOT
+     C                     ADD  SIDGST    GSTTOT           GST TOT
+     C*
+     C                     MOVE ' '       GSTTYP           GST TYPE
+     C                     MOVEL*BLANK    GSTDSC           DSC
+     C           GSTTXN    CHAINGSTGLI               99
+     C  N99                DO
+     C                     MOVELGSTTIO    GSTTYP
+     C                     MOVELGSTTDS    GSTDSC
+     C                     ENDDO
+     C                     MOVELSIHGCD    GSTCDE
+     C                     Z-ADDWICENT    GSTICT
+     C                     Z-ADDWQDATE    GSTIDT
+     C                     Z-ADDWTNUMB    GSTCVN           CUST
+     C                     MOVEL*BLANK    GSTRA#           RA#
+     C                     Z-ADD0         GSTRAC           RA CEN
+     C                     Z-ADD0         GSTRAD           RA DATE
+     C*
+     C                     MOVEL*BLANK    GSTINV
+     C                     MOVELSIHNUM    GSTINV
+     C                     MOVEL*BLANK    GSTREF           REF
+     C                     Z-ADD0         GSTRCT
+     C                     Z-ADD0         GSTRDT
+     C                     MOVEL*BLANK    GSTSTS           STS
+     C                     Z-ADD0         GSPCEN           Proc.Centur y
+     C                     Z-ADD0         GSPDAT           Proc.Date
+     C                     MOVEL*BLANK    GSPUSR           User-Id
+     C                     Z-ADD0         GSTDPT           Dept
+     C                     Z-ADDWTRNUM    GSTSTR           Store
+     C                     Z-ADD0         GSTDPS
+     C*
+     C                     WRITERGSTAUD
+     C*
+     C                     ENDSR
+     C**===============================================================
+ **   ERROR MESSAGES TABLE........60 LENGTH..................
+    Student type must be entered.                           01
+    Student type must be 1.                                 02
+    Please eneter a valid student #.                        03
+    Student number does not exist.                          04
+    Payer number does not exist.                            05
+    Item type must be entered.                              06
+    Item type is not valid.                                 07
+    Item Year/Month must not be blank !                     08
+    Item  Year/Month must be in YYYYMM format.              09
+    Error in geting GST Rate.                               10
+Determine who is using payment rec b/f pressing Cmd 05.     11
+Payment record voided successfully.                         12
+Payment record not active not allow to void.                13
+Payment record does not exist.                              14
+Payment record is active in general payment file.           15
+Student has made payment for this payment type.Pls check.   16
+Item Year/Month must be >= current month.                   17
+Total amount must be > zeros. Pls check with ITD.           18
+Item Year/Month must be <= current month.                   19
+Student already terminated, not allow to create rec.        20
+    Item Year/Month must not < 200707.                      21
+Outstanding exist. Not allow to create new record.          22
+Deposit payment already exist.                              23
+You are not authorised or not within student active month.  24
+     School number must be entered.                         25
+     School number must be valid school number.             26
+     You are not authorised to access this school.          27

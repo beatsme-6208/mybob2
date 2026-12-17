@@ -1,0 +1,661 @@
+    šH*****************************************************************
+    šH* YAMAHA MUSIC (ASIA) PTE LTD, INFORMATION TECHNOLOGY DIVISION  *
+    šH*---------------------------------------------------------------*
+    šH*             TECHNICAL SERVICE MANAGEMENT SYSTEM               *
+    šH*****************************************************************
+    šH*  PROGRAM NAME  :  STC571                                      *
+    šH*  DESCRIPTION   :  Teacher Teaching Class Enquiry              *
+    šH*  DATE WRITTEN  :  09 April 2002                               *
+    šH*  WRITTEN BY    :  Janice Tay                                  *
+    šH**++++++++++++++++++++++++++++++++++++++++++**++++++++++++++****
+    šH*  Date    Name    Description                                  *
+    šH* 04/06/02 TAYLH   Chk if ZCJDAY<>Blank, only select day code=  *
+    šH*                  ZCJDAY for second retreive of class schedule *
+    šH* 26/07/02 TAYLH   If ZCLSTS ='A' , if class details not found  *
+    šH*                  skip get last rec                            *
+    šH*                  For lookup SGMCLJL1, check ZTCNUM=SCJTCH     *
+    šH* 15/01/07 TAYLH   Add Select class actual start date start from*
+    šH*                  remove the following check:                  *
+    šH*                  If ZCLSTS ='A' , if class details not found  *
+    šH*                  skip get last rec                            *
+    šH* 27/01/11 TAYLH   Get schedule time base on system date        *
+    šH* 25/08/16 TAYLH   Skip class schedule if class act < sys &     *
+    šH*                  class schedule > sys                         *
+    šH* 13/09/16 TAYLH   Amend prog bugs                              *
+    šH* 02/03/17 TAYLH   Add field teacher schedule start date,show   *
+    šH*                  schedule base on system mth not sys date     *
+    šH*                  eg. show schedule start 6/3/17 in sys date   *
+    šH*                  2/3/17  (Mar 2017)                           *
+    šH* 17/09/19 TAYLH   Add KIOSK class count                        *
+    šH* 20/02/20 TAYLH   Add Teacher Class End Month                  *
+    šH*****************************************************************
+     FSTC571FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN2
+     FMENUCTL IF  E                    DISK                           UC
+     FSGMCLS  IF  E           K        DISK
+     FSGMCLJL1IF  E           K        DISK
+     FSGMCLJL2IF  E           K        DISK
+     F            RSGMCLJ                           KRENAMEGMCLJL2
+     FSGMCCU  IF  E           K        DISK
+     FSGMCCUL1IF  E           K        DISK
+     F            RSGMCCU                           KRENAMEGMCCUL1
+     FSTCMST  IF  E           K        DISK
+     FWRKREGL1UF  E           K        DISK                      A
+     FTBLFLDL1IF  E           K        DISK
+17099FKSCKLDL1IF  E           K        DISK
+     F*
+    šE***** Array Specification ***************************************
+     E                    ERR     1  10 60               Error Messages
+    šI***** Input Specification ***************************************
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+    šI** DATE - YYYYMMDD
+     I            DS
+     I                                        1   80TEMDAT
+     I                                        1   60TEMYM
+     I                                        7   80TEMDD
+     C*****************************************************************
+     C           *ENTRY    PLIST
+     C                     PARM           XTCNUM  50
+     C                     PARM           XFLG    1
+     C*
+     C* XFLG= I     (call by program STC565)
+     C* XFLG= Blank (call by program STC567CL)
+     C*
+     C           XFLG      IFEQ 'I'
+     C                     SETON                     60
+     C                     ELSE
+     C                     SETOF                     60
+     C                     ENDIF
+     C*
+     C                     Z-ADDXTCNUM    ZTCNUM
+     C                     Z-ADD*ZERO     XTCNUM
+     C                     Z-ADD10        SCRNSZ  30
+     C*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+     C***
+    šC* Get the screen system date with the century inclusive
+     C                     CALL 'DATE10'
+     C                     PARM           SCDATE           With Century
+     C*
+     C                     Z-ADD0         SYSDAT  80
+     C                     CALL 'DAT507'
+     C                     PARM SCDATE    INDATE  80       DDMMYYYY
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C                     PARM           SYSDAT  80       YYYYMMDD    d
+     C           SYSDAT    DIV  100       WSYSM   60
+     C*
+17099C           KKLD1     KLIST
+  |  C                     KFLD           YCLNUM
+  |  C                     KFLD           WSTS
+17099C                     MOVEL'A'       WSTS    1
+     C*
+     C                     Z-ADD0         WFRDTE
+     C                     Z-ADD0         FRDATE
+     C*
+     C*
+     C* Default class status
+     C                     MOVEL'SZSTSF'  TBLNAM
+     C                     MOVEL*BLANK    TBLVAL
+     C           TBLNAM    CHAINTBLFLDL1             99
+     C  N99                MOVELTBLVAL    ZCLSTS  1
+     C*
+     C*
+     C                     EXSR NEWOPT
+     C*
+    ˜C           START     TAG
+     C                     WRITESCRN3
+     C                     EXFMTSCRN1                      SCRN1
+     C                     MOVEA'000'     *IN,21           INITIALIZE
+     C                     MOVEA'0000'    *IN,24           INITIALIZE
+     C                     MOVEL*BLANK    ERROR
+     C*
+    šC*---- Cmd 01 = Return
+     C   KA                GOTO END
+     C*
+    šC*---- Cmd 02 = Search Teacher#
+     C   KB                DO
+     C                     CALL 'STC501'
+     C                     PARM ZTCNUM    VTCNUM  50
+     C                     Z-ADDVTCNUM    ZTCNUM
+     C                     SETON                     02
+     C                     ENDDO
+    šC*
+    šC*---- Cmd 03 = Search course unit short name
+    šC*
+     C   KC                DO
+     C                     Z-ADD*ZEROS    XGUNUM
+     C                     MOVEL*BLANK    XGUSNM
+     C                     CALL 'SGM551'
+     C                     PARM           XGUNUM  60
+     C                     PARM ZGUSNM    XGUSNM  8
+     C           XGUSNM    CABEQ*BLANK    START
+     C                     MOVELXGUSNM    ZGUSNM
+     C                     Z-ADD0         ZGUNUM
+     C                     MOVEL*BLANK    ZGUDSC
+     C           ZGUSNM    CHAINSGMCCUL1             96
+     C  N96                Z-ADDSGUNUM    ZGUNUM  60
+     C  N96                MOVELSGUDSC    ZGUDSC
+     C                     SETON                     02
+     C                     ENDDO                           KC
+     C*
+    šC*
+    šC*    Validate teacher #
+    šC*
+     C                     MOVEL*BLANK    ZTCNAM
+     C           ZTCNUM    CHAINSTCMST               99
+     C   99                DO
+     C                     MOVELERR,1     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDDO
+     C  N99                DO
+     C                     CALL 'SST508'
+     C                     PARM           STFNAM 12
+     C                     PARM           STLNAM 16
+     C                     PARM           STONAM 16
+     C                     PARM           TNAME1 40
+     C*
+     C                     MOVELTNAME1    ZTCNAM
+     C                     ENDDO
+     C*
+    šC*---- Cmd 06 = View Relieved Classes
+24094C   KF                DO
+  |  C                     CALL 'STC773'
+  |  C                     PARM ZTCNUM    VTCNUM  50
+  |  C                     PARM 'I'       VFLG    1
+  |  C                     GOTO START
+24094C                     ENDDO
+    šC*
+    šC*    Validate course unit
+    šC*
+     C                     Z-ADD*ZEROS    ZGUNUM
+     C                     MOVEL*BLANK    ZGUDSC
+     C           ZGUSNM    IFNE *BLANK
+     C           ZGUSNM    CHAINSGMCCUL1             98
+     C  N98                Z-ADDSGUNUM    ZGUNUM
+     C  N98                MOVELSGUDSC    ZGUDSC
+     C   98                DO
+     C                     MOVELERR,2     ERROR
+     C                     SETON                     22
+     C                     GOTO START
+     C                     ENDDO
+     C                     ENDIF
+    šC*
+    šC*    Validate Day Code
+    šC*
+     C           ZCJDAY    IFEQ '?'
+     C                     MOVEL'SZDAYC'  TBLNAM
+     C                     MOVEL*BLANK    TBLVAL
+     C                     CALL 'TBLF03'
+     C                     PARM           TBLNAM  6
+     C                     PARM           TBLVAL  6
+     C           TBLVAL    IFNE *BLANK
+     C                     MOVELTBLVAL    ZCJDAY
+     C                     ELSE
+     C                     MOVELXCJDAY    ZCJDAY
+     C                     ENDIF
+     C                     ENDIF                           wtimod = '?'
+     C*
+     C           ZCJDAY    IFNE *BLANK
+     C                     MOVEL'SZDAYC'  TBLNAM
+     C                     MOVELZCJDAY    TBLVAL
+     C                     CALL 'TBLF04'
+     C                     PARM           TBLNAM  6
+     C                     PARM           TBLVAL  6
+     C                     PARM           TBLDSC 35
+     C                     PARM           TBLYN   1
+     C           TBLYN     IFNE 'Y'
+     C                     MOVELERR,3     ERROR
+     C                     SETON                     23
+     C                     MOVEL*BLANK    ZCJDAT
+     C                     GOTO START
+     C                     ENDIF                           tblyn <>'y'
+     C                     MOVELTBLDSC    ZCJDAT
+     C                     ENDIF                           ZOPDAY<>' '
+     C                     MOVELZCJDAY    XCJDAY  1
+    šC*
+    šC*    Validate class actual start date from
+    šC*
+     C                     Z-ADD0         FRDATE  80
+     C           WFRDTE    IFNE 0
+     C                     CALL 'DAT507'
+     C                     PARM WFRDTE    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C           FRDATE    PARM           OTDATE  80
+     C*
+     C*
+    šC*  in valid ddmmyyyy format
+     C                     MOVEL*BLANKS   ERRFDT
+     C                     CALL 'SGM525'
+     C                     PARM WFRDTE    INDATE  80
+     C                     PARM           ERRFDT  1
+     C           ERRFDT    IFEQ 'Y'
+     C                     MOVELERR,6     ERROR
+     C                     SETON                     25
+     C                     GOTO START
+     C                     ENDIF                           WFRDTE<>' '
+     C                     ENDIF                           WFRDTE=0
+    šC* Validate End Month
+20020C                     Z-ADD0         WYMD
+20020C           WNDMTH    IFNE *ZERO
+  |  C                     Z-ADD0         TEMDAT
+  |  C                     Z-ADD0         TEMYM
+     C                     Z-ADD0         TEMDD
+     C                     Z-ADDWNDMTH    TEMYM
+     C                     Z-ADD01        TEMDD
+     C                     Z-ADDTEMDAT    XYYMM   80        YMD
+     C                     Z-ADDTEMDAT    WYMD    80        YMD
+     C                     Z-ADD0         ZYYMM   80        DMY
+     C                     CALL 'DAT507'
+     C                     PARM XYYMM     INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           ZYYMM     PARM           OTDATE  80        DMY
+     C*
+    šC*  In valid DDMMYYYY format
+     C                     MOVEL*BLANKS   ERRFDT
+     C                     CALL 'SGM525'
+     C                     PARM ZYYMM     INDATE  80       DMY
+     C                     PARM           ERRFDT  1
+     C           ERRFDT    IFEQ 'Y'
+     C                     MOVELERR,7     ERROR
+     C                     SETON                     27
+     C                     GOTO START
+     C                     ENDIF
+    šC*  in valid year range
+     C                     MOVEL*BLANKS   ERRFDT
+     C                     CALL 'DAT506'
+     C                     PARM ZYYMM     INDATE  80       DMY
+     C                     PARM           ERRFDT  1
+     C                     PARM           ERROR
+     C           ERRFDT    IFEQ 'Y'
+  |  C                     SETON                     26
+  |  C                     GOTO START
+  |  C                     ENDIF
+  | šC*  Check End Mth with System Month
+     C           WNDMTH    IFGE WSYSM
+     C           ZCLSTS    ANDEQ'I'
+     C                     MOVELERR,8     ERROR
+     C                     SETON                     27
+     C                     GOTO START
+     C                     ENDIF
+     C           WNDMTH    IFLT WSYSM
+     C           ZCLSTS    ANDEQ'A'
+     C                     MOVELERR,9     ERROR
+     C                     SETON                     27
+     C                     GOTO START
+     C                     ENDIF
+20020C                     ENDIF
+    šC*
+    šC*   Validate Class Status
+    šC*
+     C           ZCLSTS    IFEQ '?'
+     C                     MOVEL'SCLSTS'  TBLNAM
+     C                     MOVEL*BLANK    TBLVAL
+     C                     CALL 'TBLF03'
+     C                     PARM           TBLNAM  6
+     C                     PARM           TBLVAL  6
+     C                     MOVELTBLVAL    ZCLSTS
+     C                     ENDIF
+     C*
+     C           ZCLSTS    IFNE *BLANK
+     C                     MOVEL'SCLSTS'  TBLNAM
+     C                     MOVELZCLSTS    TBLVAL
+     C                     CALL 'TBLF04'
+     C                     PARM           TBLNAM  6
+     C                     PARM           TBLVAL  6
+     C                     PARM           TBLDSC 35
+     C                     PARM           TBLYN   1
+     C           TBLYN     IFNE 'Y'
+     C                     MOVELERR,4     ERROR
+     C                     SETON                     26
+     C                     GOTO START
+     C                     ENDIF                           tblyn <>'y'
+     C                     ENDIF                           ZOPDAY<>' '
+    šC*
+     C*
+     C                     Z-ADDSFLLOC    SFSTRT
+     C*
+     C*-------------------------------------------------------
+     C* NEW SEARCH FIELD ENTERED?
+     C*
+     C   02                DO                              02 = CHG ON SCR
+     C                     EXSR NEWOPT
+     C                     GOTO START
+     C                     END
+     C*
+     C*-------------------------------------------------------
+     C* SEE IF THERE WAS A SELECTION (IF SUBFILE NOT EMPTY)
+     C*
+     C  N51                GOTO START                       NO DETAIL
+     C*                                                     RECORDS
+     C*----------------------------------------------------------------
+     C* PROCESS DETAIL RECORDS - FIND OUT IF ANY WERE SELECTED
+     C*
+     C                     SETOF                     91
+     C                     READCSCRN2                    91
+     C           *IN,91    DOWEQ'0'
+     C*
+     C           SEL       IFEQ 'L'
+     C                     MOVE *BLANK    SEL
+     C                     UPDATSCRN2
+     C                     CALL 'SGM601'
+     C                     PARM YCLNUM    OUTNMB  80
+     C                     ENDIF
+     C*
+     C           SEL       IFEQ 'S'
+     C                     MOVE *BLANK    SEL
+     C                     UPDATSCRN2
+     C                     CALL 'SST605'
+     C                     PARM YCLNUM    OUTNMB  80
+     C                     ENDIF
+     C*
+     C           SEL       IFNE *BLANK
+     C                     MOVEL*BLANK    SEL
+     C                     UPDATSCRN2
+     C                     ENDIF
+     C*
+     C                     READCSCRN2                    91
+     C                     ENDDO
+     C*
+     C                     GOTO START
+     C*-------------------------------------------------------
+     C*
+    ˜C           END       TAG
+     C                     SETON                     LR
+     C                     RETRN
+     C*****************************************************************
+     C* A NEW SELECTION OPTION WAS SPECIFIED SO GO AND REDISPLAY THE
+     C* SUBFILE
+     C*
+     C           NEWOPT    BEGSR
+     C*
+     C                     Z-ADD0         VCLNUM
+     C           ZTCNUM    CHAINSTCMST               90
+     C                     MOVEL*BLANK    ZTCNAM
+     C  N90                DO
+     C                     CALL 'SST508'
+     C                     PARM           STFNAM 12
+     C                     PARM           STLNAM 16
+     C                     PARM           STONAM 16
+     C                     PARM           TNAME1 40
+     C*
+     C                     MOVELTNAME1    ZTCNAM
+     C                     ENDDO
+     C*
+     C           ZTCNUM    SETLLSGMCLJL2
+     C                     Z-ADD0         RRN     50
+     C                     Z-ADD0         SAVRRN  50
+     C                     SETON                     50
+     C                     WRITESCRN1
+     C                     SETOF                     505155
+     C*
+     C                     EXSR LDSFLE
+     C                     ENDSR
+     C********************************************************************
+     C* LDSFLE - LOAD ONE PAGE OF SUBFILE.                               *
+     C********************************************************************
+     C           LDSFLE    BEGSR
+     C*
+     C* Delete recs before process new recs
+     C           *LOVAL    SETLLWRKREGL1
+     C                     READ WRKREGL1                 58
+     C           *IN58     DOWEQ'0'
+     C                     DELETWRKREGL1
+     C                     READ WRKREGL1                 58
+     C                     ENDDO
+     C*
+     C                     Z-ADDSAVRRN    RRN
+     C*
+     C                     SETOF                     55
+     C           ZTCNUM    READESGMCLJL2                 55
+     C           *IN55     DOWEQ'0'
+     C                     MOVEL*BLANK    WSTELH
+     C                     Z-ADD0         WGUNUM
+     C                     Z-ADD0         WTRNUM
+     C                     Z-ADD0         WCLNUM
+     C                     Z-ADD0         WCLASD
+     C                     Z-ADD0         WSMCSD
+     C                     MOVEL*BLANK    WCJDAY
+     C                     Z-ADD0         WCJSTI
+     C                     Z-ADD0         WCJETI
+     C                     Z-ADD0         WSNUMB
+     C                     Z-ADD0         WTDNUM
+02037C                     Z-ADD0         WPRDTE           For SCJSDT
+     C           SCLNUM    IFEQ VCLNUM
+     C                     GOTO NXTREC
+     C                     ENDIF
+     C*
+     C           ZCJDAY    IFNE *BLANK
+     C           ZCJDAY    ANDNESCJDAY
+     C                     GOTO NXTREC
+     C                     ENDIF
+     C*
+20020C           WYMD      IFNE *ZEROS
+     C           WYMD      ANDGTSCJEDT
+     C                     GOTO NXTREC
+20020C                     ENDIF
+     C*
+     C           SCLNUM    CHAINSGMCLS               92
+25086C   92                GOTO NXTREC
+     C  N92                DO
+     C*
+15017C           SCLASD    IFLT FRDATE
+|    C           FRDATE    ANDNE0
+|    C                     GOTO NXTREC
+---- C                     ENDIF
+     C*
+     C           ZCLSTS    IFNE *BLANK
+     C           ZCLSTS    ANDNESCLSTS
+     C                     GOTO NXTREC
+     C                     ENDIF
+     C*
+     C           ZGUNUM    IFNE *ZEROS
+     C           ZGUNUM    ANDNESGUNUM
+     C                     GOTO NXTREC
+     C                     ENDIF
+     C           SGUNUM    CHAINSGMCCU               93
+     C  N93                MOVELSGUSNM    WSTELH
+     C  N93                Z-ADDSGUNUM    WGUNUM
+     C                     Z-ADDSTRNUM    WTRNUM
+     C                     Z-ADDSCLNUM    WCLNUM
+     C                     Z-ADDSCLASD    WCLASD
+     C                     Z-ADDSCLMAX    WSMCSD
+     C                     Z-ADDSCLCUR    WSMCED
+     C                     Z-ADDSCLRES    WSSAGE
+25086C***                  ENDDO                           Do 92
+     C*
+     C                     SETOF                     62
+02037C***        SCLNUM    SETLLSGMCLJL1
+  |  C*          SCLNUM    READESGMCLJL1                 53
+02037C***        *IN53     DOWEQ'0'
+     C*
+     C           ZTCNUM    IFNE SCJTCH
+     C                     GOTO NXTSUB
+     C                     ENDIF
+     C*
+     C           SCJSDT    IFEQ SCJEDT
+     C                     GOTO NXTSUB
+     C                     ENDIF
+     C*
+     C           ZCJDAY    IFNE *BLANK
+     C           ZCJDAY    ANDNESCJDAY
+     C                     GOTO NXTSUB
+     C                     ENDIF
+     C*
+     C* If ZCLSTS='A' , skip class schedule end date < sys date
+     C*
+     C           SCJEDT    IFLT SYSDAT
+     C           ZCLSTS    ANDEQ'A'
+     C                     GOTO NXTSUB
+     C                     ENDIF
+     C*
+     C* Select class subject which start <= Sys date & start <>end date
+     C*
+12017C*****      SCJSDT    IFGT SYSDAT
+     C*****      SCJSDT    OREQ SCJEDT
+12017C           SCJSDT    IFEQ SCJEDT
+     C                     GOTO NXTSUB
+     C                     ENDIF
+     C*
+     C* If class already started skip if schedule start date > sys date
+02037C** 27011   SCJSDT    IFGT SYSDAT
+  |  C*          SCLASD    ANDLTSYSDAT
+  |  C*                    GOTO NXTSUB
+02037C** 27011             ENDIF
+     C*
+     C* If class str later skip if schedule str date > class actual str
+27011C           SCLASD    IFGT SYSDAT
+  |  C           SCJSDT    ANDGTSCLASD
+  |  C                     GOTO NXTSUB
+27011C                     ENDIF
+     C*
+     C                     MOVELSCJDAY    WCJDAY
+     C                     Z-ADDSCJSTI    WCJSTI
+     C                     Z-ADDSCJETI    WCJETI
+     C                     Z-ADDSTDSTR    WSNUMB
+     C                     Z-ADDSTDNUM    WTDNUM
+02037C                     Z-ADDSCJSDT    WPRDTE
+     C                     SETON                     62
+02037C***                  LEAVE
+  |  C***        NXTSUB    TAG
+  |  C***        SCLNUM    READESGMCLJL1                 53
+02037C***                  ENDDO
+     C* If class status is 'A' and class details for the teacher not
+     C* found, skip get last rec  26/7/02  - Remove on 15/01/07
+15017C******     ZCLSTS    IFEQ 'A'
+     C*          *IN62     ANDEQ'0'
+     C*                    GOTO NXTREC
+-----C******               ENDIF
+     C*
+     C* If no detail record was found, then read backward
+     C*
+     C  N62                DO
+15017C*******    SCLNUM    SETLLSGMCLJL1
+     C*******    SCLNUM    READESGMCLJL1                 61
+     C           SCLNUM    CHAINSGMCLJL1             61
+     C*
+     C  N61                DO
+     C*
+     C           ZTCNUM    IFNE SCJTCH
+     C                     GOTO NXT2
+     C                     ENDIF
+     C*
+     C           ZCJDAY    IFNE *BLANK
+     C           ZCJDAY    ANDNESCJDAY
+     C                     GOTO NXT2
+     C                     ENDIF
+     C*
+     C* If class already started skip if schedule start date > sys date
+25086C           SCJSDT    IFGT SYSDAT
+  |  C           SCLASD    ANDLTSYSDAT
+  |  C                     GOTO NXT2
+  |  C                     ENDIF
+  |  C*
+  |  C           SCJSDT    IFEQ SCJEDT
+25086C                     GOTO NXT2
+13096C*** 25086            GOTO NXTSUB
+25086C                     ENDIF
+     C*
+     C                     MOVELSCJDAY    WCJDAY
+     C                     Z-ADDSCJSTI    WCJSTI
+     C                     Z-ADDSCJETI    WCJETI
+     C                     Z-ADDSTDSTR    WSNUMB
+     C                     Z-ADDSTDNUM    WTDNUM
+02037C                     Z-ADDSCJSDT    WPRDTE
+     C                     SETON                     62
+     C                     ENDDO                           Do 61
+     C                     ENDDO                           Do 62
+    ˜C           NXT2      TAG
+     C   62                DO
+     C                     MOVEL'G'       WGUTYP           UseByLogicFl
+     C                     WRITERWRKREG
+     C                     Z-ADDSCLNUM    VCLNUM  80
+     C                     ENDDO
+25086C                     ENDDO                           Do 92
+0203˜C           NXTSUB    TAG
+    ˜C           NXTREC    TAG
+     C           ZTCNUM    READESGMCLJL2                 55
+     C                     ENDDO
+     C*
+     C           *LOVAL    SETLLWRKREGL1
+     C                     READ WRKREGL1                 58
+     C                     EXSR INTSF2
+     C           *IN58     DOWEQ'0'
+     C  N51                SETON                     51
+     C                     ADD  1         RRN
+     C                     MOVE *BLANKS   SEL
+     C                     MOVELWSTELH    YGUSNM
+     C                     Z-ADDWTRNUM    YTRNUM
+     C                     Z-ADDWCLNUM    YCLNUM
+     C*          Convert Start Dt to DDMMYYYY
+     C                     CALL 'DAT507'
+     C                     PARM WCLASD    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           YCLASD    PARM           OTDATE  80       Start Dt    d
+02037C*
+  |  C                     Z-ADD0         YCJSDT
+  |  C                     CALL 'DAT507'
+  |  C                     PARM WPRDTE    INDATE  80
+  |  C                     PARM 'YMD'     INFORM  3
+  |  C                     PARM 'DMY'     OTFORM  3
+02037C           YCJSDT    PARM           OTDATE  80       Start Dt    d
+     C                     MOVELWCJDAY    YCJDAY
+     C                     Z-ADDWCJSTI    YCJSTI
+     C                     Z-ADDWCJETI    YCJETI
+17099C***                  Z-ADDWSNUMB    YTDSTR
+     C                     Z-ADDWTDNUM    YTDNUM
+     C                     Z-ADDWSMCSD    YCLMAX
+     C                     Z-ADDWSMCED    YCLCUR
+     C                     Z-ADDWSSAGE    YCLRES
+17099C                     Z-ADD0         YKIOSK
+  |  C           KKLD1     CHAINKSCKLDL1             81
+  |  C  N81                DO
+  |  C                     Z-ADDKSCBLC    YKIOSK
+  |  C                     SUB  YKIOSK    YCLRES
+17099C                     ENDDO
+     C                     WRITESCRN2
+     C                     READ WRKREGL1                 58
+     C                     ENDDO
+     C*
+    ˜C           ENDREC    TAG
+     C*
+     C                     Z-ADD1         SFSTRT
+     C                     Z-ADDRRN       SAVRRN
+     C*
+     C                     ENDSR
+     C********************************************************************
+     C* INTSF2 - Initialise Details                                      *
+     C********************************************************************
+     C           INTSF2    BEGSR
+     C                     MOVEL*BLANK    YGUSNM
+     C                     Z-ADD0         YTRNUM
+     C                     Z-ADD0         YCLNUM
+     C                     Z-ADD0         YCLASD
+     C                     Z-ADD0         YCLMAX
+     C                     Z-ADD0         YCLCUR
+     C                     Z-ADD0         YCLRES
+     C                     MOVEL*BLANK    YCJDAY
+     C                     Z-ADD0         YCJSTI
+     C                     Z-ADD0         YCJETI
+17099C***                  Z-ADD0         YTDSTR
+     C                     Z-ADD0         YTDNUM
+17099C                     Z-ADD0         YKIOSK
+     C                     ENDSR
+     C*****************************************************************
+** ERR 8901234567890123456789012345678901234567890123456
+    Please enter valid teacher number.                            01
+    Please eneter a valid course unit                             02
+    Please eneter a valid day code                                03
+    Please eneter a valid class status or blank.                  04
+    Actual Date From must be entered.                             05
+    Actual Date From must be in DDMMYYYY format.                  06
+   End month must be in YYYYMM format.                            07
+End month >= System Month, class status must be 'A'-Active.       08
+End month < System Month, class status must be 'I'-Inactive.      09

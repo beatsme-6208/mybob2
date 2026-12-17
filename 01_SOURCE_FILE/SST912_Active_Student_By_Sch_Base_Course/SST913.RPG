@@ -1,0 +1,778 @@
+     H** Program Name : SST913                                       **
+    šH** Created On   : 25/10/2011                                   **
+    šH** Created By   : TAYLH                                        **
+    šH** Yamaha Req   : Print Active Student Count By Sch/Base/Course**
+    šH**                                                             **
+    šH** Date    Name   Description                                  **
+    šH** 030212  TAYLH  Chg new report format to take care school    **
+    šH**                more than 12 schools                         **
+    šH** 161020  TAYLH  Add new report to take more school (>16)     **
+    šF**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     FMENUCTL IF  E                    DISK                           UC
+     FSENENR  IF  E                    DISK
+     FMENUPRF IF  E           K        DISK
+     FWRKDLC  IF  E           K        DISK
+     FTBLSTR  IF  E           K        DISK
+     FSGMBSE  IF  E           K        DISK
+     FSGMCCTL1IF  E           K        DISK
+     FSCHUCT  IF  E           K        DISK
+     FSCHCPD  IF  E           K        DISK
+     FSST913RPO   E             01     PRINTER
+16100FSST913R2O   E             02     PRINTER
+    šE*****************************************************************
+16100E***                 SCH        24  3 0             Sch#
+  |  E***                 CNT        24  7 0             Count
+  |  E                    SCH        32  3 0             Sch#
+16100E                    CNT        32  7 0             Count
+    šI**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šI** user id
+     I           SDS
+     I                                      254 263 USERID
+    šI** DATE - DDMMYYYY
+     I            DS
+     I                                        1   60TEMYM
+     I                                        1   40TEMYY
+     I                                        5   60TEMMM
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC*
+     C           *ENTRY    PLIST
+     C                     PARM           PYYMM   60       YYYYMM
+     C*
+     C           KEYS2     KLIST
+     C                     KFLD           INUSR#
+     C                     KFLD           SFEBSE
+     C*
+     C* Compute previous month
+     C           PYYMM     SUB  1         WPREYM  60       Prev Month
+     C                     Z-ADD0         TEMYM
+     C                     Z-ADDWPREYM    TEMYM
+     C                     Z-ADDTEMMM     WMM     20       MM
+     C           WMM       IFGT 12
+     C           WMM       ORLT 1
+     C           WPREYM    SUB  88        WPREYM
+     C                     ENDIF
+     C*
+     C                     Z-ADDPYYMM     TEMYM
+     C                     Z-ADDTEMMM     WMM     20
+     C                     MOVEL*BLANK    WMMDSC 10
+     C                     CALL 'DAT509'
+     C                     PARM           WMM
+     C                     PARM           WMMDSC
+     C*
+     C                     MOVEL*BLANK    WDATED
+     C                     MOVELWMMDSC    WDATED
+     C                     MOVELTEMYY     WYYD    4
+     C           WDATED    CAT  WYYD:1    WDATED
+    šC*
+    šC**++++++++++   m  a  i  n     r  o  u  t  i  n  e   +++++++++++**
+    šC*
+     C*
+     C                     SETOF                     71    FirstTime
+     C                     Z-ADD0         SCH
+     C                     Z-ADD0         CNT
+     C                     Z-ADD0         Y       20
+16100C                     Z-ADD0         Q       20
+     C*
+     C                     EXSR INIT                       print data
+     C           *LOVAL    SETLLWRKDLC
+     C                     READ WRKDLC                   55
+     C           *IN55     DOWEQ'0'
+     C                     ADD  1         Y
+     C                     Z-ADDWSTORE    SCH,Y
+16100C***                  EXSR PRTSCH
+     C                     READ WRKDLC                   55
+     C                     ENDDO                           Do N55
+     C*
+16100C                     Z-ADD0         Q       20
+  |  C           1         DO   Y         Q
+  |  C                     Z-ADDSCH,Q     WSTORE
+  |  C                     EXSR PRTSCH
+16100C                     ENDDO
+    šC*
+    šC*
+     C                     EXSR PRTDTA                     print data
+     C                     EXSR WRCTOT                     Crse Tot
+     C                     EXSR WRBTOT                     Bse Tot
+     C                     EXSR WRGTOT                     Grand Tot
+    šC*
+    ˜C           END       TAG
+     C                     SETON                     LR
+     C                     RETRN
+    šC*
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** init -- initialise program variables                        **
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           INIT      BEGSR
+    šC*
+    šC*--------------------menu control file
+    šC*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+    šC*
+    šC* Get the screen system date with the century inclusive
+    šC*
+     C                     CALL 'DATE10'
+     C                     PARM           SCDATE  80       With Century
+    šC*
+     C           USERID    CHAINMENUPRF              95
+     C  N95                Z-ADDMENUSR    INUSR#  50
+     C   95                Z-ADD0         INUSR#
+    šC*
+     C           INUSR#    CHAINSCHUCT               97
+     C  N97                DO
+     C           SUSBSL    IFEQ 'A'
+     C                     SETOF                     61
+     C                     ELSE
+     C                     SETON                     61
+     C                     ENDIF
+     C                     ENDDO                           Do N97
+     C*
+16100C                     Z-ADD0         WCCNTA
+  |  C                     Z-ADD0         WCCNTB
+  |  C                     Z-ADD0         WCCNTC
+  |  C                     Z-ADD0         WCCNTD
+  |  C                     Z-ADD0         WCCNTE
+  |  C                     Z-ADD0         WCCNTF
+  |  C                     Z-ADD0         WCCNTG
+  |  C                     Z-ADD0         WCCNTH
+  |  C                     Z-ADD0         WCCNTI
+  |  C                     Z-ADD0         WCCNTJ
+  |  C                     Z-ADD0         WCCNTK
+  |  C                     Z-ADD0         WCCNTL
+  |  C                     Z-ADD0         WCCNTN
+  |  C                     Z-ADD0         WCCNTO
+  |  C                     Z-ADD0         WCCNTP
+  |  C                     Z-ADD0         WCCNTQ
+  |  C                     Z-ADD0         WCCN17
+  |  C                     Z-ADD0         WCCN18
+  |  C                     Z-ADD0         WCCN19
+  |  C                     Z-ADD0         WCCN20
+  |  C                     Z-ADD0         WCCN21
+  |  C                     Z-ADD0         WCCN22
+  |  C                     Z-ADD0         WCCN23
+  |  C                     Z-ADD0         WCCN24
+  |  C                     Z-ADD0         WCCN25
+  |  C                     Z-ADD0         WCCN26
+  |  C                     Z-ADD0         WCCN27
+  |  C                     Z-ADD0         WCCN28
+  |  C                     Z-ADD0         WCCN29
+  |  C                     Z-ADD0         WCCN30
+  |  C                     Z-ADD0         WCCN31
+16100C                     Z-ADD0         WCCN32
+     C                     ENDSR
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** OVRFLW -- check for page overflow                           **
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC*
+     C           OVRFLW    BEGSR
+    šC*
+     C           *IN01     IFEQ '1'
+     C                     WRITEHDR
+     C                     WRITEHDR2
+     C                     SETOF                     01
+     C                     ENDIF
+     C                     ENDSR                           ovrflw
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** OVRFL2 -- check for page overflow                           **
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+16100C           OVRFL2    BEGSR
+  |  C           *IN02     IFEQ '1'
+  |  C                     WRITEHDR21
+  |  C                     WRITEHDR22
+  |  C                     SETOF                     02
+  |  C                     ENDIF
+16100C                     ENDSR                           ovrflw
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** PRTDTA -- Get data to be printed on the report              **
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           PRTDTA    BEGSR
+    šC*
+     C                     Z-ADD0         XFEBSE  30
+     C                     MOVEL*BLANK    XFECSN  8
+     C                     Z-ADD0         ZGBNUM
+     C                     MOVEL*BLANK    ZGBBSD
+     C                     MOVEL*BLANK    WGCDSC
+     C                     MOVEL*BLANK    WGCSNM
+     C                     MOVEL*BLANK    WGCDSC
+     C                     SETON                     01
+16100C                     SETON                     02
+    šC*
+     C                     SETOF                     51
+     C                     READ SENENR                   55
+     C           *IN55     DOWEQ'0'
+     C*
+     C* If user has sch access limit, check sch access authority
+     C           SFELID    CHAINWRKDLC               91
+     C   91                GOTO NXTREC
+     C*
+     C* If user has base access limit, check base access authority
+     C   61                DO
+     C           KEYS2     CHAINSCHCPD               91
+     C   91                GOTO NXTREC
+     C                     ENDDO                           Do 61
+     C*
+     C           SFEBSE    IFNE XFEBSE
+     C                     EXSR GETCSE
+     C                     EXSR GETBSE
+     C                     Z-ADDSFEBSE    XFEBSE
+     C                     MOVELSFECSN    XFECSN
+     C                     ENDIF
+     C*
+     C           SFECSN    IFNE XFECSN
+     C                     EXSR GETCSE
+     C                     MOVELSFECSN    XFECSN
+     C                     ENDIF                           Course Chg
+     C*
+     C* Store amount into arrary
+     C                     Z-ADD0         Z       20
+16100C***        1         DO   Y         Z
+     C           1         DO   Q         Z
+     C           SFELID    LOKUPSCH,Z                    94
+     C   94                DO
+     C                     ADD  SFESCN    CNT,Z
+     C  N51                SETON                     51
+     C                     GOTO NXTREC
+     C                     ENDDO                            Do  94
+     C                     ENDDO                            1 do Y
+     C*
+    ˜C           NXTREC    TAG
+     C                     READ SENENR                   55
+     C                     ENDDO                           *IN55 ='0'
+    šC*
+     C                     ENDSR                           PRTDTA
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** Retrieve Course Name                                       ***
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           GETCSE    BEGSR
+     C   51                EXSR WRCTOT
+     C                     MOVELSFECSN    WGCSNM
+     C                     MOVEL*BLANK    WGCDSC
+     C*
+     C           SFECSN    CHAINSGMCCTL1             99
+     C  N99                MOVELSGCDSC    WGCDSC
+     C                     ENDSR
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** Write Course Total                                         ***
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           WRCTOT    BEGSR
+     C                     Z-ADD0         Q       20
+     C           1         DO   Y         Q
+     C           Q         IFEQ 1
+16100C           Y         IFLE 16
+     C                     Z-ADDCNT,1     WCCNTA
+     C                     ADD  CNT,1     WBCNTA
+16100C                     ELSE
+  |  C                     Z-ADDCNT,1     WCCN17
+  |  C                     ADD  CNT,1     WBCN17
+16100C                     ENDIF
+     C                     ENDIF
+     C           Q         IFEQ 2
+16100C           Y         IFLE 16
+     C                     Z-ADDCNT,2     WCCNTB
+     C                     ADD  CNT,2     WBCNTB
+16100C                     ELSE
+  |  C                     Z-ADDCNT,2     WCCN18
+  |  C                     ADD  CNT,2     WBCN18
+16100C                     ENDIF
+     C                     ENDIF
+     C           Q         IFEQ 3
+16100C           Y         IFLE 16
+     C                     Z-ADDCNT,3     WCCNTC
+     C                     ADD  CNT,3     WBCNTC
+16100C                     ELSE
+  |  C                     Z-ADDCNT,3     WCCN19
+  |  C                     ADD  CNT,3     WBCN19
+16100C                     ENDIF
+     C                     ENDIF
+     C           Q         IFEQ 4
+16100C           Y         IFLE 16
+     C                     Z-ADDCNT,4     WCCNTD
+     C                     ADD  CNT,4     WBCNTD
+16100C                     ELSE
+  |  C                     Z-ADDCNT,4     WCCN20
+  |  C                     ADD  CNT,4     WBCN20
+16100C                     ENDIF
+     C                     ENDIF
+     C           Q         IFEQ 5
+16100C           Y         IFLE 16
+     C                     Z-ADDCNT,5     WCCNTE
+     C                     ADD  CNT,5     WBCNTE
+16100C                     ELSE
+  |  C                     Z-ADDCNT,5     WCCN21
+  |  C                     ADD  CNT,5     WBCN21
+16100C                     ENDIF
+     C                     ENDIF
+     C           Q         IFEQ 6
+16100C           Y         IFLE 16
+     C                     Z-ADDCNT,6     WCCNTF
+     C                     ADD  CNT,6     WBCNTF
+16100C                     ELSE
+  |  C                     Z-ADDCNT,6     WCCN22
+  |  C                     ADD  CNT,6     WBCN22
+16100C                     ENDIF
+     C                     ENDIF
+     C           Q         IFEQ 7
+16100C           Y         IFLE 16
+     C                     Z-ADDCNT,7     WCCNTG
+     C                     ADD  CNT,7     WBCNTG
+16100C                     ELSE
+  |  C                     Z-ADDCNT,7     WCCN23
+  |  C                     ADD  CNT,7     WBCN23
+16100C                     ENDIF
+     C                     ENDIF
+     C           Q         IFEQ 8
+16100C           Y         IFLE 16
+     C                     Z-ADDCNT,8     WCCNTH
+     C                     ADD  CNT,8     WBCNTH
+16100C                     ELSE
+  |  C                     Z-ADDCNT,8     WCCN24
+  |  C                     ADD  CNT,8     WBCN24
+16100C                     ENDIF
+     C                     ENDIF
+     C           Q         IFEQ 9
+16100C           Y         IFLE 16
+     C                     Z-ADDCNT,9     WCCNTI
+     C                     ADD  CNT,9     WBCNTI
+16100C                     ELSE
+  |  C                     Z-ADDCNT,9     WCCN25
+  |  C                     ADD  CNT,9     WBCN25
+16100C                     ENDIF
+     C                     ENDIF
+     C           Q         IFEQ 10
+16100C           Y         IFLE 16
+     C                     Z-ADDCNT,10    WCCNTJ
+     C                     ADD  CNT,10    WBCNTJ
+16100C                     ELSE
+  |  C                     Z-ADDCNT,10    WCCN26
+  |  C                     ADD  CNT,10    WBCN26
+16100C                     ENDIF
+     C                     ENDIF
+     C           Q         IFEQ 11
+16100C           Y         IFLE 16
+     C                     Z-ADDCNT,11    WCCNTK
+     C                     ADD  CNT,11    WBCNTK
+16100C                     ELSE
+  |  C                     Z-ADDCNT,11    WCCN27
+  |  C                     ADD  CNT,11    WBCN27
+16100C                     ENDIF
+     C                     ENDIF
+     C           Q         IFEQ 12
+16100C           Y         IFLE 16
+     C                     Z-ADDCNT,12    WCCNTL
+     C                     ADD  CNT,12    WBCNTL
+16100C                     ELSE
+  |  C                     Z-ADDCNT,12    WCCN28
+  |  C                     ADD  CNT,12    WBCN28
+16100C                     ENDIF
+     C                     ENDIF
+03022C           Q         IFEQ 13
+16100C           Y         IFLE 16
+  |  C                     Z-ADDCNT,13    WCCNTN
+  |  C                     ADD  CNT,13    WBCNTN
+16100C                     ELSE
+  |  C                     Z-ADDCNT,13    WCCN29
+  |  C                     ADD  CNT,13    WBCN29
+16100C                     ENDIF
+  |  C                     ENDIF
+  |  C           Q         IFEQ 14
+16100C           Y         IFLE 16
+  |  C                     Z-ADDCNT,14    WCCNTO
+  |  C                     ADD  CNT,14    WBCNTO
+16100C                     ELSE
+  |  C                     Z-ADDCNT,14    WCCN30
+  |  C                     ADD  CNT,14    WBCN30
+16100C                     ENDIF
+  |  C                     ENDIF
+  |  C           Q         IFEQ 15
+16100C           Y         IFLE 16
+  |  C                     Z-ADDCNT,15    WCCNTP
+  |  C                     ADD  CNT,15    WBCNTP
+16100C                     ELSE
+  |  C                     Z-ADDCNT,15    WCCN31
+  |  C                     ADD  CNT,15    WBCN31
+16100C                     ENDIF
+  |  C                     ENDIF
+  |  C           Q         IFEQ 16
+16100C           Y         IFLE 16
+  |  C                     Z-ADDCNT,16    WCCNTQ
+  |  C                     ADD  CNT,16    WBCNTQ
+16100C                     ELSE
+  |  C                     Z-ADDCNT,16    WCCN32
+  |  C                     ADD  CNT,16    WBCN32
+16100C                     ENDIF
+03022C                     ENDIF
+16100C           Q         IFEQ 17
+  |  C                     Z-ADDCNT,17    WCCNTA
+  |  C                     ADD  CNT,17    WBCNTA
+  |  C                     ENDIF
+  |  C           Q         IFEQ 18
+  |  C                     Z-ADDCNT,18    WCCNTB
+  |  C                     ADD  CNT,18    WBCNTB
+  |  C                     ENDIF
+  |  C           Q         IFEQ 19
+  |  C                     Z-ADDCNT,19    WCCNTC
+  |  C                     ADD  CNT,19    WBCNTC
+  |  C                     ENDIF
+  |  C           Q         IFEQ 20
+  |  C                     Z-ADDCNT,20    WCCNTD
+  |  C                     ADD  CNT,20    WBCNTD
+  |  C                     ENDIF
+  |  C           Q         IFEQ 21
+  |  C                     Z-ADDCNT,21    WCCNTE
+  |  C                     ADD  CNT,21    WBCNTE
+  |  C                     ENDIF
+  |  C           Q         IFEQ 22
+  |  C                     Z-ADDCNT,22    WCCNTF
+  |  C                     ADD  CNT,22    WBCNTF
+  |  C                     ENDIF
+  |  C           Q         IFEQ 23
+  |  C                     Z-ADDCNT,23    WCCNTG
+  |  C                     ADD  CNT,23    WBCNTG
+  |  C                     ENDIF
+  |  C           Q         IFEQ 24
+  |  C                     Z-ADDCNT,24    WCCNTH
+  |  C                     ADD  CNT,24    WBCNTH
+  |  C                     ENDIF
+  |  C           Q         IFEQ 25
+  |  C                     Z-ADDCNT,25    WCCNTI
+  |  C                     ADD  CNT,25    WBCNTI
+  |  C                     ENDIF
+  |  C           Q         IFEQ 26
+  |  C                     Z-ADDCNT,26    WCCNTJ
+  |  C                     ADD  CNT,26    WBCNTJ
+  |  C                     ENDIF
+  |  C           Q         IFEQ 27
+  |  C                     Z-ADDCNT,27    WCCNTK
+  |  C                     ADD  CNT,27    WBCNTK
+  |  C                     ENDIF
+  |  C           Q         IFEQ 28
+  |  C                     Z-ADDCNT,28    WCCNTL
+  |  C                     ADD  CNT,28    WBCNTL
+  |  C                     ENDIF
+  |  C           Q         IFEQ 29
+  |  C                     Z-ADDCNT,29    WCCNTN
+  |  C                     ADD  CNT,29    WBCNTN
+  |  C                     ENDIF
+  |  C           Q         IFEQ 30
+  |  C                     Z-ADDCNT,30    WCCNTO
+  |  C                     ADD  CNT,30    WBCNTO
+  |  C                     ENDIF
+  |  C           Q         IFEQ 31
+  |  C                     Z-ADDCNT,31    WCCNTP
+  |  C                     ADD  CNT,31    WBCNTP
+  |  C                     ENDIF
+  |  C           Q         IFEQ 32
+  |  C                     Z-ADDCNT,32    WCCNTQ
+  |  C                     ADD  CNT,32    WBCNTQ
+16100C                     ENDIF
+     C*
+     C                     ADD  CNT,Q     WCCNTT
+     C                     ADD  CNT,Q     WBCNTT
+     C                     ENDDO
+     C*
+     C                     EXSR OVRFLW
+     C                     WRITEDET01
+16100C           Y         IFGT 16
+  |  C                     EXSR OVRFL2
+  |  C                     WRITEDET21
+16100C                     ENDIF
+     C                     Z-ADD0         CNT
+     C                     Z-ADD0         WCCNTT
+     C                     ENDSR
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** Retrieve Base Name                                         ***
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           GETBSE    BEGSR
+     C   51                EXSR WRBTOT
+     C                     Z-ADD0         CNT
+     C                     Z-ADDSFEBSE    ZGBNUM
+     C                     MOVEL*BLANK    ZGBBSD
+     C           SFEBSE    CHAINSGMBSE               99
+     C  N99                MOVELSGBBSD    ZGBBSD
+     C                     EXSR OVRFLW
+     C                     WRITEBRK01
+16100C           Y         IFGT 16
+  |  C                     EXSR OVRFL2
+  |  C                     WRITEBRK21
+16100C                     ENDIF
+     C                     ENDSR
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** Write Base Total                                           ***
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           WRBTOT    BEGSR
+     C                     EXSR OVRFLW
+     C                     WRITESUM01
+16100C           Y         IFGT 16
+  |  C                     EXSR OVRFL2
+  |  C                     WRITESUM21
+16100C                     ENDIF
+     C*
+     C                     ADD  WBCNTA    WSCNTA
+     C                     ADD  WBCNTB    WSCNTB
+     C                     ADD  WBCNTC    WSCNTC
+     C                     ADD  WBCNTD    WSCNTD
+     C                     ADD  WBCNTE    WSCNTE
+     C                     ADD  WBCNTF    WSCNTF
+     C                     ADD  WBCNTG    WSCNTG
+     C                     ADD  WBCNTH    WSCNTH
+     C                     ADD  WBCNTI    WSCNTI
+     C                     ADD  WBCNTJ    WSCNTJ
+     C                     ADD  WBCNTK    WSCNTK
+     C                     ADD  WBCNTL    WSCNTL
+03022C                     ADD  WBCNTN    WSCNTN
+  |  C                     ADD  WBCNTO    WSCNTO
+  |  C                     ADD  WBCNTP    WSCNTP
+03022C                     ADD  WBCNTQ    WSCNTQ
+     C                     ADD  WBCNTT    WSCNTT
+     C*
+16100C                     ADD  WBCN17    WSCN17
+  |  C                     ADD  WBCN18    WSCN18
+  |  C                     ADD  WBCN19    WSCN19
+  |  C                     ADD  WBCN20    WSCN20
+  |  C                     ADD  WBCN21    WSCN21
+  |  C                     ADD  WBCN22    WSCN22
+  |  C                     ADD  WBCN23    WSCN23
+  |  C                     ADD  WBCN24    WSCN24
+  |  C                     ADD  WBCN25    WSCN25
+  |  C                     ADD  WBCN26    WSCN26
+  |  C                     ADD  WBCN27    WSCN27
+  |  C                     ADD  WBCN28    WSCN28
+  |  C                     ADD  WBCN29    WSCN29
+  |  C                     ADD  WBCN30    WSCN30
+  |  C                     ADD  WBCN31    WSCN31
+16100C                     ADD  WBCN32    WSCN32
+     C*
+     C                     Z-ADD0         WBCNTA
+     C                     Z-ADD0         WBCNTB
+     C                     Z-ADD0         WBCNTC
+     C                     Z-ADD0         WBCNTD
+     C                     Z-ADD0         WBCNTE
+     C                     Z-ADD0         WBCNTF
+     C                     Z-ADD0         WBCNTG
+     C                     Z-ADD0         WBCNTH
+     C                     Z-ADD0         WBCNTI
+     C                     Z-ADD0         WBCNTJ
+     C                     Z-ADD0         WBCNTK
+     C                     Z-ADD0         WBCNTL
+03022C                     Z-ADD0         WBCNTN
+  |  C                     Z-ADD0         WBCNTO
+  |  C                     Z-ADD0         WBCNTP
+03022C                     Z-ADD0         WBCNTQ
+     C                     Z-ADD0         WBCNTT
+     C*
+16100C                     Z-ADD0         WBCN17
+  |  C                     Z-ADD0         WBCN18
+  |  C                     Z-ADD0         WBCN19
+  |  C                     Z-ADD0         WBCN20
+  |  C                     Z-ADD0         WBCN21
+  |  C                     Z-ADD0         WBCN22
+  |  C                     Z-ADD0         WBCN23
+  |  C                     Z-ADD0         WBCN24
+  |  C                     Z-ADD0         WBCN25
+  |  C                     Z-ADD0         WBCN26
+  |  C                     Z-ADD0         WBCN27
+  |  C                     Z-ADD0         WBCN28
+  |  C                     Z-ADD0         WBCN29
+  |  C                     Z-ADD0         WBCN30
+  |  C                     Z-ADD0         WBCN31
+16100C                     Z-ADD0         WBCN32
+     C                     ENDSR
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** Write Grand Total                                          ***
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           WRGTOT    BEGSR
+     C                     EXSR OVRFLW
+     C                     WRITESUM02
+16100C           Y         IFGT 16
+  |  C                     EXSR OVRFL2
+  |  C                     WRITESUM22
+16100C                     ENDIF
+     C                     ENDSR
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** PRTSCH -- Print School Short Name                           **
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           PRTSCH    BEGSR
+     C                     MOVEL*BLANK    WSCH    8
+     C           WSTORE    CHAINTBLSTR               91
+     C  N91                DO
+     C                     MOVELSTSHRT    WSCH
+16100C***        Y         IFEQ 1
+16100C           Q         IFEQ 1
+16100C           Y         IFLE 16
+     C                     MOVELWSCH      SCH01
+16100C                     ELSE
+  |  C                     MOVELWSCH      SCH17
+  |  C                     ENDIF
+  |  C                     ENDIF
+  |  C***        Y         IFEQ 2
+  |  C           Q         IFEQ 2
+16100C           Y         IFLE 16
+     C                     MOVELWSCH      SCH02
+16100C                     ELSE
+  |  C                     MOVELWSCH      SCH18
+16100C                     ENDIF
+     C                     ENDIF
+16100C***        Y         IFEQ 3
+  |  C           Q         IFEQ 3
+16100C           Y         IFLE 16
+     C                     MOVELWSCH      SCH03
+16100C                     ELSE
+  |  C                     MOVELWSCH      SCH19
+16100C                     ENDIF
+     C                     ENDIF
+16100C***        Y         IFEQ 4
+  |  C           Q         IFEQ 4
+16100C           Y         IFLE 16
+     C                     MOVELWSCH      SCH04
+16100C                     ELSE
+  |  C                     MOVELWSCH      SCH20
+16100C                     ENDIF
+     C                     ENDIF
+16100C***        Y         IFEQ 5
+  |  C           Q         IFEQ 5
+16100C           Y         IFLE 16
+     C                     MOVELWSCH      SCH05
+16100C                     ELSE
+  |  C                     MOVELWSCH      SCH21
+16100C                     ENDIF
+     C                     ENDIF
+16100C***        Y         IFEQ 6
+  |  C           Q         IFEQ 6
+16100C           Y         IFLE 16
+     C                     MOVELWSCH      SCH06
+16100C                     ELSE
+  |  C                     MOVELWSCH      SCH22
+16100C                     ENDIF
+     C                     ENDIF
+16100C***        Y         IFEQ 7
+  |  C           Q         IFEQ 7
+16100C           Y         IFLE 16
+     C                     MOVELWSCH      SCH07
+16100C                     ELSE
+  |  C                     MOVELWSCH      SCH23
+16100C                     ENDIF
+     C                     ENDIF
+16100C***        Y         IFEQ 8
+  |  C           Q         IFEQ 8
+16100C           Y         IFLE 16
+     C                     MOVELWSCH      SCH08
+16100C                     ELSE
+  |  C                     MOVELWSCH      SCH24
+16100C                     ENDIF
+     C                     ENDIF
+16100C***        Y         IFEQ 9
+  |  C           Q         IFEQ 9
+16100C           Y         IFLE 16
+     C                     MOVELWSCH      SCH09
+16100C                     ELSE
+  |  C                     MOVELWSCH      SCH25
+16100C                     ENDIF
+     C                     ENDIF
+16100C***        Y         IFEQ 10
+  |  C           Q         IFEQ 10
+16100C           Y         IFLE 16
+     C                     MOVELWSCH      SCH10
+16100C                     ELSE
+  |  C                     MOVELWSCH      SCH26
+16100C                     ENDIF
+     C                     ENDIF
+16100C***        Y         IFEQ 11
+  |  C           Q         IFEQ 11
+16100C           Y         IFLE 16
+     C                     MOVELWSCH      SCH11
+16100C                     ELSE
+  |  C                     MOVELWSCH      SCH27
+16100C                     ENDIF
+     C                     ENDIF
+16100C***        Y         IFEQ 12
+  |  C           Q         IFEQ 12
+16100C           Y         IFLE 16
+     C                     MOVELWSCH      SCH12
+16100C                     ELSE
+  |  C                     MOVELWSCH      SCH28
+16100C                     ENDIF
+     C                     ENDIF
+16100C***        Y         IFEQ 13
+  |  C           Q         IFEQ 13
+16100C           Y         IFLE 16
+03022C                     MOVELWSCH      SCH13
+16100C                     ELSE
+  |  C                     MOVELWSCH      SCH29
+16100C                     ENDIF
+03022C                     ENDIF
+16100C***        Y         IFEQ 14
+  |  C           Q         IFEQ 14
+16100C           Y         IFLE 16
+  |  C                     MOVELWSCH      SCH14
+16100C                     ELSE
+  |  C                     MOVELWSCH      SCH30
+16100C                     ENDIF
+03022C                     ENDIF
+16100C***        Y         IFEQ 15
+  |  C           Q         IFEQ 15
+16100C           Y         IFLE 16
+03022C                     MOVELWSCH      SCH15
+16100C                     ELSE
+  |  C                     MOVELWSCH      SCH31
+16100C                     ENDIF
+03022C                     ENDIF
+16100C***        Y         IFEQ 16
+  |  C           Q         IFEQ 16
+16100C           Y         IFLE 16
+  |  C                     MOVELWSCH      SCH16
+16100C                     ELSE
+  |  C                     MOVELWSCH      SCH32
+16100C                     ENDIF
+03022C                     ENDIF
+16010C           Q         IFEQ 17
+  |  C                     MOVELWSCH      SCH01
+  |  C                     ENDIF
+  |  C           Q         IFEQ 18
+  |  C                     MOVELWSCH      SCH02
+  |  C                     ENDIF
+  |  C           Q         IFEQ 19
+  |  C                     MOVELWSCH      SCH03
+  |  C                     ENDIF
+  |  C           Q         IFEQ 20
+  |  C                     MOVELWSCH      SCH04
+  |  C                     ENDIF
+16010C           Q         IFEQ 21
+  |  C                     MOVELWSCH      SCH05
+  |  C                     ENDIF
+  |  C           Q         IFEQ 22
+  |  C                     MOVELWSCH      SCH06
+  |  C                     ENDIF
+  |  C           Q         IFEQ 23
+  |  C                     MOVELWSCH      SCH07
+  |  C                     ENDIF
+  |  C           Q         IFEQ 24
+  |  C                     MOVELWSCH      SCH08
+  |  C                     ENDIF
+  |  C           Q         IFEQ 25
+  |  C                     MOVELWSCH      SCH09
+  |  C                     ENDIF
+  |  C           Q         IFEQ 26
+  |  C                     MOVELWSCH      SCH10
+  |  C                     ENDIF
+  |  C           Q         IFEQ 27
+  |  C                     MOVELWSCH      SCH11
+  |  C                     ENDIF
+  |  C           Q         IFEQ 28
+  |  C                     MOVELWSCH      SCH12
+  |  C                     ENDIF
+  |  C           Q         IFEQ 29
+  |  C                     MOVELWSCH      SCH13
+  |  C                     ENDIF
+  |  C           Q         IFEQ 30
+  |  C                     MOVELWSCH      SCH14
+  |  C                     ENDIF
+  |  C           Q         IFEQ 31
+  |  C                     MOVELWSCH      SCH15
+  |  C                     ENDIF
+  |  C           Q         IFEQ 32
+  |  C                     MOVELWSCH      SCH16
+16100C                     ENDIF
+     C                     ENDDO
+     C                     ENDSR
+     O*=====================================================================

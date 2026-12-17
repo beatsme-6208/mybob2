@@ -1,0 +1,245 @@
+    H**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     H** Program Name : SST845                                       **
+    H** Created On   : 03/12/2008                                   **
+    H** Created By   : TAYLH                                        **
+    H** Yamaha Req   : Print Students Enrolment and Income Listing  **
+    H*                                                               *
+    H*  Date   Name   Description                                    *
+    H* 050210  TAYLH  Add active student tot count in day total &    *
+    H*                sch total                                      *
+    H*--------------------------------------------------------------*/
+    H** Modified On  : 08/06/2011                                   */
+    H** Modified By  : TEECH                                        */
+    H** Description  : Recompile due to added new field, StudentType*/
+    H**                to work file, WRKDBT                         */
+    F**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     FMENUCTL IF  E                    DISK                           UC
+     FWRKDBT  IF  E                    DISK
+     FSGMCCU  IF  E           K        DISK
+     FTBLSTR  IF  E           K        DISK
+     FSSTMTML2IF  E           K        DISK
+     FSST845RPO   E             01     PRINTER
+    E*****************************************************************
+     E                    WDY     1   7 10               Month Array
+    I**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    I** user id
+     I           SDS
+     I                                      254 263 USERID
+    I** DATE - YYYYMM
+     I            DS
+     I                                        1   60TEMYM
+     I                                        1   40TEMYY
+     I                                        5   60TEMMM
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    C*
+     C           *ENTRY    PLIST
+     C                     PARM           XYYMM   60       Report YM
+     C                     PARM           XSTTM   40       Start Time
+     C                     PARM           XENTM   40       End Time
+    C*
+     C                     EXSR INIT                       initialise
+     C                     Z-ADDXYYMM     TEMYM
+     C                     Z-ADDTEMMM     WMM     20
+     C                     MOVEL*BLANK    WMMDSC 10
+     C                     CALL 'DAT509'
+     C                     PARM           WMM
+     C                     PARM           WMMDSC
+     C*
+     C                     MOVEL*BLANK    ZDATED
+     C                     MOVELWMMDSC    ZDATED
+     C                     MOVELTEMYY     WYYD    4
+     C           ZDATED    CAT  WYYD:1    ZDATED
+     C*
+     C                     Z-ADDXSTTM     ZSTTM
+     C                     Z-ADDXENTM     ZENTM
+     C*
+    C**++++++++++   m  a  i  n     r  o  u  t  i  n  e   +++++++++++**
+    C*
+     C                     EXSR PRTDTA                     print data
+     C                     WRITEFOOTER                     rpt detail
+    C*
+    C           END       TAG
+     C                     SETON                     LR
+     C                     RETRN
+    C*
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    C** init -- initialise program variables                        **
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           INIT      BEGSR
+    C*
+    C*--------------------menu control file
+    C*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+    C*
+    C* Get the screen system date with the century inclusive
+    C*
+     C                     CALL 'DATE10'
+     C                     PARM           SCDATE  80       With Century
+    C*
+     C                     ENDSR                           init
+    C*
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    C** OVRFLW -- check for page overflow                           **
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    C*
+     C           OVRFLW    BEGSR
+    C*
+     C           *IN01     IFEQ '1'
+     C                     WRITEHDR
+     C                     WRITEHDR2
+     C                     WRITEHDR3
+     C                     SETOF                     01
+     C                     ENDIF
+    C*
+     C                     ENDSR                           ovrflw
+    C*
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    C** PRTDTA -- Get data to be printed on the report              **
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           PRTDTA    BEGSR
+     C*
+05020C                     Z-ADD0         ZDSTT   40
+     C                     Z-ADD0         ZDTOT  112
+     C                     Z-ADD0         ZDGTT  112
+05020C                     Z-ADD0         ZSSTT   40
+     C                     Z-ADD0         ZSTOT  112
+     C                     Z-ADD0         ZSGTT  112
+     C                     Z-ADD0         WSTRDT  80
+     C                     Z-ADD0         WENDDT  80
+     C           XYYMM     MULT 100       WSTRDT
+     C                     ADD  1         WSTRDT
+     C                     Z-ADDWSTRDT    WENDDT
+     C                     ADD  30        WENDDT
+     C                     MOVEL'Y'       FIRST   1
+     C                     SETON                     01
+     C*
+     C                     READ WRKDBT                   55
+     C           *IN55     DOWEQ'0'
+     C*
+     C*Get Student information
+     C                     Z-ADD0         ZSTUDC
+     C           WCLNUM    SETLLSSTMTML2
+     C           WCLNUM    READESSTMTML2                 57
+     C           *IN57     DOWEQ'0'
+     C           SSMCSD    IFNE SSMCED
+     C           SSMCSD    ANDLEWENDDT
+     C           SSMCED    IFEQ 0
+     C           SSMCED    ORGT WSTRDT
+     C                     ADD  1         ZSTUDC
+     C                     ENDIF
+     C                     ENDIF
+     C           WCLNUM    READESSTMTML2                 57
+     C                     ENDDO
+     C*
+     C* If there is no student, skip this class rec
+     C           ZSTUDC    IFEQ 0
+     C                     GOTO NXTCLS
+     C                     ENDIF
+     C*Get school name
+     C           WTRNUM    IFNE VTRNUM
+     C           FIRST     IFEQ 'Y'
+     C                     MOVEL'N'       FIRST
+     C                     ELSE
+     C                     EXSR OVRFLW                     chk pg ovrfw
+     C                     WRITEBRK01                      Day total
+05020C                     Z-ADD0         ZDSTT
+     C                     Z-ADD0         ZDTOT
+     C                     Z-ADD0         ZDGTT
+     C                     EXSR OVRFLW                     chk pg ovrfw
+     C                     WRITEBRK02                      Sch total
+05020C                     Z-ADD0         ZSSTT
+     C                     Z-ADD0         ZSTOT
+     C                     Z-ADD0         ZSGTT
+     C                     ENDIF
+     C*
+     C                     EXSR GETSTR
+     C                     Z-ADDWTRNUM    VTRNUM  30
+     C                     MOVELWSTELH    VDAYC   1
+     C                     SETON                     01
+     C                     ENDIF
+     C* Print day total
+     C           WSTELH    IFNE VDAYC
+     C                     EXSR OVRFLW                     chk pg ovrfw
+     C                     WRITEBRK01                      rpt detail
+05020C                     Z-ADD0         ZDSTT
+     C                     Z-ADD0         ZDTOT
+     C                     Z-ADD0         ZDGTT
+     C                     MOVELWSTELH    VDAYC   1
+     C                     ENDIF
+     C*
+     C*Get Class information
+     C                     Z-ADDWITEMN    ZGUNUM  60
+     C                     MOVEL*BLANK    ZGUSNM
+     C           ZGUNUM    CHAINSGMCCU               99
+     C  N99                MOVELSGUSNM    ZGUSNM
+     C*
+     C                     Z-ADDWCLNUM    ZCLNUM
+     C                     MOVEL*BLANK    ZCJDAY           Day Code
+     C                     MOVELWSTELH    X       10       Day Code
+     C                     MOVELWDY,X     ZCJDAY
+     C                     Z-ADDWFYYMM    ZCJSTI           Str Time
+     C                     Z-ADDWTYYMM    ZCJETI           End Time
+     C                     CALL 'DAT507'
+     C                     PARM WSMCSD    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           ZSMCSD    PARM           OTDATE  80
+     C* Get course fee
+     C                     Z-ADD0         YFEEA
+     C                     Z-ADD0         YGSTA
+     C                     CALL 'SPM998'
+     C                     PARM XYYMM     YRPYM   60
+     C                     PARM ZGUNUM    YGUNUM  60
+     C                     PARM WTRNUM    YTRNUM  30
+     C                     PARM WSTELF    YCLPEK  1
+     C                     PARM           YFEEA   72
+     C                     PARM           YGSTA   52
+     C*
+     C                     Z-ADDYFEEA     ZFEEA   72
+     C                     Z-ADDYGSTA     ZGSTA   72
+     C                     Z-ADD0         ZTOTA
+     C           ZSTUDC    MULT YFEEA     ZTOTA   92
+     C                     ADD  ZTOTA     ZDTOT
+     C                     ADD  ZTOTA     ZSTOT
+05020C                     ADD  ZSTUDC    ZDSTT
+05020C                     ADD  ZSTUDC    ZSSTT
+     C*
+     C                     Z-ADDYFEEA     ZAMT    72
+     C                     ADD  YGSTA     ZAMT
+     C                     Z-ADD0         ZGTTA
+     C           ZSTUDC    MULT ZAMT      ZGTTA   92
+     C                     ADD  ZGTTA     ZDGTT
+     C                     ADD  ZGTTA     ZSGTT
+     C                     EXSR OVRFLW                     chk pg ovrfw
+     C                     WRITEDET01                      rpt detail
+    C           NXTCLS    TAG
+     C                     READ WRKDBT                   55
+     C                     ENDDO
+     C                     EXSR OVRFLW                     chk pg ovrfw
+     C                     WRITEBRK01                      Day total
+     C                     EXSR OVRFLW                     chk pg ovrfw
+     C                     WRITEBRK02                      Sch total
+     C                     ENDSR                           PRTDTA
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    C** Retrieve Store Name                                        ***
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           GETSTR    BEGSR
+    C*
+    C** to print report header
+    C*
+     C                     Z-ADDWTRNUM    ZTRNUM
+     C                     MOVEL*BLANK    ZTRNAM
+     C           WTRNUM    CHAINTBLSTR               99
+     C  N99                MOVELSTRNAM    ZTRNAM
+     C                     ENDSR
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+**   WMN
+Mon                         01
+Tue                         02
+Wed                         03
+Thu                         04
+Fri                         05
+Sat                         06
+Sun                         07

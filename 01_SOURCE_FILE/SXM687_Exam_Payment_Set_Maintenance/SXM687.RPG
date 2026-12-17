@@ -1,0 +1,726 @@
+    šF**++++++++++++++++++++++++++++++++++++++++++**++++++++++++++****
+    šF*  Created By   : Tay Lai Hoon Janice                          **
+    šH** Created On   : 08/08/2016                                   **
+    šH** Created By   : Janice Tay                                   **
+    šH** Yamaha Req   : Exam Payment Set Maintenance                 **
+    šH**                                                             **
+    šH*  Date   Name   Description                                    *
+    šF**++++++++++++++++++++++++++++++++++++++++++**++++++++++++++****
+     FSXM687FMCF  E                    WORKSTN
+     FMENUCTL IF  E                    DISK                           UC
+     FMENUPRF IF  E           K        DISK
+     FSCHUSR  IF  E           K        DISK
+     FSGMGRD  IF  E           K        DISK
+     FSGMGRDL1IF  E           K        DISK
+     F            RSGMGRD                           KRENAMEXGMGRDL1
+     FSGMSET  UF  E           K        DISK                      A
+     F*=====================================================================
+     E                    ERR     1  20 60               ERROR MESSAGES
+     F*=====================================================================
+     I           SDS
+     I*           PROGRAM DATA STRUCTURE
+     I                                     *PROGRAM QPROG                 Screen
+     I                                     *PARMS   QPARMS                Number
+     I                                      244 253 TERMID                System
+     I                                      254 263 USERID                System
+     I*=====================================================================
+    šC*
+    šC* Get the screen system date with the century inclusive
+     C                     CALL 'DATE10'
+     C                     PARM           SCDATE  80       With Century
+    šC*
+     C                     Z-ADD0         WSYSDT  80
+     C                     CALL 'DAT507'
+     C                     PARM SCDATE    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C           WSYSDT    PARM           OTDATE  80
+    šC*
+     C                     TIME           TTIME   60
+    šC** menu control file
+    šC*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+     C*
+     C           USERID    CHAINMENUPRF              97
+     C  N97                Z-ADDMENUSR    INUSR#  50
+     C   97                Z-ADD0         INUSR#
+     C*
+     C           KEYDTL    KLIST
+     C                     KFLD           WGPTXN  20
+     C                     KFLD           WGPNUM
+     C                     KFLD           WGPONM
+     C                     Z-ADD32        WGPTXN
+    šC*
+     C                     MOVEL*BLANK    WXMGNM
+     C                     MOVEL*BLANK    WOMGNM
+    ˜C           SCR01     TAG
+     C                     EXSR INITS2                     Init Scr 2
+     C                     SETOF                     51
+    šC*
+     C                     EXFMTSCRN1
+     C                     MOVEA'000'     *IN,21
+     C                     MOVEL*BLANKS   ERROR
+    šC*
+    šC*  Cmd 01 = Return
+     C   KA                GOTO END                        CMD 01 - EXIT
+      *
+    šC*
+    šC*  Cmd 02 = Search For Exam grade
+     C   KB                DO
+     C                     MOVEL*BLANK    QXMGNM
+     C                     CALL 'SXM508'
+     C                     PARM WXMGNM    QXMGNM  8
+     C           QXMGNM    CABEQ*BLANK    SCR01
+     C                     MOVELQXMGNM    WXMGNM
+     C           WXMGNM    CHAINSGMGRDL1             96
+     C  N96                MOVELSXMGDS    WXMGDS
+     C  N96                Z-ADDSXMGNU    WGPNUM
+     C                     GOTO SCR01
+     C                     ENDDO
+    šC*
+    šC*  Cmd 03 = Search bundle exam grade
+     C   KC                DO
+     C                     MOVEL*BLANK    QXMGNM
+     C                     CALL 'SXM508'
+     C                     PARM WOMGNM    QXMGNM  8
+     C           QXMGNM    CABEQ*BLANK    SCR01
+     C                     MOVELQXMGNM    WOMGNM
+     C           WOMGNM    CHAINSGMGRDL1             96
+     C  N96                MOVELSXMGDS    WOMGDS
+     C  N96                Z-ADDSXMGNU    WGPONM
+     C                     GOTO SCR01
+     C                     ENDDO
+    šC*
+    šC*  Cmd 04 = Search exam payment set code
+     C   KD                DO
+     C                     Z-ADDWGPNUM    QXMGNU
+     C                     Z-ADDWGPONM    QOMGNU
+     C                     CALL 'SXM686'
+     C           WGPNUM    PARM           QXMGNU  60
+     C           WGPONM    PARM           QOMGNU  60
+     C                     PARM 'M'       QFLG    1
+     C           KEYDTL    CHAINSGMSET              N99
+     C  N99                DO
+     C                     MOVELSGPNUM    WGPNUM
+     C                     MOVELSGPONM    WGPONM
+     C                     GOTO GETREC
+     C                     ENDDO                           Do N99
+     C                     ENDDO                           Do KD
+    šC*  Cmd 05 = Print File
+     C   KE                DO                              CMD 05
+     C                     EXSR PRINT
+     C                     GOTO SCR01
+     C                     ENDDO
+     C*
+    šC*  Cmd 09 = Add Rec
+     C   KI                DO                              CMD 05
+     C                     MOVEL*BLANK    WXMGNM
+     C                     MOVEL*BLANK    WOMGNM
+     C                     EXSR INITS2
+     C                     SETON                     51
+     C                     GOTO SCR02
+     C                     ENDDO
+    šC*
+    šC*  Rollup/RollDown Processing -----------------------
+     C   88                DO
+     C                     SETOF                     55
+     C                     READ SGMSET              N    55
+     C                     Z-ADD*LOVAL    WGPNUM
+     C                     Z-ADD*LOVAL    WGPONM
+     C   55                MOVEL*BLANK    WXMGNM
+     C   55                MOVEL*BLANK    WXMGDS
+     C   55                MOVEL*BLANK    WOMGNM
+     C   55                MOVEL*BLANK    WOMGDS
+     C   55      KEYDTL    SETLLSGMSET
+     C   55                READ SGMSET              N    55
+     C                     Z-ADD*ZEROS    WGPNUM
+     C                     MOVEL*BLANK    WXMGDS
+     C                     MOVEL*BLANK    WXMGNM
+     C                     Z-ADD*ZEROS    WGPONM
+     C                     MOVEL*BLANK    WOMGNM
+     C                     MOVEL*BLANK    WOMGDS
+     C  N55                DO
+     C                     Z-ADDSGPNUM    WGPNUM
+     C                     Z-ADDSGPONM    WGPONM
+     C           WGPNUM    CHAINSGMGRD               97
+     C  N97                MOVELSXMGDS    WXMGDS
+     C  N97                MOVELSXMGNM    WXMGNM
+     C           WGPONM    CHAINSGMGRD               97
+     C  N97                MOVELSXMGDS    WOMGDS
+     C  N97                MOVELSXMGNM    WOMGNM
+     C                     ENDDO
+     C                     GOTO SCR01
+     C                     ENDDO
+     C*
+     C   89                DO
+     C                     SETOF                     55
+     C                     READPSGMSET              N    55
+     C   55                Z-ADD*HIVAL    WGPNUM
+     C   55                Z-ADD*HIVAL    WGPONM
+     C   55                MOVEL*BLANK    WXMGNM
+     C   55                MOVEL*BLANK    WOMGNM
+     C   55                MOVEL*BLANK    WXMGDS
+     C   55                MOVEL*BLANK    WOMGDS
+     C   55      KEYDTL    SETGTSGMSET
+     C   55                READPSGMSET              N    55
+     C                     Z-ADD*ZEROS    WGPNUM
+     C                     MOVEL*BLANK    WXMGNM
+     C                     MOVEL*BLANK    WXMGDS
+     C                     Z-ADD*ZEROS    WGPONM
+     C                     MOVEL*BLANK    WOMGNM
+     C                     MOVEL*BLANK    WOMGDS
+     C  N55                DO
+     C                     Z-ADDSGPNUM    WGPNUM
+     C                     Z-ADDSGPONM    WGPONM
+     C           WGPNUM    CHAINSGMGRD               97
+     C  N97                MOVELSXMGDS    WXMGDS
+     C  N97                MOVELSXMGNM    WXMGNM
+     C           WGPONM    CHAINSGMGRD               97
+     C  N97                MOVELSXMGDS    WOMGDS
+     C  N97                MOVELSXMGNM    WOMGNM
+     C                     ENDDO
+     C                     GOTO SCR01
+     C                     ENDDO
+      *----------------------------------------------------
+    šC*
+    šC*    Validate Exam grade
+     C           WXMGNM    IFEQ *BLANK
+     C                     Z-ADD*ZEROS    WGPNUM
+     C                     MOVEL*BLANK    WXMGDS
+     C                     MOVELERR,1     ERROR
+     C                     SETON                     21
+     C                     GOTO SCR01
+     C                     ELSE
+     C           WXMGNM    CHAINSGMGRDL1             96
+     C  N96                MOVELSXMGDS    WXMGDS
+     C  N96                Z-ADDSXMGNU    WGPNUM
+     C   96                DO
+     C                     MOVELERR,2     ERROR
+     C                     SETON                     21
+     C                     GOTO SCR01
+     C                     ENDDO
+     C                     ENDIF
+    šC*
+    šC*    Validate Bundle Exam grade
+     C           WOMGNM    IFEQ *BLANK
+     C                     Z-ADD*ZEROS    WGPONM
+     C                     MOVEL*BLANK    WOMGDS
+     C                     MOVELERR,3     ERROR
+     C                     SETON                     22
+     C                     GOTO SCR01
+     C                     ELSE
+     C           WOMGNM    CHAINSGMGRDL1             96
+     C  N96                MOVELSXMGDS    WOMGDS
+     C  N96                Z-ADDSXMGNU    WGPONM
+     C   96                DO
+     C                     MOVELERR,4     ERROR
+     C                     SETON                     22
+     C                     GOTO SCR01
+     C                     ENDDO
+     C                     ENDIF
+    šC*
+    šC*  Validate rec exist or not
+     C           KEYDTL    CHAINSGMSET              N99
+     C   99                DO
+     C                     MOVELERR,13    ERROR
+     C                     SETON                     2122
+     C                     GOTO SCR01
+     C                     ENDDO
+    šC*
+    šC*  If Not Cmd 07
+     C  NKG                GOTO SCR01
+     C*
+    ˜C           GETREC    TAG
+     C           KEYDTL    CHAINSGMSET               9998
+     C   98                DO
+     C                     MOVE *BLANKS   PGMNAM
+     C                     MOVE *BLANKS   FILNAM
+     C                     MOVEL'SXM687'  PGMNAM
+     C                     MOVEL'SGMSET'  FILNAM
+     C                     MOVE 'Y'       CMD01
+     C                     MOVELERR,11    WRNMSG
+     C                     CALL 'DEV500'
+     C                     PARM           CMDKEY  1
+     C                     PARM           PGMNAM 10
+     C                     PARM           FILNAM 10
+     C                     PARM           CMD01   1
+     C                     PARM           WRNMSG 60
+     C           CMDKEY    IFEQ '1'
+     C                     GOTO SCR01
+     C                     ELSE
+     C                     GOTO GETREC
+     C                     ENDIF                           END IF CMDKY
+     C                     ENDDO                           END DO 98
+    šC*
+    šC*  If rec was found, then
+     C  N99                DO                              EXIST
+     C                     SETOF                     51    Rec found
+     C                     Z-ADDSGPNUM    WGPNUM
+     C                     MOVEL*BLANK    WXMGDS
+     C                     MOVEL*BLANK    WXMGNM
+     C           WGPNUM    CHAINSGMGRD               96
+     C  N96                MOVELSXMGDS    WXMGDS
+     C  N96                MOVELSXMGNM    WXMGNM
+     C*
+     C                     Z-ADDSGPONM    WGPONM
+     C                     MOVEL*BLANK    WOMGDS
+     C                     MOVEL*BLANK    WOMGNM
+     C           WGPONM    CHAINSGMGRD               96
+     C  N96                MOVELSXMGDS    WOMGDS
+     C  N96                MOVELSXMGNM    WOMGNM
+     C*
+     C                     MOVELSGPTYP    WGPTYP
+     C                     MOVELSGPTYP    XGPTYP  1
+     C                     MOVEL*BLANK    WGPTYT
+     C                     MOVEL*BLANK    TBLVAL
+     C                     MOVEL'SXMTYP'  TBLNAM
+     C                     MOVELWGPTYP    TBLVAL
+     C                     CALL 'TBLF04'
+     C                     PARM           TBLNAM  6
+     C                     PARM           TBLVAL  6
+     C                     PARM           TBLDSC 35
+     C                     PARM           TBLYN   1
+     C           TBLYN     IFEQ 'Y'
+     C                     MOVELTBLDSC    WGPTYT
+     C                     ENDIF                           tblyn = 'y'
+     C*
+     C                     MOVELSGPOPT    WGPOPT
+     C                     MOVELSGPOPT    XGPOPT  1
+     C                     MOVEL*BLANK    WGPOPD
+     C                     MOVEL*BLANK    TBLVAL
+     C                     MOVEL'SZTYPC'  TBLNAM
+     C                     MOVELWGPOPT    TBLVAL
+     C                     CALL 'TBLF04'
+     C                     PARM           TBLNAM  6
+     C                     PARM           TBLVAL  6
+     C                     PARM           TBLDSC 35
+     C                     PARM           TBLYN   1
+     C           TBLYN     IFEQ 'Y'
+     C                     MOVELTBLDSC    WGPOPD
+     C                     ENDIF                           tblyn = 'y'
+     C*
+     C                     MOVELSGPSTS    WGPSTS
+     C                     MOVELSGPSTS    XGPSTS  1
+     C                     MOVEL*BLANK    WGPSTT
+     C                     MOVEL*BLANK    TBLVAL
+     C                     MOVEL'SZSTSF'  TBLNAM
+     C                     MOVELWGPSTS    TBLVAL
+     C                     CALL 'TBLF04'
+     C                     PARM           TBLNAM  6
+     C                     PARM           TBLVAL  6
+     C                     PARM           TBLDSC 35
+     C                     PARM           TBLYN   1
+     C           TBLYN     IFEQ 'Y'
+     C                     MOVELTBLDSC    WGPSTT
+     C                     ENDIF                           tblyn = 'y'
+     C*
+     C                     Z-ADD0         WGPCDT
+     C                     Z-ADD0         WGPCTI
+     C                     Z-ADD0         WGPCID
+     C                     MOVEL*BLANK    WGPCIT
+     C                     CALL 'DAT507'
+     C                     PARM SGPCDT    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           WGPCDT    PARM           OTDATE  80
+     C                     Z-ADDSGPCTI    WGPCTI
+     C                     Z-ADDSGPCID    WGPCID
+     C                     MOVEL*BLANKS   WGPCIT
+     C           SGPCID    CHAINSCHUSR               97
+     C  N97                MOVELSCHNAM    WGPCIT
+     C*
+     C                     Z-ADD0         WGPUDT
+     C                     Z-ADD0         WGPUTI
+     C                     Z-ADD0         WGPUID
+     C                     MOVEL*BLANK    WGPUIT
+     C                     CALL 'DAT507'
+     C                     PARM SGPUDT    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           WGPUDT    PARM           OTDATE  80
+     C                     Z-ADDSGPUTI    WGPUTI
+     C                     Z-ADDSGPUID    WGPUID
+     C                     MOVEL*BLANKS   WGPUIT
+     C           SGPUID    CHAINSCHUSR               97
+     C  N97                MOVELSCHNAM    WGPUIT
+     C                     ENDDO                           do N99
+      *
+     C* = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+     C*
+    ˜C           SCR02     TAG
+     C                     EXFMTSCRN2
+     C                     MOVEA'000000'  *IN,21
+     C                     MOVEL*BLANKS   ERROR
+    šC*
+    šC*  Cmd 01 = Return
+     C   KA                DO
+     C                     UNLCKSGMSET
+     C                     GOTO SCR01
+     C                     ENDDO
+    šC*
+    šC* For Add Rec
+     C   51                DO
+    šC*
+    šC*    Validate Exam Grade Short Name
+     C           WXMGNM    IFEQ *BLANK
+     C                     Z-ADD*ZEROS    WGPNUM
+     C                     MOVEL*BLANK    WXMGDS
+     C                     MOVELERR,1     ERROR
+     C                     SETON                     21
+     C                     GOTO SCR02
+     C                     ELSE
+     C           WXMGNM    CHAINSGMGRDL1             96
+     C  N96                MOVELSXMGDS    WXMGDS
+     C  N96                Z-ADDSXMGNU    WGPNUM
+     C   96                DO
+     C                     MOVELERR,2     ERROR
+     C                     SETON                     21
+     C                     GOTO SCR02
+     C                     ENDDO
+     C                     ENDIF
+    šC*
+    šC*  Validate Bundle Exam Grade Short Name
+     C           WOMGNM    IFEQ *BLANK
+     C                     Z-ADD*ZEROS    WGPONM
+     C                     MOVEL*BLANK    WOMGDS
+     C                     MOVELERR,3     ERROR
+     C                     SETON                     22
+     C                     GOTO SCR02
+     C                     ELSE
+     C           WOMGNM    CHAINSGMGRDL1             96
+     C  N96                MOVELSXMGDS    WOMGDS
+     C  N96                Z-ADDSXMGNU    WGPONM
+     C   96                DO
+     C                     MOVELERR,4     ERROR
+     C                     SETON                     22
+     C                     GOTO SCR02
+     C                     ENDDO
+     C                     ENDIF
+     C*
+    šC*  Check for duplicate rec,
+     C           KEYDTL    CHAINSGMSET              N99
+     C  N99                DO
+     C                     MOVELERR,12    ERROR
+     C                     SETON                     2122
+     C                     GOTO SCR02
+     C                     ENDDO                           Do N99
+     C                     ENDDO                           Do 51
+    šC*
+    šC*
+    šC* Validate Applicant type
+     C           WGPTYP    IFEQ *BLANK
+     C                     MOVEL*BLANKS   WGPTYT
+     C                     MOVELERR,5     ERROR
+     C                     SETON                     23
+     C                     GOTO SCR02
+     C                     ENDIF                            type= Blank
+      *
+     C           WGPTYP    IFEQ '?'
+     C                     MOVEL'SXMTYP'  TBLNAM
+     C                     MOVEL*BLANK    TBLVAL
+     C                     CALL 'TBLF03'
+     C                     PARM           TBLNAM  6
+     C                     PARM ' '       TBLVAL  6
+     C           TBLVAL    IFNE *BLANK
+     C                     MOVELTBLVAL    WGPTYP
+     C                     ELSE
+     C                     MOVELXGPTYP    WGPTYP
+     C                     ENDIF
+     C                     ENDIF
+     C*
+     C           WGPTYP    IFNE *BLANK
+     C                     MOVEL*BLANK    WGPTYT
+     C                     MOVEL*BLANK    TBLVAL
+     C                     MOVEL*BLANK    TBLYN
+     C                     MOVEL*BLANK    TBLDSC
+     C                     MOVEL'SXMTYP'  TBLNAM
+     C                     MOVELWGPTYP    TBLVAL
+     C                     CALL 'TBLF04'
+     C                     PARM           TBLNAM  6
+     C                     PARM           TBLVAL  6
+     C                     PARM           TBLDSC 35
+     C                     PARM           TBLYN   1
+     C           TBLYN     IFNE 'Y'
+     C                     MOVELERR,6     ERROR
+     C                     SETON                     23
+     C                     GOTO SCR02
+     C                     ELSE
+     C                     MOVELTBLDSC    WGPTYT
+     C                     ENDIF
+     C                     ENDIF                           tblyn <>'y'
+    šC*
+    šC* Validate Payment Option
+     C           WGPOPT    IFEQ *BLANK
+     C                     MOVEL*BLANKS   WGPOPD
+     C                     MOVELERR,7     ERROR
+     C                     SETON                     24
+     C                     GOTO SCR02
+     C                     ENDIF                            type= Blank
+      *
+     C           WGPOPT    IFEQ '?'
+     C                     MOVEL'SZTYPC'  TBLNAM
+     C                     MOVEL*BLANK    TBLVAL
+     C                     CALL 'TBLF03'
+     C                     PARM           TBLNAM  6
+     C                     PARM           TBLVAL  6
+     C           TBLVAL    IFNE *BLANK
+     C                     MOVELTBLVAL    WGPOPT
+     C                     ELSE
+     C                     MOVELXGPOPT    WGPOPT
+     C                     ENDIF
+     C                     ENDIF
+     C*
+     C           WGPOPT    IFNE *BLANK
+     C                     MOVEL*BLANK    WGPOPD
+     C                     MOVEL*BLANK    TBLVAL
+     C                     MOVEL'SZTYPC'  TBLNAM
+     C                     MOVELWGPOPT    TBLVAL
+     C                     CALL 'TBLF04'
+     C                     PARM           TBLNAM  6
+     C                     PARM           TBLVAL  6
+     C                     PARM           TBLDSC 35
+     C                     PARM           TBLYN   1
+     C           TBLYN     IFNE 'Y'
+     C                     MOVELERR,8     ERROR
+     C                     SETON                     24
+     C                     GOTO SCR02
+     C                     ELSE
+     C                     MOVELTBLDSC    WGPOPD
+     C                     ENDIF
+     C                     ENDIF                           tblyn <>'y'
+    šC*
+    šC* Validate Rec Status
+     C           WGPSTS    IFEQ *BLANK
+     C                     MOVEL*BLANKS   WGPSTT
+     C                     MOVELERR,9     ERROR
+     C                     SETON                     25
+     C                     GOTO SCR02
+     C                     ENDIF                            type= Blank
+      *
+     C           WGPSTS    IFEQ '?'
+     C                     MOVEL'SZSTSF'  TBLNAM
+     C                     MOVEL*BLANK    TBLVAL
+     C                     CALL 'TBLF03'
+     C                     PARM           TBLNAM  6
+     C                     PARM           TBLVAL  6
+     C           TBLVAL    IFNE *BLANK
+     C                     MOVELTBLVAL    WGPSTS
+     C                     ELSE
+     C                     MOVELXGPSTS    WGPSTS
+     C                     ENDIF
+     C                     ENDIF
+     C*
+     C           WGPSTS    IFNE *BLANK
+     C                     MOVEL*BLANK    WGPSTT
+     C                     MOVEL*BLANK    TBLVAL
+     C                     MOVEL'SZSTSF'  TBLNAM
+     C                     MOVELWGPSTS    TBLVAL
+     C                     CALL 'TBLF04'
+     C                     PARM           TBLNAM  6
+     C                     PARM           TBLVAL  6
+     C                     PARM           TBLDSC 35
+     C                     PARM           TBLYN   1
+     C           TBLYN     IFNE 'Y'
+     C                     MOVELERR,10    ERROR
+     C                     SETON                     25
+     C                     GOTO SCR02
+     C                     ELSE
+     C                     MOVELTBLDSC    WGPSTT
+     C                     ENDIF
+     C                     ENDIF                           tblyn <>'y'
+     C*
+     C  NKG                GOTO SCR02
+    šC*
+    šC*  If NEW rec, then WRITE rec
+     C   51                DO
+     C                     Z-ADDWGPTXN    SGPTXN
+     C                     Z-ADDWGPNUM    SGPNUM
+     C                     Z-ADDWGPONM    SGPONM
+     C                     MOVELWGPOPT    SGPOPT
+     C                     MOVELWGPTYP    SGPTYP
+     C                     MOVELWGPSTS    SGPSTS
+     C                     Z-ADDWSYSDT    SGPCDT
+     C                     Z-ADDTTIME     SGPCTI
+     C                     Z-ADDINUSR#    SGPCID
+     C                     Z-ADDWSYSDT    SGPUDT
+     C                     Z-ADDTTIME     SGPUTI
+     C                     Z-ADDINUSR#    SGPUID
+     C                     WRITERSGMSET
+     C*
+     C* write log
+     C                     MOVEL'*ADD  '  LOGFLD
+     C                     MOVEL*BLANK    LBF
+     C                     MOVEL*BLANK    LAF
+     C                     MOVELSGPTXN    LBF
+     C                     MOVEL*BLANK    WFLD
+     C                     MOVELSGPNUM    WFLD
+     C           LBF       CAT  WFLD:1    LBF
+     C                     MOVEL*BLANK    WFLD
+     C                     MOVELSGPONM    WFLD
+     C           LBF       CAT  WFLD:1    LBF
+     C                     MOVEL*BLANK    WFLD
+     C                     MOVELSGPTYP    WFLD
+     C           LBF       CAT  WFLD:1    LBF
+     C                     MOVEL*BLANK    WFLD
+     C                     MOVELSGPOPT    WFLD
+     C           LBF       CAT  WFLD:1    LBF
+     C                     MOVEL*BLANK    WFLD
+     C                     MOVELSGPSTS    WFLD
+     C           LBF       CAT  WFLD:1    LBF
+     C                     MOVELLBF       LAF
+     C                     EXSR WRTLOG
+     C                     EXSR INITS2                     Init Scr 2
+     C                     ENDDO
+    šC*
+    šC* If chg mode, read the rec again b/f update
+     C  N51                DO
+     C           KEYDTL    CHAINSGMSET               99
+     C  N99                DO
+     C* Before changed,
+     C                     MOVEL'*CHG  '  LOGFLD
+     C                     MOVEL*BLANK    LBF    40
+     C                     MOVEL*BLANK    WFLD    8
+     C                     MOVELSGPTXN    LBF
+     C                     MOVELSGPNUM    WFLD
+     C           LBF       CAT  WFLD:1    LBF
+     C                     MOVEL*BLANK    WFLD
+     C                     MOVELSGPONM    WFLD
+     C           LBF       CAT  WFLD:1    LBF
+     C                     MOVEL*BLANK    WFLD
+     C                     MOVELSGPTYP    WFLD
+     C           LBF       CAT  WFLD:1    LBF
+     C                     MOVEL*BLANK    WFLD
+     C                     MOVELSGPOPT    WFLD
+     C           LBF       CAT  WFLD:1    LBF
+     C                     MOVEL*BLANK    WFLD
+     C                     MOVELSGPSTS    WFLD
+     C           LBF       CAT  WFLD:1    LBF
+     C*
+     C                     MOVELWGPOPT    SGPOPT
+     C                     MOVELWGPTYP    SGPTYP
+     C                     MOVELWGPSTS    SGPSTS
+     C                     Z-ADDWSYSDT    SGPUDT
+     C                     Z-ADDTTIME     SGPUTI
+     C                     Z-ADDINUSR#    SGPUID
+     C                     UPDATRSGMSET
+     C*
+     C* After changed,
+     C                     MOVEL*BLANK    LAF    40
+     C                     MOVEL*BLANK    WFLD    8
+     C                     MOVELSGPTXN    LAF
+     C                     MOVELSGPNUM    WFLD
+     C           LAF       CAT  WFLD:1    LAF
+     C                     MOVEL*BLANK    WFLD
+     C                     MOVELSGPONM    WFLD
+     C           LAF       CAT  WFLD:1    LAF
+     C                     MOVEL*BLANK    WFLD
+     C                     MOVELSGPTYP    WFLD
+     C           LAF       CAT  WFLD:1    LAF
+     C                     MOVEL*BLANK    WFLD
+     C                     MOVELSGPOPT    WFLD
+     C           LAF       CAT  WFLD:1    LAF
+     C                     MOVEL*BLANK    WFLD
+     C                     MOVELSGPSTS    WFLD
+     C           LAF       CAT  WFLD:1    LAF
+     C                     EXSR WRTLOG
+     C                     ENDDO
+     C                     ENDDO
+     C*
+     C                     GOTO SCR01                      MtdRec
+     C*
+    ˜C           END       TAG
+     C                     SETON                     LR
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** PRINT  -- Print Exam Payment Set                            **
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           PRINT     BEGSR
+     C                     CALL 'SXM688CL'
+     C                     ENDSR
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** INITS2 -- Initialise data                                   **
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           INITS2    BEGSR
+     C* Initialise Scr 2 variables
+     C*
+     C                     Z-ADD*ZEROS    SGPNUM
+     C                     Z-ADD*ZEROS    SGPONM
+     C                     MOVEL*BLANK    SGPTYP
+     C                     MOVEL*BLANK    SGPSTS
+     C                     MOVEL*BLANK    SGPOPT
+     C                     Z-ADD*ZEROS    SGPCDT
+     C                     Z-ADD*ZEROS    SGPCTI
+     C                     Z-ADD*ZEROS    SGPCID
+     C                     Z-ADD*ZEROS    SGPUDT
+     C                     Z-ADD*ZEROS    SGPUTI
+     C                     Z-ADD*ZEROS    SGPUID
+     C*
+     C                     Z-ADD*ZEROS    WGPNUM
+     C                     MOVEL*BLANK    WXMGDS
+     C                     Z-ADD*ZEROS    WGPONM           Subject#
+     C                     MOVEL*BLANK    WOMGDS
+     C                     MOVEL*BLANK    WGPOPT
+     C                     MOVEL*BLANK    WGPOPD
+     C                     MOVEL*BLANK    WGPSTS
+     C                     MOVEL*BLANK    WGPSTT
+     C                     MOVEL*BLANK    WGPTYP
+     C                     MOVEL*BLANK    WGPTYT
+     C                     Z-ADD*ZEROS    WGPCDT
+     C                     Z-ADD*ZEROS    WGPCTI
+     C                     Z-ADD*ZEROS    WGPCID
+     C                     Z-ADD*ZEROS    WGPUDT
+     C                     Z-ADD*ZEROS    WGPUTI
+     C                     Z-ADD*ZEROS    WGPUID
+     C                     ENDSR
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC* To create records to CHGLOG
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           WRTLOG    BEGSR
+     C*
+     C                     MOVE *BLANKS   LOGFIL 10
+     C                     MOVE *BLANKS   LOGKEY 15
+     C                     MOVE *BLANKS   LOGPGM 10
+     C                     MOVE *BLANKS   LOGBEF 40
+     C                     MOVE *BLANKS   LOGAFT 40
+     C*
+     C                     MOVEL*BLANK    LOGKEY 15
+     C                     MOVELSGPNUM    LOGKEY
+     C                     MOVEL*BLANK    LOGKE2 15
+     C                     MOVELSGPONM    LOGKE2
+     C           LOGKEY    CAT  LOGKE2:1  LOGKEY
+     C                     MOVEL'SXM687'  LOGPGM 10
+     C                     MOVEL'SGMSET'  LOGFIL 10
+     C*
+    ˜C           WRTLG     TAG
+     C                     CALL 'CHG001'
+     C                     PARM           LOGFIL
+     C                     PARM           LOGKEY
+     C                     PARM           LOGFLD
+     C                     PARM           LOGPGM
+     C                     PARM           LBF
+     C                     PARM           LAF
+     C*
+     C                     CALL 'CHG001'
+     C                     PARM '*END    'LOGFIL
+     C                     PARM           LOGKEY
+     C                     PARM '      '  LOGFLD  6
+     C                     PARM           LOGPGM
+     C                     PARM           LBF
+     C                     PARM           LAF
+     C                     ENDSR
+     C**===============================================================
+**   ERROR MESSAGES TABLE........60 LENGTH..................
+Exam grade must be entered.                                     01
+Exam grade is not valid.                                        02
+Bundle exam grade must be entered.                              03
+Bundle exam grade is not valid.                                 04
+Applicant type must be entered.                                 05
+Applicant type is not valid.                                    06
+Payment option must be entered.                                 07
+Payment option is not valid.                                    08
+Rec status must be entered.                                     09
+Rec status is not valid.                                        10
+Determine who is using payment set before pressing Cmd 05.      11
+This exam payment set already exist.                            12
+Exam payment set does not exist in table.                       13

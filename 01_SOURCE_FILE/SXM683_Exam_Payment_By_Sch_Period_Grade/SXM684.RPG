@@ -1,0 +1,562 @@
+    šH**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šH** Program Name : SXM684                                       **
+    šH** Created On   : 18/02/2016                                   **
+    šH** Created By   : TAYLH                                        **
+    šH** Yamaha Req   : Exam Fee Collection By Exam Code             **
+    šF**-------------------------------------------------------------**
+    šH*  Date    Name     Description                                 *
+    šH*  240616  TAYLH    Add Sel multi Exam Code                     *
+    šH*  290616  TAYLH    Add Item/GST/Refund for details             *
+    šF**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     FMENUCTL IF  E                    DISK                           UC
+     FWRKDLC  IF  E           K        DISK                      A
+     FWRKDPT  IF  E           K        DISK                      A
+     FMENUPRF IF  E           K        DISK
+     FSGMGRD  IF  E           K        DISK
+     FSGMEXM  IF  E           K        DISK
+24066FSGMEXML1IF  E           K        DISK
+24066F            RSGMEXM                           KRENAMEWGMEXML1
+     FTBLSTR  IF  E           K        DISK
+     FWRKSRY  UF  E           K        DISK                      A
+     FWRKSRS  UF  E           K        DISK                      A
+     FSSTMSX  IF  E           K        DISK
+     FSPMPAY  IF  E           K        DISK
+     FSPMPYD  IF  E           K        DISK
+     FSPMPYHL7IF  E           K        DISK
+     FSPMPYHL3IF  E           K        DISK
+     F            RSPMPYH                           KRENAMEPMPYHL3
+     FSXM684RPO   E             01     PRINTER
+     FSXM684R2O   E             02     PRINTER
+    šF*****************************************************************
+     E*                   DSC     1  10 30               DESCRIPTION
+     E                    TXT     1   3 30               DESCRIPTION
+    šI**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šI** user id
+     I           SDS
+     I                                      254 263 USERID
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC*
+     C           *ENTRY    PLIST
+     C                     PARM           REP2    1
+     C                     PARM           REP1    1
+     C                     PARM           MTRNUM  1
+24066C                     PARM           MEXMCD  1
+     C                     PARM           FRDT    80
+     C                     PARM           TODT    80
+24066C                     PARM           EXMYM   60
+24066C***                  PARM           EXAM#   60
+     C*
+     C                     SETON                     0102
+     C                     Z-ADDFRDT      SNYMD   80
+     C                     Z-ADDTODT      ENYMD   80
+    šC*
+     C                     EXSR INIT                       initialise
+    šC*
+    šC**++++++++++   m  a  i  n     r  o  u  t  i  n  e   +++++++++++**
+    šC*
+     C                     EXSR RTRREC                     print data
+     C*
+     C* Summary report
+     C           REP1      IFEQ 'X'
+     C                     EXSR RTRSUM                     print data
+     C                     EXSR PRTSUM                     print data
+     C  N18                MOVEL*BLANK    STRNAM
+     C  N18                EXSR OVRFLX                     chk pg ovrfw
+     C                     ENDIF
+     C*
+     C* Details report
+     C           REP2      IFEQ 'X'
+     C                     EXSR PRTDET                     print data
+     C  N18                EXSR OVRFLD                     chk pg ovrfw
+     C                     ENDIF
+    šC*
+    ˜C           END       TAG
+     C                     SETON                     LR
+     C                     RETRN
+    šC*
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** init -- initialise program variables                        **
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           INIT      BEGSR
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+    šC*
+    šC* Get the screen system date with the century inclusive
+    šC*
+     C                     CALL 'DATE10'
+     C                     PARM           SCDATE  80       With Century
+     C*
+     C                     Z-ADD0         VFRDT
+     C                     CALL 'DAT507'
+     C                     PARM FRDT      INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C                     PARM           VFRDT   80
+     C*
+     C                     Z-ADD0         VTODT
+     C                     CALL 'DAT507'
+     C                     PARM TODT      INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C                     PARM           VTODT   80
+     C*
+24066C                     SETOF                     1112
+  |  C                     MOVEL*BLANK    WFRDTT
+  |  C                     MOVEL*BLANK    WTODTT
+  |  C                     MOVEL*BLANK    WXMYMT
+  |  C           FRDT      IFNE 0
+  |  C           TODT      ANDNE0
+  |  C                     SETON                     11
+  |  C                     MOVELTXT,1     WFRDTT
+  |  C                     MOVELTXT,2     WTODTT
+24066C                     ENDIF
+  |  C           EXMYM     IFNE 0
+  |  C                     SETON                     12
+  |  C                     MOVELTXT,3     WXMYMT
+24066C                     ENDIF
+     C*
+     C           USERID    CHAINMENUPRF              97
+     C  N97                Z-ADDMENUSR    INUSR#  50
+     C   97                Z-ADD0         INUSR#
+     C*
+     C           MTRNUM    IFEQ 'N'
+     C           *LOVAL    SETLLTBLSTR
+     C                     READ TBLSTR                   98
+     C           *IN98     DOWEQ'0'
+     C                     MOVEL*BLANK    OUTCDA
+     C                     CALL 'SGM527'
+     C                     PARM INUSR#    QNUSR#  50        User#
+     C                     PARM STRNUM    QTRNUM  30        SchoolCde
+     C                     PARM           OUTCDA  1         Y-OK,N-Err
+     C           OUTCDA    IFEQ 'Y'
+     C           STRNUM    CHAINWRKDLC               99
+     C           *IN99     IFEQ '1'
+     C                     Z-ADDSTRNUM    WSTORE
+     C                     WRITERWRKDLC
+     C                     ENDIF
+     C                     ENDIF
+    ˜C           NXTSTR    TAG
+     C                     READ TBLSTR                   98
+     C                     ENDDO
+     C                     ENDIF
+     C**
+24066C           MEXMCD    IFEQ 'N'
+     C           *LOVAL    SETLLSGMEXML1
+     C                     READ SGMEXML1                 98
+     C           *IN98     DOWEQ'0'
+     C                     Z-ADDSXMNUM    ASNUM
+     C                     Z-ADD0         IDEPT
+     C                     Z-ADD0         ISDEPT
+     C                     Z-ADD0         ICLAS
+     C                     Z-ADD0         ISCLAS
+     C           ASNUM     CHAINWRKDPT               99
+     C           *IN99     IFEQ '1'
+     C                     WRITERWRKDPT
+     C                     ENDIF
+     C                     READ SGMEXML1                 98
+  |  C                     ENDDO
+24066C                     ENDIF
+    šC*
+    šC* Lineno will help to indicate when to print new page
+    šC*
+     C                     Z-ADD1         LINENO  20
+    šC*
+     C                     ENDSR                           init
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** to retrieve records to WORK FILE                            **
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           RTRREC    BEGSR
+     C                     MOVEL'E'       TYPE    1
+     C*
+     C           KEYRTR    KLIST
+     C                     KFLD           SPHTRM
+     C                     KFLD           SPHNUM
+     C*
+     C                     SETOF                     18    RecFnd
+    šC*
+     C*
+     C*Retrieve Receipt Number
+     C*
+     C                     Z-ADD0         SCLNUM
+24066C***        TODT      SETGTSPMPYHL7
+24066C   11      TODT      SETGTSPMPYHL7
+24066C  N11      *HIVAL    SETLLSPMPYHL7
+     C           NXTPYH    TAG
+     C                     READ SPMPYHL7                 94
+     C           *IN94     DOWEQ'0'
+     C*
+24066C           FRDT      IFNE 0
+24066C           TODT      ANDNE0
+     C           SPHDAT    IFGT TODT
+     C                     GOTO NXTPYH
+     C                     ENDIF
+     C           SPHDAT    IFLT FRDT
+     C                     GOTO ENDPYH
+     C                     ENDIF
+    šC*
+24066C                     ENDIF
+    šC*
+     C           STNNUM    CHAINWRKDLC               96
+     C   96                GOTO NXTPYH
+    šC*
+    šC* Skip refund receipt cos refund amt deduct from original receipt
+     C           SPHAMT    IFLT 0
+     C                     GOTO NXTPYH
+     C                     ENDIF
+    šC*
+     C           SPTSTS    IFEQ '3'
+     C           SPHCDO    ANDEQ0
+     C           SPHLOG    IFEQ 0
+     C                     Z-ADD0         SPRVEN
+     C           SPHDAT    IFNE 0
+     C           SPHDAT    DIV  10        SPRVEN
+     C                     ENDIF
+     C                     ELSE
+     C                     Z-ADD0         SPRVEN
+     C                     ENDIF
+     C           KEYRTR    SETLLSPMPYD
+     C           NXTPYD    TAG
+     C           KEYRTR    READESPMPYD                   84
+     C           *IN84     DOWEQ'0'
+     C           SPDTYP    IFEQ 'E'
+     C*
+24066C           EXMYM     IFNE 0
+  |  C           SPDYMN    ANDNEEXMYM
+  |  C                     GOTO NXTPYD
+24066C                     ENDIF
+     C*
+     C           SPDNUM    CHAINSGMGRD               54
+     C   54                GOTO NXTPYD
+     C  N54                DO
+24066C           SXMNUM    CHAINWRKDPT               55
+24066C   55                GOTO NXTPYD
+     C*
+24066C* 14036    EXAM#     IFEQ SXMNUM
+  |  C*          EXAM#     IFNE 0
+  |  C*          EXAM#     ANDNESXMNUM
+  |  C*                    GOTO NXTPYD
+24066C* 14036              ENDIF
+     C*
+     C                     Z-ADDSPDAMT    IAMT    92
+     C                     SUB  SPRFAM    IAMT
+     C                     Z-ADDSPDGST    IGST    72
+     C                     SUB  SPRFGS    IGST
+     C                     Z-ADDSPRFAM    IRFD    72
+     C                     ADD  SPRFGS    IRFD
+     C           SPDQTY    MULT IAMT      SPRCAM
+     C           SPDQTY    MULT IGST      SPRTAM
+     C           SPDQTY    MULT IRFD      SPARAM
+     C*
+     C                     Z-ADDSXMNUM    SPRYMN
+     C*
+     C                     Z-ADDSPHLOG    SCLNUM
+     C                     Z-ADDSPDYMN    SPAIYM
+     C                     Z-ADDSPDNUM    SGUNUM
+14036C                     Z-ADDSXMNUM    SGCNUM
+14036C***                  Z-ADDSPDNUM    SGCNUM
+     C                     Z-ADDSPHSRC    SGBNUM
+     C                     MOVELSTTYPE    SPTRPP
+     C                     WRITERWRKSRY
+14036C  N18                SETON                     18    RecFnd
+     C                     GOTO NXTPYD
+14036C***                  ENDIF
+     C                     ENDDO
+     C                     ENDIF
+     C           KEYRTR    READESPMPYD                   84
+     C                     ENDDO                           Do N84
+     C                     ENDIF                           Cancel<>''
+     C                     READ SPMPYHL7                 94
+     C                     ENDDO                           Do N94
+     C           ENDPYH    TAG
+     C                     ENDSR
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** to retrieve records to WORK FILE-SUMMARY                    **
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           RTRSUM    BEGSR
+     C                     MOVEL'E'       TYPE    1
+     C*
+     C           KEYFDS    KLIST
+     C                     KFLD           STRNUM
+14036C                     KFLD           SGCNUM
+     C                     KFLD           SGUNUM
+     C*
+     C           *LOVAL    SETLLWRKSRY
+    šC*
+     C           AGAINS    TAG
+     C                     READ WRKSRY                   57
+    šC*
+     C  N57                DO
+    šC*
+     C           KEYFDS    CHAINWRKSRS               58
+     C   58                DO
+     C                     Z-ADDSTRNUM    STRNUX
+14036C***                  Z-ADDSGUNUM    SGCNUX
+14036C                     Z-ADDSGCNUM    SGCNUX
+14036C                     Z-ADDSGUNUM    SGUNUX
+     C                     Z-ADDSPRCAM    SPRCAX
+     C                     Z-ADDSPRTAM    SPRTAX
+     C                     WRITERWRKSRS
+     C                     ENDDO
+     C  N58                DO
+     C           SPRCAM    ADD  SPRCAX    SPRCAX
+     C           SPRTAM    ADD  SPRTAX    SPRTAX
+     C                     UPDATRWRKSRS
+     C                     ENDDO
+     C                     GOTO AGAINS
+    šC*
+     C                     ENDDO
+     C                     ENDSR
+    šC*
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** prtdta -- Print Summary Report                              **
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           PRTSUM    BEGSR
+     C                     Z-ADD0         SNO     30
+     C                     Z-ADD0         HTRNUM  30
+     C                     MOVEL*BLANK    FIRST   1
+     C                     MOVEL'E'       TYPE    1
+     C                     Z-ADD0         HDTOT
+     C                     Z-ADD0         HSITOT
+     C                     Z-ADD0         HSGTOT
+     C                     Z-ADD0         HSTOT
+     C                     Z-ADD0         HGITOT
+     C                     Z-ADD0         HGGTOT
+     C                     Z-ADD0         HGTOT
+     C*
+     C           *LOVAL    SETLLWRKSRS
+    šC*
+     C           AGAINX    TAG
+     C                     READ WRKSRS                   59
+    šC*
+     C  N59                DO
+     C*
+     C           FIRST     IFEQ *BLANK
+     C                     Z-ADDSTRNUX    HTRNUM
+     C                     MOVEL'N'       FIRST
+     C*
+     C           HTRNUM    CHAINTBLSTR               99
+     C   99                MOVEL*BLANKS   STSHRT
+     C                     ENDIF
+     C*
+     C           STRNUX    IFNE HTRNUM
+     C*
+     C                     Z-ADDSTRNUX    HTRNUM
+     C           STRNUX    CHAINTBLSTR               99
+     C   99                MOVEL*BLANKS   STSHRT
+     C*
+     C                     WRITEHSUBTOT
+     C                     Z-ADD0         HSITOT
+     C                     Z-ADD0         HSGTOT
+     C                     Z-ADD0         HSTOT
+     C                     SETON                     01
+     C                     ENDIF
+     C*
+     C*To retrieve Misc Description
+     C*
+     C                     SETOF                     98
+14036C***        SGCNUX    CHAINSGMGRD               98
+14036C           SGUNUX    CHAINSGMGRD               98
+     C  N98                MOVELSXMGNM    EXMCDE
+     C  N98                MOVELSXMGDS    HTMDSC
+     C  N98      SXMNUM    CHAINSGMEXM               97
+     C   97                Z-ADD0         SGLNUM
+     C   98                MOVEL*BLANKS   EXMCDE
+     C   98                MOVEL*BLANKS   HTMDSC
+     C*
+     C                     Z-ADDSPRCAX    HIAMT
+     C                     Z-ADDSPRTAX    HGAMT
+     C           HIAMT     ADD  HGAMT     HDTOT
+     C           HDTOT     ADD  HSTOT     HSTOT
+     C           HIAMT     ADD  HSITOT    HSITOT
+     C           HGAMT     ADD  HSGTOT    HSGTOT
+     C           HIAMT     ADD  HGITOT    HGITOT
+     C           HGAMT     ADD  HGGTOT    HGGTOT
+     C           HDTOT     ADD  HGTOT     HGTOT
+     C*
+     C                     EXSR OVRFLX                     chk pg ovrfw
+     C                     WRITEHDETL1                      rpt summary
+     C*
+     C                     GOTO AGAINX
+     C                     ENDDO
+    šC*
+     C                     EXSR OVRFLX                     chk pg ovrfw
+     C                     WRITEHSUBTOT
+     C                     ADD  2         LINENO
+     C                     WRITEHPGTOT
+    šC*
+     C                     ENDSR                           PRTDTA
+    šC*
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** ovrflx -- check for page overflow Summary Report            **
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           OVRFLX    BEGSR
+    šC*
+     C           *IN01     IFEQ '1'
+     C                     WRITEHHDR
+     C                     WRITEHHDR3
+     C                     Z-ADD1         LINENO
+     C                     SETOF                     01
+     C                     ENDIF
+     C                     ENDSR                           ovrflw
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** ovrflw -- check for page overflow - Details Report          **
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           OVRFLD    BEGSR
+    šC*
+     C           *IN02     IFEQ '1'
+     C                     WRITEDHDR
+     C                     WRITEDHDR3
+     C                     Z-ADD1         LINENO
+     C                     SETOF                     02
+     C                     ENDIF
+     C                     ENDSR                           ovrflw
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** Print Detail Report
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           PRTDET    BEGSR
+     C                     Z-ADD0         SEQ#
+     C                     Z-ADD0         DTRNUM  30
+     C                     MOVEL*BLANK    DFIRST  1
+     C                     Z-ADD0         DDTOT
+     C                     Z-ADD0         HSITOT
+     C                     Z-ADD0         HSGTOT
+     C                     Z-ADD0         HSTOT
+     C                     Z-ADD0         HGITOT
+     C                     Z-ADD0         HGGTOT
+     C                     Z-ADD0         HGTOT
+     C                     Z-ADD0         HTRNUM
+     C                     Z-ADD0         STRNUM
+29066C                     Z-ADD0         DRTOT
+  |  C                     Z-ADD0         DITMA
+  |  C                     Z-ADD0         DIGST
+  |  C                     Z-ADD0         HSITM
+  |  C                     Z-ADD0         HSGST
+  |  C                     Z-ADD0         HSREF
+  |  C                     Z-ADD0         HGITM
+  |  C                     Z-ADD0         HGGST
+29066C                     Z-ADD0         HGREF
+     C*
+     C           *LOVAL    SETLLWRKSRY
+    šC*
+     C           AGAIND    TAG
+     C                     READ WRKSRY                   59
+     C           *IN59     DOWEQ'0'
+     C                     Z-ADDSGBNUM    SRC#    30
+     C*
+     C           DFIRST    IFEQ *BLANK
+     C                     Z-ADDSTRNUM    HTRNUM
+     C                     MOVEL'N'       DFIRST
+     C*
+     C           HTRNUM    CHAINTBLSTR               99
+     C   99                MOVEL*BLANKS   STSHRT
+     C                     ENDIF
+     C*
+     C           STRNUM    IFNE HTRNUM
+     C*
+     C                     Z-ADDSTRNUM    HTRNUM
+     C           STRNUM    CHAINTBLSTR               99
+     C   99                MOVEL*BLANKS   STSHRT
+     C*
+     C                     WRITEDSUBTOT
+     C                     Z-ADD0         HSITOT
+     C                     Z-ADD0         HSGTOT
+     C                     Z-ADD0         HSTOT
+29066C                     Z-ADD0         HSITM
+29066C                     Z-ADD0         HSGST
+29066C                     Z-ADD0         HSREF
+     C                     Z-ADD0         SEQ#
+     C                     SETON                     02
+     C*
+     C                     ENDIF
+     C*
+     C*To retrieve EXAM Description
+     C*
+     C                     SETOF                     98
+     C           SGUNUM    CHAINSGMGRD               98
+     C  N98                MOVELSXMGNM    EXMCDE
+     C  N98                MOVELSXMGDS    DTMDSC
+     C  N98      SXMNUM    CHAINSGMEXM               97
+     C   97                Z-ADD0         SGLNUM
+     C   98                MOVEL*BLANKS   EXMCDE
+     C   98                MOVEL*BLANKS   DTMDSC
+     C*
+29066C                     Z-ADDSPRCAM    DITMA
+29066C                     Z-ADDSPRTAM    DIGST
+     C           SPRCAM    ADD  SPRTAM    DDTOT
+     C                     Z-ADDSPARAM    DRTOT
+     C*
+29066C           DITMA     ADD  HSITM     HSITM
+29066C           DIGST     ADD  HSGST     HSGST
+     C           DDTOT     ADD  HSTOT     HSTOT
+29066C           DRTOT     ADD  HSREF     HSREF
+     C           SPRCAM    ADD  HSITOT    HSITOT
+     C           SPRTAM    ADD  HSGTOT    HSGTOT
+     C*
+     C*
+29066C           SPRCAM    ADD  HGITM     HGITM
+29066C           SPRTAM    ADD  HGGST     HGGST
+     C           SPRCAM    ADD  HGITOT    HGITOT
+     C           SPRTAM    ADD  HGGTOT    HGGTOT
+     C           DDTOT     ADD  HGTOT     HGTOT
+29066C           DRTOT     ADD  HGREF     HGREF
+     C*
+     C                     Z-ADD0         RECDTE  80
+     C           SCLNUM    IFNE 0
+     C           SCLNUM    CHAINPMPYHL3              93
+     C                     Z-ADDSPHDAT    RECDTE
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM RECDTE    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C                     Z-ADDOTDATE    PDATE
+     C*
+     C                     ELSE
+     C           SPRVEN    MULT 10        RCDATE  80
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM RCDATE    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C                     Z-ADDOTDATE    PDATE
+     C                     ENDIF
+     C*
+     C                     MOVEL*BLANKS   PNAME
+     C*
+     C           SPTRPP    IFGT 0
+     C                     MOVEL'1'       PTYPE
+     C           STNUMB    CHAINSSTMSX               96
+     C  N96                MOVELSSNAME    PNAME
+     C                     ELSE
+     C           STNUMB    CHAINSPMPAY               95
+     C  N95                DO
+     C           SPFRSM    CAT  SPLASM:1  PNAME
+     C           PNAME     CAT  SPMMIM:1  PNAME
+     C                     ENDDO
+     C                     MOVEL'0'       PTYPE
+     C                     ENDIF
+     C*
+     C                     ADD  1         SEQ#
+     C*
+     C                     EXSR OVRFLD                     chk pg ovrfw
+     C                     WRITEDDETL1                      rpt detail
+     C                     ADD  1         LINENO
+     C*
+     C                     READ WRKSRY                   59
+     C                     ENDDO                           *IN59 ='0'
+    šC*
+     C                     ADD  1         LINENO
+     C                     EXSR OVRFLD
+     C                     WRITEDSUBTOT
+     C                     ADD  2         LINENO
+     C                     WRITEDPGTOT
+    šC*
+     C                     ENDSR                           PRTDTA
+ ˆ   C*****************************************************************
+** TXT
+From                                                        01
+To                                                          02
+For Exam Period                                             03

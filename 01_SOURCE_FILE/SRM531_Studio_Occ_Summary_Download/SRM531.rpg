@@ -1,0 +1,295 @@
+     * *****************************************************************
+     * * PROGRAM     : SRM531
+     * * WRITTEN ON  : 24 Feb 2020
+     * * PROGRAMMER  : Janice Tay
+     * * NOTES       : To allow user to multi-select School for
+     * *             : Studio Occupancy Summary Download
+     * *****************************************************************
+      FSRM531FMCF  E                    WORKSTN
+      FSGMCLSL5IF  E           K        DISK
+      FTBLSTR  IF  E           K        DISK
+      FTBLSTX  IF  E           K        DISK
+      FMENUCTL IF  E                    DISK                           UC
+      FMENUPRF IF  E           K        DISK
+      FWRKDLC  UF  E           K        DISK                      A
+     * E*****************************************************************
+      E                    TTL     1   1 40
+      E                    DSC     1   3 45
+      E                    ERR     1  15 60                ERROR MESSAGES
+      IRSGMCLS
+      I              STRNUM                          CTRNUM
+     * I** User Id
+      I           SDS
+      I                                      254 263 USERID
+      I            DS
+      I                                        1   80TEMDAT
+      I                                        1   60TEMMM
+      I                                        7   80TEMDD
+     * C*****************************************************************
+      C           *ENTRY    PLIST
+      C                     PARM           WRPYM   60       YM as at
+      C                     PARM           CANCOD  8        Cancel/Accep
+      *
+      C                     OPEN MENUCTL
+      C           1         CHAINMENUCTL              99
+      C                     CLOSEMENUCTL
+      C*
+      C           USERID    CHAINMENUPRF              97
+      C  N97                Z-ADDMENUSR    INUSR#  50
+      C   97                Z-ADD0         INUSR#
+      *
+      C                     EXSR INIT
+      *
+      *   C           START     TAG
+      C                     EXFMTSCRN1
+      C                     MOVE *BLANKS   ERROR
+      C                     SETOF                     2123
+      C                     MOVEA'00000000'*IN,25
+      C                     MOVEA'000'     *IN,35
+      * Terminate
+      C           *INKA     IFEQ '1'
+      C                     MOVE 'CANCEL  'CANCOD
+      C                     GOTO ENDPGM
+      C                     ENDIF
+      * Multi-Select School
+      C           *INKB     IFEQ '1'
+      C                     CALL 'SST632'
+      C                     PARM *BLANK    MTRNUM  1
+      *
+      C           MTRNUM    IFEQ 'Y'
+      C                     Z-ADD0         WTRNUM
+      C                     MOVE *BLANKS   WTRNAM
+      C                     SETON                     22    write protect
+      C                     MOVELDSC,3     WTRNAM
+      C                     GOTO START
+      C                     ELSE
+      C                     SETOF                     22
+      C                     MOVELDSC,2     WTRNAM
+      C                     MOVE 'N'       MTRNUM
+      C                     ENDIF
+      C                     ENDIF
+      * validates entered data
+      C  N22                EXSR CHKSTR                     Sch
+      * validates  report month
+      C           WRPYM     IFEQ *ZERO
+      C                     MOVELERR,9     ERROR
+      C                     SETON                     26
+      C                     GOTO START
+      C                     ENDIF
+      C                     Z-ADD0         TEMDAT
+      C                     Z-ADD0         TEMMM
+      C                     Z-ADD0         TEMDD
+      C                     Z-ADDWRPYM     TEMMM
+      C                     Z-ADD01        TEMDD
+      C                     Z-ADDTEMDAT    XYMD    80        YMD
+      C                     Z-ADDXYMD      XEDATE  80
+      C                     ADD  30        XEDATE
+      C                     Z-ADD0         ZDMY    80        DMY
+      C                     CALL 'DAT507'
+      C                     PARM XYMD      INDATE  80
+      C                     PARM 'YMD'     INFORM  3
+      C                     PARM 'DMY'     OTFORM  3
+      C           ZDMY      PARM           OTDATE  80        DMY
+      C*
+     * C*  In valid DDMMYYYY format
+      C                     MOVEL*BLANKS   ERRFDT
+      C                     CALL 'SGM525'
+      C                     PARM ZDMY      INDATE  80       DMY
+      C                     PARM           ERRFDT  1
+      C           ERRFDT    IFEQ 'Y'
+      C                     MOVELERR,10    ERROR
+      C                     SETON                     26
+      C                     GOTO START
+      C                     ENDIF
+     * C*  in valid year range
+      C                     MOVEL*BLANKS   ERRFDT
+      C                     CALL 'DAT506'
+      C                     PARM ZDMY      INDATE  80       DMY
+      C                     PARM           ERRFDT  1
+      C                     PARM           ERROR
+      C           ERRFDT    IFEQ 'Y'
+      C                     SETON                     26
+      C                     GOTO START
+      C                     ENDIF
+     * C* Valid Report Month not 1 mth more than System Month
+      C           WRPYM     IFGT WYYMM
+      C                     MOVELERR,13    ERROR
+      C                     SETON                     26
+      C                     GOTO START
+      C                     ENDIF
+     * C*
+     * C           SKIP      TAG
+      *
+      C  NKG                GOTO START
+      C   KG                DO
+      C                     EXSR WRTDTA
+      C                     MOVE 'ACCEPT  'CANCOD
+      C                     GOTO ENDPGM
+      C                     ENDDO
+      *
+      *   C           ENDPGM    TAG
+      C                     SETON                     LR
+      C                     RETRN
+        *****************************************************************
+        * WRTDTA - write selections to their respective workfile
+        *****************************************************************
+      C           WRTDTA    BEGSR
+      C*
+      C           KEYCLS    KLIST
+      C                     KFLD           STRNUM
+      C                     KFLD           XYMD
+      C*
+        * Write selected store to the workfile WRKDLC
+      C           *IN22     IFNE '1'
+      C*
+      C           WTRNUM    IFNE 0
+      C                     MOVE 'Y'       MTRNUM
+      C                     Z-ADDWTRNUM    WSTORE
+      C           WTRNUM    CHAINWRKDLC               99
+      C           *IN99     IFEQ '1'
+      C                     WRITERWRKDLC
+      C                     ENDIF
+      C                     ENDIF
+      C*
+      C           WTRNUM    IFEQ 0
+      C                     MOVE 'Y'       MTRNUM
+      C           *LOVAL    SETLLTBLSTR
+      C                     READ TBLSTR                   98
+      C           *IN98     DOWEQ'0'
+      C                     MOVEL*BLANK    OUTCDA
+      C                     CALL 'SGM527'
+      C                     PARM INUSR#    QNUSR#  50        User#
+      C                     PARM STRNUM    QTRNUM  30        SchoolCde
+      C                     PARM           OUTCDA  1         Y-OK,N-Err
+      C           OUTCDA    IFEQ 'Y'
+      C           STRNUM    CHAINWRKDLC               99
+      C           *IN99     IFEQ '1'
+      C           KEYCLS    SETLLSGMCLSL5
+      C           STRNUM    READESGMCLSL5                 51
+      C           *IN51     DOWEQ'0'
+      C           SCLAED    IFGT XEDATE
+      C                     GOTO NXTSTR
+      C                     ENDIF
+      C           STRNUM    IFEQ CTRNUM
+      C                     Z-ADDSTRNUM    WSTORE
+      C                     WRITERWRKDLC
+      C                     GOTO NXTSTR
+      C                     ENDIF
+      C           STRNUM    READESGMCLSL5                 51
+      C                     ENDDO                                 Do N51
+      C                     ENDIF                                 99
+      C                     ENDIF                                 OUTCDA
+      *   C           NXTSTR    TAG
+      C                     READ TBLSTR                   98
+      C                     ENDDO
+      C                     ENDIF
+      C                     ENDIF                            *IN22
+      C*
+      C                     ENDSR
+        *****************************************************************
+        * CHKSTR - validates if store number entered exist in TBLSTR
+        *****************************************************************
+      C           CHKSTR    BEGSR
+      C*
+      C           KEYSTR    KLIST
+      C                     KFLD           INUSR#
+      C                     KFLD           STRNUM
+      C*
+      C                     MOVEL*BLANK    WTRNAM
+      C           WTRNUM    IFEQ *ZEROS
+      C                     MOVELDSC,2     WTRNAM
+      C                     ELSE
+      C           WTRNUM    CHAINTBLSTX               99
+      C   99                DO
+      C                     MOVE ERR,1     ERROR
+      C                     SETON                     21
+      C                     GOTO START
+      C                     ENDDO
+      C  N99                DO
+      C           STBSCI    IFNE 'Y'
+      C                     MOVE ERR,14    ERROR
+      C                     SETON                     21
+      C                     GOTO START
+      C                     ENDIF
+      C                     ENDDO
+      C           WTRNUM    CHAINTBLSTR               99
+      C           *IN99     IFEQ '1'
+      C                     MOVE ERR,1     ERROR
+      C                     SETON                     21
+      C                     GOTO START
+      C                     ELSE
+      C                     MOVEL*BLANK    WTRNAM
+      C                     MOVELSTRNAM    WTRNAM
+      C                     MOVEL*BLANK    OUTCDA
+      C                     CALL 'SGM527'
+      C                     PARM INUSR#    QNUSR#  50        User#
+      C                     PARM STRNUM    QTRNUM  30        SchoolCde
+      C                     PARM           OUTCDA  1         Y-OK,N-Err
+      C           OUTCDA    IFEQ 'Y'
+      C                     SETOF                     21
+      C                     ELSE
+      C                     MOVE ERR,11    ERROR
+      C                     SETON                     21
+      C                     GOTO START
+      C                     ENDIF
+      C                     ENDIF
+      C                     ENDIF
+      C                     ENDSR
+      C           INIT      BEGSR
+      C                     Z-ADD0         WTRNUM
+      C                     MOVE *BLANKS   STRNAM
+      C                     MOVE 'N'       MTRNUM
+      C                     MOVE *BLANKS   TITLE
+      C                     MOVE TTL,1     TITLE
+      C                     MOVELDSC,2     WTRNAM
+      C                     CALL 'DATGET'
+      C                     PARM 0         QDATE   60       system date
+      C                     Z-ADD0         XCENT   10       system cent
+      C                     Z-ADD0         XDATE   60       system date
+      C                     CALL 'DATCHG'
+      C                     PARM QDATE     XNDATE  60       in date
+      C                     PARM 'SYS'     XNFORM  3        in format
+      C                     PARM 'YMD'     OTFORX  3        out format
+      C           XDATE     PARM 0         OTDATX  60       out date
+      C           XCENT     PARM 0         OTCENT  10       out century
+      C                     CALL 'DATE10'
+      C                     PARM           SCDATE           With Century
+      C*
+      C                     Z-ADD0         SYSDAT  80
+      C                     CALL 'DAT507'
+      C                     PARM SCDATE    INDATE  80
+      C                     PARM 'DMY'     INFORM  3
+      C                     PARM 'YMD'     OTFORM  3
+      C           SYSDAT    PARM           OTDATE  80       YYYYMMDD    d
+      C           SYSDAT    DIV  100       WRPYM
+      C           SYSDAT    DIV  100       WSYSM   60       System YM
+      C*
+      C                     Z-ADD0         WYYMM   60
+      C                     MOVEL*BLANK    MTH     20
+      C           WSYSM     ADD  1         WYYMM
+      C                     MOVE WYYMM     MTH
+      C           MTH       IFGT 12
+      C           WYYMM     ADD  88        WYYMM
+      C                     ENDIF
+      C                     ENDSR
+** TTL
+      Studio Occupancy Listing                              01
+** DSC
+(Blank = all)                                               01
+(Blank = all authorised schools)                            02
+Multi-selected                                              03
+** ERR
+                School selected does not exist.             01
+           Course code selected does not exist.             02
+       At least one report must be selected.                03
+                   Please use 'X' only                      04
+                Invalid Run at Date entered.                05
+         Run at Date cannot be before Current Date.         06
+   Run at Time can only be 0 if the Run at Date is blank.   07
+               Invalid Run at Time entered.                 08
+  Report month must not be blank !                          09
+  Report month must be in YYYYMM format.                    10
+   You are not authorised to access this school.            11
+    Please eneter a valid day code                          12
+ Report month can only 1 month more than system month.      13
+ This is not a valid school.                                14

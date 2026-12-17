@@ -1,0 +1,261 @@
+    H** Modified On   : 05/01/2022                                    *
+    H** Modified By   : TAYLH                                        **
+    H**              : Chg *RKWCD to WRKMCD for new eshop           **
+    H*****************************************************************
+     FMENUPRF IF  E           K        DISK
+     FECMMBR  UF  E           K        DISK
+     FMKTCIDL1UF  E           K        DISK
+     FECMMLG  O   E           K        DISK                      A
+01030FMKTCIR  IF  E           K        DISK
+05012FWRKMCD  O   E           K        DISK                      A
+05012F*RKWCD  O   E           K        DISK                      A
+    I*****************************************************************
+    I** user id
+     I           SDS
+     I                                      254 263 USERID
+    C*****************************************************************
+     C           *ENTRY    PLIST
+     C                     PARM           MBRSHP  90       membership #
+     C                     PARM           SRCETP  1        src file typ
+     C                     PARM           CUSTTP  3        cust type
+     C                     PARM           MBRREF  90       mbrship ref#
+01030C                     PARM           ECMYN   1        e-com y/n?
+01030C                     PARM           WCDYN   1        wrkwcd y/n?
+    C*
+     C                     TIME           TTIME   60       time
+    C** to get current user no.
+    C*
+     C                     Z-ADD0         USERNO  50       user #
+     C           USERID    CHAINMENUPRF              99
+     C  N99                Z-ADDMENUSR    USERNO           user #
+    C*
+    C*
+    C** to get current date
+    C*
+     C                     CALL 'DAT508'
+     C                     PARM 0         DATDMY  80       current date
+    C*
+     C                     Z-ADD0         DATYMD  80       current date
+     C                     CALL 'DAT507'
+     C                     PARM DATDMY    INDATE  80       in date
+     C                     PARM 'DMY'     INFORM  3        in format
+     C                     PARM 'YMD'     OTFORM  3        out format
+     C           DATYMD    PARM 0         OTDATE  80       out date
+    C*
+     C                     Z-ADD0         DATCNT  10       current cent
+     C                     Z-ADD0         DATSYS  60       current date
+     C                     CALL 'DAT505'
+     C                     PARM 0         DATCNT           current cent
+     C                     PARM 0         DATSYS           current date
+     C                     PARM           DATDMY           current date
+    C*
+     C                     Z-ADD0         DATMDY  60       current date
+     C                     CALL 'DATCHG'
+     C                     PARM DATSYS    INDTE   60       in date
+     C                     PARM 'DMY'     INFORM           in format
+     C                     PARM 'MDY'     OTFORM           out format
+     C           DATMDY    PARM 0         OTDTE   60       out date
+     C                     PARM 0         OTCENT  10       out century
+    C*
+    C** to update mktcid
+    C*
+     C           KEYCID    KLIST
+     C                     KFLD           SRCETP           source type
+     C                     KFLD           MBRREF           mbrship ref#
+    C*
+     C           KEYCID    CHAINMKTCIDL1             88
+     C   88                GOTO END
+     C  N88                DO
+     C           MBRSHP    IFNE CIDNUM
+     C                     GOTO END
+     C                     ENDIF
+     C           CIDSTS    IFEQ 'A'
+     C                     MOVEL'I'       CIDSTS           mbrship sts
+     C                     ELSE                            cidsts<>'a'
+     C                     MOVEL'A'       CIDSTS           mbrship sts
+     C                     ENDIF                           cidsts='a'
+    C*
+     C                     EXSR UPDCID                     upd mktcid
+     C                     ENDDO                           n88
+    C*
+    C** to write ecmmlg
+    C*
+     C           MBRSHP    CHAINECMMBR               86
+     C  N86                DO
+     C                     EXSR WRTMLG                     write ecmmlg
+    C*
+    C** to get the highest priority customer type & discount group
+    C*
+     C                     CALL 'ECM607'
+     C                     PARM           MBRSHP           membership #
+     C                     PARM           EMBCTZ           citizenship
+     C                     PARM *BLANK    HGHCTP  3        cust type
+     C                     PARM 0         HGHDGP  20       disc group
+    C*
+    C** to update ecmmbr
+     C                     MOVEL*BLANK    EMBTYP           cust type
+     C                     MOVELHGHCTP    EMBTYP           cust type
+     C                     Z-ADDHGHDGP    EMBDGP           disc group
+     C                     Z-ADDDATYMD    EMBUDT           updated date
+     C                     Z-ADDTTIME     EMBUTI           updated time
+     C                     Z-ADDUSERNO    EMBUID           updated by
+     C                     UPDATRECMMBR                    upd ecmmbr
+01030C                     EXSR WRTWCD                     write wrkwcd
+     C                     ENDDO                           Do N86
+    C*
+    C           END       TAG
+     C                     SETON                     LR
+    C*
+    C*****************************************************************
+    C** updcid - to update mktcid                                   **
+    C*****************************************************************
+     C           UPDCID    BEGSR
+    C*
+     C                     Z-ADDDATYMD    CIDUDT           updated date
+     C                     Z-ADDTTIME     CIDUTI           updated time
+     C                     Z-ADDUSERNO    CIDUIP           updated by
+     C                     UPDATRMKTCID                    upd mktcid
+     C                     ENDSR                           updcid
+    C*****************************************************************
+    C** wrtmlg - to write ecmmlg                                    **
+    C*****************************************************************
+     C           WRTMLG    BEGSR
+    C*
+     C                     Z-ADDEMBNUM    EMLNUM           mbrship #
+     C                     MOVEL*BLANK    EMLTYP           cust type
+     C                     MOVELEMBTYP    EMLTYP           cust type
+     C                     Z-ADDEMBDGP    EMLDGP           disc group
+     C                     MOVEL*BLANK    EMLTTL           title
+     C                     MOVELEMBTTL    EMLTTL           title
+     C                     MOVEL*BLANK    EMLFNM           first name
+     C                     MOVELEMBFNM    EMLFNM           first name
+     C                     MOVEL*BLANK    EMLMNM           middle name
+     C                     MOVELEMBMNM    EMLMNM           middle name
+     C                     MOVEL*BLANK    EMLLNM           last name
+     C                     MOVELEMBLNM    EMLLNM           last name
+     C                     MOVEL*BLANK    EMLOTR           other name
+     C                     MOVELEMBOTR    EMLOTR           other name
+     C                     MOVEL*BLANK    EMLNAM           name
+     C                     MOVELEMBNAM    EMLNAM           name
+     C                     MOVEL*BLANK    EMLAD1           address 1
+     C                     MOVELEMBAD1    EMLAD1           address 1
+     C                     MOVEL*BLANK    EMLAD2           address 2
+     C                     MOVELEMBAD2    EMLAD2           address 2
+     C                     MOVEL*BLANK    EMLAD3           address 3
+     C                     MOVELEMBAD3    EMLAD3           address 3
+     C                     MOVEL*BLANK    EMLCTY           country
+     C                     MOVELEMBCTY    EMLCTY           country
+     C                     MOVEL*BLANK    EMLPST           postal code
+     C                     MOVELEMBPST    EMLPST           postal code
+     C                     MOVEL*BLANK    EMLTLH           home tel #
+     C                     MOVELEMBTLH    EMLTLH           home tel #
+     C                     MOVEL*BLANK    EMLTLF           office tel #
+     C                     MOVELEMBTLF    EMLTLF           office tel #
+     C                     MOVEL*BLANK    EMLTLO           other tel #
+     C                     MOVELEMBTLO    EMLTLO           other tel #
+     C                     MOVEL*BLANK    EMLPGR           pager/hp #
+     C                     MOVELEMBPGR    EMLPGR           pager/hp #
+     C                     MOVEL*BLANK    EMLMAL           email addr
+     C                     MOVELEMBMAL    EMLMAL           email addr
+     C                     MOVEL*BLANK    EMLGEN           gender code
+     C                     MOVELEMBGEN    EMLGEN           gender code
+     C                     MOVEL*BLANK    EMLMAG           marital sts
+     C                     MOVELEMBMAG    EMLMAG           marital sts
+     C                     MOVEL*BLANK    EMLRAC           race code
+     C                     MOVELEMBRAC    EMLRAC           race code
+     C                     MOVEL*BLANK    EMLOCC           occupation
+     C                     MOVELEMBOCC    EMLOCC           occupation
+     C                     MOVEL*BLANK    EMLNIC           nric/passpt#
+     C                     MOVELEMBNIC    EMLNIC           nric/passpt#
+     C                     Z-ADDEMBDOB    EMLDOB           birth date
+     C                     MOVEL*BLANK    EMLNTL           nationality
+     C                     MOVELEMBNTL    EMLNTL           nationality
+     C                     MOVEL*BLANK    EMLCTZ           citizen sts
+     C                     MOVELEMBCTZ    EMLCTZ           citizen sts
+     C                     MOVELEMBSTS    EMLSTS           mbrship sts
+     C                     MOVEL*BLANK    EMLCIP           updated ip
+     C                     MOVELEMBUIP    EMLCIP           updated ip
+     C                     Z-ADDEMBUDT    EMLCDT           prv upd date
+     C                     Z-ADDEMBUTI    EMLCTI           prv upd time
+     C                     Z-ADDEMBUID    EMLCID           prv upd by
+     C                     MOVEL'C'       EMLMOD           record type
+     C                     MOVEL*BLANK    EMLEMS           email status
+     C                     MOVELEMBEMS    EMLEMS           email status
+     C                     MOVEL*BLANK    EMLSMS           snail mail
+     C                     MOVELEMBSMS    EMLSMS           snail mail
+     C                     WRITERECMMLG                    write ecmmlg
+    C*
+     C                     ENDSR                           wrtmlg
+    C*****************************************************************
+    C** wrtwcd - to write wrkwcd file                               **
+    C*****************************************************************
+01030C*
+     C           WRTWCD    BEGSR
+    C*
+    C** to write mktcid details to wrkwcd for
+    C**   citizenship = '1'/'2'/'3'
+    C*
+     C                     MOVEL'N'       WCDYN            wrkwcd y/n?
+     C           ECMYN     IFEQ 'Y'
+     C           EMBCTZ    IFEQ '1'
+     C           EMBCTZ    OREQ '2'
+     C           EMBCTZ    OREQ '3'
+     C*
+05012C           EMBMAL    IFEQ *BLANK
+05012C           EMBPGR    ANDEQ*BLANK
+    C                     GOTO ENDCRT
+05012C                     ENDIF
+    C*
+     C           KEYCID    CHAINMKTCIDL1            N88
+     C  N88                DO
+     C                     Z-ADD0         NXTNUM  90       next auto #
+     C                     CALL 'ECM665'
+     C                     PARM           NXTNUM           next auto #
+     C                     MOVEL*BLANK    NXTNBR  9        next auto #
+     C                     MOVELNXTNUM    NXTNBR           next auto #
+     C                     MOVEL*BLANK    WCDQID           jdawcs+auto#
+     C           'JDA'     CAT  NXTNBR:0  WCDQID           jdawcs+auto#
+     C***                  MOVEL*BLANK    WCDIC#           nric/fin #
+     C***                  MOVELEMBNIC    WCDIC#           nric/fin #
+LSA  C                     MOVE CIDNUM    WCDJM#           ecmmbr#
+     C                     MOVEL*BLANK    WCDTYP           member type
+     C                     MOVELCIDTYP    WCDTYP           member type
+     C                     MOVEL*BLANK    WCDCGP           customer grp
+     C                     MOVELCIDDGP    WCDCGP           customer grp
+     C                     MOVEL*BLANK    WCDREF           reference #
+     C                     MOVELCIDREF    WCDREF           reference #
+    C*
+     C                     MOVEL*BLANK    WCDEXP           expiry date
+     C           WCDTYP    IFEQ 'YMC'
+     C           CIDREF    CHAINMKTCIR               65
+     C  N65                DO
+     C           CIECEN    IFEQ 0
+     C                     MOVEL'19'      EXPCEN  2        expiry cent
+     C                     ELSE                            ciecen<>0
+     C                     MOVEL'20'      EXPCEN           expiry cent
+     C                     ENDIF                           ciecen=0
+    C*
+     C                     MOVEL*BLANK    EXPYMD  6        expiry ymd
+     C                     MOVELCIEDAT    EXPYMD           expiry ymd
+     C           EXPCEN    CAT  EXPYMD:0  WCDEXP           expiry yymd
+     C                     ENDDO                           n65
+     C                     ENDIF                           wcdtyp='ymc'
+    C*
+     C                     MOVEL*BLANK    WCDSTS           status
+     C           CIDSTS    IFEQ 'A'
+     C                     MOVEL'1'       WCDSTS           status
+     C                     ELSE                            cidsts<>'a'
+     C           CIDSTS    IFEQ 'I'
+     C                     MOVEL'0'       WCDSTS           status
+     C                     ENDIF                           cidsts='i'
+     C                     ENDIF                           cidsts='a'
+    C*
+05012C***                  WRITER*RKWCD                    write wrkwcd
+05012C                     WRITERWRKMCD                    write wrkmcd
+     C                     MOVEL'Y'       WCDYN            wrkwcd y/n?
+     C                     ENDDO                           Do N88
+0501C           ENDCRT    TAG
+     C                     ENDIF
+     C                     ENDIF
+     C                     ENDSR                           wrtmlg
+    C*****************************************************************

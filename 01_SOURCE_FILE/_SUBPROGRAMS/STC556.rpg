@@ -1,0 +1,550 @@
+    H*****************************************************************
+    H* YAMAHA MUSIC (ASIA) PTE LTD, INFORMATION TECHNOLOGY DIVISION  *
+    H*---------------------------------------------------------------*
+    H*****************************************************************
+    H*  PROGRAM NAME  :  STC556                                      *
+    H*  DESCRIPTION   :  Search Teacher teaching course              *
+    H*  DATE WRITTEN  :  19/12/2001                                  *
+    H*  WRITTEN BY    :  Janice Tay                                  *
+    H*****************************************************************
+    H*  PARM TOG                                                     *
+    H*  ========                                                     *
+    H*  0  *IN,41  ->  KEY = School/Course/teacher#                  *
+    H*  1  *IN,42  ->  KEY = Teacher#/Course                         *
+    H*****************************************************************
+     F*                                                               *
+     F*  PROGRAM DOES THE FOLLOWING:                                  *
+     F*****************************************************************
+     FSTC556FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN2
+     FMENUCTL IF  E                    DISK                           UC
+     FSTCTSC  IF  E           K        DISK
+     FSTCTSCL1IF  E           K        DISK
+     F            RSTCTSC                           KRENAMETSTCTSC1
+     FSTCMST  IF  E           K        DISK
+     FTBLSTR  IF  E           K        DISK
+     FTBLFLDL1IF  E           K        DISK
+     FSGMCCT  IF  E           K        DISK
+     FSGMCCTL1IF  E           K        DISK
+     F            RSGMCCT                           KRENAMECCUT1
+     F*
+    E***** Array Specification ***************************************
+     E                    ERR     1   4 60               error msg     E
+     E                    KEY     1   2 30               SEARCH KEY DSC
+     E                    SL          2  1               SEL FOR SEARCH
+    I***** Input Specification ***************************************
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+     I            DS
+     I                                        1   1 SL01
+     I                                        2   2 SL02
+     I                                        1   2 SL
+     I            DS
+     I                                        1  30 KEY01
+     I                                       31  60 KEY02
+     I                                        1  60 KEY
+     C*****************************************************************
+     C           *ENTRY    PLIST
+     C                     PARM           INSTR#  30       Str#
+     C                     PARM           OTCNUM  50       Teacher#
+     C                     PARM           OGCNUM  60       Course
+     C                     PARM           OEFFDT  80       Eff Date
+     C                     PARM           INMTDF  1        I-Enq,M-Mtd
+     C** Define Fields
+     C           *LIKE     DEFN RRN       SAVRRN
+     C*
+     C* If called by mtd program, then set on indicator 60
+     C           INMTDF    IFEQ 'I'
+     C                     SETOF                     60
+     C                     ELSE
+     C                     SETON                     60
+     C                     ENDIF
+     C*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+     C***
+    C* Get the screen system date with the century inclusive
+     C                     CALL 'DATE10'
+     C                     PARM           SCDATE           With Century
+     C*
+     C                     Z-ADD0         SYSDT8  80
+     C                     CALL 'DAT507'
+     C                     PARM SCDATE    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C           SYSDT8    PARM           OTDATE  80
+     C*
+     C* Default rec status
+     C                     MOVEL'SZSTSF'  TBLNAM
+     C                     MOVEL*BLANK    TBLVAL
+     C           TBLNAM    CHAINTBLFLDL1             99
+     C  N99                MOVELTBLVAL    WCLSTS
+     C*
+     C                     Z-ADD8         SCRNSZ  30
+     C                     Z-ADD0         RRN     50
+     C*
+     C                     MOVEA'00000000'*IN,10
+     C                     Z-ADD0         TOG     10
+     C* Store#
+     C           INSTR#    IFNE *ZEROS
+     C                     Z-ADDINSTR#    WTRNUM  30
+     C                     ENDIF
+     C* Teacher#
+     C           OTCNUM    IFNE *ZEROS
+     C                     Z-ADDOTCNUM    WTCNUM  50
+     C                     ENDIF
+     C* Course Number
+     C           OGCNUM    IFNE *ZEROS
+     C           OGCNUM    CHAINSGMCCT               96
+     C  N96                MOVELSGCSNM    WGCSNM
+     C  N96                Z-ADDSGCNUM    WGCNUM  60
+     C   96                MOVEL*BLANK    WGCSNM
+     C   96                Z-ADD0         WGCNUM
+     C                     ENDIF
+     C*
+     C                     MOVEA'00'      *IN,41           INITIALIZE
+     C                     EXSR TOGGLE
+     C*
+    C           RELOAD    TAG
+     C                     EXSR NEWOPT
+     C*
+    C           START     TAG
+     C                     WRITESCRN3
+     C                     EXFMTSCRN1                      SCRN1
+     C                     MOVEA'0000000' *IN,21
+     C                     MOVEL*BLANK    ERROR
+     C*
+     C                     Z-ADDSFLLOC    SFSTRT
+     C*
+    C*  Cmd 01 = Return
+     C   KA                GOTO END
+    C*
+    C** Cmd 02 = Search school
+    C*
+     C   KB 41             DO
+     C                     Z-ADD*ZEROS    INNUME
+     C                     CALL 'TBL009'
+     C                     PARM WTRNUM    INNUME  30
+     C           INNUME    IFNE *ZEROS
+     C                     Z-ADDINNUME    WTRNUM
+     C                     SETON                     02
+     C                     ENDIF
+     C                     ENDDO                           KB
+    C*
+    C** Cmd 03 = Search Course
+    C*
+     C   KC                DO
+     C   41                MOVELWGCSNM    ZGCSNM
+     C   42                MOVELXGCSNM    ZGCSNM
+     C                     CALL 'SGM507'
+     C                     PARM           ZGCSNM  8
+     C                     PARM           ZGCNUM  60
+     C           ZGCNUM    IFNE 0
+     C   41                MOVELZGCSNM    WGCSNM
+     C   41                Z-ADDZGCNUM    WGCNUM
+     C   42                MOVELZGCSNM    XGCSNM
+     C   42                Z-ADDZGCNUM    XGCNUM  60
+     C                     SETON                     02
+     C                     ENDIF
+     C                     ENDDO                           KC
+    C*---- Cmd 04 = Search Key Fields
+    -C   KD                DO
+   | C                     EXSR KEYS
+   | C                     GOTO START
+    -C                     ENDDO                           KD
+     C*
+    C*---- Cmd 05 = Toggle Search Key
+    -C   KE                DO
+   |--C   41                DO
+   | C                     MOVELWGCSNM    XGCSNM
+   | C                     Z-ADDWGCNUM    XGCNUM
+   | C                     Z-ADDWTCNUM    XTCNUM
+   |--C                     ENDDO
+   |--C   42                DO
+   | C                     MOVELXGCSNM    WGCSNM
+   | C                     Z-ADDXGCNUM    WGCNUM
+   | C                     Z-ADDXTCNUM    WTCNUM
+   |--C                     ENDDO
+     C                     EXSR TOGGLE
+     C                     EXSR NEWOPT
+     C                     GOTO START
+     C                     ENDDO                           KE
+     C*
+    C*
+    C** Cmd 06 = Search Teacher#
+    C*
+     C   KF                DO
+     C   41                Z-ADDWTCNUM    ZTCNUM  50
+     C   42                Z-ADDXTCNUM    ZTCNUM
+     C                     CALL 'STC501'
+     C                     PARM           ZTCNUM
+     C           ZTCNUM    IFNE *ZEROS
+     C   41                Z-ADDZTCNUM    WTCNUM
+     C   42                Z-ADDZTCNUM    XTCNUM
+     C                     SETON                     02
+     C                     ENDIF
+     C                     ENDDO                           KF
+    C*  ****  VALIDATION  *****
+    C*
+     C   41                DO
+    C*
+    C*    Validate the school number
+     C           WTRNUM    IFNE *ZEROS
+     C           WTRNUM    CHAINTBLSTR               99
+     C   99                DO
+     C                     MOVELERR,1     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDDO
+     C                     ENDIF
+    C*
+    C*    Validate Course name
+     C                     Z-ADD*ZEROS    WGCNUM
+     C           WGCSNM    IFNE *BLANK
+     C           WGCSNM    CHAINSGMCCTL1             98
+     C  N98                Z-ADDSGCNUM    WGCNUM
+     C   98                DO
+     C                     MOVELERR,2     ERROR
+     C                     SETON                     22
+     C                     GOTO START
+     C                     ENDDO
+     C                     ENDIF
+     C                     ENDDO                           Do 41
+     C*
+     C   42                DO
+    C*
+    C*    Validate teacher number
+     C           XTCNUM    IFNE *ZEROS
+     C           XTCNUM    CHAINSTCMST               98
+     C   98                DO
+     C                     MOVELERR,3     ERROR
+     C                     SETON                     25
+     C                     GOTO START
+     C                     ENDDO
+     C                     ENDIF
+    C*
+    C*    Validate Course name
+     C                     Z-ADD*ZEROS    XGCNUM
+     C           XGCSNM    IFNE *BLANK
+     C           XGCSNM    CHAINSGMCCTL1             98
+     C  N98                Z-ADDSGCNUM    XGCNUM
+     C   98                DO
+     C                     MOVELERR,2     ERROR
+     C                     SETON                     26
+     C                     GOTO START
+     C                     ENDDO
+     C                     ENDIF
+     C                     ENDDO                           Do 42
+    C*
+    C*    Validate rec status - Active/Inactive/All
+    C*
+     C           WCLSTS    IFEQ '?'
+     C                     MOVEL'SZSTSF'  TBLNAM
+     C                     MOVEL*BLANK    TBLVAL
+     C                     CALL 'TBLF03'
+     C                     PARM           TBLNAM  6
+     C                     PARM           TBLVAL  6
+     C                     MOVELTBLVAL    WCLSTS
+     C                     ENDIF
+     C*
+     C           WCLSTS    IFNE *BLANK
+     C                     MOVEL'SZSTSF'  TBLNAM
+     C                     MOVELWCLSTS    TBLVAL
+     C                     CALL 'TBLF04'
+     C                     PARM           TBLNAM  6
+     C                     PARM           TBLVAL  6
+     C                     PARM           TBLDSC 35
+     C                     PARM           TBLYN   1
+     C           TBLYN     IFNE 'Y'
+     C                     MOVELERR,4     ERROR
+     C                     SETON                     27
+     C                     GOTO START
+     C                     ENDIF                           tblyn <>'y'
+     C                     ENDIF
+     C*-------------------------------------------------------
+     C* NEW SEARCH FIELD ENTERED?
+     C*
+     C   02                DO                              02 = CHG ON SCR
+     C                     EXSR NEWOPT
+     C                     GOTO START
+     C                     END
+     C*
+     C*-------------------------------------------------------
+     C* ROLLUP KEY ACTIVATED, LOAD NEXT PAGE
+     C*
+     C   03                DO
+     C                     EXSR LDSFLE
+     C                     GOTO START
+     C                     END
+     C*
+     C*-------------------------------------------------------
+     C* SEE IF THERE WAS A SELECTION (IF SUBFILE NOT EMPTY)
+     C*
+     C  N51                GOTO START                       NO DETAIL
+     C*                                                     RECORDS
+     C*----------------------------------------------------------------
+     C* PROCESS DETAIL RECORDS - FIND OUT IF ANY WERE SELECTED
+     C*
+     C                     SETOF                     99
+     C                     READCSCRN2                    99
+     C           *IN,99    DOWEQ'0'
+     C*
+     C           SEL       IFEQ 'X'
+     C                     Z-ADDSTCNUM    OTCNUM
+     C                     Z-ADDSGCNUM    OGCNUM
+     C                     Z-ADDSTRNUM    INSTR#
+     C                     Z-ADDSTTSED    OEFFDT
+     C                     GOTO END
+     C                     ENDIF
+     C*
+     C                     READCSCRN2                    99
+     C                     ENDDO                           END DO 99
+     C*
+     C*-------------------------------------------------------
+     C*
+     C                     GOTO START
+     C*
+     C           END       TAG
+     C                     SETON                     LR
+     C                     RETRN
+     C*****************************************************************
+     C* A NEW SELECTION OPTION WAS SPECIFIED SO GO AND REDISPLAY THE
+     C* SUBFILE
+     C*
+     C           NEWOPT    BEGSR
+     C*
+     C           KEYS1     KLIST
+     C                     KFLD           WTRNUM
+     C                     KFLD           WGCNUM
+     C                     KFLD           WTCNUM
+     C*
+     C           KEYS2     KLIST
+     C                     KFLD           XTCNUM
+     C                     KFLD           XGCNUM
+     C*
+     C* Get course unit number
+     C   41                DO
+     C           WGCSNM    CHAINSGMCCTL1             98
+     C  N98                Z-ADDSGCNUM    WGCNUM
+     C                     ENDDO
+     C   42                DO
+     C           XGCSNM    CHAINSGMCCTL1             98
+     C  N98                Z-ADDSGCNUM    XGCNUM
+     C                     ENDDO
+     C*
+     C                     Z-ADD0         RRN
+     C                     Z-ADD0         SAVRRN
+     C                     SETON                     50
+     C                     WRITESCRN1
+     C                     SETOF                     505155
+     C*
+     C*
+     C   41                DO
+     C           WTRNUM    IFNE 0
+     C           KEYS1     SETLLSTCTSCL1
+     C                     ELSE
+     C           *LOVAL    SETLLSTCTSCL1
+     C                     ENDIF
+     C                     ENDDO
+     C   42      KEYS2     SETLLSTCTSC
+     C*
+     C                     EXSR LDSFLE
+     C                     ENDSR
+     C*
+    C*****************************************************************
+    C*****  SUBROUTINE  :  LDSFLE                                *****
+    C*****  DESCRIPTION :  Load ONE Page of Subfile              *****
+    C*****************************************************************
+     C           LDSFLE    BEGSR
+     C*
+     C                     Z-ADD*ZERO     STCNUM
+     C                     MOVEL*BLANK    TNAME
+     C                     MOVEL*BLANK    SGCSNM
+     C                     MOVEL*BLANK    STSHRT
+     C                     Z-ADD*ZERO     STSUDT  80
+     C                     Z-ADD*ZERO     STSUID
+     C                     Z-ADD*ZERO     EFFDTE
+     C                     Z-ADD*ZERO     ENDDTE
+     C*
+     C                     Z-ADDSAVRRN    RRN
+     C                     Z-ADD0         SCRCTR  20
+     C*
+    C           NXTREC    TAG
+     C                     SETOF                     5557
+     C   41                READ STCTSCL1                 55
+     C   42                READ STCTSC                   55
+     C   55                GOTO ENDSCR
+     C*
+     C   41                DO
+     C           WTRNUM    IFNE 0
+     C           WTRNUM    ANDNESTRNUM
+     C                     GOTO NXTREC
+     C                     ENDIF
+     C*
+     C           WGCNUM    IFNE 0
+     C           WGCNUM    ANDNESGCNUM
+     C                     GOTO NXTREC
+     C                     ENDIF
+     C                     ENDDO
+     C*
+     C   42                DO
+     C           XTCNUM    IFNE *ZEROS
+     C           XTCNUM    ANDNESTCNUM
+     C                     GOTO NXTREC
+     C                     ENDIF
+     C*
+     C           XGCNUM    IFNE 0
+     C           XGCNUM    ANDNESGCNUM
+     C                     GOTO NXTREC
+     C                     ENDIF
+     C                     ENDDO
+     C*
+     C           WCLSTS    IFEQ 'A'
+     C           STTSND    IFLT SYSDT8
+     C           STTSND    ANDNE0
+     C                     GOTO NXTREC
+     C                     ENDIF
+     C                     ENDIF
+     C           WCLSTS    IFEQ 'I'
+     C           STTSED    IFGE SYSDT8
+     C                     GOTO NXTREC
+     C                     ENDIF
+     C           STTSND    IFEQ 0
+     C           STTSND    ORGE SYSDT8
+     C                     GOTO NXTREC
+     C                     ENDIF
+     C                     ENDIF
+     C*
+     C  N55                DO
+     C           STCNUM    CHAINSTCMST               90
+     C  N90                DO
+     C                     CALL 'SST508'
+     C                     PARM           STFNAM 12
+     C                     PARM           STLNAM 16
+     C                     PARM           STONAM 16
+     C                     PARM           TNAME1 40
+     C                     MOVELTNAME1    TNAME
+     C                     ENDDO
+     C*
+     C           STRNUM    CHAINTBLSTR               99
+     C   99                MOVEL*BLANK    STSHRT
+     C*
+     C           SGCNUM    CHAINSGMCCT               99
+     C   99                MOVEL*BLANK    SGCSNM
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM STTSED    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C                     PARM           UPDDTD  80
+     C                     Z-ADDUPDDTD    EFFDTE
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM STTSND    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C                     PARM           UPDDTD  80
+     C                     Z-ADDUPDDTD    ENDDTE
+     C*
+     C  N51                SETON                     51
+     C                     ADD  1         RRN
+     C                     ADD  1         SCRCTR
+     C*
+     C                     MOVE *BLANK    SEL
+     C                     WRITESCRN2
+     C  N55      SCRCTR    CABLTSCRNSZ    NXTREC
+     C  N55                ENDDO
+     C*
+    C           ENDSCR    TAG
+     C                     Z-ADDRRN       SFSTRT
+     C                     Z-ADDRRN       SAVRRN
+     C*
+     C                     ENDSR
+    C*****************************************************************
+    C*****  SUBROUTINE  :  TOGGLE                                *****
+    C*****  DESCRIPTION :  Toggle which KEY to Search for        *****
+    C*****                 Subject Short Name/Number             *****
+    C*****************************************************************
+     C           TOGGLE    BEGSR
+     C*
+     C                     SETON                     30
+     C*
+     C                     ADD  1         TOG
+    -C           TOG       IFGT 2
+   | C                     Z-ADD1         TOG
+    -C                     ENDIF                           TOG > 2
+     C*
+     C                     MOVEA'00'      *IN,41
+   --C           1         DO   2         X       20
+  |  C           X         ADD  40        Y       20
+  | -C           X         IFEQ TOG
+  || C                     MOVE '1'       *IN,Y
+  ||-C                     ELSE
+  || C                     MOVE '0'       *IN,Y
+  | -C                     ENDIF                           X = TOG
+   --C                     ENDDO                           1 DO 2
+     C*
+     C*
+     C                     EXSR SETSRC
+     C*
+     C                     ENDSR
+    C*****************************************************************
+    C*****  SUBROUTINE  :  SETSRC                                *****
+    C*****  DESCRIPTION :  Set the Description Fields and        *****
+    C*****                 Initialize Control Fields not used    *****
+    C*****************************************************************
+     C           SETSRC    BEGSR
+     C*
+     C** SEARCH = 30 Chars that describes which Search is being done
+     C   42                MOVELKEY,2     SEARCH                "
+     C   41                MOVELKEY,1     SEARCH                "
+     C*
+     C** Set Protected Fields to *Zero or *Blanks
+     C   42                DO
+     C                     Z-ADD*ZEROS    WTRNUM
+     C                     MOVEL*BLANK    WGCSNM
+     C                     Z-ADD*ZEROS    WTCNUM
+     C                     ENDDO
+     C*
+     C   41                DO
+     C                     Z-ADD*ZEROS    XTCNUM
+     C                     MOVEL*BLANK    XGCSNM
+     C                     ENDDO
+     C                     ENDSR
+    C*****************************************************************
+    C*****  SUBROUTINE  :  KEYS                                  *****
+    C*****  DESCRIPTION :  Search the Available Keys for this    *****
+    C*****                 Common Course Unit Search             *****
+    C*****************************************************************
+     C           KEYS      BEGSR
+     C*
+    C           TAG04     TAG
+     C                     EXFMTSCRN4
+     C*
+     C   KA                GOTO ENDKEY
+     C*
+     C**Check if Any Selected ?
+   --C           1         DO   2         TG      20
+  | -C           SL,TG     IFEQ 'X'
+  || C           TG        SUB  1         TOG              SUBR TOGGLE
+  || C                     EXSR TOGGLE                       Adds 1
+  || C                     EXSR NEWOPT
+  || C                     MOVE ' '       SL,TG
+  || C                     GOTO ENDKEY
+  | -C                     ENDIF                           SL,TG = 'X'
+   --C                     ENDDO                           1 DO 2
+     C*
+     C                     MOVE *BLANKS   SL               Clear All
+     C                     GOTO TAG04
+     C*
+     C           ENDKEY    ENDSR
+     C*----------------------------------------------------------------
+** ERR 8901234567890123456789012345678901234567890123456
+    Please eneter a valid school number.                     01
+    Please enter valid course short name.                    02
+    Please enter valid teacher number.                       03
+    Please eneter a valid record status or blank.            04
+**  KEY
+School/Course/Teacher#                                       01
+Teacher#/Course                                              02

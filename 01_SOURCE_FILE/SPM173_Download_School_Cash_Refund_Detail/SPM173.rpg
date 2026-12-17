@@ -1,0 +1,325 @@
+     H*****************************************************************
+     H*  MODIFIED ON  :  24/10/2019                                   *
+     H*  PROGRAMMER   :  Janice Tay                                   *
+     H*  YAMAHA REQ   :                                               *
+     H*  NOTES        :  Cash Refund Details Extraction Prompt        *
+    H*****************************************************************
+    H*  Date   Name   Description                                    *
+    H*****************************************************************
+     FSPM173FMCF  E                    WORKSTN
+     FMENUCTL IF  E                    DISK                           UC
+    E****  Array Specifications  *************************************
+     E                    ERR     1  15 60               Error Messages
+    I****  Input Specifications  *************************************
+     I* ------------------------------------------------------------------
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+    I** User id
+     I           SDS
+     I                                      254 263 USERID
+    C****  Calculation Specifications  *******************************
+     C           *ENTRY    PLIST
+     C                     PARM           WFRDAT  80       From Date
+     C                     PARM           WTODAT  80       Date as at
+     C                     PARM           WRUNDT  60       run at date
+     C                     PARM           WRUNTM  60       run at time
+     C                     PARM           CANCOD  2        Cancel/Accep
+     C*
+     C                     MOVEL'KA'      CANCOD
+     C*
+    C           START     TAG
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+    C*
+    C** to retrieve current system date
+    C*
+     C                     CALL 'DATGET'
+     C                     PARM 0         QDATE   60       system date
+    C*
+     C                     Z-ADD0         XCENT   10       system cent
+     C                     Z-ADD0         XDATE   60       system date
+    C*
+     C                     CALL 'DATCHG'
+     C                     PARM QDATE     XNDATE  60       in date
+     C                     PARM 'SYS'     XNFORM  3        in format
+     C                     PARM 'YMD'     OTFORX  3        out format
+     C           XDATE     PARM 0         OTDATX  60       out date
+     C           XCENT     PARM 0         OTCENT  10       out century
+     C*
+    C* Get the screen system date with the century inclusive
+     C                     CALL 'DAT508'
+     C                     PARM           SYSDAT           With Century
+    C*
+     C                     Z-ADD0         WSYSD   80
+     C                     CALL 'DAT507'
+     C                     PARM SYSDAT    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C           WSYSD     PARM           OTDATE  80
+     C                     Z-ADDWSYSD     WTODAT  80
+     C                     Z-ADDSYSDAT    XTODAT
+     C*
+     C                     Z-ADD0         WTOCEN  10
+     C                     Z-ADD0         WTODT6  60
+     C                     CALL 'DAT512'
+     C           WTOCEN    PARM 0         OTCENT  10
+     C           WTODT6    PARM 0         OTDAT6  60
+     C                     PARM WTODAT    INDATE  80
+     C*
+     C                     Z-ADD0         WFRDAT  80
+     C           WSYSD     DIV  100       WFRDAT
+     C           WFRDAT    MULT 100       WFRDAT
+     C                     ADD  1         WFRDAT
+     C                     Z-ADD0         XFRDAT  80
+     C                     CALL 'DAT507'
+     C                     PARM WFRDAT    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           XFRDAT    PARM           OTDATE  80
+     C*
+     C                     Z-ADD0         WFRCEN  10
+     C                     Z-ADD0         WFRDT6  60
+     C                     CALL 'DAT512'
+     C           WFRCEN    PARM 0         OTCENT  10
+     C           WFRDT6    PARM 0         OTDAT6  60
+     C                     PARM WFRDAT    INDATE  80
+     C                     SETOF                     31    31=Initial
+    C*
+     C                     TIME           TTIME   60
+     C*
+    C           SCR01     TAG
+     C                     EXFMTSCRN1                      SCRN1
+     C                     MOVEA'000000'  *IN,20
+     C                     MOVEA'000000'  *IN,30
+     C                     MOVEL*BLANK    ERROR
+    C*
+    C*  Cmd 01 = Return
+     C   KA                GOTO END
+    C*
+    C*
+    C*  Validate From Date
+     C           XFRDAT    IFEQ 0
+     C                     SETON                     22
+     C                     MOVELERR,1     ERROR
+     C                     GOTO SCR01
+     C                     ELSE                            xFRDAT<>0
+     C*
+     C                     Z-ADD0         WFRDAT  80
+     C                     CALL 'DAT507'
+     C                     PARM XFRDAT    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C           WFRDAT    PARM           OTDATE  80
+     C*
+     C* Only allow from 01/01/2001
+     C           WFRDAT    IFLT 20010101
+     C                     MOVELERR,7     ERROR
+     C                     SETON                     22
+     C                     GOTO SCR01
+     C                     ENDIF
+     C*
+     C*
+    C*  in valid ddmmyyyy format
+     C                     MOVEL*BLANKS   ERRFDT
+     C                     CALL 'SGM525'
+     C                     PARM XFRDAT    INDATE  80
+     C                     PARM           ERRFDT  1
+     C           ERRFDT    IFEQ 'Y'
+     C                     MOVELERR,2     ERROR
+     C                     SETON                     22
+     C                     GOTO SCR01
+     C                     ENDIF                           VCLSDT<>' '
+     C                     ENDIF                           xFRDAT=0
+     C*
+     C                     Z-ADD0         WFRCEN  10
+     C                     Z-ADD0         WFRDT6  60
+     C                     CALL 'DAT512'
+     C           WFRCEN    PARM 0         OTCENT  10
+     C           WFRDT6    PARM 0         OTDAT6  60
+     C                     PARM WFRDAT    INDATE  80
+    C*
+    C*  Validate To Date
+     C           XTODAT    IFEQ 0
+     C                     SETON                     23
+     C                     MOVELERR,3     ERROR
+     C                     GOTO SCR01
+     C                     ELSE                            xTODAT<>0
+     C*
+     C                     Z-ADD0         WTODAT  80
+     C                     CALL 'DAT507'
+     C                     PARM XTODAT    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C           WTODAT    PARM           OTDATE  80
+     C*
+     C*
+    C*  in valid ddmmyyyy format
+     C                     MOVEL*BLANKS   ERRFDT
+     C                     CALL 'SGM525'
+     C                     PARM XTODAT    INDATE  80
+     C                     PARM           ERRFDT  1
+     C           ERRFDT    IFEQ 'Y'
+     C                     MOVELERR,4     ERROR
+     C                     SETON                     23
+     C                     GOTO SCR01
+     C                     ENDIF                           VCLSDT<>' '
+     C                     ENDIF                           xFRDAT=0
+     C*
+     C                     Z-ADD0         WTOCEN  10
+     C                     Z-ADD0         WTODT6  60
+     C                     CALL 'DAT512'
+     C           WTOCEN    PARM 0         OTCENT  10
+     C           WTODT6    PARM 0         OTDAT6  60
+     C                     PARM WTODAT    INDATE  80
+     C*
+    C*  To date entered must be >= From Date
+     C           WTODAT    IFLT WFRDAT
+     C                     MOVELERR,5     ERROR
+     C                     SETON                     2223
+     C                     GOTO SCR01
+     C                     ENDIF                           As at>Sys Dt
+     C*
+    C*  To date entered must not be greater than today's date
+     C           WTODAT    IFGT WSYSD
+     C                     MOVELERR,6     ERROR
+     C                     SETON                     23
+     C                     GOTO SCR01
+     C                     ENDIF
+    C*
+    C** to skip validation if run at date & time are zero
+     C                     Z-ADD0         WRUNCN  10       run at cent
+     C                     Z-ADD0         WRUNDT  60       run at date
+     C           WWRUND    IFEQ 0
+     C           WRUNTM    ANDEQ0
+     C                     GOTO SKIP
+     C                     ENDIF                           wwrund=0
+    C*
+    C** to validate run at date
+    C*
+     C           WWRUND    IFEQ 0
+     C                     SETON                     31
+     C                     MOVELERR,8     ERROR
+     C                     GOTO SCR01
+     C                     ELSE                            wwrund<>0
+    C*
+     C                     CALL 'DAT505'
+     C                     PARM 0         WRUNCN           run at cent
+     C                     PARM 0         WRUNDT           run at date
+     C                     PARM           WWRUND           run at date
+    C*
+     C                     CALL 'IDATE'
+     C                     PARM           WRUNDT           run at date
+     C                     PARM *BLANK    ERRYN   1        error y/n?
+     C                     PARM 'SYS'     WNFORM           in format
+     C           ERRYN     IFEQ 'Y'
+     C                     SETON                     31
+     C                     MOVELERR,8     ERROR
+     C                     GOTO SCR01
+     C                     ENDIF                           erryn='y'
+    C*
+    C** to validate run at date year
+    C*
+     C                     CALL 'DAT506'
+     C                     PARM           WWRUND           run at date
+     C                     PARM *BLANK    XERROR  1        error y/n?
+     C                     PARM *BLANK    ERRMSG 34        error msg
+     C           XERROR    IFEQ 'Y'
+     C                     MOVELERRMSG    ERROR
+     C                     SETON                     31
+     C                     GOTO SCR01
+     C                     ENDIF                           xerror='y'
+    C*
+     C                     Z-ADD0         SCHCEN  10       run at cent
+     C                     Z-ADD0         SCHDAT  60       run at date
+     C                     CALL 'DATCHG'
+     C                     PARM WRUNDT    WNDATE  60       in date
+     C                     PARM 'SYS'     WNFORM  3        in format
+     C                     PARM 'YMD'     OTFORX  3        out format
+     C           SCHDAT    PARM 0         OTDATX  60       out date
+     C           SCHCEN    PARM 0         OTCENT  10       out century
+    C*
+    C** to validate run at date <= current date
+    C*
+     C           SCHCEN    IFLT XCENT
+     C                     SETON                     31
+     C                     MOVELERR,9     ERROR
+     C                     GOTO SCR01
+     C                     ENDIF                           schcen<xcent
+    C*
+     C           SCHCEN    IFEQ XCENT
+     C           SCHDAT    ANDLTXDATE
+     C                     SETON                     31
+     C                     MOVELERR,9     ERROR
+     C                     GOTO SCR01
+     C                     ENDIF                           schcen=xcent
+     C*
+     C           WRUNTM    IFEQ 0
+     C                     SETON                     32
+     C                     MOVELERR,12    ERROR
+     C                     GOTO SCR01
+     C                     ENDIF                           wruntm=0
+     C                     ENDIF                           WWrund=0
+    C*
+    C** To validate run at time
+    C*
+     C           WWRUND    IFEQ 0
+     C           WRUNTM    ANDNE0
+     C                     SETON                     32
+     C                     MOVELERR,10    ERROR
+     C                     GOTO SCR01
+     C                     ENDIF                           wruntm=0
+    C*
+     C           WRUNTM    IFLT 0
+     C           WRUNTM    ORGT 235959
+     C                     SETON                     32
+     C                     MOVELERR,11    ERROR
+     C                     GOTO SCR01
+     C                     ENDIF                           wruntm<0
+    C*
+     C           WRUNTM    DIV  100       XMINUT  20       minutes
+     C                     Z-ADDWRUNTM    XSECND  20       seconds
+    C*
+     C           XMINUT    IFGT 59
+     C                     SETON                     32
+     C                     MOVELERR,11    ERROR
+     C                     GOTO SCR01
+     C                     ENDIF                           xminut>59
+    C*
+     C           XSECND    IFGT 59
+     C                     SETON                     32
+     C                     MOVELERR,11    ERROR
+     C                     GOTO SCR01
+     C                     ENDIF                           xsecnd>59
+    C*
+     C                     TIME           QTIME   60       system time
+     C           SCHCEN    IFEQ XCENT
+     C           SCHDAT    ANDEQXDATE
+     C           WRUNTM    ANDLTQTIME
+     C                     SETON                     32
+     C                     MOVELERR,11    ERROR
+     C                     GOTO SCR01
+     C                     ENDIF                           schcen=xcent
+    C*
+    C           SKIP      TAG
+     C*
+     C  NKG                GOTO SCR01
+     C*
+     C                     MOVEL'KG'      CANCOD
+     C*
+    C           END       TAG
+     C                     SETON                     LR
+      ***1*********2*********3*********4*********5*********6***********
+** ERR*89012345678901234567890123456789012345678901234567890
+From Date must be entered.                                           01
+From Date is not valid.                                              02
+To Date must be entered.                                             03
+To Date is not valid.                                                04
+To Date must be >= From Date.                                        05
+To Date must be <= System Date.                                      06
+From Date must be >= 01/01/2001.                                     07
+                Invalid Run At Date entered.                         08
+         Run At Date cannot be before Current Date.                  09
+   Run At Time can only be 0 if the Run At Date is blank.            10
+               Invalid Run At Time entered.                          11
+   Run At Time must be entered if Run At Date is not blank.          12

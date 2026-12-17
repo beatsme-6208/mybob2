@@ -1,0 +1,379 @@
+     F*****************************************************************
+     H* Program Name : SPM105                                         *
+     H* Written By   : TAYLH                                          *
+     H* Created On   : 10 Sep 2012                                    *
+     H* Note         : Update School Cheque Refund Sent Date          *
+     F*****************************************************************
+     F* Date     Name     Description                                 *
+     F* 010213   TAYLH    Only allow F7=Accept if there is rec in list*
+     F*****************************************************************
+     FSPM105FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN2
+     FMENUCTL IF  E                    DISK                           UC
+     FMENUPRF IF  E           K        DISK
+     FOPTIONS IF  E           K        DISK
+     FGLCNTL  IF  E           K        DISK
+     FBNKMST  IF  E           K        DISK
+     FBNKCOD  IF  E           K        DISK
+     FBNKBRN  IF  E           K        DISK
+     FSPMRFH  IF  E           K        DISK
+     FSPMRFW  IF  E           K        DISK
+     FSPMRFWL3UF  E           K        DISK
+     F            RSPMRFW                           KRENAMEXPMRFWL3
+     FSPMRFQL2IF  E           K        DISK
+    F**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     E                    ERR     1  10 68               ERROR MESSAGE
+    I**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+    I** user id
+     I           SDS
+     I                                      254 263 USERID
+     I            DS
+     I                                        1   40XMAJ
+     I                                        5   70XMIN
+     I                                        8  100XSTR
+     I                                        1  100XBANK1
+     C*****************************************************************
+     C*
+     C           KRFWL3    KLIST
+     C                     KFLD           YYFCHQ
+     C                     KFLD           YPFBNK
+     C                     KFLD           YPFBRN
+     C*
+     C           KRFQL2    KLIST
+     C                     KFLD           WCHQ#
+     C                     KFLD           WKMCOD
+     C                     KFLD           WKMBRN
+     C*
+     C           KEYBNK    KLIST
+     C                     KFLD           WCMP#
+     C                     KFLD           XMAJ
+     C                     KFLD           XMIN
+     C                     KFLD           XSTR
+     C*
+     C           KEYBRN    KLIST
+     C                     KFLD           WKMCOD
+     C                     KFLD           WKMBRN
+      *
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+     C*
+    C* Get the screen system date with the century inclusive
+     C***
+     C                     CALL 'DAT508'
+     C                     PARM           SCDATE           With Century
+     C*
+     C                     Z-ADD0         CURDTE  80       System Date
+     C                     CALL 'DAT507'
+     C                     PARM SCDATE    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C                     Z-ADDOTDATE    CURDTE  80       System Date
+     C*
+     C           USERID    CHAINMENUPRF              97
+     C  N97                Z-ADDMENUSR    INUSR#  50
+     C   97                Z-ADD0         INUSR#
+     C*
+     C*
+     C                     Z-ADD0         WCMP#   30
+     C           *LOVAL    SETLLGLCNTL
+     C                     READ GLCNTL                   92
+     C   92                GOTO END
+     C  N92                Z-ADDGLCMP#    WCMP#
+     C*
+    C* Get the default bank account for auto-cheque
+     C                     Z-ADD0         WAPBK# 100
+     C           1004      CHAINOPTIONS             N99
+     C  N99                MOVE CTLQNV    WAPBK#
+     C                     Z-ADDWAPBK#    XBANK1
+     C*
+     C           KEYBNK    CHAINBNKMST               98
+     C  N98                DO
+     C                     MOVELBKMCOD    WKMCOD
+     C                     MOVELBKMBRN    WKMBRN
+     C           WKMCOD    CHAINBNKCOD               97
+     C  N97                MOVELBKNAME    WBKNAM
+     C           KEYBRN    CHAINBNKBRN               97
+     C  N97                MOVELBKBNAM    WBNNAM
+     C                     ENDDO
+     C*
+     C                     Z-ADD0         WPWQSD
+     C                     Z-ADD0         XPWQSD
+     C                     MOVEL*BLANK    WFCHQ#
+     C                     MOVEL*BLANK    WTCHQ#
+    C           SCR01     TAG
+     C                     EXFMTSCRN4                      SCRN1
+     C                     MOVEA'000000'  *IN,21
+     C                     MOVEL*BLANK    ERROR
+    C*
+    C*  Cmd 01 = Return
+     C   KA                GOTO END
+    C*
+    C*  Cmd 02 = Cheque Sent Date Not Update
+     C   KB                DO
+     C                     CALL 'SPM114'
+     C                     GOTO SCR01
+     C                     ENDDO
+     C*
+    C* Validate Cheque number From
+     C           WFCHQ#    IFEQ *BLANK
+     C                     SETON                     21
+     C                     MOVELERR,1     ERROR            error msg
+     C                     GOTO SCR01
+     C                     ENDIF
+     C                     MOVELWFCHQ#    WCHQ#  16
+     C                     Z-ADD0         WCHQDT
+     C           KRFQL2    CHAINSPMRFQL2             94
+     C  N94                Z-ADDSPFQDT    WCHQDT  80
+     C*
+    C* Validate Cheque number To
+     C           WTCHQ#    IFEQ *BLANK
+     C                     SETON                     22
+     C                     MOVELERR,2     ERROR            error msg
+     C                     GOTO SCR01
+     C                     ENDIF
+     C                     MOVELWTCHQ#    WCHQ#  16
+     C           KRFQL2    CHAINSPMRFQL2             94
+     C  N94                DO
+     C           WCHQDT    IFLT SPFQDT
+     C                     Z-ADDSPFQDT    WCHQDT  80
+     C                     ENDIF
+     C                     ENDDO
+     C*
+    C* Validate Cheque number To > = Cheque number From
+     C           WTCHQ#    IFLT WFCHQ#
+     C                     SETON                     2122
+     C                     MOVELERR,3     ERROR            error msg
+     C                     GOTO SCR01
+     C                     ENDIF
+     C*
+    C* Validate Cheque sent date
+     C           WPWQSD    IFEQ 0
+     C                     SETON                     23
+     C                     MOVELERR,4     ERROR            error msg
+     C                     GOTO SCR01
+     C                     ENDIF
+     C*
+    C*  in valid ddmmyyyy format
+     C                     MOVEL*BLANKS   ERRFDT
+     C                     CALL 'SGM525'
+     C                     PARM WPWQSD    INDATE  80
+     C                     PARM           ERRFDT  1
+     C           ERRFDT    IFEQ 'Y'
+     C                     MOVELERR,5     ERROR
+     C                     SETON                     23
+     C                     GOTO SCR01
+     C                     ENDIF
+    C*  in valid year range
+     C                     MOVEL*BLANKS   ERRFDT
+     C                     CALL 'DAT506'
+     C                     PARM WPWQSD    INDATE  80
+     C                     PARM           ERRFDT  1
+     C                     PARM           ERROR
+     C           ERRFDT    IFEQ 'Y'
+     C                     SETON                     21
+     C                     GOTO SCR01
+     C                     ENDIF
+     C*
+    C* Convert Chq Dt to YYYYMMDD
+     C                     Z-ADD0         XPWQSD  80
+     C                     CALL 'DAT507'
+     C                     PARM WPWQSD    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C           XPWQSD    PARM           OTDATE  80
+     C*
+    C* Compare Chq Dt <= Sent Date
+     C           XPWQSD    IFLT WCHQDT
+     C                     MOVELERR,6     ERROR
+     C                     SETON                     23
+     C                     GOTO SCR01
+     C                     ENDIF
+     C*
+     C  NKG                GOTO SCR01
+     C*
+     C                     EXSR NEWOPT
+     C*
+     C* If there is no record,
+     C  N51                DO
+     C                     MOVELERR,7     ERROR
+     C                     SETON                     2122
+     C                     GOTO SCR01                       NO DETAIL
+     C                     ENDDO
+     C*
+    C           SCR02     TAG
+     C                     WRITESCRN3
+     C                     EXFMTSCRN1                      SCRN1
+     C                     MOVEL*BLANK    ERROR
+    C*
+    C*  Cmd 01 = Return
+     C   KA                GOTO END
+     C*
+     C*
+     C  NKG                GOTO SCR02
+    C*
+    C* Process details records
+     C*
+     C                     SETOF                     99
+     C                     Z-ADD0         RRN1    30
+     C           1         DO   SAVRRN    RRN1
+     C           RRN1      CHAINSCRN2                57
+     C           *IN57     IFEQ '0'
+     C                     TIME           TTIME   60
+     C           KRFWL3    SETLLSPMRFWL3
+     C           KRFWL3    READESPMRFWL3                 91
+     C           *IN91     DOWEQ'0'
+     C           SPWSTS    IFEQ 'C'
+     C                     Z-ADDXPWQSD    SPWQSD
+     C                     Z-ADDCURDTE    SPWUDT
+     C                     Z-ADDTTIME     SPWUTI
+     C                     Z-ADDINUSR#    SPWUID
+     C                     UPDATXPMRFWL3
+     C                     ENDIF
+     C           KRFWL3    READESPMRFWL3                 91
+     C                     ENDDO
+     C                     ENDIF
+     C                     ENDDO                           SAVRRN
+     C*
+     C                     GOTO SCR01
+    C           END       TAG
+     C                     SETON                     LR
+     C                     RETRN
+     C*****************************************************************
+     C* A NEW SELECTION OPTION WAS SPECIFIED SO GO AND REDISPLAY THE
+     C* SUBFILE
+     C********************************************************************
+     C           NEWOPT    BEGSR
+     C                     Z-ADD0         RRN     50
+     C                     Z-ADD0         SAVRRN  50
+     C                     SETON                     50
+     C                     WRITESCRN1
+     C                     SETOF                     505155
+     C*
+     C           WFCHQ#    SETLLSPMRFQL2
+     C                     EXSR LDSFLE
+     C                     ENDSR
+     C********************************************************************
+     C* LDSFLE - LOAD ONE PAGE OF SUBFILE.                               *
+     C********************************************************************
+     C           LDSFLE    BEGSR
+     C*
+     C                     MOVEL'Y'       WFIRST  1
+     C                     MOVEL*BLANK    XPFCHQ 16
+     C                     MOVEL*BLANK    XPFBNK  4
+     C                     MOVEL*BLANK    XPFBRN  3
+     C                     Z-ADD0         XPFQDT  80
+     C                     Z-ADDSAVRRN    RRN
+     C                     Z-ADD0         YPFQAM
+     C*
+     C                     READ SPMRFQL2                 94
+     C           *IN94     DOWEQ'0'
+     C           SPFCHQ    IFGT WTCHQ#
+     C                     LEAVE
+     C                     ENDIF
+     C*
+     C* Only completedd cheque refund,
+     C           SPFNUM    CHAINSPMRFH               93
+     C   93                GOTO NXTRFQ
+     C*
+     C* Only completedd cheque refund,
+     C           SPFTXN    IFNE 'Q'
+     C                     GOTO NXTRFQ
+     C                     ENDIF
+     C           SPFSTF    IFNE 'C'
+     C                     GOTO NXTRFQ
+     C                     ENDIF
+     C*
+     C* Only Sent Date not updated,
+     C           SPFNUM    CHAINSPMRFW               95
+01023C   95                GOTO NXTRFQ
+     C  N95                DO
+     C           SPWQSD    IFNE 0
+     C                     GOTO NXTRFQ
+     C                     ENDIF
+     C                     ENDDO
+     C*
+     C* If Cheque/Bank/Branch are blank,skip the record
+     C           SPFCHQ    IFEQ *BLANK
+     C           SPFBNK    ANDEQ*BLANK
+     C           SPFBRN    ANDEQ*BLANK
+     C                     GOTO NXTRFQ
+     C                     ENDIF
+     C*
+     C* First Time
+     C           WFIRST    IFEQ 'Y'
+     C                     MOVELSPFCHQ    XPFCHQ
+     C                     MOVELSPFBNK    XPFBNK
+     C                     MOVELSPFBRN    XPFBRN
+     C                     Z-ADDSPFQDT    XPFQDT
+     C                     MOVEL'N'       WFIRST
+     C                     ENDIF
+     C*
+     C* Check Cheque # change
+     C           SPFCHQ    IFNE XPFCHQ
+     C           SPFBNK    ORNE XPFBNK
+     C           SPFBRN    ORNE XPFBRN
+     C*
+     C  N51                SETON                     51
+     C                     ADD  1         RRN
+     C                     WRITESCRN2
+     C                     EXSR INTDTL
+     C*
+     C                     Z-ADD0         YPFQAM
+     C                     MOVELSPFCHQ    XPFCHQ
+     C                     MOVELSPFBNK    XPFBNK
+     C                     MOVELSPFBRN    XPFBRN
+     C                     ENDIF
+     C*
+     C                     ADD  SPFQAM    YPFQAM
+     C                     MOVELSPFPNM    YPFPNM
+     C                     MOVELSPFCHQ    YPFCHQ
+     C                     MOVELSPFCHQ    YYFCHQ
+     C                     MOVELSPFBNK    YPFBNK
+     C                     MOVELSPFBRN    YPFBRN
+     C                     Z-ADD0         YPFQDT  80
+     C                     CALL 'DAT507'
+     C                     PARM SPFQDT    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           YPFQDT    PARM           OTDATE  80
+     C*
+     C*
+    C           NXTRFQ    TAG
+     C                     READ SPMRFQL2                 94
+     C                     ENDDO
+     C*
+     C* Add browse list if there is rec,
+     C           WFIRST    IFNE 'Y'
+     C  N51                SETON                     51
+     C                     ADD  1         RRN
+     C                     WRITESCRN2
+     C                     ENDIF
+     C*
+    C           ENDRFH    TAG
+     C                     Z-ADDRRN       SAVRRN
+     C                     Z-ADD1         SFSTRT
+     C                     ENDSR
+     C********************************************************************
+     C* INTDTL - Initialise browse list                                  *
+     C********************************************************************
+     C           INTDTL    BEGSR
+     C                     MOVEL*BLANK    YPFCHQ
+     C                     MOVEL*BLANK    YYFCHQ
+     C                     MOVEL*BLANK    YPFBNK
+     C                     MOVEL*BLANK    YPFBRN
+     C                     Z-ADD0         YPFQDT
+     C                     MOVEL*BLANK    YPFPNM
+     C                     ENDSR
+     C*=====================================================================
+**   ERROR MESSAGES TABLE........60 LENGTH..................
+    Cheque# From must be entered.                                    01
+    Cheque# To must be entered.                                      02
+    Cheque# To must be >= Cheque From.                               03
+    Cheque date must be entered.                                     04
+    Cheque date must be in DDMMYYYY format.                          05
+    Cheque sent date must be > Cheque date.                          06
+    There is no record for the cheque range specified.               07

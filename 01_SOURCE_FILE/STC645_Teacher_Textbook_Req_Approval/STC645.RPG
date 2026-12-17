@@ -1,0 +1,208 @@
+    ˜F*****************************************************************
+    ˜F* DATE         : 10/06/2004                                     *
+    ˜F* PROGRAMMER   : LIM SWEE ANN                                   *
+    ˜F* YAMAHA REQ   :                                                *
+    ˜F* REMARKS      : ADD IN CONTROL TO CHECK AGAINST ARSLSP         *
+    ˜F*                ON THE SPCOMM FOR DISC AUTHORITY               *
+    ˜F*****************************************************************
+     FSTC645FMCF  E                    WORKSTN      KINFDS INFDS
+     FMENUCTL IF  E                    DISK                           UC
+     FINVDAT  IF  E                    DISK                           UC
+     FSTCSEM  UF  E           K        DISK
+     FARSLSP  IF  E           K        DISK
+     FSTCSRHL1UF  E           K        DISK
+     FOPTIONS IF  E           K        DISK
+     E*
+     E                    ERR     1   5 60               ERROR MESSAGES
+     E*
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+     I           SDS
+     I                                      254 263 USERID
+     C*
+     C           *ENTRY    PLIST
+     C                     PARM           INNUM   50
+     C*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+     C*
+     C                     OPEN INVDAT
+     C           1         CHAININVDAT               99
+     C                     CLOSEINVDAT
+     C*
+     C                     Z-ADD0         USER1   50
+     C           9606      CHAINOPTIONS              99
+     C  N99                MOVE CTLQNV    USER1
+     C*
+     C                     CALL 'GETUSR'
+IN   C                     PARM 'SLP'     USRGRP  3        USER GROUP
+IN   C                     PARM USERID    USR400 10        AS/400 ID
+IN   C                     PARM 'S'       MINLVL  1        MIN ACCESS LVL
+  OUTC                     PARM           USRJDA  50       JDA USER ID
+INOUTC                     PARM           USRLVL  1        USER ACCESS LVL
+IN   C                     PARM           TITLE  40
+INOUTC                     PARM           CANCOD  2
+     C*
+     C           CANCOD    IFNE 'OK'
+     C                     GOTO END
+     C                     ENDIF
+     C*
+     C                     SETOF                     26
+     C           USRJDA    IFEQ USER1
+     C                     SETON                     26
+     C                     ENDIF
+     C*
+     C                     MOVEL*BLANK    SCRAPP
+     C                     Z-ADD0         DSCPER  53
+     C           INNUM     CHAINARSLSP               94
+     C  N94                DO
+     C                     Z-ADDSPCOMM    DSCPER
+     C                     MOVELSPNAME    SCRAPP
+     C                     ENDDO
+     C*
+     C           SCR1      TAG
+     C                     EXFMTSCRN1
+     C                     MOVE *BLANKS   ERROR
+     C                     SETOF                     21
+     C*
+     C   KA                GOTO END
+     C*
+     C   KB                DO
+     C                     CALL 'SOE001'
+     C                     PARM           SALSP#  50
+     C           SALSP#    CABEQ0         SCR1
+     C                     Z-ADDSALSP#    ONBEHA
+     C                     ENDDO
+     C*
+     C   KC                DO
+     C                     CALL 'STC630'
+     C                     PARM           SNUM    90
+     C                     PARM 'P'       INSTS   1
+     C           SNUM      IFNE 0
+     C                     Z-ADDSNUM      SEMNUM
+     C                     ENDIF
+     C                     END
+     C*
+     C           ONBEHA    IFNE 0
+     C           ONBEHA    CHAINARSLSP               91
+     C   91                DO
+     C                     MOVELERR,4     ERROR
+     C                     SETON                     22
+     C                     GOTO SCR1
+     C                     ENDDO
+     C  N91                DO
+     C                     MOVELSPNAME    ONNAME
+     C                     ENDDO
+     C                     ENDIF
+     C*
+     C           SEMNUM    CHAINSTCSEM               21
+     C   21                DO
+     C                     MOVELERR,1     ERROR
+     C                     GOTO SCR1
+     C                     END
+     C*
+     C  N21                DO
+     C           SEMSTS    IFNE 'P'
+     C                     MOVELERR,2     ERROR
+     C                     EXCPTRELSEM
+     C                     GOTO SCR1
+     C                     ENDIF
+     C                     ENDDO
+     C*
+     C                     EXCPTRELSEM
+     C*
+     C                     MOVEL'N'       PFLAG   1
+     C                     EXSR CHKPER
+     C           PFLAG     IFEQ 'N'
+     C                     MOVELERR,3     ERROR
+     C                     GOTO SCR1
+     C                     ENDIF
+     C*
+     C  NKG                GOTO SCR1
+     C*
+     C           LOG       TAG
+     C*
+     C                     MOVEL'N'       PFLAG   1
+     C                     EXSR CHKPER
+     C           PFLAG     IFEQ 'N'
+     C                     MOVELERR,3     ERROR
+     C                     GOTO SCR1
+     C                     ENDIF
+     C*
+     C           SEMNUM    CHAINSTCSEM               99
+     C  N99                DO
+     C                     MOVEL'C'       SEMSTS
+     C                     Z-ADDDATCEN    SEMUCN           cent entered
+     C                     Z-ADDDATCUR    SEMUDT           date entered
+     C                     Z-ADDINNUM     SEMUPD           time entered
+     C*
+     C           ONBEHA    IFNE 0
+     C                     Z-ADDONBEHA    SEMUPD           USER entered
+     C                     ENDIF
+     C*
+     C                     EXCPTUPSEM
+     C                     ENDDO
+     C*
+     C           SEMNUM    SETLLSTCSRHL1
+     C           UPDLOP    TAG
+     C           SEMNUM    READESTCSRHL1                 52
+     C  N52                DO
+     C           SRHSTS    IFEQ 'X'
+     C                     MOVEL'W'       SRHSTS
+     C                     ENDIF
+     C                     UPDATRSTCSRH
+     C                     GOTO UPDLOP
+     C                     ENDDO
+     C*
+     C*----------------------------------------------------------------
+     C           END       TAG
+     C                     SETON                     LR
+     C*===============================================================*
+     C           CHKPER    BEGSR
+     C*
+     C                     Z-ADDUSRJDA    APPAD
+     C           *IN26     IFEQ '1'
+     C           ONBEHA    IFNE 0
+     C                     Z-ADDONBEHA    APPAD   50
+     C                     ENDIF
+     C                     ENDIF
+     C*
+     C           SEMNUM    SETLLSTCSRHL1
+     C           HDRLOP    TAG
+     C           SEMNUM    READESTCSRHL1            N    55
+     C  N55                DO
+     C*
+     C                     MOVEL'N'       APPROV
+     C                     CALL 'PRC618'
+     C****                 PARM INNUM     XNUM    50
+     C                     PARM APPAD     XNUM    50
+     C                     PARM SRHNUM    XDOC#   90
+     C                     PARM           APPROV  1
+     C                     PARM 'T'       CODE    1        AD OR TCH PUR
+     C*
+     C           APPROV    IFEQ 'N'
+     C                     GOTO LOPEXT
+     C                     ENDIF
+     C*
+     C                     GOTO HDRLOP
+     C                     ENDDO
+     C*
+     C           LOPEXT    TAG
+     C*
+     C           APPROV    IFEQ 'Y'
+     C                     MOVEL'Y'       PFLAG
+     C                     ENDIF
+     C*
+     C                     ENDSR
+     C********************************************************************
+     ORSTCSEM E                RELSEM
+     O        E                UPSEM
+     O                         SEMSTS
+     O                         SEMUCN
+     O                         SEMUDT
+     O                         SEMUPD
+**
+          The seminar number entered is invalid !
+       The seminar specified is not in pending status !
+         Your discount approval authority is exceeded !

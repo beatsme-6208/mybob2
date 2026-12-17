@@ -1,0 +1,107 @@
+    H**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     H** Program Name : SGM536                                       **
+    H** Created On   : 07/06/2000                                   **
+    H** Created By   : Janice Tay                                   **
+    H** Modified On  : 15/09/2000                                   **
+    H** Yamaha Req   : Printing of Opening Hour Header/Details      **
+    F**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     FMENUCTL IF  E                    DISK                           UC
+     FSGMOPH  IF  E           K        DISK
+     FSGMOPD  IF  E           K        DISK
+     FSGM536RPO   E             01     PRINTER
+    I**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    I** user id
+     I           SDS
+     I                                      254 263 USERID
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           KEYTBL    KLIST
+     C                     KFLD           XBLNAM  6
+     C                     KFLD           XBLVAL  6
+    C*
+     C                     EXSR INIT                       initialise
+    C*
+    C**++++++++++   m  a  i  n     r  o  u  t  i  n  e   +++++++++++**
+    C*
+     C                     EXSR PRTDTA                     print data
+    C*
+    C** write report footer
+    C*
+     C                     EXSR OVRFLW                     chk pg ovrfw
+     C                     WRITEFOOTER                     rpt footer
+    C*
+    C           END       TAG
+     C                     SETON                     LR
+     C                     RETRN
+    C*
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    C** init -- initialise program variables                        **
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           INIT      BEGSR
+    C*
+    C** menu control file
+    C*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+    C*
+    C* Get the screen system date with the century inclusive
+     C                     CALL 'DATE10'
+     C                     PARM           SCDATE  80       With Century
+    C*
+     C                     SETON                     01
+     C                     ENDSR                           init
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    C** ovrflw -- check for page overflow                           **
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           OVRFLW    BEGSR
+    C*
+     C           *IN01     IFEQ '1'
+     C                     WRITEHEADER
+     C                     SETOF                     01
+     C                     ENDIF
+    C*
+     C                     ENDSR                           ovrflw
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    C** prtdta -- get data to be printed on the report              **
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           PRTDTA    BEGSR
+    C*
+     C                     READ SGMOPH                   55
+     C           *IN55     DOWEQ'0'
+    C*
+    C* Convert eff dt to DDMMYYYY
+     C                     CALL 'DAT507'
+     C                     PARM SOHUDT    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           VOHUDT    PARM           OTDATE  80       Updated dt  d
+    C*
+     C                     EXSR OVRFLW                     chk pg ovrfw
+     C                     WRITEHEAD1                      rpt header
+    C*
+     C           SOPCOD    SETLLSGMOPD
+     C           SOPCOD    READESGMOPD                   95
+     C           *IN95     DOWEQ'0'
+     C                     MOVEL*BLANKS   WOPTYT
+    C*
+     C                     MOVEL'SOPTYP'  TBLNAM
+     C                     MOVELSOPTYP    TBLVAL
+     C                     CALL 'TBLF04'
+     C                     PARM           TBLNAM  6
+     C                     PARM           TBLVAL  6
+     C                     PARM           TBLDSC 35
+     C                     PARM           TBLYN   1
+     C           TBLYN     IFEQ 'Y'
+     C                     MOVELTBLDSC    WOPTYT
+     C                     ENDIF
+    C*
+     C                     EXSR OVRFLW                     chk pg ovrfw
+     C                     WRITEDETAIL                     rpt detail
+     C           SOPCOD    READESGMOPD                   95
+     C                     ENDDO                           *IN95 ='0'
+     C                     READ SGMOPH                   55
+     C                     ENDDO                           *IN55 ='0'
+    C*
+    C*
+     C                     ENDSR                           PRTDTA
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**

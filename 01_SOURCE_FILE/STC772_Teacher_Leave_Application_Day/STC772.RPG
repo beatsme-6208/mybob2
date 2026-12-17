@@ -1,0 +1,1487 @@
+    šH*****************************************************************
+    šH* Program Name : STC772                                         *
+    šH* Written By   : Janice Tay                                     *
+    šH* Written Date : 17 Sep 2014                                    *
+    šH* Description  : Teacher Leave Entry By Day                     *
+    šH*---------------------------------------------------------------*
+    šH* Date     Name   Description                                   *
+    šH* 231014   TAYLH  If maternity mth not full month, holidays must*
+    šH*                 include in list but pay reliever 'N'  &       *
+    šH*                 deduct teacher pay='Y'                        *
+    šH* 061015   TAYLH  If affected date < schedule start date or     *
+    šH*                 If affected date > schedule end date skip rec *
+    šH* 040816   TAYLH  Amend prog logic bugs                         *
+    šH*                 Add max no. of days forward for leave apply   *
+    šH* 140916   TAYLH  Recompile due to call prog STC770 add para    *
+    šH* 081116   TAYLH  Recompile due to STCREX add fields            *
+    šH* 290517   TAYLH  Amend logic bugs                              *
+    šH* 200717   TAYLH  Chk if deduct Form Teacher ='Y',compute deduct*
+    šH*                 amt. if 'N' then clear deduct amt             *
+    šH* 041017   TAYLH  Add others leave type eg. NS,CP               *
+    šH* 161117          Rename program from 'Maternity' to 'By Day'   *
+    šH* 250718   TAYLH  Amend valid logic                             *
+    šH* 070918          Add Cmd =02 Search Leave Type                 *
+    šH* 150120   TAYLH  Check leave application exist.                *
+    šH*                 new application str date <= existing str date *
+    šH*                 new application end date >= existing end date *
+    šH* 080920   TAYLH  Check leave application exist for all leaveTyp*
+    šH* 021220   TAYLH  Check leave type master if leave type         *
+    šH*                 application detail not found                  *
+    šH* 081220   TAYLH  Add leave type 'LA' - LOA/Annual leave        *
+    šH*                 include holiday for this leave                *
+    šH*---------------------------------------------------------------*
+     FSTC772FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN2
+     FMENUCTL IF  E                    DISK
+     FMENUPRF IF  E           K        DISK
+     FINVCAL  IF  E           K        DISK
+04086FOPTIONS IF  E           K        DISK                           UC
+     FSGMCLS  IF  E           K        DISK
+     FSGMCLJL1IF  E           K        DISK
+     FSGMCLJL2IF  E           K        DISK
+     F            RSGMCLJ                           KRENAMEGMCLJL2
+     FSGMCCU  IF  E           K        DISK
+     FSTCMST  IF  E           K        DISK
+     FSTCAPLL1IF  E           K        DISK
+     F            RSTCAPL                           KRENAMETCAPL1
+     FSSTMTML2IF  E           K        DISK
+     FSTCMLH  IF  E           K        DISK
+     FSTCMLD  IF  E           K        DISK
+     FSGMCLDL1IF  E           K        DISK
+23104FSGMCCA  IF  E           K        DISK
+04107F*GMCUF  IF  E  23104    K        DISK
+  |  F*TCTFE  IF  E    |      K        DISK
+04107F*TCCOM  IF  E  23104    K        DISK
+16117FSTCLVT  IF  E           K        DISK
+     FWRKREGL5IF  E           K        DISK
+     F            RWRKREG                           KRENAMERKREGL5
+     FWRKTMLL1IF  E           K        DISK
+     F            RWRKTML                           KRENAMERKTML1
+     FWRKTML  UF  E           K        DISK                      A
+     FWRKREGL1UF  E           K        DISK                      A
+     FSTCAPL  UF  E           K        DISK                      A
+     FSTCETL  UF  E           K        DISK
+     F*TCREL  O   E           K        DISK                      A
+23104F*TCREL  UF  E           K        DISK                      A
+04107FSTCREL  O   E           K        DISK                      A
+04107F*TCREX  O   E           K        DISK    231014
+    šF*******************************************************
+     E                    ERR     1  20 60               ERROR MESSAGE
+    šE*******************************************************
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+     I           SDS
+     I*           PROGRAM DATA STRUCTURE
+     I                                     *PROGRAM QPROG                 Screen
+     I                                     *PARMS   QPARMS                Number
+     I                                      244 253 QJOBN                 System
+     I                                      254 263 USERID                System
+     I            DS
+     I                                        1   40TEMHM
+     I                                        1   20TEMHH
+     I                                        3   40TEMMM
+    šI** Date
+     I            DS
+04086I                                        1   80TDMY
+     I                                        1   20TDD
+     I                                        3   40TMM
+     I                                        5   80TYY
+    šI** Latest ML leave application date
+04086I            DS
+     I                                        1  60 ERRMSD
+     I                                       30  31 ERRDDD
+     I                                       33  34 ERRDMM
+     I                                       36  39 ERRDYY
+     I*=====================================================================
+     C*
+     C           1         CHAINMENUCTL              99
+     C***
+    šC* Get the screen system date with the century inclusive
+     C***
+     C                     CALL 'DAT508'
+     C                     PARM           SCDATE           With Century
+     C*
+     C                     TIME           TTIME   60
+     C*
+31088C                     MOVEL*BLANK    WAPLVT
+07098C                     MOVEL*BLANK    WAPLVD
+ ˆ   C           INIT      TAG
+     C                     EXSR INTDAT
+25078C***                  MOVEL'ML'      WAPLVT
+31088C*** 25078            MOVEL*BLANK    WAPLVT
+31088C***                  MOVEL'D'       WTETYP  1
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM SCDATE    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C                     Z-ADDOTDATE    CURDTE  80       System Date
+     C*
+     C                     MOVELCURDTE    CURYM   60
+     C*
+     C           USERID    CHAINMENUPRF              97
+     C  N97                Z-ADDMENUSR    INUSR#  50
+     C   97                Z-ADD0         INUSR#
+     C*
+04086C                     Z-ADD0         WFDAY   30
+04086C                     OPEN OPTIONS
+  |  C           8306      CHAINOPTIONS              99
+     C  N99                Z-ADDCTLQNV    WFDAY            #DayForward
+04086C                     CLOSEOPTIONS
+  |  C*
+  |  C* Compute latest leave applied date (forward)
+     C                     Z-ADD0         SYSDT6  60
+     C                     CALL 'GETDAT'                   Invdat
+     C                     PARM 0         SYSDT6
+     C*
+     C                     Z-ADD0         WSYMDY  60
+     C                     CALL 'DATCHG'
+     C                     PARM SYSDT6    INDAT6  60
+     C                     PARM 'DMY'     INFORM
+     C                     PARM 'MDY'     OTFORM
+     C           WSYMDY    PARM           OTDAT6  60
+     C                     PARM           OTCENT  10
+     C*
+     C                     Z-ADD0         LSTMD6  60
+     C                     Z-ADD0         OTDAT6
+     C                     Z-ADD0         INDAT6
+     C                     Z-ADD0         DIFDAY
+     C                     CALL 'DATE02'
+     C                     PARM WSYMDY    INDAT6  60
+     C           LSTMD6    PARM           OTDAT6  60
+     C                     PARM 0         DIFDAT  60
+     C                     PARM 0         DIFMTH  40
+     C                     PARM WFDAY     DIFDAY  60
+     C*
+     C                     Z-ADD0         LSTYM6  60       YYMMDD
+     C                     Z-ADD0         INDAT6  60
+     C                     Z-ADD0         OTDAT6  60
+     C                     CALL 'DATCHG'
+     C                     PARM LSTMD6    INDAT6  60
+     C                     PARM 'MDY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C           LSTYM6    PARM           OTDAT6  60
+     C                     PARM           OTCENT  10       Out CENTURY
+     C*
+     C                     Z-ADD0         OTDAT6
+     C                     Z-ADD0         INDATE  80
+     C                     Z-ADD0         WLSTDT  80
+     C                     CALL 'DAT512'
+     C                     PARM 1         OUTCEN  10
+     C                     PARM LSTYM6    OTDAT6           YYMMDD
+     C           WLSTDT    PARM           INDATE           YYYYMMDD
+     C*
+     C                     Z-ADD0         INDATE
+     C                     Z-ADD0         OTDATE
+     C                     Z-ADD0         LSTDT8  80
+     C                     CALL 'DAT507'
+     C                     PARM WLSTDT    INDATE
+     C                     PARM 'YMD'     INFORM  3
+  |  C                     PARM 'DMY'     OTFORM  3
+04086C           LSTDT8    PARM           OTDATE  80
+     C*
+     C           KETL1     KLIST
+     C                     KFLD           WAPTC#
+     C                     KFLD           WAPLVT
+     C*
+     C           KMLD1     KLIST
+     C                     KFLD           WAPTC#
+     C                     KFLD           WAPLVT
+     C                     KFLD           SMLSDT
+     C                     KFLD           WCLAYM
+     C*
+23074C           KMLD2     KLIST
+  |  C                     KFLD           WAPTC#
+  |  C                     KFLD           WAPLVT
+23074C                     KFLD           WCLAYM
+     C*
+ ˆ   C           START     TAG
+     C                     EXFMTSCRN0
+     C                     MOVEA'0000000' *IN,20
+     C                     MOVEL*BLANKS   ERROR
+     C*
+    šC* Cmd 01 = Return
+     C*
+     C   KA                GOTO END
+     C*
+     C*
+    šC* Cmd 02 = Search Teacher#
+07098C   KB                DO
+     C                     MOVEL*BLANK    WAPLVD
+     C                     CALL 'STC841'
+     C                     PARM '88'      XAPLVT  2
+     C           XAPLVT    CABEQ*BLANK    START
+     C                     MOVELXAPLVT    WAPLVT
+18068C           WAPLVT    CHAINSTCLVT               94
+18068C  N94                MOVELSLVDSC    WAPLVD           leave desc
+     C                     ENDDO
+    šC* Cmd 03 = Search Teacher#  Rename from Cmd 02
+     C*
+07098C   KC                DO
+07098C***KB                DO
+     C                     CALL 'STC501'
+     C                     PARM           WAPTC#
+     C           WAPTC#    IFEQ *ZERO
+     C                     GOTO START
+     C                     ELSE
+     C                     MOVEL*BLANKS   WAPTCM
+     C           WAPTC#    CHAINSTCMST              N96
+     C  N96                EXSR RTRNAM
+     C                     ENDIF
+     C                     ENDDO
+     C*
+    šC* Cmd 04 = Search Teacher Entitlement Rec
+     C*
+07098C   KD                DO
+07098C***KC                DO
+     C                     Z-ADD0         QAPTC#
+     C                     CALL 'STC770'
+     C                     PARM WAPTC#    QAPTC#  50
+14096C                     PARM           QTESYM  60
+     C                     PARM WAPLVT    QAPLVT  2
+     C           QAPTC#    IFNE 0
+     C                     Z-ADDQAPTC#    WAPTC#
+25078C                     MOVELQAPLVT    WAPLVT
+     C                     ENDIF
+     C                     ENDDO
+     C*
+    šC* Validate Teacher leave type
+     C                     MOVEL*BLANK    WAPLVD
+     C           WAPLVT    IFEQ *BLANK
+     C                     MOVELERR,16    ERROR
+     C                     SETON                     20
+     C                     GOTO START
+     C                     ELSE
+     C           WAPLVT    CHAINSTCLVT               94
+     C   94                DO
+     C                     MOVELERR,17    ERROR
+     C                     SETON                     20
+     C                     GOTO START
+     C                     ENDDO
+     C  N94                DO
+     C           SLVSTS    IFNE 'A'
+     C                     MOVELERR,17    ERROR
+     C                     SETON                     20
+     C                     GOTO START
+     C                     ENDIF
+     C           SLVUOM    IFNE 'D'
+     C                     MOVELERR,18    ERROR
+     C                     SETON                     20
+     C                     GOTO START
+     C                     ENDIF
+     C                     MOVELSLVDSC    WAPLVD
+     C                     ENDDO
+     C                     ENDIF
+     C*
+    šC* Validate Teacher#
+     C*
+     C                     MOVEL*BLANKS   WAPTCM
+     C           WAPTC#    IFEQ 0
+     C                     MOVELERR,3     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ELSE
+     C           WAPTC#    CHAINSTCMST              N98
+     C   98                DO
+     C                     MOVELERR,1     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDDO
+     C  N98                DO
+     C                     EXSR RTRNAM
+     C           STQDAT    IFLE CURDTE
+     C           STQDAT    ANDNE0
+     C                     MOVELERR,2     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDIF
+     C                     ENDDO
+     C                     ENDIF
+     C*
+    šC* Cmd 05 = Search Teacher Leave Enquiry
+     C*
+07098C   KE                DO
+07098C***KD                DO
+     C                     Z-ADD0         QAPTC#
+     C                     CALL 'STC730'
+     C                     PARM INUSR#    QNUSR#  50
+     C                     PARM WAPTC#    QAPTC#  50
+     C                     ENDDO
+    šC*
+    šC* Get leave type description
+31088C***                  MOVEL*BLANK    TBLVAL           table value
+  |  C*                    MOVELWAPLVT    TBLVAL           table value
+  |  C*                    MOVEL*BLANK    TBLDSC
+  |  C*                    CALL 'TBLF04'
+  |  C*                    PARM 'TCLEVE'  TBLNAM  6        table name
+  |  C*                    PARM           TBLVAL  6        table value
+  |  C*                    PARM *BLANK    TBLDSC 35        table desc
+  |  C*                    PARM *BLANK    TBLYN   1        error y/n?
+  |  C*          TBLYN     IFEQ 'Y'
+  |  C*                    MOVELTBLDSC    WAPLVD
+31088C***                  ENDIF
+    šC*
+    šC* Validate Start Date/End Date
+     C*
+     C           VAPSDT    IFEQ 0
+     C                     MOVELERR,5     ERROR
+     C                     SETON                     22
+     C                     GOTO START
+     C                     ELSE
+     C                     MOVEL*BLANK    FLG     1
+     C                     CALL 'SGM525'
+     C                     PARM           VAPSDT
+     C                     PARM           FLG
+     C           FLG       IFEQ 'Y'
+     C                     MOVELERR,6     ERROR
+     C                     SETON                     22
+     C                     GOTO START
+     C                     ELSE
+     C                     MOVEL*BLANKS   ERRFDT
+     C                     CALL 'DAT506'
+     C                     PARM VAPSDT    INDATE  80
+     C                     PARM           ERRFDT  1
+     C                     PARM           ERROR
+     C           ERRFDT    IFEQ 'Y'
+     C                     SETON                     22
+     C                     GOTO START
+     C                     ENDIF
+     C                     ENDIF
+     C                     ENDIF
+     C*
+     C                     Z-ADD0         WAPSDT  80
+     C                     CALL 'DAT507'
+     C                     PARM VAPSDT    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C           WAPSDT    PARM           OTDATE  80
+     C                     Z-ADD0         WAPSYM  60
+     C           WAPSDT    DIV  100       WAPSYM
+     C*
+     C           VAPEDT    IFEQ 0
+     C                     MOVELERR,7     ERROR
+     C                     SETON                     23
+     C                     GOTO START
+     C                     ELSE
+     C                     MOVEL*BLANKS   ERRFDT
+     C                     CALL 'SGM525'
+     C                     PARM           VAPEDT
+     C                     PARM           ERRFDT  1
+     C           ERRFDT    IFEQ 'Y'
+     C                     MOVELERR,6     ERROR
+     C                     SETON                     23
+     C                     GOTO START
+     C                     ELSE
+     C                     MOVEL*BLANKS   ERRFDT
+     C                     CALL 'DAT506'
+     C                     PARM VAPEDT    INDATE  80
+     C                     PARM           ERRFDT  1
+     C                     PARM           ERROR
+     C           ERRFDT    IFEQ 'Y'
+     C                     SETON                     23
+     C                     GOTO START
+     C                     ENDIF
+     C                     ENDIF
+     C                     ENDIF
+     C*
+     C                     Z-ADD0         WAPEDT  80       in YYYYMMDD
+     C                     CALL 'DAT507'
+     C                     PARM VAPEDT    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C           WAPEDT    PARM           OTDATE  80                   d
+     C                     Z-ADD0         WAPEYM  60
+     C           WAPEDT    DIV  100       WAPEYM
+    šC* Check start date <= end date
+04086C           WAPSDT    IFGT WAPEDT
+     C                     MOVELERR,15    ERROR            error msg
+  |  C                     SETON                     2223
+  |  C                     GOTO START
+04086C                     ENDIF
+    šC*
+    šC* Check until date <= Latest allowed date for application
+04086C           WAPEDT    IFGT WLSTDT
+  |  C                     Z-ADD0         TDMY
+  |  C                     Z-ADDLSTDT8    TDMY
+  |  C                     MOVEL*BLANK    ERRMSD
+  |  C                     MOVELERR,14    ERRMSD           error msg
+     C                     MOVE TDD       ERRDDD
+     C                     MOVE TMM       ERRDMM
+     C                     MOVE TYY       ERRDYY
+     C                     MOVELERRMSD    ERROR            error msg
+  |  C                     SETON                     23
+  |  C                     GOTO START
+04086C                     ENDIF
+    šC*
+    šC* Check teacher leave entitlement approved by HR
+25078C           KETL1     CHAINSTCMLH               95
+  |  C   95                DO
+  |  C                     MOVELERR,12    ERROR
+  |  C                     SETON                     2021
+  |  C                     GOTO START
+25078C                     ENDDO
+    šC*
+     C           KETL1     SETLLSTCMLH
+     C           KETL1     READESTCMLH                   95
+     C           *IN95     DOWEQ'0'
+     C           WAPSDT    IFGE SMLSDT
+     C           WAPEDT    ANDLESMLEDT
+     C           SMLSTS    ANDEQ'A'
+     C                     GOTO CHKETL
+     C                     ENDIF
+29057C* 04086    WAPSDT    IFLT SMLSDT
+  |  C**         WAPSDT    ANDLTSMLEDT
+  |  C**                   MOVELERR,9     ERROR
+  |  C**                   SETON                     2223
+  |  C**                   GOTO START
+  |  C**                   ENDIF
+  |  C**         WAPEDT    IFGT SMLSDT
+  |  C**         WAPEDT    ANDGTSMLEDT
+  |  C**                   MOVELERR,9     ERROR
+  |  C**                   SETON                     2223
+  |  C**                   GOTO START
+04086C* 04086              ENDIF
+     C           KETL1     READESTCMLH                   95
+     C                     ENDDO
+     C*
+29057C***                  MOVELERR,12    ERROR
+     C                     MOVELERR,9     ERROR
+     C                     SETON                     212223
+     C                     GOTO START
+    šC* Check teacher leave entitlement master
+ ˆ   C           CHKETL    TAG
+     C                     Z-ADD0         BALLVL  72                   s
+     C                     Z-ADDSTESYM    WTESYM  60
+     C           KETL1     SETLLSTCETL
+     C           KETL1     READESTCETL              N    95
+     C           *IN95     DOWEQ'0'
+     C           WAPSYM    IFGE STESYM
+     C           WAPEYM    ANDLESTEEYM
+     C           STEBAL    ADD  STEADD    BALLVL                       s
+     C                     SUB  STEPST    BALLVL                       s
+     C                     Z-ADDSTESYM    WTESYM
+31088C                     MOVELSTEUOM    WTEUOM  1
+     C                     GOTO FNDETL
+     C                     ENDIF
+     C           KETL1     READESTCETL              N    95
+     C                     ENDDO
+     C*
+     C                     MOVELERR,9     ERROR
+     C                     SETON                     2223
+     C                     GOTO START
+     C*
+ ˆ   C           FNDETL    TAG
+     C           BALLVL    IFLE 0
+     C                     MOVELERR,11    ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDIF
+    šC*
+    šC* Check Leave application exist
+     C*
+     C                     MOVEL*BLANK    LVLFLG  1        Leave Taken?
+08090C***        KETL1     SETLLSTCAPLL1
+  |  C***        KETL1     READESTCAPLL1                 95
+  |  C           WAPTC#    SETLLSTCAPLL1
+08090C           WAPTC#    READESTCAPLL1                 95
+     C           *IN95     DOWEQ'0'
+     C           SAPSTS    IFEQ 'V'
+     C                     GOTO NXTAPL
+     C                     ENDIF
+     C*
+     C* Validate Eligibility of leave
+     C           WAPSDT    IFGE SAPSDT
+     C           WAPSDT    ANDLESAPEDT
+     C           WAPEDT    ORGE SAPSDT
+     C           WAPEDT    ANDLESAPEDT
+15010C           WAPSDT    ORLE SAPSDT
+15010C           WAPEDT    ANDGESAPEDT
+     C                     MOVELERR,10    ERROR
+     C                     SETON                     2122
+     C                     GOTO START
+     C                     ENDIF
+ ˆ   C           NXTAPL    TAG
+08090C           WAPTC#    READESTCAPLL1                 95
+08090C***        KETL1     READESTCAPLL1                 95
+     C                     ENDDO
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM WAPSDT    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C                     Z-ADDOTDATE    WAPSD8  80       DDMMYYYY
+     C*
+     C                     Z-ADD0         WAPSD6  60
+     C                     CALL 'DAT505'
+     C                     PARM 1         OUTCEN  10
+     C           WAPSD6    PARM 0         OTDAT6           DDMMYY
+     C                     PARM WAPSD8    INDAT8  80       DDMMYYYY
+     C*
+     C                     Z-ADD0         WAPSDM  60
+     C                     CALL 'DATCHG'
+     C                     PARM WAPSD6    INDAT6  60
+     C                     PARM 'DMY'     INFORM
+     C                     PARM 'MDY'     OTFORM
+     C           WAPSDM    PARM           OTDAT6  60
+     C                     PARM           OTCENT  10
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM WAPEDT    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C                     Z-ADDOTDATE    WAPED8  80       DDMMYYYY
+     C*
+     C                     Z-ADD0         WAPED6  60
+     C                     CALL 'DAT505'
+     C                     PARM 1         OUTCEN  10
+     C           WAPED6    PARM 0         OTDAT6           DDMMYY
+     C                     PARM WAPED8    INDAT8  80       DDMMYYYY
+     C*
+     C                     Z-ADD0         WAPEDM  60
+     C                     CALL 'DATCHG'
+     C                     PARM WAPED6    INDAT6  60
+     C                     PARM 'DMY'     INFORM
+     C                     PARM 'MDY'     OTFORM
+     C           WAPEDM    PARM           OTDAT6  60
+     C                     PARM           OTCENT  10
+     C*
+     C                     Z-ADD0         WDAY    30
+     C                     Z-ADD0         WMDY6O  60
+     C                     Z-ADD0         DIFDAY
+     C                     CALL 'DATE02'
+     C                     PARM WAPSDM    WMDY6I  60
+     C                     PARM WAPEDM    WMDY6O  60
+     C                     PARM 0         DIFDAT  60
+     C                     PARM 0         DIFMTH  40
+     C           WDAY      PARM 0         DIFDAY  60
+     C                     ADD  1         WDAY
+     C*
+     C* Check apply days > balance
+23104C           BALLVL    IFLT WDAY
+  |  C                     MOVELERR,13    ERROR
+  |  C                     SETON                     2223
+  |  C                     GOTO START
+23104C                     ENDIF
+    šC*
+    šC* Cmd 07 = Accept
+     C  NKG                GOTO START
+     C                     EXSR CRTTML
+     C                     EXSR NEWOPT
+     C*
+    ˜C           SCR02     TAG
+     C                     WRITESCRN3
+     C                     EXFMTSCRN1                      SCRN1
+     C                     MOVEA'000'     *IN,21           INITIALIZE
+     C                     MOVEA'000'     *IN,24           INITIALIZE
+     C                     MOVEL*BLANK    ERROR
+     C*
+    šC* Cmd 01 = Return
+     C   KA                GOTO START                      CMD 01
+    šC*
+     C*-------------------------------------------------------
+     C* SEE IF THERE WAS A SELECTION (IF SUBFILE NOT EMPTY)
+     C*
+     C                     Z-ADDSFLLOC    SFSTRT
+     C*
+     C  N51                GOTO SCR02                       NO DETAIL
+     C*
+     C*----------------------------------------------------------------
+     C* PROCESS DETAIL RECORDS - FIND OUT IF ANY WERE SELECTED
+     C*
+     C                     SETOF                     91
+     C                     READCSCRN2                    91
+     C           *IN,91    DOWEQ'0'
+     C           SEL       IFEQ 'L'
+     C                     MOVE *BLANK    SEL
+     C                     UPDATSCRN2
+     C                     CALL 'SGM601'
+     C                     PARM YCLNUM    OUTNMB  80
+     C                     ENDIF
+     C*
+     C           SEL       IFEQ 'S'
+     C                     MOVE *BLANK    SEL
+     C                     UPDATSCRN2
+     C                     CALL 'SST605'
+     C                     PARM YCLNUM    OUTNMB  80
+     C                     ENDIF
+     C*
+     C           SEL       IFNE *BLANK
+07098C           SEL       ANDNE'S'
+  |  C           SEL       ANDNE'L'
+  |  C***        SEL       ANDNE'X'
+  |  C*                    MOVELERR,1     ERROR
+  |  C*                    SETON                     21
+07098C***                  GOTO START
+     C                     MOVEL*BLANK    SEL
+     C                     UPDATSCRN2
+     C                     ENDIF
+     C*
+     C                     READCSCRN2                    91
+     C                     ENDDO
+     C*
+    šC* Cmd 07 = Accept
+     C  NKG                GOTO SCR02
+     C           *HIVAL    SETGTSTCAPL
+     C                     READPSTCAPL              N    95
+     C  N95                Z-ADDSAPPNO    XAPP#   80
+     C  N95      XAPP#     ADD  1         XAPP#
+     C   95                Z-ADD1         XAPP#
+     C*
+ ˆ   C           RETRY     TAG
+     C                     TIME           STIME   60
+     C           XAPP#     CHAINSTCAPL              N87
+     C           *IN87     IFNE '0'
+     C                     Z-ADDXAPP#     SAPPNO
+     C                     Z-ADDWAPTC#    SAPTC#
+     C                     MOVELWAPLVT    SAPLVT
+31088C***                  MOVELWTETYP    SAPLDH
+31088C                     MOVELWTEUOM    SAPLDH
+     C                     Z-ADDWAPSDT    SAPSDT
+     C                     Z-ADDWAPEDT    SAPEDT
+     C                     Z-ADD0         SAPSTM
+     C                     Z-ADDWDAY      SAPTHR
+     C                     MOVEL'A'       SAPSTS
+02120C***                  MOVEL' '       SAPRMK
+02120C                     MOVEL*BLANK    SAPRMK
+     C                     Z-ADDCURDTE    SAPCDT
+     C                     Z-ADDSTIME     SAPCTI
+     C                     Z-ADDINUSR#    SAPCSM
+     C                     Z-ADDCURDTE    SAPADT
+     C                     Z-ADDSTIME     SAPATM
+     C                     Z-ADD0         SAPASM
+     C                     Z-ADD0         SAPCCM
+     C                     Z-ADD0         SAPCCD
+     C                     Z-ADD0         SAPCCT
+     C                     WRITERSTCAPL                86
+     C   86                GOTO RETRY
+     C                     ENDIF
+     C                     EXSR CRTREL
+     C*To update pending hours in STCETL
+     C           UPDAPL    KLIST
+     C                     KFLD           WAPTC#
+     C                     KFLD           WAPLVT
+     C                     KFLD           WTESYM
+     C*
+     C           UPDAPL    CHAINSTCETL               96
+     C  N96                DO
+     C                     ADD  WDAY      STEUTL
+     C                     SUB  WDAY      STEBAL
+     C                     Z-ADDCURDTE    STELUD
+     C                     Z-ADDSTIME     STELUT
+     C                     Z-ADDINUSR#    STELUB
+     C                     UPDATRSTCETL
+     C                     ENDDO
+     C                     GOTO INIT
+     C*
+ ˆ   C           END       TAG
+     C                     SETON                     LR
+     C*
+    šC*****************************************************************
+    šC** Retrieve Teacher Name                                       **
+    šC*****************************************************************
+     C           RTRNAM    BEGSR
+     C                     CALL 'SST508'
+     C                     PARM           STFNAM 12
+     C                     PARM           STLNAM 16
+     C                     PARM           STONAM 16
+     C                     PARM           TCHNAX 44
+     C                     MOVEL*BLANKS   WAPTCM
+     C                     MOVELTCHNAX    WAPTCM
+     C                     ENDSR                           wrtlck
+    šC*****************************************************************
+    šC** Initialise Data                                             **
+    šC*****************************************************************
+     C           INTDAT    BEGSR
+     C                     Z-ADD0         WDAY
+07098C***                  MOVEL*BLANK    WAPLVT
+     C                     Z-ADD0         VAPSDT
+     C                     Z-ADD0         VAPEDT
+     C                     Z-ADD0         WAPSDT
+     C                     Z-ADD0         WAPEDT
+     C                     Z-ADD0         WAPSYM
+     C                     Z-ADD0         WAPEYM
+     C*
+     C                     Z-ADD0         SAPPNO
+     C                     Z-ADD0         SAPTC#
+     C                     MOVEL*BLANK    SAPLVT
+     C                     MOVEL*BLANK    SAPLDH
+     C                     Z-ADD0         SAPSDT
+     C                     Z-ADD0         SAPEDT
+     C                     Z-ADD0         SAPSTM
+     C                     Z-ADD0         SAPTHR
+     C                     MOVEL*BLANK    SAPSTS
+     C                     MOVEL*BLANK    SAPRMK
+     C                     Z-ADD0         SAPCDT
+     C                     Z-ADD0         SAPCTI
+     C                     Z-ADD0         SAPCSM
+     C                     Z-ADD0         SAPADT
+     C                     Z-ADD0         SAPATM
+     C                     Z-ADD0         SAPASM
+     C                     Z-ADD0         SAPCCM
+     C                     Z-ADD0         SAPCCD
+     C                     Z-ADD0         SAPCCT
+     C                     ENDSR                           wrtlck
+     C*****************************************************************
+     C* A NEW SELECTION OPTION WAS SPECIFIED SO GO AND REDISPLAY THE
+     C* SUBFILE
+     C*****************************************************************
+     C           NEWOPT    BEGSR
+     C*
+     C                     Z-ADD0         VCLNUM
+     C*
+     C           WAPTC#    SETLLSGMCLJL2
+     C                     Z-ADD0         RRN     50
+     C                     SETON                     50
+     C                     WRITESCRN1
+     C                     SETOF                     505155
+     C*
+     C                     EXSR LDSFLE
+     C                     ENDSR
+     C********************************************************************
+     C* LDSFLE - LOAD ONE PAGE OF SUBFILE.                               *
+     C********************************************************************
+     C           LDSFLE    BEGSR
+     C*
+     C* Delete recs before process new recs
+     C           *LOVAL    SETLLWRKREGL1
+     C                     READ WRKREGL1                 58
+     C           *IN58     DOWEQ'0'
+     C                     DELETWRKREGL1
+     C                     READ WRKREGL1                 58
+     C                     ENDDO
+     C*
+     C                     SETOF                     65
+     C           WAPTC#    READESGMCLJL2                 65
+     C           *IN65     DOWEQ'0'
+     C                     MOVEL*BLANK    WSTELH
+     C                     Z-ADD0         WGUNUM
+     C                     Z-ADD0         WTRNUM
+     C                     Z-ADD0         WCLNUM
+     C                     Z-ADD0         WCLASD
+     C*
+     C                     Z-ADD0         WCLAED
+     C                     Z-ADD0         WSMCSD
+     C                     MOVEL*BLANK    WCJDAY
+     C                     Z-ADD0         WCJSTI
+     C                     Z-ADD0         WCJETI
+     C                     Z-ADD0         WSNUMB
+     C                     Z-ADD0         WTDNUM
+     C           SCLNUM    IFEQ VCLNUM
+     C                     GOTO NXTREC
+     C                     ENDIF
+     C*
+     C           SCLNUM    CHAINSGMCLS               92
+     C  N92                DO
+     C*Check Date Of Leave application
+     C*
+     C           SCLAED    IFLT WAPSDT
+     C                     GOTO NXTREC
+     C                     ENDIF
+     C*
+     C           SCLASD    IFGT WAPSDT
+     C           SCLASD    ANDGTWAPEDT
+     C                     GOTO NXTREC
+     C                     ENDIF
+     C*
+     C           SGUNUM    CHAINSGMCCU               93
+     C  N93                MOVELSGUSNM    WSTELH
+     C  N93                Z-ADDSGUNUM    WGUNUM
+     C                     Z-ADDSTRNUM    WTRNUM
+     C                     Z-ADDSCLNUM    WCLNUM
+     C                     Z-ADDSCLASD    WCLASD
+     C                     Z-ADDSCLAED    WCLAED
+     C                     Z-ADDSCLMAX    WSMCSD
+     C                     Z-ADDSCLCUR    WSMCED
+     C                     Z-ADDSCLRES    WSSAGE
+     C                     ENDDO                           Do 92
+     C*
+     C                     SETOF                     62
+     C           SCLNUM    SETLLSGMCLJL1
+     C           SCLNUM    READESGMCLJL1                 53
+     C           *IN53     DOWEQ'0'
+     C*
+     C           WAPTC#    IFNE SCJTCH
+     C                     GOTO NXTSUB
+     C                     ENDIF
+     C*
+     C           SCJSDT    IFEQ SCJEDT
+     C                     GOTO NXTSUB
+     C                     ENDIF
+     C*
+     C* Skip class schedule end date < from date
+     C*
+04086C****       SCJEDT    IFLT CURDTE
+04086C           SCJEDT    IFLT WAPSDT
+     C                     GOTO NXTSUB
+     C                     ENDIF
+     C*
+04086C* Skip class schedule start date > to date
+  |  C*
+  |  C***        SCJSDT    IFEQ SCJEDT
+  |  C           SCJSDT    IFGT WAPEDT
+  |  C                     GOTO NXTSUB
+04086C                     ENDIF
+  |  C*
+  |  C* If class already started skip if schedule start date > sys date
+     C**         SCJSDT    IFGT CURDTE
+     C*          SCLASD    ANDLTCURDTE
+  |  C*                    GOTO NXTSUB
+04086C***                  ENDIF
+     C*
+     C* If class str later skip if schedule str date > class actual str
+04086C****       SCLASD    IFGT CURDTE
+     C           SCLASD    IFGT WAPEDT
+     C           SCJSDT    ANDGTSCLASD
+     C                     GOTO NXTSUB
+     C                     ENDIF
+     C*
+     C                     MOVELSCJDAY    WCJDAY
+     C                     Z-ADDSCJSTI    WCJSTI
+     C                     Z-ADDSCJETI    WCJETI
+     C                     Z-ADDSTDSTR    WSNUMB
+     C                     Z-ADDSTDNUM    WTDNUM
+     C                     SETON                     62
+     C                     LEAVE
+    ˜C           NXTSUB    TAG
+     C           SCLNUM    READESGMCLJL1                 53
+     C                     ENDDO
+     C*
+     C  N62                DO
+     C           SCLNUM    CHAINSGMCLJL1             63
+     C  N63                DO
+     C           WAPTC#    IFNE SCJTCH
+     C                     GOTO NXT2
+     C                     ENDIF
+     C*
+04086C***        WAPSDT    IFEQ WAPEDT
+04086C           SCJSDT    IFEQ SCJEDT
+     C                     GOTO NXT2
+     C                     ENDIF
+     C*
+     C                     MOVELSCJDAY    WCJDAY
+     C                     Z-ADDSCJSTI    WCJSTI
+     C                     Z-ADDSCJETI    WCJETI
+     C                     Z-ADDSTDSTR    WSNUMB
+     C                     Z-ADDSTDNUM    WTDNUM
+     C                     SETON                     62
+     C                     ENDDO                           Do N63
+     C                     ENDDO                           Do N62
+    ˜C           NXT2      TAG
+     C   62                DO
+     C                     MOVEL'G'       WGUTYP           UseByLogicFl
+     C*
+     C           WCJDAY    SETLLWRKTMLL1
+    ˜C           NXTTER    TAG
+     C           WCJDAY    READEWRKTMLL1                 97
+     C  N97                DO
+     C                     Z-ADDWTMDT8    SCLADT  80
+     C*
+     C*To check Affected Lesson Date is fall on Public/School Holiday
+     C*
+     C*
+27104C                     MOVEL*BLANK    WREF1            For SCDEPY
+27104C                     MOVEL*BLANK    WREF2            For SCRPAY
+     C                     Z-ADD0         WCLAYM  60
+     C           SCLADT    DIV  100       WCLAYM  60
+     C           KMLD1     CHAINSTCMLD               98
+     C  N98                DO
+     C                     MOVELSMDDPY    WREF1
+     C                     MOVELSMDPAY    WREF2
+     C                     ENDDO
+     C   98                DO
+02120C           WAPLVT    CHAINSTCLVT               94
+  |  C  N94                DO
+  |  C                     MOVELSLVDPY    WREF1
+  |  C                     MOVELSLVRPY    WREF2
+  |  C                     ENDDO
+02120C   94                DO
+     C                     MOVEL'Y'       WREF1
+     C                     MOVEL'Y'       WREF2
+02120C                     ENDDO                            Do 94
+     C                     ENDDO
+04086C****       *LOVAL    SETLLSGMCLDL1
+08120C*** 04086  WAPSDT    SETLLSGMCLDL1
+08120C           *HIVAL    SETGTSGMCLDL1
+    ˜C           NCLOSE    TAG
+08120C***                  READ SGMCLDL1                 86
+     C                     READPSGMCLDL1                 86
+     C  N86                DO
+     C           SCLADT    IFGE SCLSDT
+     C           SCLADT    ANDLESCLEDT
+     C*
+     C*Public holiday
+     C           SCLTYP    IFEQ 'P'
+     C           SCLTYP    OREQ 'C'
+     C*
+23104C* if leave is on pulic/sch holiday and deduct form tchr pay
+23104C* is "Y" then create in class list and set relief pay 'N'
+08120C* OR leave type is 'LA'- LOA/Annual leave include holiday
+16117C***        WAPLVT    IFEQ 'ML'
+16117C***        WREF1     ANDEQ'Y'
+16117C           WREF1     IFEQ 'Y'
+23104C           WREF2     ANDEQ'Y'
+08120C           WAPLVT    OREQ 'LA'                       LOA/AnnualLV
+  |  C                     MOVEL'N'       WREF2
+  |  C                     GOTO CONT1
+  |  C                     ELSE
+  |  C                     GOTO NXTTER
+  |  C                     ENDIF                           WAPLVT='ML'
+23104C                     ENDIF                           'P'/'C'
+     C                     ENDIF                           SCLSDT
+     C                     GOTO NCLOSE
+     C                     ENDDO                           Do N86
+     C*
+    ˜C           CONT1     TAG
+04086C                     Z-ADDWTMDT8    LVDATE
+     C                     EXSR RTRSTD
+     C*
+     C           YNOSTD    IFLE 0
+     C                     GOTO NXTTER
+     C                     ENDIF
+     C*
+06105C* If affected date <= schedule start date,skip the record
+  |  C* If affected date >= schedule end date,skip the record
+  |  C           WTMDT8    IFLT SCJSDT
+  |  C           WTMDT8    ORGT SCJEDT
+  |  C                     GOTO NXTTER
+06105C                     ENDIF
+     C*
+     C                     Z-ADDSTRNUM    WTRNUM
+     C                     Z-ADDWTMDT8    WPRDTE
+     C*
+     C                     WRITERWRKREG
+     C                     GOTO NXTTER                     WRKREG
+     C                     ENDDO                           Do N97
+     C                     Z-ADDSCLNUM    VCLNUM  80
+     C                     ENDDO                           Do 62
+    ˜C           NXTREC    TAG
+     C           WAPTC#    READESGMCLJL2                 65
+     C                     ENDDO
+     C*
+     C* load rec in sub-file,
+     C           *LOVAL    SETLLWRKREGL1
+     C                     READ WRKREGL1                 55
+     C                     EXSR INTSF2
+     C           *IN55     DOWEQ'0'
+     C                     MOVELWSTELH    YGUSNM
+     C                     Z-ADDWTRNUM    YTRNUM
+     C                     Z-ADDWCLNUM    YCLNUM
+     C*          Convert Start Dt to DDMMYYYY
+23104C***                  CALL 'DAT507'
+  |  C*                    PARM WCLASD    INDATE  80
+  |  C*                    PARM 'YMD'     INFORM  3
+  |  C*                    PARM 'DMY'     OTFORM  3
+23104C***        YCLASD    PARM           OTDATE  80       Start Dt    d
+     C*          Convert End Dt to DDMMYYYY
+     C                     CALL 'DAT507'
+     C                     PARM WCLAED    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           YCLAED    PARM           OTDATE  80       Start Dt    d
+     C*
+     C                     MOVELWCJDAY    YCJDAY
+     C                     Z-ADDWCJSTI    YCJSTI
+     C                     Z-ADDWCJETI    YCJETI
+     C                     Z-ADDWSNUMB    YTDSTR  30
+23104C***                  Z-ADDWTDNUM    YTDNUM
+     C*Retrieve #of Students
+04086C****                 Z-ADDWAPSDT    LVDATE  80
+     C                     CALL 'DAT507'
+     C                     PARM WPRDTE    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           VPRDTE    PARM           OTDATE  80       Start Dt    d
+23104C                     MOVELWREF1     YCDEPY
+23104C                     MOVELWREF2     YCRPAY
+04086C                     Z-ADDWPRDTE    LVDATE  80
+     C                     EXSR RTRSTD
+     C  N51                SETON                     51
+     C                     ADD  1         RRN
+     C                     MOVE *BLANKS   SEL
+     C                     WRITESCRN2
+     C                     READ WRKREGL1                 55
+     C                     ENDDO
+     C                     Z-ADD1         SFSTRT
+     C                     ENDSR
+     C********************************************************************
+     C* INTSF2 - Initialise Details                                      *
+     C********************************************************************
+     C           INTSF2    BEGSR
+     C                     MOVEL*BLANK    YGUSNM
+     C                     Z-ADD0         YTRNUM
+     C                     Z-ADD0         YCLNUM
+23104C***                  Z-ADD0         YCLASD
+     C                     MOVEL*BLANK    YCJDAY
+     C                     Z-ADD0         YCJSTI
+     C                     Z-ADD0         YCJETI
+     C                     Z-ADD0         YTDSTR
+23104C***                  Z-ADD0         YTDNUM
+     C                     ENDSR
+     C*****************************************************************
+     C* Create Teacher Leave Application Details
+     C*****************************************************************
+     C           CRTREL    BEGSR
+     C*
+     C                     Z-ADD0         SEQ#    30
+     C           *LOVAL    SETLLWRKREGL5
+     C                     READ WRKREGL5                 75
+     C           *IN75     DOWEQ'0'
+     C                     ADD  1         SEQ#
+     C                     Z-ADDXAPP#     SCAPP#
+     C                     Z-ADDSEQ#      SCASEQ
+     C                     Z-ADDWAPTC#    SCMTC#
+     C*
+     C                     Z-ADDWCLNUM    SCCLS#
+     C                     Z-ADDWGUNUM    SCCCS#
+     C                     MOVEL*BLANKS   SCCRSC
+     C           WGUNUM    CHAINSGMCCU               98
+     C  N98                MOVELSGUSNM    SCCRSC
+     C*
+04107C* Set default 4 lessons,
+  |  C                     Z-ADD4         LESON   20
+  |  C           SCCCS#    CHAINSGMCCA               93
+04107C  N93                Z-ADDSGALE#    LESON
+     C*
+     C                     MOVELWCJDAY    SCCDAY
+     C*
+     C                     Z-ADDWPRDTE    SCLADT
+     C*
+     C                     Z-ADDWTRNUM    SCCSTR
+     C                     Z-ADDWTDNUM    SCSTD#
+     C                     Z-ADDWCJSTI    SCCSTI
+     C                     Z-ADDWCJETI    SCCETI
+     C*
+04086C                     Z-ADDWPRDTE    LVDATE
+     C                     EXSR RTRSTD
+     C*
+     C           YNOSTD    IFLE 0
+     C                     GOTO NXTRG5                     WRKREG
+     C                     ENDIF
+     C*
+     C                     Z-ADDYNOSTD    SCSTDN
+     C*
+     C*To check Affected Lesson Date is fall on Public/School Holiday
+     C*
+23104C****       *LOVAL    SETLLSGMCLDL1
+  |  C*          NCLD1     TAG
+  |  C*                    READ SGMCLDL1                 86
+  |  C* N86                DO
+  |  C*          SCLADT    IFGE SCLSDT
+  |  C*          SCLADT    ANDLESCLEDT
+  |  C*                    GOTO NXTRG5
+  |  C*                    ENDIF
+  |  C*                    GOTO NCLD1
+23104C****                 ENDDO
+     C*
+     C                     EXSR CMPHR
+     C                     Z-ADDWHR       SCCHR#
+     C                     Z-ADD0         SCRTC#
+     C                     Z-ADD0         SCRDTE
+     C                     Z-ADD0         SCRCDE
+     C                     MOVEL*BLANK    SCRDAY
+     C                     Z-ADD0         SCRSTI
+     C                     Z-ADD0         SCRETI
+     C                     Z-ADD0         SCRSTD
+     C*
+     C                     Z-ADD0         SCRRER
+     C                     Z-ADD0         SCRIAM
+     C                     Z-ADD0         SCRTAM
+08120C***                  MOVEL'A'       SCRPST
+     C                     Z-ADDCURDTE    SCPCDT
+     C                     Z-ADDSTIME     SCPCTI
+     C                     Z-ADDINUSR#    SCPCID
+     C                     Z-ADDCURDTE    SCPUDT
+     C                     Z-ADDSTIME     SCPUTI
+     C                     Z-ADDINUSR#    SCPUID
+     C                     Z-ADD0         SCPAID
+     C                     Z-ADDCURDTE    SCPADT
+     C                     Z-ADDSTIME     SCPATI
+     C*
+23104C****                 Z-ADD0         WCLAYM  60
+  |  C*          SCLADT    DIV  100       WCLAYM  60
+  |  C*          KMLD1     CHAINSTCMLD               98
+  |  C* N98                DO
+  |  C*                    MOVELSMDDPY    SCDEPY
+  |  C*                    MOVELSMDPAY    SCRPAY
+  |  C*                    ENDDO
+  |  C*  98                DO
+  |  C*                    MOVEL'Y'       SCDEPY
+  |  C*                    MOVEL'Y'       SCRPAY
+  |  C****                 ENDDO
+  |  C                     MOVELWREF1     SCDEPY
+23104C                     MOVELWREF2     SCRPAY
+08120C           WREF1     IFEQ 'N'
+  |  C           WREF2     ANDEQ'N'
+  |  C                     MOVEL'P'       SCRSTS           DoNotNeedToUpd
+  |  C                     MOVEL'P'       SCRPST
+08120C                     ELSE
+     C                     MOVEL'A'       SCRSTS
+     C                     MOVEL'A'       SCRPST
+08120C                     ENDIF
+     C                     Z-ADD0         SCPRDT
+     C                     Z-ADD0         SCPRTI
+     C                     Z-ADD0         SCPRID
+     C                     Z-ADD0         SCPPDT
+     C                     Z-ADD0         SCPPTI
+     C                     Z-ADD0         SCPPID
+     C                     Z-ADD0         SCPFDT
+     C                     Z-ADD0         SCPFTI
+     C                     Z-ADD0         SCPFID
+     C                     Z-ADD0         SCPVDT
+     C                     Z-ADD0         SCPVTI
+     C                     Z-ADD0         SCPVID
+     C                     MOVEL*BLANK    SCLHRS
+     C           SCCLS#    CHAINSGMCLS               97
+     C  N97                MOVELSCLPEK    SCLHRS
+     C*
+     C                     Z-ADD0         SCRST#
+04107C***                  Z-ADD0         SCLES#
+04107C                     Z-ADDLESON     SCLES#
+     C                     WRITERSTCREL
+     C*
+     C* If only deduct form teacher pay then create deduct txn directly
+     C* change to create 1 rec for earch STCREL
+08116C** 23104   SCDEPY    IFEQ 'Y'
+08116C** 23104   SCRPAY    ANDEQ'N'
+04107C**                   EXSR CRTREX
+08116C** 23104             ENDIF
+ ˆ   C           NXTRG5    TAG
+     C                     READ WRKREGL5                 75
+     C                     ENDDO
+     C                     ENDSR
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** RTRSTD - Retrive Number of students in an active class     ***
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           RTRSTD    BEGSR
+     C                     Z-ADD0         YNOSTD
+     C           WCLNUM    SETLLSSTMTML2
+     C           NXTMTM    TAG
+     C           WCLNUM    READESSTMTML2                 90
+     C  N90                DO
+     C           SSMCSD    IFEQ SSMCED
+     C                     GOTO NXTMTM
+     C                     ENDIF
+     C           SSMCED    IFEQ 0
+     C                     Z-ADD99999999  SSMCED
+     C                     ENDIF
+     C           LVDATE    IFGT SSMCED
+     C                     GOTO NXTMTM
+     C                     ENDIF
+     C*
+     C           LVDATE    IFLT SSMCSD
+04086C***        LVDATE    ANDGTSSMCED
+     C                     GOTO NXTMTM
+     C                     ENDIF
+     C*
+04086C***        WAPEDT    IFLT SSMCSD
+     C*          WAPEDT    ANDGTSSMCED
+     C*                    GOTO NXTMTM
+04086C***                  ENDIF
+     C*
+04086C           LVDATE    IFGE SSMCSD
+04086C           LVDATE    ANDLESSMCED
+     C                     ADD  1         YNOSTD
+04086C                     ENDIF
+     C*
+     C                     GOTO NXTMTM
+     C                     ENDDO
+     C                     ENDSR
+    šC*****************************************************************
+    šC*****  SUBROUTINE  :  CRTREX                                *****
+    šC*****  DESCRIPTION :  Create deduct txn for form teacher    *****
+    šC*****************************************************************
+04107C** 23104   CRTREX    BEGSR
+  |  C*
+  |  C*          KTFE      KLIST
+     C*                    KFLD           SCMTC#           Tchr On Medical
+     C*                    KFLD           SGCNUM
+     C*                    KFLD           SGUTYP
+     C*
+     C*          KREL      KLIST
+     C*                    KFLD           SXAPP#                       cal
+     C*                    KFLD           SXASEQ
+     C*
+     C*                    Z-ADD0         FCCODE  20
+     C*
+     C* if course unit not found, then skip create
+     C*          SCCCS#    CHAINSGMCCU               93
+     C*  93                GOTO ENDREX
+     C*
+     C**Set default 4 lessons,
+     C**                   Z-ADD4         LESON   20
+     C**         SCCCS#    CHAIN*GMCCA               93
+     C**N93                Z-ADDSGALE#    LESON
+     C*
+     C*          KTFE      SETLL*TCTFE
+    ˜C*          NEXTFE    TAG
+     C*          KTFE      READE*TCTFE                   95
+     C* N95                DO
+     C*
+     C*          STFEED    IFEQ STFEND
+     C*                    GOTO NEXTFE
+     C*                    ENDIF
+     C*          STFEND    IFEQ 0
+     C*                    Z-ADD99999999  STFEND
+     C*                    ENDIF
+     C*          STFEED    IFGT SCLADT                     lesson affected
+     C*                    GOTO NEXTFE
+     C*                    ENDIF
+     C*          STFEND    IFLT SCLADT
+     C*                    GOTO NEXTFE
+     C*                    ENDIF
+     C*          SCLADT    IFGE STFEED
+     C*          SCLADT    ANDLESTFEND
+     C*                    Z-ADDSTFCDE    FCCODE  20
+     C*                    GOTO OUTTFE
+     C*                    ENDIF
+     C*                    GOTO NEXTFE
+     C*                    ENDDO
+     C*
+     C*Retrieve Commission %
+     C*
+    ˜C*          OUTTFE    TAG
+     C*                    Z-ADD0         MTHTFD
+     C*                    EXSR GETFEE
+     C*
+     C* if fee =0, then skip create
+     C*          XCFTUT    IFEQ 0
+     C*                    GOTO ENDREX
+     C*                    ENDIF
+     C*
+     C*                    Z-ADDXCFTUT    MTHTFD  72
+     C*                    Z-ADD0         FCOMRA  52
+     C*          FCCODE    CHAIN*TCCOM               88
+     C* N88                DO
+     C*          STRSPL    IFNE 0
+     C*          SGULVL    ANDGESTRSPL
+     C*                    Z-ADDSTRSPR    FCOMRA  52
+     C*                    ELSE
+     C*                    Z-ADDSTRRT1    FCOMRA
+     C*                    ENDIF
+     C*                    ENDDO                           End of *TCCOM
+     C*
+     C*                    Z-ADD0         RATAMX  72
+     C*                    Z-ADD0         TCHAMD  72
+     C*                    Z-ADD0         PAYAMD  72
+     C*                    Z-ADD0         TOTAMD  72
+     C*          FCOMRA    DIV  100       RATAMX
+     C*
+     C*compute for 1 lesson
+     C*                    Z-ADD0         LDIVX  155H
+     C*          1         DIV  LESON     LDIVX  155H
+     C*          XCFTUT    MULT LDIVX     WCFTUT  72
+     C*          WCFTUT    MULT RATAMX    TCHAMY 155H
+     C*                    Z-ADDTCHAMY    TCHAMD  72H
+     C*per student deduction amount
+     C*                    Z-ADDTCHAMD    PAYAMD  72
+     C*Total deduction
+     C*          PAYAMD    MULT SCSTDN    TOTAMD  72
+     C*
+     C*                    Z-ADDSCAPP#    SXAPP#
+     C*                    Z-ADDSCASEQ    SXASEQ
+     C*                    Z-ADDSCMTC#    SXMTC#
+     C*                    Z-ADDSCSTDN    SXSTDN
+     C*                    Z-ADDFCCODE    SXRCDE
+     C*                    Z-ADDFCOMRA    SXRRER
+     C*                    Z-ADDMTHTFD    SXTUTM
+     C** 20077   WREF1     IFEQ 'Y'
+     C*                    Z-ADDSCSTDN    SXRST#
+     C*                    Z-SUBPAYAMD    SXRIAM
+     C*                    Z-SUBTOTAMD    SXRTAM
+     C** 20077             ELSE
+     C*    |               Z-ADD0         SXRST#
+     C*    |               Z-ADD0         SXRIAM
+     C*    |               Z-ADD0         SXRTAM
+     C** 20077             ENDIF
+     C*
+     C*                    Z-ADD0         SXRPYM
+     C*                    MOVEL'A'       SXRPST
+     C*                    Z-ADD0         SXBBTH
+     C*                    Z-ADD0         SXBSEQ
+     C*
+     C*                    Z-ADDCURDTE    SXPCDT
+     C*                    Z-ADDSTIME     SXPCTI
+     C*                    Z-ADDINUSR#    SXPCID
+     C* 08116              Z-ADDCURDTE    SXPUDT
+     C*   |                Z-ADDSTIME     SXPUTI
+     C*   |                Z-ADDINUSR#    SXPUID
+     C*   |                Z-ADD0         SXPUDT
+     C*   |                Z-ADD0         SXPUTI
+     C* 08116              Z-ADD0         SXPUID
+     C*                    Z-ADD0         SXPPDT
+     C*                    Z-ADD0         SXPPTI
+     C*                    Z-ADD0         SXPPID
+     C*                    Z-ADD0         SXPFDT
+     C*                    Z-ADD0         SXPFTI
+     C*                    Z-ADD0         SXPFID
+     C* 08116              Z-ADD0         SXPADT
+     C*   |                Z-ADD0         SXPATI
+  |  C*   |                Z-ADD0         SXPAID
+  |  C* 08116
+04107C*****                WRITER*TCREX
+     C*
+     C* If successfully create STCREX then update status
+04107C**         KREL      CHAIN*TCREL               91
+  |  C**N91                DO
+  |  C**                   MOVEL'C'       SCRSTS
+04107C**                   Z-ADDLESON     SCLES#
+08116C***                  Z-ADDSTIME     SCPUTI
+  |  C*                    Z-ADDCURDTE    SCPUDT
+  |  C***                  Z-ADDINUSR#    SCPUID
+  |  C***                  Z-ADDSTIME     SCPRTI
+  |  C*                    Z-ADDCURDTE    SCPRDT
+08116C***                  Z-ADDINUSR#    SCPRID
+04107C**                   UPDATRSTCREL
+  |  C**                   ENDDO
+  | ˜C*          ENDREX    TAG
+04107C** 23104             ENDSR
+    šC*****************************************************************
+    šC*****  SUBROUTINE  :  GETFEE                                *****
+    šC*****  DESCRIPTION :  Get tuition fee                       *****
+    šC*****************************************************************
+04107C** 23104   GETFEE    BEGSR
+  |  C*                    Z-ADD*ZEROS    XCFTUT  72
+  |  C*                    Z-ADD*ZEROS    XCFFAC  72
+     C*                    Z-ADD*ZEROS    XCFMSC  72
+     C*                    Z-ADD*ZEROS    XCFASF  72
+     C*                    Z-ADD*ZEROS    SCFEDT
+     C*
+     C*          KEYFE2    KLIST
+     C*                    KFLD           SCCCS#
+     C*                    KFLD           SCHOOL
+     C*                    KFLD           SCLHRS
+     C*
+     C*                    Z-ADDSCCSTR    SCHOOL  30
+     C*                    Z-ADD*ZEROS    XCFTUT  72
+     C*                    Z-ADD*ZEROS    XCFFAC  72
+     C*                    Z-ADD*ZEROS    XCFMSC  72
+     C*                    Z-ADD*ZEROS    XCFASF  72
+     C*                    Z-ADD*ZEROS    SCFSDT
+     C*                    Z-ADD*ZEROS    SCFEDT
+     C*
+     C*          KEYFE2    SETLL*GMCUF
+     C*          KEYFE2    READE*GMCUF                   96
+     C*          *IN96     DOWEQ'0'
+     C*
+     C*          SCFEDT    IFEQ *ZEROS
+     C*                    Z-ADD99999999  SCFEDT
+     C*                    ENDIF
+     C*          SCLADT    IFGE SCFSDT
+     C*          SCLADT    ANDLESCFEDT
+     C*                    Z-ADDSCFTUT    XCFTUT
+     C*                    Z-ADDSCFFAC    XCFFAC
+     C*                    Z-ADDSCFMSC    XCFMSC
+     C*                    Z-ADDSCFASF    XCFASF
+     C*                    GOTO ENDFEE
+     C*                    ENDIF                           dat<>fee dat
+     C*          KEYFE2    READE*GMCUF                   96
+     C*                    ENDDO                           doWhile
+    šC*
+    šC*If rec not found,lookup all store course fee table
+    šC*
+     C*          XCFTUT    IFEQ 0
+     C*                    Z-ADD*ZEROS    SCHOOL                       ate
+     C*          KEYFE2    SETLL*GMCUF
+     C*          KEYFE2    READE*GMCUF                   96
+     C*          *IN96     DOWEQ'0'
+     C*          SCFEDT    IFEQ *ZEROS
+     C*                    Z-ADD99999999  SCFEDT
+     C*                    ENDIF
+     C*          SCLADT    IFGE SCFSDT
+     C*          SCLADT    ANDLESCFEDT
+     C*                    Z-ADDSCFTUT    XCFTUT
+     C*                    Z-ADDSCFFAC    XCFFAC
+     C*                    Z-ADDSCFMSC    XCFMSC
+     C*                    Z-ADDSCFASF    XCFASF
+     C*                    GOTO ENDFEE
+     C*                    ENDIF                           dat<>fee dat
+     C*          KEYFE2    READE*GMCUF                   96
+     C*                    ENDDO                           doWhile
+  |  C*                    ENDIF                           XCFTUT=0
+  | ˜C*          ENDFEE    TAG
+04107C** 23104             ENDSR
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** CRTTML - Create Calendar from Start Date & End Date        ***
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           CRTTML    BEGSR
+     C*
+     C                     Z-ADD1         CEN     10
+     C           RTRDAY    KLIST
+     C                     KFLD           CEN
+     C                     KFLD           WTMDT6
+     C*
+     C* Delete recs before process new recs
+     C           *LOVAL    SETLLWRKTML
+     C                     READ WRKTML                   59
+     C           *IN59     DOWEQ'0'
+     C                     DELETWRKTML
+     C                     READ WRKTML                   59
+     C                     ENDDO
+     C*
+     C                     Z-ADDWAPSDT    FRDATE  80
+     C*
+     C           FRDATE    DOWLEWAPEDT
+     C*
+     C                     Z-ADDFRDATE    WTMDT8
+     C                     MOVE FRDATE    WTMDT6
+     C           RTRDAY    CHAININVCAL               96
+     C   96                GOTO SKIPN
+     C                     MOVELDATDAY    WTRDAY
+     C                     Z-ADDWAPTC#    WTCHR#
+     C                     WRITERWRKTML
+     C           SKIPN     TAG
+     C                     ADD  1         FRDATE
+     C                     ENDDO                           End Of 16
+     C                     ENDSR
+    šC*****************************************************************
+    šC*****  SUBROUTINE  :  CMPHR                                 *****
+    šC*****  DESCRIPTION :  Compute class hours                   *****
+    šC*****************************************************************
+     C           CMPHR     BEGSR
+     C                     Z-ADD0         TEMHM
+     C                     Z-ADDSCCSTI    TEMHM
+     C                     Z-ADDTEMHH     WSHRS   20
+     C                     Z-ADDTEMMM     WSMIN   20
+     C*
+     C                     Z-ADD0         WSTOTM  80
+     C           WSHRS     MULT 60        WSTOTM
+     C                     ADD  WSMIN     WSTOTM
+     C*
+     C                     Z-ADD0         TEMHM
+     C                     Z-ADDSCCETI    TEMHM
+     C                     Z-ADDTEMHH     WEHRS   20
+     C                     Z-ADDTEMMM     WEMIN   20
+     C*
+     C                     Z-ADD0         WETOTM  80
+     C           WEHRS     MULT 60        WETOTM
+     C                     ADD  WEMIN     WETOTM
+     C*
+     C                     Z-ADD0         WTOTM   80
+     C                     Z-ADD0         WHR     52
+     C           WETOTM    SUB  WSTOTM    WTOTM
+     C           WTOTM     DIV  60        WHR
+     C*
+     C                     ENDSR
+    šC*****************************************************************
+**
+  Teacher Record not exist, please check.                   01
+  Teacher is no longer ACTIVE.                              02
+  Teacher# cannot be BLANK.                                 03
+  Teacher Leave Entitlement Record not exist, please check. 04
+  Start date must not be BLANK.                             05
+  Date format is INVALD, please check.                      06
+  End date must not be BLANK.                               07
+Leave entitlement set up file not found/not in valid period.08
+Start/End Date not in leave Entitlement valid period.       09
+Leave Application record EXISTS, please check.              10
+Teacher has no more BALANCE leave to apply.                 11
+Leave type for this teacher does not exist.                 12
+Total no. of days apply > leave balance.                    13
+Latest until date must be <=   /  /    .                    14
+Leave Start Date must be <= End Date.                       15
+Leave type must be entered.                                 16
+Leave type is not valid.                                    17
+Leave type must be by DAY.                                  18

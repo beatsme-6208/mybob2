@@ -1,0 +1,158 @@
+    H****************************************************************
+     H* Program Name : SPM887                                        *
+     H* Written By   : TeeCH                                         *
+    H* MODIFIED ON  : 10 Oct 2005                                   *
+    H* NOTE         : Upload eDDA records from IDEAL Return File    *
+    H*                                                              *
+    H*--------------------------------------------------------------*
+    H****************************************************************
+     FSPM887FMCF  E                    WORKSTN
+     FSPEGIHL1IF  E           K        DISK
+     FSCEDDA  UF  E           K        DISK
+     FMENUCTL IF  E                    DISK
+    F*******************************************************
+     E                    ERR     1  20 60               ERROR MESSAGE
+    E*******************************************************
+    I***** Input Specification ***************************************
+    I**  YYYYMM
+     I            DS
+     I                                        1   60INYM
+     I                                        1   40INYEAR
+     I                                        5   60INMTH
+     I           SDS
+     I*           PROGRAM DATA STRUCTURE
+     I                                     *PROGRAM QPROG                 Screen
+     I                                     *PARMS   QPARMS                Number
+     I                                      244 253 QJOBN                 System
+     I                                      254 263 QUSER                 System
+     I*=====================================================================
+     C*
+     C           *ENTRY    PLIST
+     C                     PARM           IDATEX  80
+     C                     PARM           CANCOD  2        Cancel
+     C*
+     C           1         CHAINMENUCTL              99
+     C*
+     C                     SETOF                     31
+    C* Get the screen system date with the century inclusive
+     C*
+     C                     CALL 'DATE10'
+     C                     PARM           SCDATE  80       With Century
+     C                     TIME           TTIME   60
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM SCDATE    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C                     Z-ADDOTDATE    CURDTE  80       System Date
+     C*
+     C*--------------------Current YYYYMM
+     C*
+     C                     MOVELCURDTE    CURYM   60
+     C*
+     C                     TIME           TTIME   60
+    C*
+    C           START     TAG
+     C                     EXFMTSCRN1
+     C                     MOVEA'0000'    *IN,21
+     C                     MOVEL*BLANKS   ERROR
+     C*
+     C   KA                DO
+     C                     MOVEL'KA'      CANCOD
+     C                     GOTO END                        CMD 01
+     C                     ENDDO
+     C*
+     C           IDATE     IFEQ 0
+     C                     MOVELERR,1     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDIF
+     C*
+    C*  Invalid ddmmyyyy format
+     C                     MOVEL*BLANKS   ERRFDT
+     C                     CALL 'SGM525'
+     C                     PARM IDATE     INDATE  80
+     C                     PARM           ERRFDT  1
+     C           ERRFDT    IFEQ 'Y'
+     C                     MOVELERR,2     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDIF                           VCLSDT<>' '
+    C*  Invalid year range
+     C                     MOVEL*BLANKS   ERRFDT
+     C                     CALL 'DAT506'
+     C                     PARM IDATE     INDATE  80
+     C                     PARM           ERRFDT  1
+     C                     PARM           ERROR
+     C           ERRFDT    IFEQ 'Y'
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM IDATE     INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C                     Z-ADDOTDATE    IDATEX  80       System Date
+     C*
+     C           IDATEX    CHAINSPEGIHL1             98
+     C  N98                DO
+     C                     MOVELERR,3     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDDO
+     C*
+     C  NKG                GOTO START
+     C*
+     C           *LOVAL    SETLLSCEDDA
+     C           NXTEDA    TAG
+     C                     READ SCEDDA                   58
+     C  N58                DO
+     C                     DELETRSCEDDA
+     C                     GOTO NXTEDA
+     C                     ENDDO
+     C*
+     C* Upload eDDA IDEAL file to folder
+     C*
+     C                     MOVEL*BLANK    FLG     1
+     C                     MOVELIDATE     IDATEC  8
+     C                     CALL 'SPM888CL'
+     C                     PARM           IDATEC
+     C                     PARM           MSG    60
+     C                     PARM           FLG
+     C*
+     C           FLG       IFEQ 'N'
+     C                     MOVELMSG       ERROR
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C           *LOVAL    SETLLSCEDDA
+     C                     READ SCEDDA              N    57
+     C   57                DO
+     C                     MOVELERR,4     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDDO
+     C*
+     C  N57                DO
+     C                     CALL 'SPM889CL'
+     C                     PARM           IDATEC
+     C                     PARM           MSG    60
+     C                     PARM           FLG
+     C                     ENDDO
+     C*
+     C                     MOVEL'KG'      CANCOD
+     C                     MOVELMSG       ERROR
+     C                     Z-ADD0         IDATE
+     C                     GOTO START
+     C*
+    C           END       TAG
+     C                     SETON                     LR
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+**
+             Account Date must not be blanks !              01
+         Account Date must be in DDMMYYYY format.            02
+ eDDA Batch with the Creation Date already exist in system!  03
+  Record not copy from eDDA folder .Pls check !              04

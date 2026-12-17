@@ -1,0 +1,801 @@
+     F*****************************************************************
+     F*                                                               *
+     F*  PROGRAM DOES THE FOLLOWING:                                  *
+     F*                                                               *
+     F*  TEACHER Adjustment Batch Detail Search
+     F*                                                               *
+    F* Created By   : Tee Chong Hong                                 *
+    F* Date Modified: 06/07/2001                                     *
+    F* Notes        : Teacher Adjustment Batch Detail Maintenance/   *
+    F*                / View / Approve Batch by authorised person    *
+    F* Remarks      : Indicator , 35 = only view                     *
+    F*                            33 = allow approve batch           *
+    H*==============================================================*
+    H* Modified On  : 05 July 2004                                  *
+    H* Modified By  : TeeCH                                         *
+    H* Description  : Add in Authorisation for Adjustment           *
+    H*==============================================================*
+    H* Modified On  : 19 July 2007                                  *
+    H* Modified By  : TeeCH                                         *
+    H* Description  : Do not allowed teacher adjustment entry if    *
+    H*                Teacher Master is ended.                      *
+    H*==============================================================*
+    H* Modified On  : 17 Sept 2007                                  *
+    H* Modified By  : TeeCH                                         *
+    H* Description  : To add in EDIT-Code for Total amount to show  *
+    H*                'Negative' sign.                              *
+    H*--------------------------------------------------------------*
+    H* Modified By  : TeeCH                                         *
+    H* Modified Date: 24 Sept 2008                                  *
+    H* Description  : Changes due to additional field, STCSTS       *
+    H*                added in STCRSN to indicate record status.    *
+    H*--------------------------------------------------------------*
+    H* Modified By  : TeeCH                                         *
+    H* Modified Date: 22 Nov 2010                                   *
+    H* Description  : Added Course Fee Enquiry for users to double  *
+    H*                check fee detail for Teacher-Course related   *
+    H*                adjustments.                                  *
+    H*--------------------------------------------------------------*/
+    H** Modified On  : 21/03/2013                                   */
+    H** Modified By  : TeeCH                                        */
+    H** Description  : Allow user to APPROVE Teacher medical class  */
+    H*                 relief batch but do not allow amendment of   */
+    H*                 detail as all computation is done on CLASS   */
+    H*                 relief process.                              */
+    H*--------------------------------------------------------------*
+    H* Date    Name   Description                                   *
+    H* 161014  TAYLH  Check for access authority for adjustment code*
+    H*                'M' - Maternity leave reimbursement           *
+    H* 241115  TAYLH  Add view adj code 'H' -View Examiner Fee Dtl  *
+    H* 050516  TAYLH  Chk Adj code 'B' must be <0  (Overpay-Deduct) *
+    H* 140918  TAYLH  Add adj code required access authority        *
+    H*                'U' - National Servoic Leave Relief           *
+    H*                'S' - Share Parental Leave Relief             *
+    H*                'T' - Paternity Leave Relief                  *
+    H*                'N' - Marriage/Compassionate Leave Relief     *
+    H*                'R' - Childcare Leave Relief                  *
+    H* 210120  TAYLH  Remove SEL in SCRN2,did not use               *
+    H* 170521  TAYLH  Add adj code 'V'-Incentive required access    *
+    H*                authority                                     *
+    H*--------------------------------------------------------------*
+     FSTC545FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN2
+     FMENUCTL IF  E                    DISK                           UC
+     FSTCPRH  UF  E           K        DISK
+     FSTCPRD  UF  E           K        DISK                      A
+     FTBLSTR  IF  E           K        DISK
+     FSTCMST  IF  E           K        DISK
+     FSTCRSN  IF  E           K        DISK
+     FSGMBSE  IF  E           K        DISK
+     FTBLFLD  IF  E           K        DISK
+15104FSCHUALL1IF  E           K        DISK
+15104FSCHPAL  IF  E           K        DISK
+     F*
+    E**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     E                    ERR     1  21 60               error messages
+     E                    DUP       999 13               work file
+    I**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+     C*****************************************************************
+     C           *ENTRY    PLIST
+     C                     PARM           INCDEX  80
+     C                     PARM           PYYMM
+     C                     PARM           SNUM
+     C                     PARM           ASTS
+     C                     PARM           TOTAMT
+     C                     PARM           TOTNUM
+     C                     PARM           FLAG    1
+     C                     PARM           APPFLG  1
+     C                     PARM           INNUMB  50
+     C                     PARM           APPOK   1
+     C                     PARM           ALLOWA  1
+16104C*
+   |  C           KEYS1     KLIST
+   |  C                     KFLD           INNUMB
+   |  C                     KFLD           XSCDFS  1
+   |  C                     MOVEL'Y'       XSCDFS
+   |  C*
+   |  C           KEYS1     CHAINSCHUALL1             96
+15104C   96                Z-ADD0         SCHALN
+     C*
+     C*On 33 If allow to APPROVE Batch
+     C*
+     C           APPFLG    IFEQ 'A'
+     C                     SETON                     33
+     C                     ELSE
+     C                     SETOF                     33
+     C                     ENDIF
+     C*
+     C*On 33 If BATCH ALREADY APPROVE
+     C*
+     C           APPOK     IFEQ 'A'
+     C                     SETOF                     33
+     C                     ELSE
+     C                     SETON                     33
+     C                     ENDIF
+     C*
+     C                     SETON                     34
+     C           ALLOWA    IFEQ 'N'
+     C                     SETOF                     34
+     C                     ENDIF
+     C*
+     C                     MOVEL*BLANK    FIRST   1
+     C*
+     C*On 35 If on View mode
+     C*
+     C           FLAG      IFEQ 'V'
+     C                     SETON                     35
+     C                     ELSE
+     C                     SETOF                     35
+     C                     SETOF                     33
+     C                     ENDIF
+     C*
+     C                     MOVELINCDEX    INCDE
+     C                     MOVEL*BLANKS   INCDEX
+     C                     Z-ADD13        SCRNSZ  30
+     C                     MOVEL*BLANKS   DUP
+     C                     Z-ADD0         R1      30
+     C                     Z-ADD0         R2      30
+     C                     MOVEL*BLANK    YESREC  1
+     C                     SETOF                     31
+     C*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+     C***
+    C* Get the screen system date with the century inclusive
+     C***
+     C                     CALL 'DATE10'
+     C                     PARM           SCDATE           With Century
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM SCDATE    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C                     Z-ADDOTDATE    CURDTE  80
+     C*
+     C           RTRSTS    KLIST
+     C                     KFLD           FLD1    6
+     C                     KFLD           FLD2    6
+     C*
+     C                     MOVEL'STPSTS'  FLD1
+     C                     MOVELASTS      FLD2
+     C*
+     C           RTRSTS    CHAINTBLFLD               98
+     C  N98                MOVELTBLDSC    SDSC
+     C   98                MOVEL*BLANK    SDSC
+     C*
+     C                     EXSR NEWOPT
+     C*
+     C                     Z-ADD1         SFSTRT
+     C*
+     C           START     TAG
+     C           SEQ       IFEQ 0
+     C                     SETOF                     33
+     C                     MOVEL'A'       APPOK
+     C                     ENDIF
+     C*
+     C                     WRITESCRN3
+     C                     EXFMTSCRN1                      SCRN1
+     C                     MOVEA'000000'  *IN,21
+     C                     MOVEL*BLANKS   ERROR  60
+     C*
+     C                     Z-ADDSFLLOC    SFSTRT
+     C*
+     C                     SETOF                     3132
+     C*
+     C   KA                DO
+     C                     MOVELINCDE     INCDEX
+     C                     GOTO END
+     C                     ENDDO
+    C*===========================================================
+    C** search Teacher Number - show only when in Maintain Mode
+    C*===========================================================
+     C           APPFLG    IFEQ *BLANK
+     C   KB                DO
+     C                     SETOF                     3132
+     C                     SETOF                     3335
+     C                     Z-ADDTCHNUM    TNUM    50
+     C                     CALL 'STC501'
+     C                     PARM           TNUM
+    C*
+     C           TNUM      IFNE 0
+     C           XRN       CHAINSCRN2                57
+     C                     SETOF                     3132
+     C  N57                DO
+     C                     Z-ADDTNUM      TCHNUM
+     C                     Z-ADDTNUM      STCNUM
+     C                     EXSR RTRTCH
+     C                     MOVELTCNAM     TNAME
+     C                     SETON                     31
+     C                     UPDATSCRN2
+     C                     GOTO START
+     C                     ENDDO                           ENDOF57
+     C                     GOTO START
+     C                     ENDIF
+    C*
+     C                     ENDDO                           END OF KB
+     C                     ENDIF
+    C*
+    C*======================================================
+    C** search Adjustment Code - show only in Maintain mode
+    C*======================================================
+     C   KC                DO
+     C           APPFLG    IFEQ *BLANK
+     C*                    SETOF                     313235
+     C*                    SETOF                     33
+     C                     CALL 'STC527'
+     C                     PARM           ADJCDE
+     C                     MOVELADJCDE    XX      2
+    C*
+     C           ADJCDE    IFNE *BLANK
+     C           XRN       CHAINSCRN2                58
+     C  N58                DO
+     C*
+     C           XX        CHAINSTCRSN               99
+     C  N99                DO
+     C*
+     C*
+     C                     MOVELXX        ADJCDE
+     C                     MOVELSTARDS    ADJDSC
+     C*                    SETON                     3231
+     C                     UPDATSCRN2
+     C                     GOTO START
+     C                     ENDDO                           ENDOF57
+     C   99                DO
+     C*                    SETOF                     3132
+     C                     MOVEL*BLANK    ADJDSC
+     C                     MOVELERR,2     ERROR
+     C*                    SETON                     3231
+     C                     SETON                     24
+     C                     GOTO START
+     C                     ENDDO
+     C                     ENDDO                           ENDOF 58
+     C                     ENDIF
+     C                     GOTO START
+     C                     ENDIF
+     C                     ENDDO
+    C*===========================================================
+    C** search Course Fee
+    C*===========================================================
+     C   KD                DO
+     C                     CALL 'SGM513'
+     C                     PARM           CRSUNT  8
+     C                     PARM           INNUMB
+     C                     ENDDO
+    C*=============================================
+    C** Approve Batch  - Only for Authorised Person
+    C*=============================================
+     C           APPFLG    IFEQ 'A'
+     C           APPOK     IFEQ *BLANK
+     C*
+     C   KJ                DO
+     C*
+     C*To add in Authorisation Screen - must be different person for
+     C*APPROVAL of Teacher Adjustment
+     C*
+     C           INCDE     CHAINSTCPRH               96
+     C  N96                Z-ADDSTPCID    CRTID   50
+     C   96                Z-ADD0         CRTID
+     C*
+     C           YY        TAG
+     C                     Z-ADDSNUM      SCHN
+     C                     MOVEL'STC543'  PRGNAM
+     C*
+     C                     CALL 'STC649'
+     C                     PARM           PRGNAM  8
+     C                     PARM           SCHN    30
+     C                     PARM           CRTID            Creation ID
+     C                     PARM           ATNUMB  50       Authorised ID
+     C                     PARM CMDKEY    CMDKEY  1
+     C*
+     C           CMDKEY    IFEQ '2'
+     C                     ELSE
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C*Update Adjustment Header File
+     C*
+     C           INCDE     CHAINSTCPRH               99
+     C  N99                DO
+     C*
+     C                     MOVEL'A'       STPSTS
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM SCDATE    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C                     Z-ADDOTDATE    STPADT
+     C*
+     C                     TIME           STPATI
+     C                     Z-ADDATNUMB    STPAID
+     C*
+     C                     UPDATRSTCPRH
+     C                     ENDDO                           END DO KG
+     C*
+     C*Update Adjustment Detail File
+     C*
+     C           UPDDET    KLIST
+     C                     KFLD           INCDE
+     C                     KFLD           SEQNUM
+     C*
+     C           1         DO   SAVRRN    XRRN    50
+     C           XRRN      CHAINSCRN2                98
+     C           *IN98     IFEQ '0'
+     C           TCHNUM    ANDNE*ZERO
+     C*
+     C           UPDDET    CHAINSTCPRD               93
+     C  N93                DO
+     C                     MOVEL'A'       STPAPP
+     C                     UPDATRSTCPRD
+     C                     ENDDO
+     C*
+     C                     ENDIF
+     C                     ENDDO
+     C*
+     C                     GOTO END
+     C*
+     C                     ENDDO
+     C                     ENDIF
+     C                     ENDIF
+    C*
+     C*-------------------------------------------------------
+     C* NEW SEARCH FIELD ENTERED?
+     C*
+     C   02                DO                              02 = CHG ON SCR
+     C                     EXSR NEWOPT
+     C                     GOTO START
+     C                     END
+     C*
+     C*-------------------------------------------------------
+     C* ROLLUP KEY ACTIVATED, LOAD NEXT PAGE
+     C*
+     C   03                DO
+     C                     EXSR LDSFLE
+     C                     GOTO START
+     C                     END
+     C*
+     C           ALLOWA    IFEQ 'N'
+     C                     ELSE
+     C                     EXSR VALDAT                     validate rec
+     C*
+     C*Check duplicate records
+     C*
+     C                     EXSR CHKREC
+     C                     ENDIF
+     C*                                                     RECORDS
+     C  NKG                GOTO START
+     C*
+     C   KG                DO
+     C*
+     C*Delete and Update STCPRD/STCPRH
+     C*
+     C                     Z-ADD*ZERO     WAMT    92
+     C           FIRST     IFEQ *BLANK
+     C                     EXSR DELREC
+     C                     Z-ADD1         STPSEQ
+     C                     MOVEL'Y'       FIRST
+     C                     ENDIF
+     C*
+     C                     Z-ADD0         STPSEQ
+     C*
+     C           1         DO   SAVRRN    XRRN    50
+     C           XRRN      CHAINSCRN2                98
+     C           *IN98     IFEQ '0'
+     C           TCHNUM    ANDNE*ZERO
+     C*
+     C           STPSEQ    ADD  1         STPSEQ
+     C                     Z-ADDINCDE     STPNUM
+     C                     Z-ADDTCHNUM    STCNUM
+     C                     Z-ADDADJBSE    STPBSE
+     C                     MOVELADJCDE    STPAJC
+     C                     Z-ADDADJAMT    STPAMT
+     C           WAMT      ADD  ADJAMT    WAMT
+     C                     WRITERSTCPRD
+     C                     ENDIF
+     C*                    ENDIF
+     C*
+     C                     ENDDO
+     C*
+     C*Update Batch Header Amount
+     C*
+     C           STPNUM    CHAINSTCPRH               99
+     C  N99                DO
+     C                     Z-ADDWAMT      STPBAM
+     C                     UPDATRSTCPRH
+     C                     ENDDO
+     C                     ENDDO
+     C*
+     C           END       TAG
+     C                     MOVEL*BLANK    APPOK
+     C                     MOVEL*BLANK    APPFLG
+     C                     MOVELINCDE     INCDEX
+     C                     SETON                     LR
+     C                     RETRN
+     C*****************************************************************
+     C* A NEW SELECTION OPTION WAS SPECIFIED SO GO AND REDISPLAY THE
+     C* SUBFILE
+     C*
+     C           NEWOPT    BEGSR
+     C*
+     C           KEYCDE    SETLLSTCPRD
+     C                     Z-ADD0         RRN     50
+     C                     Z-ADD0         SAVRRN  50
+     C                     SETON                     50
+     C                     WRITESCRN1
+     C                     SETOF                     505155
+     C                     EXSR LDSFLE
+     C*
+     C                     ENDSR
+     C********************************************************************
+     C* LDSFLE - LOAD ONE PAGE OF SUBFILE.                               *
+     C********************************************************************
+     C           LDSFLE    BEGSR
+     C*
+     C                     Z-ADD0         SEQ     30
+     C*
+     C           INCDE     CHAINSTCPRH               98
+     C*
+     C                     Z-ADDSAVRRN    RRN
+     C*
+     C           1         DO   999
+     C*
+     C           KEYCDE    KLIST
+     C                     KFLD           INCDE
+     C*
+     C           READER    TAG
+     C                     SETOF                     55
+     C           INCDE     READESTCPRD                   55
+     C  N55                DO
+     C           STPTYP    IFEQ '1'
+     C           STPAJC    IFEQ 'L'
+     C                     SETON                     35
+     C                     ENDIF
+     C                     ENDIF
+     C                     Z-ADDSTPSEQ    SEQNUM
+     C                     Z-ADDSTPBSE    ADJBSE
+     C                     Z-ADDSTPAMT    ADJAMT
+     C*
+     C           STCNUM    CHAINSTCMST               99
+     C  N99                DO
+     C                     Z-ADDSTCNUM    TCHNUM
+     C                     EXSR RTRTCH
+     C                     MOVELTCNAM     TNAME
+     C                     ENDDO
+     C   99                MOVEL*BLANK    TNAME
+     C*
+     C           STRNUM    CHAINTBLSTR               99
+     C   99                MOVEL*BLANK    STSHRT
+     C*
+     C           STPAJC    CHAINSTCRSN               99
+     C  N99                DO
+     C                     MOVELSTPAJC    ADJCDE
+     C                     MOVELSTARDS    ADJDSC
+     C                     ENDDO
+     C   99                MOVEL*BLANK    ADJDSC
+     C*
+     C           ADJBSE    IFEQ 0
+     C                     MOVEL*BLANKS   BSEDSC
+     C                     ELSE
+     C                     Z-ADDADJBSE    BFLD1
+     C                     Z-ADD0         BFLD2
+     C                     Z-ADD0         BFLD3
+     C                     Z-ADD0         BFLD4
+     C*
+     C           RTRBSE    CHAINSGMBSE               97
+     C  N97                MOVELSGBSNM    BSEDSC
+     C   97                MOVEL*BLANKS   BSEDSC
+     C                     ENDIF
+     C*
+     C  N51                SETON                     51
+     C                     ADD  1         RRN
+     C*
+     C                     WRITESCRN2
+     C                     Z-ADDSEQNUM    SEQ
+     C*
+     C                     ENDDO                           N55
+     C*
+     C   55                DO
+     C                     EXSR INIVAL
+     C*
+     C                     SETON                     51
+     C                     ADD  1         RRN
+     C*
+     C                     WRITESCRN2
+     C*
+     C                     ENDDO
+     C*
+     C                     ENDDO
+     C*
+     C                     Z-ADDRRN       SFSTRT
+     C                     Z-ADDRRN       SAVRRN
+     C*
+     C                     ENDSR
+     C*
+     C*===========================================================
+    C*SUBROUTINE  - RETRIEVE TEACHER
+     C*===========================================================
+     C*
+     C           RTRTCH    BEGSR
+     C           STCNUM    CHAINSTCMST               99
+     C  N99                DO
+     C*
+     C*Default Teacher only when BASE=0
+     C*
+     C           ADJBSE    IFEQ 0
+     C                     Z-ADDSTCBSE    ADJBSE
+     C                     Z-ADDADJBSE    BFLD1
+     C           RTRBSE    CHAINSGMBSE               97
+     C  N97                MOVELSGBSNM    BSEDSC
+     C   97                MOVEL*BLANK    BSEDSC
+     C                     ENDIF
+     C*
+     C                     CALL 'SST508'
+     C                     PARM           STFNAM 12
+     C                     PARM           STLNAM 16
+     C                     PARM           STONAM 16
+     C                     PARM           TCNAM  40
+     C                     ENDDO
+     C   99                MOVEL*BLANK    TCNAM  40
+     C   99                Z-ADD*ZERO     ADJBSE
+     C                     ENDSR
+     C*===========================================================
+    C*SUBROUTINE  - Initialise entries
+     C*===========================================================
+     C           INIVAL    BEGSR
+     C                     Z-ADD*ZERO     SEQNUM
+     C                     Z-ADD*ZERO     TCHNUM
+     C                     MOVEL*BLANK    TNAME
+     C                     Z-ADD*ZERO     ADJBSE
+     C                     MOVEL*BLANK    ADJCDE
+     C                     MOVEL*BLANK    ADJDSC
+     C                     Z-ADD*ZERO     ADJAMT
+     C                     MOVEL*BLANKS   BSEDSC
+     C                     ENDSR
+     C*
+     C*===========================================================
+    C*SUBROUTINE  - Validate Subfile Entries
+     C*===========================================================
+     C           VALDAT    BEGSR
+    C*
+     C           1         DO   SAVRRN    XRRN    50
+     C           XRRN      CHAINSCRN2                98
+     C           *IN98     IFEQ '0'
+     C*
+     C           TCHNUM    IFNE 0
+     C*
+     C           TCHNUM    CHAINSTCMST               99
+     C  N99                DO
+     C           STQDAT    IFNE 0
+     C           STQDAT    ANDLTCURDTE
+     C                     MOVELERR,8     ERROR
+     C                     SETON                     25
+     C                     Z-ADDRRN       SFSTRT           sfl start
+     C                     UPDATSCRN2
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C                     EXSR RTRTCH
+     C                     MOVELTCNAM     TNAME
+     C                     ENDDO
+     C   99                DO
+     C                     Z-ADD*ZERO     ADJBSE
+     C                     MOVEL*BLANK    TNAME
+     C                     MOVEL*BLANK    BSEDSC
+     C                     MOVELERR,1     ERROR
+     C                     SETON                     25
+     C                     Z-ADDRRN       SFSTRT           sfl start
+     C                     UPDATSCRN2
+     C                     GOTO START
+     C                     ENDDO
+     C*
+     C*Validate Adjustment BASE
+     C*
+     C           ADJBSE    IFEQ 0
+     C                     MOVEL*BLANK    BSEDSC
+     C                     MOVELERR,2     ERROR
+     C                     SETON                     22
+     C                     Z-ADDRRN       SFSTRT           sfl start
+     C                     UPDATSCRN2
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C           RTRBSE    KLIST
+     C                     KFLD           BFLD1   30
+     C                     KFLD           BFLD2   30
+     C                     KFLD           BFLD3   30
+     C                     KFLD           BFLD4   30
+     C*
+     C                     Z-ADDADJBSE    BFLD1
+     C                     Z-ADD0         BFLD2
+     C                     Z-ADD0         BFLD3
+     C                     Z-ADD0         BFLD4
+     C*
+     C           RTRBSE    CHAINSGMBSE               97
+     C  N97                MOVELSGBSNM    BSEDSC
+     C   97                DO
+     C                     MOVEL*BLANK    BSEDSC
+     C                     MOVELERR,3     ERROR
+     C                     SETON                     22
+     C                     Z-ADDRRN       SFSTRT           sfl start
+     C                     UPDATSCRN2
+     C                     GOTO START
+     C                     ENDDO
+     C*
+     C*Validate Adjustment Code
+     C*
+     C           ADJCDE    CHAINSTCRSN               99
+     C  N99                DO
+     C*
+     C* If adjustment code is "M" - Maternity Leave Reimbursement
+     C*                       "L" - MC/HL Leave Reimbursement
+     C* Add on 05/10/18       "U" - National Service Reimbursement
+     C*                       "T" - Paternity Leave Reimbursement
+     C*                       "S" - Shared Parental Leave Reimbursement
+     C*                       "R" - Childcare Leave Reimbursement
+     C*                       "N" - Marriage/Compassionate Leave Relief
+     C* Add on 17/05/21       "V" - Incentive - Auto compute just need
+     C* Add on 17/05/21             to merge to payroll batch
+     C           ADJCDE    IFEQ 'L '
+17151C           ADJCDE    OREQ 'V'
+16104C           ADJCDE    OREQ 'M'
+05108C           STARSC    OREQ 'U'
+   |  C           STARSC    OREQ 'T'
+   |  C           STARSC    OREQ 'S'
+   |  C           STARSC    OREQ 'R'
+05108C           STARSC    OREQ 'N'
+     C***                  MOVELERR,10    ERROR
+     C*                    SETON                     23
+     C*                    Z-ADDRRN       SFSTRT           sfl start
+     C*                    UPDATSCRN2
+     C***                  GOTO START
+16104C                     MOVEL'STC525'  SCHPGM
+   |  C           SCHPGM    CHAINSCHPAL               94
+   |  C   94                DO
+   |  C                     MOVEL*BLANK    ADJDSC
+   |  C                     MOVELERR,4     ERROR
+   |  C                     SETON                     23
+   |  C                     UPDATSCRN2
+   |  C                     GOTO START
+   |  C                     ENDDO
+   |  C  N94                DO
+   |  C                     Z-ADDSCHPSL    YCHPSL  10
+   |  C           SCHALN    IFLT YCHPSL
+   |  C                     MOVEL*BLANK    ADJDSC
+   |  C                     MOVELERR,4     ERROR
+   |  C                     SETON                     23
+   |  C                     UPDATSCRN2
+   |  C                     GOTO START
+   |  C                     ENDIF
+16104C                     ENDDO                           Do N94
+     C                     ENDIF
+     C*
+     C           STCSTS    IFNE 'A'
+     C                     MOVEL*BLANK    ADJDSC
+     C                     MOVELERR,9     ERROR
+     C                     SETON                     23
+     C                     UPDATSCRN2
+     C                     GOTO START
+     C                     ENDIF
+     C                     MOVELSTARDS    ADJDSC
+     C                     ENDDO
+     C   99                DO
+     C                     MOVEL*BLANK    ADJDSC
+     C                     MOVELERR,4     ERROR
+     C                     SETON                     23
+     C                     Z-ADDRRN       SFSTRT           sfl start
+     C                     UPDATSCRN2
+     C                     GOTO START
+     C                     ENDDO
+     C*
+     C           ADJCDE    IFEQ *BLANK
+     C                     MOVELERR,5     ERROR
+     C                     SETON                     23
+     C                     Z-ADDRRN       SFSTRT           sfl start
+     C                     UPDATSCRN2
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C*Validate Amount key in
+     C*
+     C           ADJAMT    IFEQ 0
+     C                     MOVELERR,6     ERROR
+     C                     SETON                     24
+     C                     Z-ADDRRN       SFSTRT           sfl start
+     C                     UPDATSCRN2
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C*Validate Code 'B' - Overpayment (To deduct) must be <0
+05056C           ADJCDE    IFEQ 'B '
+   |  C           ADJAMT    IFGT 0
+   |  C                     MOVELERR,11    ERROR
+   |  C                     SETON                     24
+   |  C                     Z-ADDRRN       SFSTRT           sfl start
+   |  C                     UPDATSCRN2
+   |  C                     GOTO START
+   |  C                     ENDIF
+05056C                     ENDIF
+    C*
+     C                     UPDATSCRN2
+     C                     ENDIF
+     C*
+     C                     ELSE
+     C                     MOVEL*BLANK    TNAME
+     C                     MOVEL*BLANK    BSEDSC
+     C                     MOVEL*BLANK    ADJDSC
+     C                     ENDIF                           TCHNUM<>0
+     C*
+     C                     ENDDO
+     C                     ENDSR
+     C*
+     C*===========================================================
+    C*SUBROUTINE  - Delete STCPRD before creating STCPRH
+     C*===========================================================
+     C*Delete record before creating
+     C*
+     C           DELREC    BEGSR
+     C           INCDE     SETLLSTCPRD
+     C           DELALL    TAG
+     C           INCDE     READESTCPRD                   55
+     C  N55                DO
+     C                     DELETRSTCPRD
+     C                     GOTO DELALL
+     C                     ENDDO
+     C                     ENDSR
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    C** CHKREC -- Check for duplicate records                       **
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           CHKREC    BEGSR
+     C*
+     C                     Z-ADD0         R1
+     C                     Z-ADD0         R2
+     C                     MOVEA*BLANK    DUP
+     C*
+     C           1         DO   SAVRRN    RRN
+     C           RRN       CHAINSCRN2                8181
+     C           *IN81     IFEQ '0'
+     C           TCHNUM    ANDNE*ZERO
+     C*
+     C                     Z-ADD1         R1
+     C                     MOVEL*BLANK    X      11
+     C                     MOVE ADJBSE    X
+     C                     MOVELTCHNUM    X
+     C                     MOVEL*BLANK    TYPE   13
+     C                     MOVE ADJCDE    TYPE
+     C                     MOVELX         TYPE
+     C           TYPE      LOKUPDUP,R1                   95
+     C  N95                DO
+     C                     ADD  1         R2
+     C                     MOVELTYPE      DUP,R2
+     C                     ENDDO
+     C*
+     C   95                DO
+     C                     SETON                     252223
+     C                     MOVELERR,7     ERROR
+     C                     Z-ADDRRN       SFSTRT
+     C                     UPDATSCRN2
+     C                     GOTO START
+     C                     ENDDO
+     C                     UPDATSCRN2
+     C                     ENDIF
+     C                     ENDDO
+     C*
+     C                     ENDSR
+     C*
+    O**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+** ERR 8901234567890123456789012345678901234567890123456
+         Teacher number not exist, please check !              01
+           Teacher Adjustment Base must not be blank !         02
+             Teacher Adjustment Base does not exist !          03
+            Adjustment Code not exist, please check !          04
+              Adjustment Code must not be blank !              05
+               Adjustment Amount must not be zero !            06
+             Adjustment record duplicate, please check !       07
+         Teacher had terminated service, please check !        08
+            Adjustment Code not valid, please check !          09
+ MC/HL Leave Relief Reimbursement NOT allowed to enter !       10
+ Overpayment (To Deduct) must be < 0                           11

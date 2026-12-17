@@ -1,0 +1,593 @@
+    H****************************************************************
+     H* Program Name : STC542
+     H* Written By   : TEECH
+    H* MODIFIED ON  : 02 JUL 2001                                   *
+    H* NOTE         : TEACHER Adjustment                            *
+    H*==============================================================*
+    H* Modified On  : 21 Apr 2003                                   *
+    H* Modified By  : TeeCH                                         *
+    H* Description  : Allow to return to previous/quit if user      *
+    H*                pressed <F1>.Add an variable to keep track of *
+    H*                the key pressed.                              *
+    H*==============================================================*
+    H* Modified On  : 05 July 2004                                  *
+    H* Modified By  : TeeCH                                         *
+    H* Description  : Add in Authorisation for Adjustment           *
+    H*==============================================================*
+    H* Modified On  : 02 Aug 2005                                   *
+    H* Modified By  : TeeCH                                         *
+    H* Description  : To retrieve Teacher Payroll Date from SGMTRD  *
+    H*                instead of from Option=8231                   *
+    H*==============================================================*
+    H* Modified On  : 19 Oct 2011                                   *
+    H* Modified By  : TeeCH                                         *
+    H* Description  : To control APPROVAL only allow for current    *
+    H*                month adjustment.                             *
+    H*==============================================================*
+    H* Modified On  : 08 Nov 2011                                   *
+    H* Modified By  : TeeCH                                         *
+    H* Description  : To move date retrieving to begining of program*
+    H*--------------------------------------------------------------*/
+    H** Modified On  : 29/02/2012                                   */
+    H** Modified By  : Janice Tay                                   */
+    H** Description  : Include check for sales team/staff file for  */
+    H*                 user access stores                           */
+    H*--------------------------------------------------------------*/
+    H** Modified On  : 21/03/2013                                   */
+    H** Modified By  : TeeCH                                        */
+    H** Description  : Allow user to APPROVE Teacher medical class  */
+    H*                 relief batch but do not allow amendment of   */
+    H*                 detail as all computation is done on CLASS   */
+    H*                 relief process.                              */
+    H*--------------------------------------------------------------*/
+    H* Modified By  : TeeCH
+    H* Modified On  : 2nd July, 2013
+    H* Description  : Added new paramter. ADJUST=Adjustment batch Type
+    H*                to diiferentiate 1=ClassRelief, 2=Adjustment
+    H*---------------------------------------------------------------*
+    H* Date     Name   Description                                   *
+    H* 281014   TAYLH  Chg call STC739 parameter to Batch# & user#   *
+    H* 201115   TAYLH  Add Examiner fee adj batch, not allow mtd     *
+    H*                 Allow all types of adj to view details        *
+    H* 221119   TAYLH  Chg call STC739 parameter to Batch# & user#   *
+    H* 240321   TAYLH  Add Header Txn Type for Teacher Incentives    *
+    H*                 Not allow amend for Txn type=4 (Incentive)    *
+    H* 070824   TAYLH  Add Header Txn Type for Teacher Token Payment *
+    H*                 Not allow amend for Txn type=5 (Token Pay)    *
+    H* 180925   TAYLH  Add new error msg                             *
+    H* 150126   TAYLH  Add Header Txn Type for Student Leave Relief  *
+    H* 140426   TAYLH  Add Type=7 (Teacher Exam Grade Incentive)     *
+    H****************************************************************
+     FSTC542FMCF  E                    WORKSTN
+     FMENUCTL IF  E                    DISK
+     FSTCPRH  IF  E           K        DISK
+     FSTCPRD  IF  E           K        DISK
+     FSCHUSR  IF  E           K        DISK
+     FSCHUALL1IF  E           K        DISK
+     FSCHPAL  IF  E           K        DISK
+     FTBLSTR  IF  E           K        DISK
+     FTBLFLD  IF  E           K        DISK
+     F*PTIONS IF  E           K        DISK
+     FSGMTRD  IF  E           K        DISK
+    F*******************************************************
+     E                    ERR     1  15 60               ERROR MESSAGE
+    E*******************************************************
+     I           SDS
+     I*           PROGRAM DATA STRUCTURE
+     I                                     *PROGRAM QPROG                 Screen
+     I                                     *PARMS   QPARMS                Number
+     I                                      244 253 QJOBN                 System
+     I                                      254 263 QUSER                 System
+     I*=====================================================================
+     C           *ENTRY    PLIST
+     C                     PARM           INNUMB  50
+     C*
+     C           1         CHAINMENUCTL              99
+     C***
+    C* Get the screen system date with the century inclusive
+     C***
+     C                     CALL 'DAT508'
+     C                     PARM           SCDATE           With Century
+     C                     TIME           TTIME   60
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM SCDATE    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C                     Z-ADDOTDATE    CURDTE  80       System Date
+     C*
+     C                     MOVELINDATE    DAY     20
+     C*
+     C                     MOVELCURDTE    CURYM   60
+     C*
+     C                     MOVEL'Y'       ALLOWA  1        Flag-Dtlamend?
+     C*
+     C*To Retrieve Processing Date from SGMTRD
+     C*
+     C           CURYM     CHAINSGMTRD               87
+     C  N87                Z-ADDSGMPRD    PDAY    20
+     C   87                DO
+     C                     MOVELERR,10    ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDDO
+    C*
+     C                     Z-ADDCURYM     PYYMM
+     C*
+     C           DAY       IFGE PDAY
+     C           PYYMM     ADD  1         PYYMM
+     C                     MOVE PYYMM     MTH     20
+     C           MTH       IFGT 12
+     C           PYYMM     ADD  88        PYYMM
+     C                     ENDIF
+     C                     ENDIF
+     C*
+     C                     Z-ADDPYYMM     WYYMM   60
+     C*
+     C           START     TAG
+     C                     SETOF                     34
+     C                     MOVEL*BLANK    FLAG    1
+     C                     MOVEL*BLANK    APPFLG  1
+     C                     MOVEL*BLANK    APPOK   1
+     C*
+     C                     EXFMTSCRN1
+     C                     MOVEA'0000000' *IN,21
+     C                     MOVEL*BLANKS   ERROR
+    C*
+     C   KA                GOTO END                        CMD 01
+    C*--------------------------------
+     C*CMD 03 = Search Batch (By Store)
+    C*--------------------------------
+     C   KC                DO
+     C                     MOVELCURDTE    CURYM   60
+     C                     CALL 'STC544'
+     C                     PARM           BATCH
+     C                     PARM           CURYM
+     C                     PARM           INNUMB
+     C*
+     C           BATCH     IFNE 0
+     C                     EXSR CHKACC
+     C                     GOTO TAG01
+     C                     ENDIF
+     C                     ENDDO
+    C*--------------------------------
+    C*Print Listing
+    C*--------------------------------
+     C   KE                DO
+     C                     CALL 'STC546CL'
+     C*                    PARM 'STC507'  PGMNAM 10
+     C                     GOTO START
+     C                     ENDDO
+     C*
+    C*--------------------------------
+    C*09 - ADD record
+    C*--------------------------------
+     C   KI                DO
+     C                     Z-ADD*ZERO     BATCH
+     C                     MOVEL'A'       NEWFLG  1
+     C*
+     C*Call program to add individual record
+     C*
+     C                     MOVEL*BLANK    CMDKEY  2
+     C                     MOVEL'2'       ADJUST  1
+     C*
+     C                     CALL 'STC543'
+     C                     PARM           INNUMB
+     C                     PARM           SNUM
+     C                     PARM           BATCH
+07084C***                  PARM           PYYMM
+07084C                     PARM           WYYMM
+     C                     PARM           ASTS
+     C                     PARM           NEWFLG
+     C                     PARM           CMDKEY
+     C                     PARM           ADJUST
+     C*
+     C           CMDKEY    IFEQ 'KG'
+     C                     GOTO ADDREC
+     C                     ELSE
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C                     ENDDO
+     C*
+     C           BATCH     IFEQ 0
+     C                     MOVELERR,1     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C  NKG                GOTO START
+     C*
+     C                     EXSR CHKACC
+     C*
+     C*To second screen
+     C*
+     C           TAG01     TAG
+     C*
+     C*Retrieve Batch record
+     C*
+     C                     EXSR RTRBTH
+     C*
+     C*Retrieve Existing Batch
+     C*
+     C           TAG02     TAG
+     C                     EXFMTSCRN2
+     C                     MOVEA'0000000' *IN,21
+     C                     MOVEL*BLANKS   ERROR
+     C*
+     C                     EXSR CHKACC
+     C*
+     C   KA                GOTO START
+     C*
+     C*Call program to Maintain Batch Detail
+     C*
+     C           APPOK     IFEQ *BLANK
+     C*
+     C   KB                DO
+     C           ALLOWA    IFEQ 'N'
+     C                     MOVELERR,13    ERROR
+     C                     SETON                     21
+     C                     GOTO TAG02
+     C                     ENDIF
+     C*
+     C*NOT ALLOW FOR PAST MONTH REC
+     C           PYYMM     IFNE WYYMM
+     C                     MOVELERR,12    ERROR
+     C*                    SETON                     21
+     C                     GOTO TAG02
+     C                     ENDIF
+     C*
+     C           ADDREC    TAG
+     C                     MOVEL*BLANK    APPFLG
+     C                     MOVEL*BLANK    FLAG
+     C*
+     C* If Sch=150 (EDU), call other program (+ project code,sch)
+19119C           SNUM      IFEQ 150
+  |  C                     CALL 'STC861'
+  |  C                     PARM           BATCH
+     C                     PARM           PYYMM
+     C                     PARM           SNUM
+     C                     PARM           ASTS
+     C                     PARM           TOTAMT
+     C                     PARM           TOTNUM
+     C                     PARM           FLAG
+     C                     PARM           APPFLG
+  |  C                     PARM           INNUMB
+  |  C                     PARM           APPOK
+  |  C                     PARM           ALLOWA
+19119C                     ELSE
+     C                     CALL 'STC545'
+     C                     PARM           BATCH
+     C                     PARM           PYYMM
+     C                     PARM           SNUM
+     C                     PARM           ASTS
+     C                     PARM           TOTAMT
+     C                     PARM           TOTNUM
+     C                     PARM           FLAG
+     C                     PARM           APPFLG
+     C                     PARM           INNUMB
+     C                     PARM           APPOK
+     C                     PARM           ALLOWA
+19119C                     ENDIF
+     C*
+     C                     EXSR RTRBTH
+     C                     GOTO TAG02
+     C*
+     C                     ENDDO
+     C                     ENDIF
+     C*
+     C*Call program to View Batch Detail
+     C*
+     C   KC                DO
+18095C           STPMTH    IFLT WYYMM
+  |  C                     MOVELERR,15    ERROR
+  |  C*                    SETON                     21
+  |  C                     GOTO TAG02
+18095C                     ENDIF
+     C*
+     C           APPFLG    IFNE *BLANK
+     C*
+     C*NOT ALLOW FOR PAST MONTH REC
+     C           PYYMM     ANDEQWYYMM
+     C*
+     C                     MOVEL'A'       FLAG
+     C                     MOVEL'V'       FLAG
+     C*
+     C* If Sch=150 (EDU), call other program (+ project code,sch)
+19119C           SNUM      IFEQ 150
+  |  C                     CALL 'STC861'
+  |  C                     PARM           BATCH
+     C                     PARM           PYYMM
+     C                     PARM           SNUM
+     C                     PARM           ASTS
+     C                     PARM           TOTAMT
+     C                     PARM           TOTNUM
+     C                     PARM           FLAG
+     C                     PARM           APPFLG
+  |  C                     PARM           INNUMB
+  |  C                     PARM           APPOK
+  |  C                     PARM           ALLOWA
+19119C                     ELSE
+     C                     CALL 'STC545'
+     C                     PARM BATCH     BATCH
+     C                     PARM           PYYMM
+     C                     PARM           SNUM
+     C                     PARM           ASTS
+     C                     PARM           TOTAMT
+     C                     PARM           TOTNUM
+     C                     PARM           FLAG
+     C                     PARM           APPFLG
+     C                     PARM           INNUMB
+     C                     PARM           APPOK
+     C                     PARM           ALLOWA
+19119C                     ENDIF
+     C*
+     C                     EXSR RTRBTH
+     C                     EXSR CHKACC
+     C                     GOTO TAG02
+     C*
+     C                     ELSE
+     C                     MOVELERR,11    ERROR
+     C*                    SETON                     21
+     C                     GOTO TAG02
+     C                     ENDIF
+     C                     ENDDO
+     C*--------------------------
+     C*View Batch Details
+     C*--------------------------
+     C   KD                DO
+20115C***        STPTYP    IFNE '1'
+  |  C*                    MOVELERR,14    ERROR
+  |  C*                    SETON                     21
+  |  C*                    GOTO TAG02
+20115C***                  ENDIF
+     C                     CALL 'STC739'
+     C                     PARM           BATCH
+28104C***                  PARM           PYYMM
+  |  C*                    PARM           SNUM
+  |  C*                    PARM           ASTS
+  |  C*                    PARM           TOTAMT
+  |  C*                    PARM           TOTNUM
+  |  C*                    PARM           FLAG
+28104C***                  PARM           APPFLG
+     C                     PARM           INNUMB
+     C                     GOTO TAG02
+     C                     ENDDO
+     C*
+     C*Call program to add individual record
+     C*
+07084C***KI                DO
+  |  C*
+  |  C*****                EXSR RTRBTH
+     C*                    MOVEL*BLANK    NEWFLG
+     C*
+     C*                    CALL '*TC543'
+     C*                    PARM           INNUMB
+     C*                    PARM           SNUM
+     C*                    PARM           BATCH
+     C*                    PARM           PYYMM
+     C*                    PARM           ASTS
+  |  C*                    PARM           NEWFLG
+07084C****                 PARM           CMDKEY
+  |  C*
+  |  C*                    MOVEL*BLANK    NEWFLG
+     C*
+     C*          CMDKEY    IFEQ 'KA'
+     C*                    GOTO START
+  |  C*                    ENDIF
+  |  C*
+07084C*****                ENDDO
+     C*
+     C  NKG                GOTO TAG01
+     C*
+     C           END       TAG
+     C                     SETON                     LR
+     C*
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    C** To retrieve batch records
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           RTRBTH    BEGSR
+     C*
+     C           BATCH     CHAINSTCPRH               99
+     C  N99                DO
+     C                     Z-ADDSTPMTH    PYYMM
+     C                     Z-ADDSTRNUM    SNUM
+     C*
+     C           SNUM      CHAINTBLSTR               99
+     C*
+     C                     MOVELSTPSTS    ASTS
+     C*
+     C                     MOVEL*BLANKS   DESC
+14046C           STPTYP    IFEQ '7'
+  |  C                     MOVEL'GrdInct' DESC
+14046C                     ENDIF
+15016C           STPTYP    IFEQ '6'
+  |  C                     MOVEL'StdRelf' DESC
+15016C                     ENDIF
+07084C           STPTYP    IFEQ '5'
+  |  C                     MOVEL'Token  ' DESC
+07084C                     ENDIF
+24031C           STPTYP    IFEQ '4'
+  |  C                     MOVEL'Inctive' DESC
+24031C                     ENDIF
+20115C           STPTYP    IFEQ '3'
+  |  C                     MOVEL'ExrFee ' DESC
+20115C                     ENDIF
+     C           STPTYP    IFEQ '2'
+     C                     MOVEL'Adjment' DESC
+     C                     ENDIF
+     C           STPTYP    IFEQ '1'
+     C                     MOVEL'ClsRelf' DESC
+     C                     ENDIF
+     C*
+     C           STPTYP    IFEQ '1'
+20115C           STPTYP    OREQ '3'
+24031C           STPTYP    OREQ '4'
+07084C           STPTYP    OREQ '5'
+15016C           STPTYP    OREQ '6'
+14046C           STPTYP    OREQ '7'
+     C                     MOVEL'N'       ALLOWA
+     C                     ELSE
+     C                     MOVEL'Y'       ALLOWA
+     C                     ENDIF
+     C*
+     C           RTRSTS    KLIST
+     C                     KFLD           FLD1    6
+     C                     KFLD           FLD2    6
+     C*
+     C                     MOVEL'STPSTS'  FLD1
+     C                     MOVELASTS      FLD2
+     C           RTRSTS    CHAINTBLFLD               98
+     C  N98                MOVELTBLDSC    SDSC
+     C   98                MOVEL*BLANK    SDSC
+     C*
+     C*Creation Date
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM STPCDT    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C                     Z-ADDOTDATE    CREDTE
+     C*
+     C*Approved Date
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM STPADT    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C                     Z-ADDOTDATE    APRDTE
+     C*
+     C           STPSTS    IFNE 'N'
+     C                     MOVEL'A'       APPOK
+     C                     SETON                     34
+     C                     ENDIF
+     C*
+     C*Processed Date
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM STPPDT    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C                     Z-ADDOTDATE    PRODTE
+     C*
+     C           STPCID    CHAINSCHUSR               99
+     C   99                MOVEL*BLANKS   CRENAM
+     C  N99                MOVELSCHNAM    CRENAM
+     C*
+     C           STPAID    CHAINSCHUSR               99
+     C   99                MOVEL*BLANKS   APRNAM
+     C  N99                MOVELSCHNAM    APRNAM
+     C*
+     C           STPPID    CHAINSCHUSR               99
+     C   99                MOVEL*BLANKS   PRONAM
+     C  N99                MOVELSCHNAM    PRONAM
+     C*
+     C                     ENDDO
+     C*
+     C*Accumulate Detail Total
+     C*
+     C                     Z-ADD0         TOTNUM
+     C                     Z-ADD0         WRKAMT  92
+     C*
+     C           BATCH     SETLLSTCPRD
+     C           MORE      TAG
+     C           BATCH     READESTCPRD                   99
+     C  N99                DO
+     C           WRKAMT    ADD  STPAMT    WRKAMT
+     C                     Z-ADDSTPSEQ    TOTNUM
+     C                     GOTO MORE
+     C                     ENDDO
+     C*
+     C                     Z-ADDWRKAMT    TOTAMT
+     C*
+     C                     ENDSR
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    C** To check user access - whether allow to approve or not
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           CHKACC    BEGSR
+     C*
+     C           BATCH     CHAINSTCPRH               99
+     C   99                DO
+     C                     MOVELERR,3     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDDO
+     C*
+     C                     MOVELSTPTYP    ADJTYP  1
+     C*
+     C           KEYSTR    KLIST
+     C                     KFLD           INNUMB
+     C                     KFLD           STRNUM
+     C*
+     C           KEYST2    KLIST
+     C                     KFLD           INNUMB
+     C                     KFLD           WDFSC   1
+     C                     MOVEL'Y'       WDFSC
+     C*
+     C                     MOVEL*BLANK    OUTCDA
+     C                     CALL 'SGM527'
+     C                     PARM INNUMB    QNUSR#  50        User#
+     C                     PARM STRNUM    QTRNUM  30        SchoolCde
+     C                     PARM           OUTCDA  1         Y-OK,N-Err
+     C           OUTCDA    IFNE 'Y'
+     C                     MOVELERR,7     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C           KEYST2    CHAINSCHUALL1             98
+     C   98                Z-ADD0         SCHALN
+     C                     EXSR APPSTS
+     C*
+     C                     ENDSR
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    C** To check user status - whether allow to approve or not
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           APPSTS    BEGSR
+     C*
+     C                     MOVEL'STC542'  PRGNAM  8
+     C*
+     C           PRGNAM    CHAINSCHPAL               99
+     C  N99                DO
+     C           SCHALN    IFLT SCHPCL
+     C                     MOVELERR,8     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ELSE
+     C                     MOVEL*BLANK    APPFLG
+     C           SCHALN    IFGE SCHPSL
+     C                     MOVEL'A'       APPFLG
+     C                     ENDIF
+     C                     ENDIF
+     C                     ENDDO
+     C*
+     C   99                DO
+     C                     MOVELERR,9     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDDO
+     C*
+     C                     ENDSR
+     C*
+     O* T A B L E S
+     O*=====================================================================
+**
+          Adjustment Batch Number cannot be zero !          01
+          Please specify adjustment YYYYMM !                02
+          Batch record not exist, please check !            03
+          Adjustment Code not found, please check !         04
+      Adjustment Status is not valid, please check !        05
+           Adjustment Status cannot be blank !              06
+ Batch is not accessible, please check your access school ! 07
+ You are not allow to access the school Adjustment records !08
+    Program Access Level Control record not being set up !  09
+       Teacher Payroll Processing Day not being set up !    10
+  Sorry, you are not authorised to Approve the batch !      11
+  Sorry, you are not allowed to MAINTAIN records !          12
+ Amendment not allow for MC Ref/Exam/Incentive/Token Batch. 13
+  Sorry,This is not Teacher Medical Relief Batch cannotView!14
+ Batch past approval period.Not allow to approve.           15

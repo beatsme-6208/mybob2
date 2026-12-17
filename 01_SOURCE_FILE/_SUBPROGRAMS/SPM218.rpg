@@ -1,0 +1,437 @@
+    F**++++++++++++++++++++++++++++++++++++++++++**++++++++++++++****
+    F* Created By   : Tay Lai Hoon Janice                          **
+    H* Created On   : 11/08/2021                                   **
+    H* Created By   : Janice Tay                                   **
+    H* Yamaha Req   : Student Bad Debt Enquiry                     **
+    F**++++++++++++++++++++++++++++++++++++++++++**++++++++++++++****
+    H*                                                             **
+    H* Note: Hard Code Bad Recovered 10170                       **
+    H*                                                             **
+    F**++++++++++++++++++++++++++++++++++++++++++**++++++++++++++****
+    H* Date    Name   Description                                  **
+    F**++++++++++++++++++++++++++++++++++++++++++**++++++++++++++****
+     FSPM218FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN2
+     FMENUCTL IF  E                    DISK                           UC
+     FSPMAUDL4IF  E           K        DISK
+     FSPMIVHL2IF  E           K        DISK
+     FSPMIVD  IF  E           K        DISK
+     FSPMIVX  IF  E           K        DISK
+     FSGMCLM  IF  E           K        DISK
+     FSGMCCU  IF  E           K        DISK
+     FSSTMSX  IF  E           K        DISK
+     FSPMPAY  IF  E           K        DISK
+     F*=====================================================================
+     E                    ERR     1   5 60               ERROR MESSAGES
+    I**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+     C*****************************************************************
+     C           *ENTRY    PLIST
+     C                     PARM           WTNUMB  80       Student#
+     C                     PARM           WTTYPE  1        StudentType
+     C                     PARM           WFLG    1        Flg-ChgStu#
+     C*
+     C           TYPCDE    KLIST
+     C                     KFLD           FLD1    6
+     C                     KFLD           FLD2    6
+     C*
+     C*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+     C***
+    C* Get the screen system date with the century inclusive
+     C***
+     C                     CALL 'DAT508'
+     C                     PARM           SCDATE           With Century
+     C*
+     C                     MOVEL*BLANK    WTTYPT
+     C           WTTYPE    IFEQ *BLANK
+     C                     MOVEL'1'       WTTYPE
+     C                     MOVEL*BLANK    TBLYN   1
+     C                     MOVEL*BLANK    TBLVAL
+     C                     MOVEL*BLANK    TBLDSC 35
+     C                     MOVEL'STTYPE'  TBLNAM  6
+     C                     MOVELWTTYPE    TBLVAL  6
+     C                     CALL 'TBLF04'
+     C                     PARM           TBLNAM
+     C                     PARM           TBLVAL
+     C                     PARM           TBLDSC 35
+     C                     PARM           TBLYN   1
+     C           TBLYN     IFEQ 'Y'
+     C                     MOVELTBLDSC    WTTYPT
+     C                     ENDIF
+     C                     ENDIF
+     C*
+     C                     SETOF                     61
+     C           WFLG      IFEQ 'M'
+     C                     SETOF                     61
+     C                     ELSE
+     C                     SETON                     61
+     C* Retrieve Student name
+     C                     MOVEL*BLANK    WTNAME
+     C           WTTYPE    IFEQ '1'
+     C           WTNUMB    CHAINSSTMSX               99
+     C  N99                MOVELSSNAME    WTNAME
+     C                     ELSE
+     C           WTNUMB    CHAINSPMPAY               99
+     C                     CALL 'SST508'
+     C                     PARM           SPFRSM
+     C                     PARM           SPLASM
+     C                     PARM           SPMMIM
+     C                     PARM           WTNAME
+     C                     ENDIF
+     C*
+     C* Retrieve Student Type
+     C                     MOVEL*BLANK    WTTYPT
+     C                     MOVEL*BLANK    TBLYN   1
+     C                     MOVEL*BLANK    TBLVAL
+     C                     MOVEL*BLANK    TBLDSC 35
+     C                     MOVEL'STTYPE'  TBLNAM  6
+     C                     MOVELWTTYPE    TBLVAL  6
+     C                     CALL 'TBLF04'
+     C                     PARM           TBLNAM
+     C                     PARM           TBLVAL
+     C                     PARM           TBLDSC 35
+     C                     PARM           TBLYN   1
+     C           TBLYN     IFEQ 'Y'
+     C                     MOVELTBLDSC    WTTYPT
+     C                     ENDIF
+     C*
+     C                     EXSR INTDTL
+     C                     EXSR GETINV
+     C                     ENDIF                           WFLG='I'
+     C*
+    C           START     TAG
+     C                     WRITESCRN3
+     C                     EXFMTSCRN1                      SCRN1
+     C                     MOVEA'000'     *IN,21
+     C                     MOVEL*BLANKS   ERROR  60
+    C*
+    C*  Cmd 01 = Return
+     C   KA                GOTO END
+    C*
+    C** Cmd 02 = Search Student
+     C   KBN61             DO                              CMD 02
+     C                     CALL 'SST501'
+     C                     PARM WTNUMB    OUTNM1  80
+     C           OUTNM1    CABEQ*ZEROS    START
+     C                     Z-ADDOUTNM1    WTNUMB
+     C                     ENDDO
+    C*
+    C*  Cmd 03 = View Bad Debt Recover Receipt
+     C   KC 62             DO
+     C                     CALL 'SPM219'
+     C                     PARM WTNUMB    XTNUMB  80       Student#
+     C                     PARM WTTYPE    XTTYPE  1        StudentType
+     C                     ENDDO
+    C*
+    C*  Cmd 04 = View O/S Comments
+     C   KD 51             DO
+     C                     CALL 'SPM951'
+     C                     PARM WTNUMB    XTNUMB  80       Student#
+     C                     PARM WTTYPE    XTTYPE  1        StudentType
+     C                     PARM 0         XINVNO  80
+     C                     ENDDO
+     C*
+    C* Validate student#
+     C                     MOVEL*BLANK    WTNAME
+     C           WTTYPE    IFEQ '1'
+     C           WTNUMB    CHAINSSTMSX               99
+     C   99                DO
+     C                     MOVELERR,1     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDDO
+     C  N99                MOVELSSNAME    WTNAME
+     C                     ENDIF
+     C           WTTYPE    IFEQ '0'
+     C           WTNUMB    CHAINSPMPAY               99
+     C   99                DO
+     C                     MOVELERR,1     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDDO
+     C                     CALL 'SST508'
+     C                     PARM           SPFRSM
+     C                     PARM           SPLASM
+     C                     PARM           SPMMIM
+     C                     PARM           WTNAME
+     C                     ENDIF
+     C*
+     C           WTTYPE    IFEQ *BLANK
+     C                     MOVEL*BLANK    WTTYPT
+     C                     MOVELERR,2     ERROR
+     C                     SETON                     22
+     C                     GOTO START
+     C                     ENDIF
+    C*
+     C*--------------------Prompt for Student Type
+     C*
+     C           KEYFDS    KLIST
+     C                     KFLD           TBLNAM  6
+     C                     KFLD           TBLVAL  6
+     C*
+     C           TBLF03    PLIST
+     C                     PARM           TBLNAM  6
+     C                     PARM           TBLVAL  6
+     C           TBLF04    PLIST
+     C                     PARM           TBLNAM
+     C                     PARM           TBLVAL
+     C                     PARM           TBLDSC 35
+     C                     PARM           TBLYN   1
+     C*
+     C           WTTYPE    IFEQ '?'
+     C                     MOVEL'STTYPE'  TBLNAM
+     C                     MOVE *BLANKS   TBLVAL
+     C                     CALL 'TBLF03'  TBLF03
+     C                     MOVELTBLVAL    WTTYPE
+     C                     ENDIF
+     C*
+     C                     MOVE *BLANKS   WTTYPT
+     C*
+     C                     MOVEL'STTYPE'  TBLNAM
+     C                     MOVE *BLANKS   TBLVAL
+     C                     MOVELWTTYPE    TBLVAL
+     C                     CALL 'TBLF04'  TBLF04
+     C                     MOVELTBLDSC    WTTYPT
+     C*
+    -C           TBLYN     IFNE 'Y'
+   | C                     MOVELERR,3     ERROR
+   | C                     SETON                     22
+   | C                     GOTO START
+    -C                     ENDIF
+     C*
+     C   02                DO                              02 = CHG ON SCR
+     C                     EXSR GETINV
+     C                     GOTO START
+     C                     ENDDO
+     C*
+     C                     Z-ADDSFLLOC    SFSTRT
+     C*
+     C*-------------------------------------------------------
+     C* SEE IF THERE WAS A SELECTION (IF SUBFILE NOT EMPTY)
+     C*
+     C  N51                GOTO START                       NO DETAIL
+     C*                                                     RECORDS
+     C*
+     C* PROCESS DETAIL RECORDS - FIND OUT IF ANY WERE SELECTED
+     C*
+     C                     SETOF                     55
+     C                     READCSCRN2                    55
+     C           *IN55     DOWEQ'0'
+     C*
+     C* Show Invoice Details
+     C           SEL       IFEQ 'D'
+     C                     MOVE ' '       SEL
+     C                     UPDATSCRN2
+     C           WIHNUM    IFNE 0
+     C                     CALL 'SPM695'
+     C                     PARM WIHNUM    YIHNUM  80
+     C                     ENDIF
+     C                     ENDIF
+     C                     READCSCRN2                    55
+     C                     ENDDO
+     C                     GOTO START
+     C*
+    C           END       TAG
+     C                     SETON                     LR
+     C                     RETRN
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    C** NEWOPT -- New selection option was specified so go and      **
+    C**           display the subfile                               **
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           NEWOPT    BEGSR
+     C*
+     C                     Z-ADD0         RRN     50
+     C                     Z-ADD0         SAVRRN  50
+     C                     SETON                     50
+     C                     WRITESCRN1
+     C                     SETOF                     505155
+     C                     ENDSR
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    C* GETINV - Get Bad Debt Invoice Details                        **
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           GETINV    BEGSR
+     C*
+     C                     EXSR GETPAY
+     C*
+     C                     EXSR NEWOPT
+     C*
+     C                     Z-ADD0         WTOTBD
+     C*
+     C                     MOVEL'SPGTYP'  FLD1
+     C                     MOVEL*BLANK    FLD2
+     C*
+     C           KEYS1     KLIST
+     C                     KFLD           WTNUMB           Student#
+     C                     KFLD           WTTYPE           Student Type
+     C*
+     C           INVSEQ    KLIST
+     C                     KFLD           SIHNUM
+     C                     KFLD           SIDSEQ
+     C*
+     C*
+     C           KEYS1     SETLLSPMIVHL2
+     C           KEYS1     READESPMIVHL2                 55
+     C           *IN55     DOWEQ'0'
+     C           SIHSTS    IFNE 'A'
+     C           SIHSTS    ANDNE'W'
+     C                     Z-ADD0         WTRNUM
+     C                     Z-ADD0         WCLNUM
+     C                     MOVEL*BLANK    WGUSNM
+     C                     Z-ADDSIHNUM    WIHNUM
+     C                     Z-ADDSIHSTR    WTRNUM
+     C                     Z-ADDSCLNUM    WCLNUM
+     C                     MOVEL*BLANK    WGUSNM
+     C           SCLNUM    CHAINSGMCLM               98
+     C  N98                DO
+     C           SCMUNM    CHAINSGMCCU               99
+     C  N99                MOVELSGUSNM    WGUSNM
+     C                     ENDDO
+     C*
+     C           SIHNUM    SETLLSPMIVD
+    C           NXTDTL    TAG
+     C           SIHNUM    READESPMIVD                   56
+     C           *IN56     DOWEQ'0'
+     C           SIDVOD    IFGT 0
+     C           SIDVGS    ORGT 0
+     C*
+     C           INVSEQ    SETLLSPMIVX
+     C           INVSEQ    READESPMIVX                   57
+     C           *IN57     DOWEQ'0'
+     C           SIXSTS    IFEQ 'F'
+     C                     SETON                     10
+     C                     Z-ADDSIXSEQ    XIXSEQ
+     C                     Z-ADDSIXCDT    XIXCDT
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM SIXCDT    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C                     Z-ADDOTDATE    WBDCDT
+     C*
+     C                     ADD  SIXAMT    WBDAMT
+     C                     ADD  SIXGST    WBDAMT
+     C                     ENDIF
+     C           INVSEQ    READESPMIVX                   57
+     C                     ENDDO
+     C  N10                GOTO NXTDTL
+     C*
+     C                     MOVELSIDTYP    WIDTYP
+     C           SIDTYP    IFNE 'C'
+     C                     MOVEL*BLANK    TBLYN   1
+     C                     MOVEL*BLANK    TBLVAL
+     C                     MOVEL*BLANK    TBLDSC 35
+     C                     MOVEL'SPGTYP'  TBLNAM  6
+     C                     MOVELSIDTYP    TBLVAL  6
+     C                     CALL 'TBLF04'
+     C                     PARM           TBLNAM
+     C                     PARM           TBLVAL
+     C                     PARM           TBLDSC 35
+     C                     PARM           TBLYN   1
+     C           TBLYN     IFEQ 'Y'
+     C                     MOVELTBLDSC    WGUSNM
+     C                     ENDIF
+     C                     ENDIF
+     C                     Z-ADDSIDYMN    WIDYMN
+     C                     Z-ADDSIDTUT    WTTAMT
+     C                     ADD  SIDFAC    WTTAMT
+     C                     ADD  SIDMSC    WTTAMT
+     C                     ADD  SIDASF    WTTAMT
+     C                     ADD  SIDGST    WTTAMT
+     C*
+     C                     Z-ADD0         WBDBAL
+     C           WPAYA     IFLE 0
+     C                     Z-ADD0         WBDRVA
+     C                     Z-ADDWBDAMT    WBDBAL
+     C                     ADD  WBDBAL    WTOTBD
+     C                     ELSE
+     C           WPAYA     IFGT WBDAMT
+     C                     Z-ADDWBDAMT    WBDRVA
+     C           WPAYA     SUB  WBDAMT    WPAYA
+     C                     Z-ADD0         WBDBAL
+     C                     ELSE
+     C                     Z-ADDWPAYA     WBDRVA
+     C           WBDAMT    SUB  WPAYA     WBDBAL
+     C                     Z-ADD0         WPAYA
+     C                     ADD  WBDBAL    WTOTBD
+     C                     ENDIF                            WPAYA>BD
+     C                     ENDIF                            WPAYA=0
+     C*
+     C  N51                SETON                     51
+     C                     ADD  1         RRN
+     C                     WRITESCRN2
+     C                     EXSR INTDTL
+     C                     ENDIF
+     C           SIHNUM    READESPMIVD                   56
+     C                     ENDDO
+     C                     ENDIF
+    C           NXTHDR    TAG
+     C           KEYS1     READESPMIVHL2                 55
+     C                     ENDDO
+     C*
+    C           ENDSCR    TAG
+     C                     Z-ADD1         SFSTRT
+     C                     Z-ADDRRN       SAVRRN
+     C*
+     C                     ENDSR
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    C* To initialise details list  b/f load data into subfile
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           INTDTL    BEGSR
+     C                     SETOF                     10
+     C                     MOVEL*BLANK    SEL
+     C                     MOVEL*BLANK    WIDTYP
+     C                     Z-ADD0         WIDYMN
+     C                     Z-ADD0         WTTAMT
+     C                     Z-ADD0         WBDAMT
+     C                     Z-ADD0         WBDBAL
+     C                     Z-ADD0         WBDRVA
+     C                     Z-ADD0         WBDCDT
+     C                     Z-ADD0         XIXCDT
+     C                     Z-ADD0         XIXSEQ
+     C                     ENDSR
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    C* GETPAY - Get Bad Debt Repayment Details                      **
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           GETPAY    BEGSR
+     C*
+     C           KPAY      KLIST
+     C                     KFLD           WTNUMB           Student#
+     C                     KFLD           WTTYPE           Student Type
+     C                     KFLD           ZCLNUM  80
+     C                     KFLD           ZSMCSD  80
+     C                     Z-ADD0         ZCLNUM
+     C                     Z-ADD0         ZSMCSD
+     C*
+     C*
+     C* check Bad Debt Repay ?
+     C*
+     C                     SETOF                     62
+     C                     Z-ADD0         WPAY    82
+     C                     Z-ADD0         WPAYA   82
+     C           KPAY      SETLLSPMAUDL4
+     C           KPAY      READESPMAUDL4                 56
+     C           *IN56     DOWEQ'0'
+     C           SPAUTY    IFEQ 'M'
+     C           SPANUM    ANDEQ010170
+     C           SPAPNM    ANDNE*ZEROS
+     C                     ADD  SPATUT    WPAYA
+     C                     ADD  SPAFAC    WPAYA
+     C                     ADD  SPAMSC    WPAYA
+     C                     ADD  SPAASF    WPAYA
+     C                     SUB  SPADSC    WPAYA
+     C                     ADD  SPAGST    WPAYA
+     C  N62                SETON                     62
+     C                     ENDIF
+     C           KPAY      READESPMAUDL4                 56
+     C                     ENDDO
+     C                     ADD  WPAYA     WPAY    82
+     C                     ENDSR
+**   ERROR MESSAGES TABLE........60 LENGTH..................
+     Student/Payer# is not valid.                               01
+     Student Type must be  '1'-Student or '0'-Non Student.      02
+     Student Type not valid, please check.                      03

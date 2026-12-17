@@ -1,0 +1,712 @@
+    šH****************************************************************
+     H* Program Name : SXM554                                        *
+     H* Written By   : Janice Tay                                    *
+    šH* Created On   : 15 Aug 2003                                   *
+    šH* NOTE         : Examination Result Update Entry               *
+    šH**++++++++++++++++++++++++++++++++++++++++++**++++++++++++++****
+    šH*  Date    Name    Description                                 *
+    šH* 05/07/04 TAYLH   Move Bch# to QXSBCH for update header sts   *
+    šH* 19/09/06 TAYLH   Chk exm catg if 'To take all subjects' is   *
+    šH*                  'N' then not allow update by batch#         *
+    šH*                  and update header if details are updated    *
+    šH*--------------------------------------------------------------*
+    šH* Modified On  : 09 Apr 2007                                   *
+    šH* Modified By  : TeeCH                                         *
+    šH* Description  : To compile due to add new fields to file      *
+    šH*                SXMCAN.                                       *
+    šH*--------------------------------------------------------------*
+    šH* Modified On  : 14 Feb 2011                                   *
+    šH* Modified By  : TeeCH                                         *
+    šH* Description  : Standardised address input.Change address     *
+    šH*                fields in SXMCAN from 30chars to 40chars.     *
+    šH*                RECOMPILE PROGRAM.                            *
+    šH*--------------------------------------------------------------*
+    šH* Modified On  : 18 Feb 2011                                   *
+    šH* Modified By  : TeeCH                                         *
+    šH* Description  : Compilation due to change in address fields   *
+    šH*                in SXMTCH, from 30 characters to 40 characters*
+    šH*--------------------------------------------------------------*
+    šH* Modified On  : 07 Mar 2011                                   *
+    šH* Modified By  : TeeCH                                         *
+    šH* Description  : Take away authority check for access school,  *
+    šH*                as licencees schools not in TBLSTR.           *
+    šH*--------------------------------------------------------------*
+    šH* Modified On  : 17 DEV 2011                                   *
+    šH* Modified By  : TeeCH                                         *
+    šH* Description  : To update SXMSDH as 'C' if all records in     *
+    šH*                SXMSDD has update as 'C'. 'V' rec not counted *
+    šH*--------------------------------------------------------------*
+    šH* Modified On  : 13 DEV 2013                                   *
+    šH* Modified By  : TeeCH                                         *
+    šH* Description  : To update SXMSDH as 'C' only if all the recs  *
+    šH*                in SXMSDD has update as 'C'.                  *
+    šH*--------------------------------------------------------------*
+    šH* Modified On  : 11 Apr 2014                                   *
+    šH* Modified By  : TeeCH                                         *
+    šH* Description  : To skip records with status ='V' when reading *
+    šH*                SXMSDD to make sure all records updated as    *
+    šH*                'C' and to complete batch record in SXMSDH    *
+    šH*--------------------------------------------------------------*
+    šH*  Date    Name    Description                                 *
+    šH* 19/10/15 TAYLH   Not allow to update result if payment not   *
+    šH*                  found or refunded                           *
+    šH* 02/03/16 TAYLH   Skip load rec if applicant schedule voided  *
+    šH****************************************************************
+    šH* *IN71 - '1' User has special authority to update rec         *
+    šH****************************************************************
+     FSXM554FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN3
+     FMENUCTL IF  E                    DISK
+     FSCHPAL  IF  E           K        DISK                           UC
+     FSCHUALL1IF  E           K        DISK                           UC
+     F            RSCHUAL                           KRENAMEUALL1
+     FSCHUAL  IF  E           K        DISK
+     FTBLSTR  IF  E           K        DISK
+     FSGMBSE  IF  E           K        DISK
+     FSGMEXM  IF  E           K        DISK
+     FSSTMST  IF  E           K        DISK
+     FSXMCAN  IF  E           K        DISK
+     FSXMENR  IF  E           K        DISK
+     FSTCMST  IF  E           K        DISK
+     FSXMTCH  IF  E           K        DISK
+     FSGMGRD  IF  E           K        DISK
+     FSXMEAP  IF  E           K        DISK
+     FSXMSDD  IF  E           K        DISK
+     FSXMSDDL1IF  E           K        DISK
+     F            RSXMSDD                           KRENAMESDDL1
+19105FTBLSTX  IF  E           K        DISK
+19105FSPMPYHL3IF  E           K        DISK
+19096FSXMECA  IF  E           K        DISK
+     FSXMSDH  UF  E           K        DISK
+    šF*******************************************************
+     E                    ERR     1  20 60               ERROR MESSAGE
+    šE*******************************************************
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+     I           SDS
+     I*           PROGRAM DATA STRUCTURE
+     I                                     *PROGRAM QPROG                 Screen
+     I                                     *PARMS   QPARMS                Number
+     I                                      244 253 QJOBN                 System
+     I                                      254 263 USERID                System
+     I*=====================================================================
+     C           *ENTRY    PLIST
+     C                     PARM           INNUMB  50
+     C*
+     C           KEYSTR    KLIST
+     C                     KFLD           INUSR#
+     C                     KFLD           SXSSTR
+     C*
+19105C           KPYD      KLIST
+  |  C                     KFLD           SPHTRM
+19105C                     KFLD           SPHNUM
+    šC*
+     C                     Z-ADDINNUMB    INUSR#  50
+     C                     Z-ADD0         SCHALN
+     C                     Z-ADD0         SCHALN
+     C                     OPEN SCHUALL1
+     C           INUSR#    CHAINSCHUALL1             96
+     C                     CLOSESCHUALL1
+    šC*
+     C                     OPEN SCHPAL
+     C                     MOVEL'SXM557'  SCHPGM
+     C           SCHPGM    CHAINSCHPAL               96
+     C                     CLOSESCHPAL
+     C*
+     C*If user authority >= prog authority, set *IN71='1'
+     C                     SETOF                     71
+     C           SCHALN    IFGE SCHPSL
+     C                     SETON                     71
+     C                     ENDIF
+     C*
+     C                     Z-ADD0         WXEAP#
+     C                     Z-ADD0         WXNUMB
+     C                     MOVEL*BLANKS   WXSNAM
+     C                     MOVEL*BLANKS   WXTYPE
+     C                     Z-ADD0         WXSSTR
+     C                     MOVEL*BLANKS   WXSSTT
+     C                     MOVEL*BLANKS   WXEXMC
+     C                     Z-ADD0         WXEXMN
+     C                     MOVEL*BLANKS   WXMNAM
+     C                     Z-ADD0         WXRNUM
+     C                     MOVEL*BLANKS   WXRNAM
+     C                     Z-ADD0         ZXSBCH  80
+     C                     Z-ADD0         ZXDSEQ  30
+     C                     Z-ADD0         VXSDTE
+     C*
+     C           1         CHAINMENUCTL              99
+     C*
+    šC* Get the screen system date with the century inclusive
+     C*
+     C                     CALL 'DAT508'
+     C                     PARM           SCDATE           With Century
+     C                     TIME           TTIME   60
+     C*
+     C                     Z-ADD0         WSYSD   80
+     C                     CALL 'DAT507'
+     C                     PARM SCDATE    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C           WSYSD     PARM           OTDATE  80
+     C*
+ ˆ   C*
+    ˜C           SCR01     TAG
+     C                     EXFMTSCRN1
+     C                     MOVEA'0000000' *IN,21
+     C                     MOVEL*BLANKS   ERROR
+    šC*
+    šC** Cmd 01 = Return
+    šC*
+     C   KA                GOTO END                        CMD 01
+    šC*
+    šC** Cmd 02 = Search Application
+    šC*
+     C   KB                DO
+     C                     Z-ADD*ZERO     WXEAP#
+     C                     CALL 'SXM536'
+     C                     PARM WXEAP#    ZXEAP#  80
+     C           ZXEAP#    CABEQ0         SCR01
+     C                     Z-ADDZXEAP#    WXEAP#
+     C           WXEAP#    CHAINSXMEAP               97
+     C   97                DO
+     C                     MOVELERR,1     ERROR
+     C                     SETON                     21
+     C                     GOTO SCR01
+     C                     ENDDO                            Do 97
+     C                     ENDDO                            Do KB
+    šC*
+    šC** Cmd 03 = Search Schedule Batch
+     C   KC                DO
+     C                     Z-ADD*ZERO     YXSBCH
+     C                     CALL 'SXM558'
+     C                     PARM WXSBCH    YXSBCH  80
+     C           YXSBCH    CABEQ0         SCR01
+     C                     Z-ADDYXSBCH    WXSBCH
+     C                     GOTO SCR01
+     C                     ENDDO
+    šC*
+    šC* Validate applicant #
+     C*
+     C           WXEAP#    IFNE 0
+     C           WXEAP#    CHAINSXMEAP               97
+     C  N97                DO
+     C                     Z-ADDSXNUMB    WXNUMB
+     C                     MOVELSXTYPE    WXTYPE
+     C                     MOVEL*BLANKS   WXSNAM
+     C*
+     C           WXTYPE    IFEQ '1'
+     C           WXNUMB    CHAINSSTMST               98
+     C  N98                EXSR RTRNAM
+     C  N98                MOVELNAME      WXSNAM
+     C                     ENDIF
+     C*
+     C           WXTYPE    IFEQ '0'
+     C           WXNUMB    CHAINSXMCAN               98
+     C  N98                EXSR RTRPAY
+     C  N98                MOVELNAME      WXSNAM
+     C                     ENDIF
+     C                     MOVEL*BLANK    WXTYTT
+     C                     MOVEL*BLANK    TBLYN
+     C                     MOVEL*BLANK    TBLDSC
+     C                     MOVEL*BLANK    TBLVAL
+     C                     MOVELWXTYPE    TBLVAL
+     C                     CALL 'TBLF04'
+     C                     PARM 'STTYPE'  TBLNAM  6
+     C                     PARM           TBLVAL  6
+     C                     PARM           TBLDSC 35
+     C                     PARM           TBLYN   1
+     C*
+     C           TBLYN     IFEQ 'Y'
+     C                     MOVELTBLDSC    WXTYTT
+     C                     ENDIF
+     C*
+19105C*If YMS Payment receipt, if receipt not found or refunded then
+  |  C* not allow to update
+  |  C* Non YMS, there is no receipt to check
+  |  C           SXESTR    CHAINTBLSTX               93
+  |  C  N93                DO
+  |  C           STBSCI    IFNE 'Y'
+  |  C                     GOTO ENDCHK
+  |  C                     ENDIF
+  |  C           SXPREC    CHAINSPMPYHL3             85
+  |  C   85                DO
+  |  C                     MOVELERR,17    ERROR
+  |  C                     SETON                     21
+  |  C                     GOTO SCR01
+  |  C                     ENDDO
+  |  C  N85                DO
+  |  C           SPTSTS    IFEQ '3'
+  |  C           SPHCDO    ANDEQ0
+  |  C                     ELSE
+  |  C*
+  |  C** if cancelled or not completed receipt will not consider paid
+  |  C                     MOVELERR,17    ERROR
+  |  C                     SETON                     21
+  |  C                     GOTO SCR01
+  |  C                     ENDIF
+  |  C*
+  |  C                     ENDDO                           Do N85
+  |  C                     ENDDO                           Do N93
+  | ˜C           ENDCHK    TAG
+19105C*
+     C*If user does not have special authority
+     C           *IN71     IFEQ '0'
+     C           SXESTS    IFEQ 'C'
+     C                     MOVELERR,15    ERROR
+     C                     SETON                     21
+     C                     GOTO SCR01
+     C                     ENDIF
+     C           SXESTS    IFNE 'S'
+     C                     MOVELERR,6     ERROR
+     C                     SETON                     21
+     C                     GOTO SCR01
+     C                     ENDIF
+     C                     ENDIF
+     C*
+     C           *IN71     IFEQ '1'
+     C           SXESTS    IFNE 'S'
+     C           SXESTS    ANDNE'C'
+     C                     MOVELERR,13    ERROR
+     C                     SETON                     21
+     C                     GOTO SCR01
+     C                     ENDIF
+     C                     ENDIF
+     C                     ENDDO                            Do  97
+     C*
+     C                     SETOF                     72     RecFndSts
+     C           WXEAP#    SETLLSXMSDDL1
+     C           WXEAP#    READESXMSDDL1                 58
+     C           *IN58     DOWEQ'0'
+     C           SXDSTS    IFEQ 'S'
+     C                     SETON                     72
+     C                     LEAVE
+     C                     ENDIF
+     C           SXDSTS    IFEQ 'C'
+     C           *IN71     ANDEQ'1'
+     C                     SETON                     72
+     C                     LEAVE
+     C                     ENDIF
+     C           SXDSTS    IFEQ 'V'
+     C                     GOTO NXTSDD
+     C                     ENDIF
+     C           SXDSTS    IFEQ 'C'
+     C           *IN71     ANDEQ'0'
+     C                     MOVELERR,11    ERROR
+     C                     SETON                     22
+     C                     GOTO SCR01
+     C                     ENDIF
+    ˜C           NXTSDD    TAG
+     C           WXEAP#    READESXMSDDL1                 58
+     C                     ENDDO                            Do 58
+     C*
+     C* Application schedule detail rec not found
+     C  N72                DO
+     C                     MOVELERR,14    ERROR
+     C                     SETON                     22
+     C                     GOTO SCR01
+     C                     ENDDO
+     C*
+     C* Application schedule detail rec FOUND
+     C   72                DO
+     C                     Z-ADDSXSBCH    ZXSBCH
+     C                     Z-ADDSXDSEQ    ZXDSEQ
+     C           SXSBCH    CHAINSXMSDH               91
+     C   91                DO
+     C                     MOVELERR,5     ERROR
+     C                     SETON                     21
+     C                     GOTO SCR01
+     C                     ENDDO
+     C  N91                DO
+     C           KEYSTR    CHAINSCHUAL               98
+     C*          *IN98     IFEQ '1'
+     C*                    MOVELERR,12    ERROR
+     C*                    SETON                     21
+     C*                    GOTO SCR01
+     C*                    ENDIF
+     C           SXSDTE    IFGT WSYSD
+     C                     MOVELERR,9     ERROR
+     C                     SETON                     21
+     C                     GOTO SCR01
+     C                     ENDIF
+     C                     ENDDO                            Do 91
+     C                     ENDDO                            Do 72
+     C*
+     C                     MOVEL*BLANKS   WXSSTT
+     C                     MOVEL*BLANKS   WXEXMC
+     C                     Z-ADD0         WXEXMN
+     C                     MOVEL*BLANKS   WXMNAM
+     C                     Z-ADD0         VXSDTE
+     C                     Z-ADD0         WXSBCH
+     C*
+     C                     ELSE
+     C                     Z-ADD0         WXNUMB
+     C                     MOVEL*BLANK    WXTYPE
+     C                     MOVEL*BLANK    WXTYTT
+     C                     MOVEL*BLANK    WXSNAM
+     C                     MOVEL*BLANKS   WXSSTT
+     C                     MOVEL*BLANKS   WXEXMC
+     C                     Z-ADD0         WXEXMN
+     C                     MOVEL*BLANKS   WXMNAM
+     C                     Z-ADD0         VXSDTE
+    šC*
+    šC* Validate Schedule batch#
+     C           WXSBCH    IFEQ 0
+     C                     MOVELERR,2     ERROR
+     C                     SETON                     22
+     C                     GOTO SCR01
+     C                     ELSE
+     C           WXSBCH    CHAINSXMSDH               98
+     C   98                DO
+     C                     MOVELERR,3     ERROR
+     C                     SETON                     22
+     C                     GOTO SCR01
+     C                     ENDDO
+     C  N98                DO
+     C           KEYSTR    CHAINSCHUAL               97
+     C*          *IN97     IFEQ '1'
+     C*                    MOVELERR,12    ERROR
+     C*                    SETON                     22
+     C*                    GOTO SCR01
+     C*                    ENDIF
+     C           SXSSTS    IFEQ 'V'
+     C                     MOVELERR,10    ERROR
+     C                     SETON                     22
+     C                     GOTO SCR01
+     C                     ENDIF
+     C           SXSSTS    IFNE 'S'
+     C           *IN71     IFEQ '0'
+     C                     MOVELERR,7     ERROR
+     C                     SETON                     22
+     C                     GOTO SCR01
+     C                     ENDIF
+     C                     ENDIF
+     C           SXSDTE    IFGT WSYSD
+     C                     MOVELERR,9     ERROR
+     C                     SETON                     22
+     C                     GOTO SCR01
+     C                     ENDIF
+19096C*
+     C* Check exam category, is it take all subjects ?
+     C           SXEXMN    CHAINSXMECA               97
+     C  N97                DO
+     C           SXEASF    IFNE 'Y'
+     C                     MOVELERR,16    ERROR
+     C                     SETON                     22
+     C                     GOTO SCR01
+     C                     ENDIF
+     C                     ENDDO
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM SXSDTE    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           VXSDTE    PARM           OTDATE  80       End Dt      d
+     C                     Z-ADDSXEXMN    WXEXMN
+     C                     Z-ADDSXSSTR    WXSSTR
+     C                     Z-ADDSXEEM1    WXRNUM
+     C                     EXSR GTEXNR
+     C*
+     C           SXSSTR    CHAINTBLSTR               97
+     C  N97                MOVELSTRNAM    WXSSTT
+     C           SXEXMN    CHAINSGMEXM               95
+     C   95                DO
+     C                     MOVELERR,4     ERROR
+     C                     SETON                     22
+     C                     GOTO SCR01
+     C                     ENDDO
+     C  N95                DO
+     C                     MOVELSXMSNM    WXEXMC
+     C                     MOVELSXMNAM    WXMNAM
+     C                     ENDDO                            Do 95
+     C                     ENDDO                            Do 98
+     C                     ENDIF                            WXSBCH= 0
+     C                     ENDIF                            WXEAP#= 0
+     C*
+     C  NKG                GOTO SCR01
+     C*
+     C                     SETOF                     7374
+     C           WXEAP#    IFNE 0
+     C                     CALL 'SXM557'
+     C                     PARM ZXSBCH    YXSBCH  80
+     C                     PARM ZXDSEQ    YXDSEQ  30
+     C                     PARM WXEAP#    YXEAP#  80
+     C                     PARM '  '      YSTS    2
+     C           YSTS      IFNE 'OK'
+     C                     GOTO SCR01
+     C                     ENDIF
+     C                     SETON                     73
+     C                     Z-ADDZXSBCH    QXSBCH  80
+     C                     ELSE
+     C                     EXSR NEWOPT
+     C*
+    ˜C           SCR02     TAG
+     C                     WRITESCRN4
+     C                     EXFMTSCRN2                      SCRN1
+     C                     SETOF                     7374
+    šC*
+    šC** Cmd 01 = Return
+     C   KA                GOTO SCR01
+    šC*
+    šC** Cmd 06 = Select All
+     C   KF                DO
+     C           1         DO   SAVRRN    RRN
+     C           RRN       CHAINSCRN3                99
+     C  N99                DO
+     C                     MOVE 'X'       SEL
+     C                     UPDATSCRN3
+     C                     ENDDO                           Do 99
+     C                     ENDDO                           Do SAVRRN
+     C                     GOTO SCR02
+     C                     ENDDO                           Do KF
+    šC*
+     C  N51                GOTO SCR01                       NO DETAIL
+     C           1         DO   SAVRRN    RRN
+     C           RRN       CHAINSCRN3                99
+     C  N99                DO
+     C           SEL       IFEQ 'X'
+     C                     MOVE *BLANK    SEL
+     C                     UPDATSCRN3
+     C                     CALL 'SXM557'
+     C                     PARM XXSBCH    YXSBCH  80
+     C                     PARM XXDSEQ    YXDSEQ  30
+     C                     PARM XXEAP#    YXEAP#  80
+     C                     PARM '  '      YSTS    2
+     C           YSTS      IFEQ 'OK'
+     C  N73                SETON                     73
+     C   73                Z-ADDXXSBCH    QXSBCH  80
+     C                     ELSE
+     C                     SETON                     74
+     C                     GOTO ENDSFL
+     C                     ENDIF                            YSTS='OK'
+     C                     ENDIF                            SEL='X'
+     C           SEL       IFNE *BLANK
+     C                     MOVE *BLANK    SEL
+     C                     UPDATSCRN3
+     C                     ENDIF                            SEL<>Blank
+     C                     ENDDO                            Do 99
+     C                     ENDDO                            Do SAVRRN
+     C                     ENDIF                           WXEAP#<>0
+     C*
+    ˜C           ENDSFL    TAG
+     C*
+     C* If user does not sel any rec,then goto scr02
+     C  N73                GOTO SCR02
+     C*
+     C* After update details,check header need to be updated
+     C   73                DO
+     C           WXEAP#    IFNE 0
+     C           WXEAP#    SETLLSXMSDDL1
+    ˜C           NXTSD2    TAG
+     C           WXEAP#    READESXMSDDL1                 57
+     C   57                GOTO ENDSDH
+     C  N57                Z-ADDSXSBCH    QXSBCH
+     C                     ENDIF
+     C*
+     C                     SETOF                     75
+     C           QXSBCH    SETLLSXMSDD
+     C           NXTSDX    TAG
+     C           QXSBCH    READESXMSDD                   58
+     C           *IN58     DOWEQ'0'
+     C           SXDSTS    IFEQ 'V'
+     C                     GOTO NXTSDX
+     C                     ENDIF
+     C           SXDSTS    IFEQ 'C'
+     C*          SXDSTS    OREQ 'V'
+     C                     SETON                     75
+     C                     ELSE
+     C                     SETOF                     75
+     C                     GOTO ENDSDD
+     C                     ENDIF
+     C           QXSBCH    READESXMSDD                   58
+     C                     ENDDO
+     C*
+    ˜C           ENDSDD    TAG
+     C*If all records in schedule details were updated, then update hdr
+     C   75                DO
+     C           QXSBCH    CHAINSXMSDH               92
+     C  N92                DO
+     C                     MOVEL'C'       SXSSTS
+     C                     Z-ADDWSYSD     SXHUDT
+     C                     Z-ADDTTIME     SXHUTI
+     C                     Z-ADDINUSR#    SXHUID
+     C                     UPDATRSXMSDH
+     C                     ENDDO                           Do 92
+     C                     ENDDO                           Do 75
+     C           WXEAP#    IFNE 0
+     C                     GOTO NXTSD2
+     C                     ENDIF
+     C                     ENDDO                           Do 73
+    ˜C           ENDSDH    TAG
+     C*
+     C* If Cancel from  browse list, get the browse list
+     C   74                DO
+     C                     EXSR NEWOPT
+     C                     GOTO SCR02
+     C                     ENDDO
+     C                     GOTO SCR01
+    ˜C           END       TAG
+     C                     SETON                     LR
+     C********************************************************************
+     C* A NEW SELECTION OPTION WAS SPECIFIED SO GO AND REDISPLAY THE
+     C* SUBFILE
+     C********************************************************************
+     C           NEWOPT    BEGSR
+     C*
+     C           WXSBCH    SETLLSXMSDH
+     C                     Z-ADD0         RRN     50
+     C                     Z-ADD0         SAVRRN  50
+     C                     SETON                     50
+     C                     WRITESCRN2
+     C                     SETOF                     505155
+     C                     EXSR LDSFLE
+     C                     ENDSR
+     C********************************************************************
+     C* LDSFLE - LOAD ONE PAGE OF SUBFILE.                               *
+     C********************************************************************
+     C           LDSFLE    BEGSR
+     C*
+     C           KEYS2     KLIST
+     C                     KFLD           SXEINS
+     C                     KFLD           SBASE   30
+     C                     KFLD           CAT     30
+     C                     KFLD           SCAT    30
+     C*
+     C                     Z-ADD0         SBASE
+     C                     Z-ADD0         CAT
+     C                     Z-ADD0         SCAT
+     C*
+     C                     Z-ADDSAVRRN    RRN
+     C           WXSBCH    CHAINSXMSDH               55
+     C           *IN55     IFEQ '0'
+     C           SXSBCH    SETLLSXMSDD
+     C           SXSBCH    READESXMSDD                   56
+     C           *IN56     DOWEQ'0'
+02036C           SXDSTS    IFNE 'V'
+     C                     MOVEL*BLANK    SEL
+     C                     Z-ADDSXDAP#    XXEAP#
+     C                     Z-ADD0         XXNUMB
+     C                     Z-ADD0         XXEINS
+     C                     MOVEL*BLANK    XXDSTS
+     C                     Z-ADD0         XXGRDN
+     C                     MOVEL*BLANK    XGBSNM
+     C                     Z-ADD0         XXNUMB
+     C                     MOVEL*BLANK    XXTYPE
+     C                     MOVEL*BLANKS   XXNAME
+     C                     MOVEL*BLANK    XXMGNM
+     C                     MOVELSXDSTS    XXDSTS
+     C                     Z-ADDSXSBCH    XXSBCH
+     C                     Z-ADDSXDSEQ    XXDSEQ
+     C           SXDAP#    CHAINSXMEAP               91
+     C  N91                DO
+     C                     Z-ADDSXEINS    XXEINS
+     C                     Z-ADDSXGRDN    XXGRDN
+     C           KEYS2     CHAINSGMBSE               92
+     C  N92                MOVELSGBSNM    XGBSNM
+     C*
+     C                     Z-ADDSXNUMB    XXNUMB
+     C                     MOVELSXTYPE    XXTYPE
+     C           XXTYPE    IFEQ '1'
+     C           XXNUMB    CHAINSSTMST               98
+     C  N98                EXSR RTRNAM
+     C  N98                MOVELNAME      XXNAME
+     C                     ENDIF
+     C           XXTYPE    IFEQ '0'
+     C           XXNUMB    CHAINSXMCAN               98
+     C  N98                EXSR RTRPAY
+     C  N98                MOVELNAME      XXNAME
+     C                     ENDIF
+     C                     ENDDO
+     C           SXDGRD    CHAINSGMGRD               91
+     C  N91                MOVELSXMGNM    XXMGNM
+     C*
+     C  N51                SETON                     51
+     C                     ADD  1         RRN
+     C                     MOVE *BLANK    SEL
+     C                     WRITESCRN3
+02036C                     ENDIF
+     C           SXSBCH    READESXMSDD                   56
+     C                     ENDDO
+     C                     ENDIF
+     C                     Z-ADD1         SFSTRT
+     C                     Z-ADDRRN       SAVRRN
+     C                     ENDSR
+     C********************************************************************
+     C* Retrieve Student name                                            *
+     C********************************************************************
+     C           RTRNAM    BEGSR
+     C                     MOVEL*BLANK    NAME   40
+     C                     CALL 'SST508'
+     C                     PARM           SSFNAM
+     C                     PARM           SSLNAM
+     C                     PARM           SSONAM
+     C                     PARM           NAME
+     C                     ENDSR
+     C********************************************************************
+     C* Retrieve Non-Student                                             *
+     C********************************************************************
+     C           RTRPAY    BEGSR
+     C                     MOVEL*BLANK    NAME
+     C                     CALL 'SST508'
+     C                     PARM           SXCFNA
+     C                     PARM           SXCLNA
+     C                     PARM           SXCONA
+     C                     PARM           WXSNAM
+     C                     MOVELWXSNAM    NAME
+     C                     ENDSR
+     C********************************************************************
+     C* Retrieve Exminer Name                                            *
+     C********************************************************************
+     C           GTEXNR    BEGSR
+     C                     MOVEL*BLANK    WXRNAM
+     C                     MOVEL*BLANK    WXETTY
+     C                     Z-ADD0         WXRTNU
+     C           WXRNUM    CHAINSXMENR               99
+     C  N99                DO
+     C                     MOVELSXETTY    WXETTY
+     C                     Z-ADDSXRTNU    WXRTNU
+     C           SXETTY    IFEQ '1'
+     C           SXRTNU    CHAINSTCMST               97
+     C  N97                DO
+     C                     CALL 'ARR004'
+     C                     PARM           STFNAM
+     C                     PARM           STLNAM
+     C                     PARM           STONAM
+     C                     PARM           NAME1  44
+     C                     MOVELNAME1     WXRNAM
+     C                     ENDDO
+     C                     ELSE
+     C           SXRTNU    CHAINSXMTCH               97
+     C  N97                DO
+     C                     CALL 'ARR004'
+     C                     PARM           SXFNAM
+     C                     PARM           SXLNAM
+     C                     PARM           SXONAM
+     C                     PARM           NAME1  44
+     C                     MOVELNAME1     WXRNAM
+     C                     ENDDO
+     C                     ENDIF
+     C                     ENDDO
+     C                     ENDSR
+     O*=====================================================================
+     O*
+     O* T A B L E S
+     O*=====================================================================
+**
+     Examination Application# not exist, please check !          01
+ Schedule batch# cannot be blank !                               02
+ Schedule batch# not found, please check !                       03
+             Examination Code not found, please check !          04
+ Examination schedule header rec not found. Pls check!           05
+ Application rec not in schedule status.Not allow to update.     06
+ Exam Header not in schedule status.Not allow to update.         07
+ Exam schedule for this application # not found.                 08
+ Exam date > system date. Not allow to update.                   09
+ Exam schedule header rec was VOID.Not allow to update.          10
+ Exam schedule detail is completed. Pls check.                   11
+ You are not authorised to update this exam centre record.       12
+ Application rec status not 'C' or 'S'.Not allow to update.      13
+ Schedule detail rec with status 'S' or 'C' not found.           14
+ Application rec already completed.Please check.                 15
+ Due to exam type you are not allow to update by batch.          16
+ Payment receipt not found.                                      17
+ Payment receipt was refunded. Not allow to update result.       18

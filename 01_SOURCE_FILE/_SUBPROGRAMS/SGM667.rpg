@@ -1,0 +1,265 @@
+     F*****************************************************************
+     F*    THIS PROGRAM WAS WRITTEN BY YUEY LOW  -  NOV 11, 1987      *
+     F*****************************************************************
+     F*                                                               *
+     F*  PROGRAM DOES THE FOLLOWING:                                  *
+     F*                                                               *
+     F*  Actiive Course Code Search
+     F*                                                               *
+    F* Created By   : Janice Tay                                     *
+    F* Date Created : 22/12/2010                                     *
+    F* Yamaha Req.  :                                                *
+    F* Notes        : Active Course Code                             *
+    F*****************************************************************
+     FSGM667FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN2
+     FMENUCTL IF  E                    DISK                           UC
+     FSGMCCTL1IF  E           K        DISK
+     FSGMCCUL2IF  E           K        DISK
+     FSGMCUF  IF  E           K        DISK
+     FSGMBSE  IF  E           K        DISK
+     F*
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+     C*****************************************************************
+     C           *ENTRY    PLIST
+     C                     PARM           INCDEX  8
+     C                     PARM           CNUM    60
+     C*
+     C                     MOVELINCDEX    INCDE
+     C                     MOVEL*BLANKS   INCDEX
+     C                     Z-ADD14        SCRNSZ  30
+     C*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+     C*
+    C* Get the screen system date with the century inclusive
+     C                     CALL 'DAT508'
+     C                     PARM           SCDATE  80       With Century
+    C*
+     C                     Z-ADD0         WSYSD   80
+     C                     CALL 'DAT507'
+     C                     PARM SCDATE    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C           WSYSD     PARM           OTDATE  80
+     C*
+     C                     EXSR NEWOPT
+     C*
+    C           START     TAG
+     C                     WRITESCRN3
+     C                     EXFMTSCRN1                      SCRN1
+    C* Cmd 01 = End
+     C   KA                GOTO END
+     C*
+     C           WGCTYP    IFEQ '?'
+     C                     MOVEL'SGCTYP'  TBLNAM
+     C                     MOVEL*BLANKS   TBLVAL
+     C                     CALL 'TBLF03'
+     C                     PARM           TBLNAM  6
+     C                     PARM           TBLVAL  6
+     C           TBLVAL    IFNE *BLANK
+     C                     MOVELTBLVAL    WGCTYP
+     C                     ELSE
+     C                     MOVELZGCTYP    WGCTYP
+     C                     ENDIF
+     C                     ENDIF
+     C*
+     C                     MOVEL*BLANK    TBLYN
+     C                     MOVEL*BLANK    TBLVAL
+     C                     MOVEL*BLANK    TBLDSC
+     C                     MOVEL'SGCTYP'  TBLNAM
+     C                     MOVELWGCTYP    TBLVAL
+     C                     CALL 'TBLF04'
+     C                     PARM           TBLNAM
+     C                     PARM           TBLVAL
+     C                     PARM           TBLDSC 35
+     C                     PARM           TBLYN   1
+     C*
+     C           TBLYN     IFEQ 'Y'
+     C                     MOVELTBLDSC    WGCTYT
+     C                     ELSE
+     C                     MOVEL*BLANK    WGCTYT
+     C                     ENDIF
+     C                     MOVELWGCTYP    ZGCTYP  2
+     C*
+     C                     Z-ADDSFLLOC    SFSTRT
+     C*
+     C*-------------------------------------------------------
+     C* NEW SEARCH FIELD ENTERED?
+     C*
+     C   02                DO                              02 = CHG ON SCR
+     C                     EXSR NEWOPT
+     C                     GOTO START
+     C                     END
+     C*
+     C*-------------------------------------------------------
+     C* ROLLUP KEY ACTIVATED, LOAD NEXT PAGE
+     C*
+     C   03                DO
+     C                     EXSR LDSFLE
+     C                     GOTO START
+     C                     END
+     C*
+     C*-------------------------------------------------------
+     C* SEE IF THERE WAS A SELECTION (IF SUBFILE NOT EMPTY)
+     C*
+     C  N51                GOTO START                       NO DETAIL
+     C*                                                     RECORDS
+     C*----------------------------------------------------------------
+     C* PROCESS DETAIL RECORDS - FIND OUT IF ANY WERE SELECTED
+     C*
+     C                     SETOF                     99
+     C                     READCSCRN2                    99
+     C           *IN,99    DOWEQ'0'
+     C*
+     C           SEL       IFEQ 'X'
+     C                     MOVELYGCSNM    INCDEX
+     C                     Z-ADDYGCNUM    CNUM
+     C                     GOTO END
+     C                     ENDIF
+     C*
+     C                     READCSCRN2                    99
+     C                     ENDDO                           END DO 99
+     C*
+     C*-------------------------------------------------------
+     C*
+     C                     GOTO START
+     C*
+    C           END       TAG
+     C                     SETON                     LR
+     C                     RETRN
+     C*****************************************************************
+     C* A NEW SELECTION OPTION WAS SPECIFIED SO GO AND REDISPLAY THE
+     C* SUBFILE
+     C*
+     C           NEWOPT    BEGSR
+     C*
+     C                     Z-ADD*ZERO     SGBNUM
+     C                     Z-ADD*ZERO     SGBSBS
+     C                     Z-ADD*ZERO     SGBCAT
+     C                     Z-ADD*ZERO     SGBSCT
+     C                     MOVEL*BLANK    SGCSNM
+     C                     MOVEL*BLANK    SGCPTY
+     C                     Z-ADD*ZERO     SGCFTM
+     C                     Z-ADD*ZERO     SGCMLV
+     C                     MOVEL*BLANK    SGCTYP
+     C                     MOVEL*BLANK    SGCREG
+     C                     Z-ADD*ZERO     SGCROY
+     C*
+     C           INCDE     CHAINSGMCCTL1             99
+     C  N99                DO
+     C                     MOVELSGCDSC    CRSDSC
+     C                     ENDDO
+     C*
+     C           INCDE     SETLLSGMCCTL1
+     C                     Z-ADD0         RRN     50
+     C                     Z-ADD0         SAVRRN  50
+     C                     SETON                     50
+     C                     WRITESCRN1
+     C                     SETOF                     505155
+     C                     EXSR LDSFLE
+     C*
+     C                     ENDSR
+     C********************************************************************
+     C* LDSFLE - LOAD ONE PAGE OF SUBFILE.                               *
+     C********************************************************************
+     C           LDSFLE    BEGSR
+     C*
+     C           BASEKF    KLIST
+     C                     KFLD           SGBNUM
+     C                     KFLD           SBASE   30
+     C                     KFLD           CAT     30
+     C                     KFLD           SCAT    30
+     C*
+     C                     Z-ADDSAVRRN    RRN
+     C                     Z-ADD0         SCRCTR  20
+     C*
+     C                     MOVEL*BLANK    YGCSNM
+     C                     MOVEL*BLANK    YGCDSC
+     C                     Z-ADD0         YGCMLV
+     C                     MOVEL*BLANK    YGBSNM
+     C                     MOVEL*BLANK    YGCTYT
+     C                     SETOF                     55
+     C                     READ SGMCCTL1                 55
+     C           *IN55     DOWEQ'0'
+     C*
+     C           WGCTYP    IFNE *BLANK
+     C           WGCTYP    ANDNESGCTYP
+     C                     GOTO NXTCCT
+     C                     ENDIF
+     C*
+     C                     SETOF                     12    Fee Not Fnd
+     C           SGCNUM    SETLLSGMCCUL2
+     C           SGCNUM    READESGMCCUL2                 57
+     C           *IN57     DOWEQ'0'
+     C*
+     C           SGUNUM    SETLLSGMCUF
+     C           SGUNUM    READESGMCUF                   91
+     C           *IN91     DOWEQ'0'
+     C           SCFEDT    IFNE 0
+     C           SCFEDT    ANDLEWSYSD
+     C                     GOTO NXTCUF
+     C                     ENDIF
+     C                     SETON                     12    Fee Fnd
+     C                     GOTO WRTREC
+     C           NXTCUF    TAG
+     C           SGUNUM    READESGMCUF                   91
+     C                     ENDDO
+     C*
+     C           SGCNUM    READESGMCCUL2                 57
+     C                     ENDDO
+     C*
+    C           WRTREC    TAG
+     C*
+     C* If rec found,
+     C   12                DO
+     C*
+     C                     Z-ADD0         SBASE
+     C                     Z-ADD0         CAT
+     C                     Z-ADD0         SCAT
+     C*
+     C           BASEKF    CHAINSGMBSE               99
+     C  N99                MOVELSGBSNM    YGBSNM
+     C*
+     C                     MOVELSGCNUM    YGCNUM
+     C                     MOVELSGCSNM    YGCSNM
+     C                     MOVELSGCDSC    YGCDSC
+     C                     Z-ADDSGCMLV    YGCMLV
+     C                     MOVELSGBSNM    YGBSNM
+     C*
+     C                     MOVEL*BLANK    TBLYN
+     C                     MOVEL*BLANK    TBLVAL
+     C                     MOVEL*BLANK    TBLDSC
+     C                     MOVEL'SGCTYP'  TBLNAM
+     C                     MOVELSGCTYP    TBLVAL
+     C                     CALL 'TBLF04'
+     C                     PARM           TBLNAM  6
+     C                     PARM           TBLVAL  6
+     C                     PARM           TBLDSC 35
+     C                     PARM           TBLYN   1
+     C           TBLYN     IFEQ 'Y'
+     C                     MOVELTBLDSC    YGCTYT
+     C                     ENDIF
+     C*
+     C  N51                SETON                     51
+     C                     ADD  1         RRN
+     C                     ADD  1         SCRCTR
+     C*
+     C                     MOVE *BLANK    SEL
+     C                     WRITESCRN2
+     C*
+     C           SCRCTR    CABGESCRNSZ    ENDCCT
+     C                     ENDDO                           Do 12
+     C*
+    C           NXTCCT    TAG
+     C                     READ SGMCCTL1                 55
+     C                     ENDDO                           Do N55
+     C*
+    C           ENDCCT    TAG
+     C                     Z-ADDRRN       SFSTRT
+     C                     Z-ADDRRN       SAVRRN
+     C*
+     C                     ENDSR
+     C*****************************************************************

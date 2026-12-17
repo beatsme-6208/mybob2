@@ -1,0 +1,193 @@
+    šH**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šH**  Program Name  :  SXM686                                    **
+    šH**  Created On    :  11/03/2016                                **
+    šH**  Created By    :  Janice Tay                                **
+    šH**  Notes         :  Search For Exam Payment Set Rec           **
+    šH**                   Only select exam type=32                  **
+    šF**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     FSXM686FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN2
+     FMENUCTL IF  E                    DISK                           UC
+     FSGMGRD  IF  E           K        DISK
+     FSGMGRDL1IF  E           K        DISK
+     F            RSGMGRD                           KRENAMEXGMGRDL1
+     FSGMSET  IF  E           K        DISK
+    šI**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šI** subfile location
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           *ENTRY    PLIST
+     C                     PARM           WGPNUM  60       Exam Grade#
+     C                     PARM           WGPONM  60       Other Grade#
+     C                     PARM           WFLG    1        I-Enq,M-Mtd
+    šC*
+     C                     SETOF                     61
+     C           WFLG      IFEQ 'M'
+     C                     SETON                     61
+     C                     ENDIF
+    šC*
+     C                     MOVEL*BLANK    WXMGNM
+     C                     MOVEL*BLANK    WXMGDS
+     C*
+     C                     EXSR INTDAT
+     C*
+    šC** to initialise variables
+    šC*
+    šC** menu control file
+    šC*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+    šC*
+     C* Get the screen system date in DDMMYYYY format
+     C                     CALL 'DATE10'
+     C                     PARM           SCDATE           DDMMYYYY
+    šC*
+    šC* save screen system date to YYYYMMDD format
+    šC*
+     C                     CALL 'DAT507'
+     C                     PARM SCDATE    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C                     PARM           YYMMDD  80
+    šC*
+    ˜C           START     TAG
+     C                     EXSR NEWOPT                     new sel opt
+     C                     Z-ADD1         SFSTRT           sfl start
+    šC*
+    šC**++++++++++++++  s  c  r  e  e  n      o  n  e  ++++++++++++++**
+    ˜C           SCR1      TAG
+     C                     WRITESCRN3
+     C                     EXFMTSCRN1
+    šC*
+     C                     Z-ADDSFLLOC    SFSTRT           sfl start
+    šC** Cmd 01 = Return
+     C   KA                GOTO END                        KA
+    šC*
+    šC*---- NEW SEARCH FIELD ENTERED
+    -C   02                DO                              02 = CHG ON SCR
+   | C                     EXSR NEWOPT
+   | C                     GOTO SCR1
+    -C                     ENDDO                           02
+    šC*
+    šC*---- ROLLUP KEY ACTIVATED, LOAD NEXT PAGE
+    -C   03                DO
+   | C                     EXSR LDSFLE
+   | C                     GOTO SCR1
+    -C                     ENDDO                           03
+     C*
+     C** š Subfile empty ?
+     C  N51                GOTO SCR1                        NO DETAIL
+     C*                                                     RECORDS
+     C*----------------------------------------------------------------
+     C* PROCESS DETAIL RECORDS - FIND OUT IF ANY WERE SELECTED
+     C*
+     C                     Z-ADD0         RRN1    30
+     C           1         DO   SAVRRN    RRN1
+     C           RRN1      CHAINSCRN2                57
+     C           *IN57     IFEQ '0'
+     C           SEL       IFEQ 'X'
+     C           WFLG      ANDEQ'M'
+     C                     Z-ADDXGPNUM    WGPNUM
+     C                     Z-ADDXGPONM    WGPONM
+     C                     GOTO END
+     C                     ENDIF                           SEL = X
+     C           SEL       IFNE 'X'
+     C                     MOVE *BLANK    SEL
+     C                     UPDATSCRN2
+     C                     ENDIF
+     C                     ENDIF
+     C                     ENDDO
+     C                     GOTO SCR1
+    šC*
+    ˜C           END       TAG
+     C                     SETON                     LR
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** newopt -- new selection option                              **
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           NEWOPT    BEGSR
+     C                     Z-ADD0         RRN     50
+     C                     Z-ADD0         SAVRRN  50
+     C                     SETON                     50
+     C                     WRITESCRN1
+     C                     SETOF                     505551
+    šC*
+    šC*
+     C*
+     C           WXMGNM    IFNE *BLANK
+     C           WXMGNM    CHAINSGMGRDL1             91
+     C  N91                MOVELSXMGDS    WXMGDS
+     C  N91                Z-ADDSXMGNU    QGPNUM  60
+     C                     ELSE
+     C                     MOVEL*BLANK    WXMGDS
+     C                     Z-ADD0         QGPNUM
+     C                     ENDIF
+    šC*
+    šC*
+     C           WXMGNM    SETLLSGMGRDL1
+    šC*
+    šC** load subfile
+     C                     EXSR LDSFLE
+     C                     ENDSR                           newopt
+    šC*
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC** ldsfle -- load one page of subfile                          **
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           LDSFLE    BEGSR
+    šC*
+     C           KSET      KLIST
+     C                     KFLD           XGPTXN  20
+     C                     KFLD           XGPNUM
+     C                     Z-ADD32        XGPTXN
+    šC*
+     C                     EXSR INTDAT
+     C                     READ SGMGRDL1                 66
+     C           *IN66     DOWEQ'0'
+     C                     Z-ADDSXMGNU    XGPNUM
+     C                     MOVEL*BLANK    XGPSNM
+     C                     MOVELSXMGNM    XGPSNM
+     C                     MOVEL*BLANK    XGPDSC
+     C                     MOVELSXMGDS    XGPDSC
+     C*
+     C           KSET      SETLLSGMSET
+     C           KSET      READESGMSET                   92
+     C           *IN92     DOWEQ'0'
+     C                     MOVELSGPTYP    XGPTYP
+     C                     MOVELSGPSTS    XGPSTS
+     C                     MOVELSGPOPT    XGPOPT
+     C                     Z-ADDSGPONM    XGPONM
+     C                     MOVEL*BLANK    XGPODS
+     C                     MOVEL*BLANK    XGPOSM
+     C           XGPONM    CHAINSGMGRD               93
+     C  N93                MOVELSXMGDS    XGPODS
+     C  N93                MOVELSXMGNM    XGPOSM
+     C*
+    šC* write to subfile
+     C  N51                SETON                     51
+     C*
+     C                     MOVEL*BLANK    SEL
+     C                     ADD  1         RRN
+     C                     WRITESCRN2
+     C                     EXSR INTDAT
+     C           KSET      READESGMSET                   92
+     C                     ENDDO                            Do 92
+     C                     READ SGMGRDL1                 66
+     C                     ENDDO                            Do 66
+     C*
+    ˜C           ENDDTL    TAG
+     C                     Z-ADD1         SFSTRT           sfl start
+     C                     Z-ADDRRN       SAVRRN
+    šC*
+     C                     ENDSR                           ldsfle
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC* Initial Data
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           INTDAT    BEGSR
+     C                     Z-ADD*ZEROS    XGPONM
+     C                     MOVEL*BLANK    XGPOSM
+     C                     MOVEL*BLANK    XGPODS
+     C                     MOVEL*BLANK    XGPTYP
+     C                     MOVEL*BLANK    XGPSTS
+     C                     MOVEL*BLANK    XGPOPT
+     C                     ENDSR

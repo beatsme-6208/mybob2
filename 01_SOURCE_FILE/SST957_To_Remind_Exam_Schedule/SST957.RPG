@@ -1,0 +1,377 @@
+    šH*****************************************************************
+    šH*  PROGRAM NAME  :  SST957                                      *
+    šH*  DESCRIPTION   :  Send SMS to remind Exam Schedule - Screen1  *
+    šH*  DATE WRITTEN  :  21/09/2012                                  *
+    šH*  WRITTEN BY    :  JANICE TAY                                  *
+    šH*                                                               *
+    šH*  Date   Name   Description                                    *
+    šH*---------------------------------------------------------------*
+    šH* NOTE:  Hard code message template number 28                   *
+    šH*****************************************************************
+     FSST957FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN2
+     FMENUCTL IF  E                    DISK                           UC
+     FMENUPRF IF  E           K        DISK
+     FSXMSDHL3IF  E           K        DISK
+     FSXMSDD  IF  E           K        DISK
+     FSGMEXML1IF  E           K        DISK
+     F            RSGMEXM                           KRENAMEWGMEXML1
+     FSGMEXM  IF  E           K        DISK
+     FTBLSTR  IF  E           K        DISK
+    šF*******************************************************
+     E                    ERR     1  15 60               ERROR MESSAGE
+    šE*******************************************************
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+    šI** DATE - YYYYMMDD
+     I            DS
+     I                                        1   80TEMDAT
+     I                                        1   60TEMMM
+     I                                        7   80TEMDD
+    šI** USER ID
+     I           SDS
+     I                                      254 263 USERID
+     C*****************************************************************
+     C           *ENTRY    PLIST
+     C                     PARM           WXSBCH  80
+     C                     PARM           WSTS    2
+     C*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+    šC*
+     C           USERID    CHAINMENUPRF              95
+     C  N95                Z-ADDMENUSR    INUSR#  50
+     C   95                Z-ADD0         INUSR#
+     C***
+    šC* Get the screen system date with the century inclusive
+     C                     CALL 'DATE10'
+     C                     PARM           SCDATE           With Century
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM SCDATE    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C                     Z-ADDOTDATE    CURDTE  80       System Date
+     C*
+     C                     Z-ADD0         WEXMYM
+     C           CURDTE    DIV  100       WEXMYM
+     C                     Z-ADD0         WEXSTD  80
+     C                     Z-ADD0         WEXEND  80
+     C           WEXMYM    MULT 100       WEXSTD
+     C                     ADD  1         WEXSTD
+     C                     Z-ADDWEXSTD    WEXEND
+     C                     ADD  30        WEXEND
+     C*
+     C           KEYFDS    KLIST
+     C                     KFLD           TBLNAM  6
+     C                     KFLD           TBLVAL  6
+     C*
+     C                     MOVEL'KA'      WSTS
+     C                     EXSR NEWOPT
+     C*
+    ˜C           START     TAG
+     C                     WRITESCRN3
+     C                     EXFMTSCRN1                      SCRN1
+     C                     MOVEA'000000'  *IN,21
+     C                     MOVEL*BLANKS   ERROR
+     C*
+     C                     Z-ADDSFLLOC    SFSTRT
+     C*
+    šC* Cmd 01 = Return
+     C   KA                DO
+     C                     MOVEL'KA'      WSTS
+     C                     GOTO END
+     C                     ENDDO
+     C*
+     C                     Z-ADDSFLLOC    SFSTRT
+     C*
+    šC* Cmd 02 = Search Exam Code
+     C   KB                DO
+     C                     CALL 'SXM505'
+     C           WXMSNM    PARM           XXMSNM  8
+     C*
+     C                     MOVEL*BLANK    WXMNAM
+     C           WXMSNM    CHAINSGMEXML1             95
+     C  N95                DO
+     C                     MOVELSXMNAM    WXMNAM
+     C                     Z-ADDSGBNUM    BASE#   30
+     C                     ENDDO
+     C                     ENDDO
+    šC*
+    šC* Validate Exam Period
+    šC*
+     C           WEXMYM    IFEQ *ZERO
+     C                     MOVELERR,1     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ELSE
+     C                     Z-ADD0         TEMDAT
+     C                     Z-ADD0         TEMMM
+     C                     Z-ADD0         TEMDD
+     C                     Z-ADDWEXMYM    TEMMM
+     C                     Z-ADD01        TEMDD
+     C                     Z-ADDTEMDAT    XYYMM   80        YMD
+     C                     Z-ADD0         ZYYMM   80        DMY
+     C                     CALL 'DAT507'
+     C                     PARM XYYMM     INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           ZYYMM     PARM           OTDATE  80        DMY
+     C*
+    šC*  In valid DDMMYYYY format
+     C                     MOVEL*BLANKS   ERRFDT
+     C                     CALL 'SGM525'
+     C                     PARM ZYYMM     INDATE  80       DMY
+     C                     PARM           ERRFDT  1
+     C           ERRFDT    IFEQ 'Y'
+     C                     MOVELERR,2     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDIF
+    šC*  in valid year range
+     C                     MOVEL*BLANKS   ERRFDT
+     C                     CALL 'DAT506'
+     C                     PARM ZYYMM     INDATE  80       DMY
+     C                     PARM           ERRFDT  1
+     C                     PARM           ERROR
+     C           ERRFDT    IFEQ 'Y'
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C                     Z-ADD0         WEXSTD  80
+     C                     Z-ADD0         WEXEND  80
+     C           WEXMYM    MULT 100       WEXSTD
+     C                     ADD  1         WEXSTD
+     C                     Z-ADDWEXSTD    WEXEND
+     C                     ADD  30        WEXEND
+     C                     ENDIF                           WEXMYM<>0
+ ˆ    *
+    šC*
+    šC* Validate Exam Code
+     C*                                                     RECORDS
+     C                     MOVEL*BLANKS   WXMNAM
+     C                     Z-ADD0         WXMNUM
+     C                     Z-ADD0         BASE#
+     C           WXMSNM    IFNE *BLANKS
+     C           WXMSNM    CHAINSGMEXML1             90
+     C   90                DO
+     C                     MOVELERR,3     ERROR
+     C                     SETON                     22
+     C                     GOTO START
+     C                     ENDDO
+     C  N90                DO
+     C                     Z-ADDSXMNUM    WXMNUM  60
+     C                     MOVELSXMNAM    WXMNAM
+     C                     Z-ADDSGBNUM    BASE#
+     C                     ENDDO
+     C                     ENDIF
+    šC*
+    šC* Validate Exam Centre
+     C                     MOVEL*BLANK    WTRNAM
+     C           WXSSTR    IFNE *ZEROS
+     C           WXSSTR    CHAINTBLSTR               90
+     C   90                DO
+     C                     MOVELERR,8     ERROR
+     C                     SETON                     23
+     C                     GOTO START
+     C                     ENDDO
+     C  N90                MOVELSTRNAM    WTRNAM
+     C*
+     C* Check user authority for the school
+     C                     MOVEL*BLANK    OUTCD1
+     C                     CALL 'SGM527'
+     C                     PARM INUSR#    XNUSR#  50       User#
+     C                     PARM WXSSTR    XTRNUM  30       Exam cenre
+     C                     PARM           OUTCD1  1        StatusFlag
+     C           OUTCD1    IFNE 'Y'                        NotAuthorise
+     C                     MOVELERR,9     ERROR
+     C                     SETON                     23
+     C                     GOTO START
+     C                     ENDIF
+     C                     ENDIF
+     C*
+     C*-------------------------------------------------------
+     C* NEW SEARCH FIELD ENTERED?
+     C*
+     C   02                DO                              02 = CHG ON SCR
+     C                     EXSR NEWOPT
+     C                     GOTO START
+     C                     END
+     C*
+     C*-------------------------------------------------------
+     C* ROLLUP KEY ACTIVATED, LOAD NEXT PAGE
+     C*
+     C*
+     C*-------------------------------------------------------
+     C* SEE IF THERE WAS A SELECTION (IF SUBFILE NOT EMPTY)
+     C*
+     C  N51                GOTO START                       NO DETAIL
+     C*                                                     RECORDS
+     C*----------------------------------------------------------------
+     C* PROCESS DETAIL RECORDS - FIND OUT IF ANY WERE SELECTED
+     C*
+     C                     Z-ADD0         WCNT    20
+     C                     Z-ADD0         XRRN    50
+     C           1         DO   SAVRRN    XRRN
+     C           XRRN      CHAINSCRN2                57
+     C           *IN57     IFEQ '0'
+     C*
+     C           SEL       IFNE 'I'
+     C           SEL       ANDNE'X'
+     C           SEL       ANDNE*BLANK
+     C                     MOVEL*BLANK    SEL
+     C                     UPDATSCRN2
+     C                     MOVELERR,6     ERROR
+     C                     ENDIF
+     C*
+     C           SEL       IFEQ 'I'
+     C                     MOVEL'2'       OPT     1        sel protected
+     C                     CALL 'SXM542'
+     C                     PARM           YXSBCH
+     C                     PARM           WRTIME  20
+     C                     PARM           FRDTE   80
+     C                     PARM           TODTE   80
+     C                     PARM           BASE#   30
+     C                     PARM           OPT     1        can not sel
+     C                     PARM           ETYPE   1
+     C*
+     C                     MOVEL*BLANK    SEL
+     C                     UPDATSCRN2
+     C                     ENDIF
+     C           SEL       IFEQ 'X'
+     C                     ADD  1         WCNT
+     C                     ENDIF
+     C                     ENDIF
+     C                     END                             END DO 99
+     C*
+     C  NKG                GOTO START
+     C*
+     C                     Z-ADD0         YRRN    50
+     C           1         DO   SAVRRN    YRRN
+     C*
+     C           YRRN      CHAINSCRN2                98
+     C           *IN98     IFEQ '0'
+     C           SEL       IFEQ 'X'
+     C                     Z-ADDYXSBCH    WXSBCH
+     C                     MOVEL'OK'      WSTS
+     C                     GOTO END
+     C                     ENDIF
+     C                     ENDIF
+     C                     ENDDO                           SAVRRN
+     C*
+    ˜C           END       TAG
+     C                     SETON                     LR
+     C                     RETRN
+     C*****************************************************************
+     C* A NEW SELECTION OPTION WAS SPECIFIED SO GO AND REDISPLAY THE
+     C* SUBFILE
+     C*
+     C           NEWOPT    BEGSR
+     C*
+     C           WEXSTD    SETLLSXMSDHL3
+     C*
+     C                     Z-ADD0         RRN     50
+     C                     Z-ADD0         SAVRRN  50
+     C                     SETON                     50
+     C                     WRITESCRN1
+     C                     SETOF                     505155
+     C                     EXSR LDSFLE
+     C*
+     C                     ENDSR
+     C********************************************************************
+     C* LDSFLE - LOAD ONE PAGE OF SUBFILE.                               *
+     C********************************************************************
+     C           LDSFLE    BEGSR
+     C*
+     C                     SETOF                     55
+     C                     READ SXMSDHL3                 55
+     C           *IN55     DOWEQ'0'
+     C*
+     C           SXSSTS    IFNE 'S'
+     C                     GOTO NXTSDH
+     C                     ENDIF
+     C           SXSDTE    IFGT WEXEND
+     C                     GOTO NXTSDH
+     C                     ENDIF
+     C           WXMNUM    IFNE *ZEROS
+     C           WXMNUM    ANDNESXEXMN
+     C                     GOTO NXTSDH
+     C                     ENDIF
+     C           WXSSTR    IFNE *ZEROS
+     C           WXSSTR    ANDNESXSSTR
+     C                     GOTO NXTSDH
+     C                     ENDIF
+     C*
+     C                     Z-ADDSXSBCH    YXSBCH
+     C                     Z-ADD0         VXSDTE
+     C                     CALL 'DAT507'
+     C                     PARM SXSDTE    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C                     Z-ADDOTDATE    VXSDTE
+     C                     Z-ADDSXSDTE    YXSDTE
+     C*
+     C* Check user authority for the school
+     C                     MOVEL*BLANK    OUTCD1
+     C                     CALL 'SGM527'
+     C                     PARM INUSR#    XNUSR#  50       User#
+     C                     PARM SXSSTR    XTRNUM  30       Exam cenre
+     C                     PARM           OUTCD1  1        StatusFlag
+     C           OUTCD1    IFNE 'Y'                        NotAuthorise
+     C                     GOTO NXTSDH
+     C                     ENDIF
+     C*
+     C                     MOVEL*BLANKS   YXSSTN
+     C           SXSSTR    CHAINTBLSTR               91
+     C  N91                MOVELSTSHRT    YXSSTN
+     C                     Z-ADDSXSSTR    YXSSTR
+     C*
+     C                     MOVEL*BLANKS   YXMSNM
+     C                     MOVEL*BLANKS   YXMNAM
+     C           SXEXMN    CHAINSGMEXM               91
+     C  N91                MOVELSXMSNM    YXMSNM
+     C  N91                MOVELSXMNAM    YXMNAM
+     C*
+     C                     Z-ADDSXSSTI    YXSSTI
+     C                     Z-ADDSXSETI    YXSETI
+     C*Count Number of candidates
+     C                     Z-ADD0         CAND#
+     C           YXSBCH    SETLLSXMSDD
+     C           YXSBCH    READESXMSDD                   92
+     C           *IN92     DOWEQ'0'
+     C           SXDSTS    IFEQ 'S'
+     C                     ADD  1         CAND#
+     C                     ENDIF
+     C           YXSBCH    READESXMSDD                   92
+     C                     ENDDO
+     C*
+     C  N51                SETON                     51
+     C                     ADD  1         RRN
+     C                     MOVE *BLANK    SEL
+     C                     WRITESCRN2
+    ˜C           NXTSDH    TAG
+     C                     READ SXMSDHL3                 55
+     C                     ENDDO
+     C*
+     C                     Z-ADD1         SFSTRT
+     C                     Z-ADDRRN       SAVRRN
+     C                     ENDSR
+     C********************************************************************
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C*
+     O* T A B L E S
+     O*=====================================================================
+**
+       Exam Period must not be blank.                        1
+       Exam Period not valid, please check.                  2
+       Exam Code does not exist, please check.               3
+          Reporting Time must not be blank.                  4
+    Reporting Time must not be >= 60 minutes.                5
+       Please key in X=SELECT and I=VIEW Detail only.        6
+     No Records available for select, please check.          7
+       Exam centre not valid, please check.                  8
+You are not authorised to access this exam centre records.   9

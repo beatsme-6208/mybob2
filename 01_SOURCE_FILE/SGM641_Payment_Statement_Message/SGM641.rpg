@@ -1,0 +1,200 @@
+     F**************************************************************
+     F*  JDA SOFTWARE SERVICES                                     *
+     F*                                                            *
+     F*  PROGRAM NAME : SGM641                                     *
+     F*  PROGRAM USE  : Payment Statement Message Maintenance      *
+     F*                                                            *
+     F*  WRITTEN BY   : Janice Tay                                 *
+     F*  DATE WRITTEN : 27/04/2005                                 *
+     F*                                                            *
+    F**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     FSGM641FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN2
+     FMENUCTL IF  E                    DISK                           UC
+     FARCLTR  UF  E           K        DISK                      A
+     FOPTIONS IF  E           K        DISK                           UC
+     E*=====================================================================
+     E                    DSC     1   2 50
+     E                    ERR     1   3 60
+     E*=====================================================================
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+     I*
+    C*****************************************************************
+     C           *ENTRY    PLIST
+     C                     PARM           PROTCT  1
+    C*
+    C*
+     C                     Z-ADD0         MSGCD1
+     C                     Z-ADD0         MSGCD2
+     C                     OPEN OPTIONS
+     C           8245      CHAINOPTIONS              99
+     C                     Z-ADDCTLQNV    MSGCD1  50
+     C           8246      CHAINOPTIONS              99
+     C                     Z-ADDCTLQNV    MSGCD2  50
+     C                     CLOSEOPTIONS
+    C*
+     C                     Z-ADDMSGCD1    WTRNBR
+    C*
+     C                     Z-ADD0         SYSDAT
+     C                     CALL 'DATE10'
+     C                     PARM 0         SYSDAT
+    C*
+    C*
+     C                     EXSR SETUP
+    C*
+    C*-----If protect = 'Y' then this program is used as an inquiry
+     C           PROTCT    IFEQ 'Y'
+     C                     SETON                     18
+     C                     GOTO HERE
+     C                     END
+    C*
+     C           SCR4      TAG
+     C                     EXFMTSCRN4
+     C                     MOVE *BLANKS   ERROR
+     C                     SETOF                     21
+    C*
+    C*----- Cmd 01 = Return
+     C   KA                GOTO END
+    C*
+    C*----- Cmd 03 = Search Message #
+     C   KC                DO                              CMD 03
+     C                     Z-ADDWTRNBR    QTRNBR
+     C                     CALL 'ARR639  '
+     C                     PARM           QTRNBR  50
+     C                     Z-ADDQTRNBR    WTRNBR
+     C                     END                             END DO (KC)
+    C*
+    C* validate message #
+     C           WTRNBR    IFNE MSGCD1
+     C           WTRNBR    ANDNEMSGCD2
+     C                     MOVELERR,1     ERROR
+     C                     SETON                     21
+     C                     GOTO SCR4
+     C                     ENDIF
+    C*
+     C           WTRNBR    IFEQ MSGCD1
+     C                     MOVELDSC,1     WTRNBT
+     C                     ENDIF
+     C           WTRNBR    IFEQ MSGCD2
+     C                     MOVELDSC,2     WTRNBT
+     C                     ENDIF
+    C*
+     C  NKG                GOTO SCR4
+    C*
+     C           HERE      TAG
+     C                     EXSR FILIN
+    C*
+    C*----- Show Screen
+     C           START     TAG
+     C                     WRITESCRN3
+     C                     EXFMTSCRN1
+     C                     MOVE *BLANK    ERROR
+     C                     MOVEA'00'      *IN,20
+    C*
+    C*----- Cmd 01 - Return
+     C   KA                DO
+     C                     GOTO SCR4
+     C                     END
+    C*
+     C           CHKCOD    TAG
+    C*
+     C                     Z-ADDSFLLOC    SFSTRT           START DISPLY
+    C*
+    C*----------------------------------------------------------------
+    C*  Cmd 07 - Accept Records
+     C  NKG                GOTO START
+    C*
+     C  N18                EXSR FILOUT                      Write File
+     C                     GOTO SCR4
+    C*
+     C           END       TAG
+     C                     SETON                     LR
+    C*****************************************************************
+    C* Retrieve File information from TEXT Detail
+     C           FILIN     BEGSR
+    C*
+     C                     Z-ADD0         RRN     50
+     C                     Z-ADD0         SAVRRN  50
+     C                     Z-ADD0         HLDRRN  50
+     C                     MOVE *ZEROS    SFSTRT
+     C                     SETON                     50
+     C                     WRITESCRN1
+     C                     SETOF                     5055
+    C*
+     C           WTRNBR    SETLLARCLTR
+    C*
+    C*----- Start the sub-file
+     C                     SETOF                     55
+     C           READER    TAG
+     C                     MOVE *BLANKS   LTRMSG
+     C                     Z-ADD0         LTRSEQ
+     C           WTRNBR    READEARCLTR                   55
+     C   55                GOTO ENDSFL
+    C*
+     C  N51                SETON                     51
+    C*
+     C                     MOVE LTRMSG    INTEXT
+     C                     Z-ADDLTRSEQ    RRN
+     C                     Z-ADDLTRSEQ    INSEQ
+     C                     WRITESCRN2
+     C                     GOTO READER
+    C*
+     C           ENDSFL    TAG
+    C*
+     C                     Z-ADD1         SFSTRT
+     C                     Z-ADDRRN       SAVRRN
+    C*
+     C                     SETOF                     55
+     C                     ENDSR
+    C*****************************************************************
+    C*----- First Time Situation
+     C           SETUP     BEGSR
+     C                     Z-ADD4         SCRNSZ  30       Screen Size
+    C*
+     C                     OPEN MENUCTL                    Open and
+     C           1         CHAINMENUCTL              99    Read once
+     C                     CLOSEMENUCTL                    Only Titles
+    C*
+     C                     SETOF                     18
+    C*
+     C                     ENDSR
+    C*****************************************************************
+    C*
+    C* Write File information back into Letter Text File
+     C           FILOUT    BEGSR
+    C*
+     C           KEYSEQ    KLIST
+     C                     KFLD           WTRNBR
+     C                     KFLD           INSEQ
+    C*
+    C*----- Write out the Sub-File Records
+    C*
+     C           1         DO   4         RRN
+    C*
+     C           RRN       CHAINSCRN2                99
+     C   99                GOTO ENDOUT
+    C*
+     C           KEYSEQ    CHAINARCLTR               99
+     C           *IN99     IFEQ '0'
+     C                     MOVE INTEXT    LTRMSG
+     C                     Z-ADD0         LTRDLQ
+     C                     UPDATRARCLTR
+     C                     ELSE
+     C                     Z-ADD0         LTRDLQ
+     C                     Z-ADDWTRNBR    LTRNBR
+     C                     Z-ADDINSEQ     LTRSEQ
+     C                     MOVE INTEXT    LTRMSG
+     C                     WRITERARCLTR
+     C                     END
+    C*
+     C                     END
+    C*
+     C           ENDOUT    ENDSR
+    C*****************************************************************
+**   DSC
+     Message For Non-GIRO Students                              01
+     Message For GIRO Students                                  02
+**   ERR
+            Message Number is not valid.
+            Your messages have been printed.

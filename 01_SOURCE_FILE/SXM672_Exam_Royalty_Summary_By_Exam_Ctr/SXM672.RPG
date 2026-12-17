@@ -1,0 +1,291 @@
+    šH*****************************************************************
+    šH*  PROGRAM NAME  :  SPM672                                      *
+    šH*  DATE WRITTEN  :  14/12/2015                                  *
+    šH*  WRITTEN BY    :  TAYLH                                       *
+    šH*  DESCRIPTION   :  Print Sch Exam Royalty Summary by ExamCentre*
+    šH**                                                             **
+    šH** Date     Name     Description                               **
+    šH** 030417   TAYLH    Chg sch to exam centre for report         **
+    šH*---------------------------------------------------------------*
+     FSXM672FMCF  E                    WORKSTN
+     FMENUCTL IF  E                    DISK                           UC
+    šF*****************************************************************
+     E                    DSC     1   3 60               ERROR MESSAGE
+     E                    ERR     1  10 60               ERROR MESSAGE
+    šE*******************************************************
+     I           SDS
+     I*           PROGRAM DATA STRUCTURE
+     I                                     *PROGRAM QPROG                 Screen
+     I                                     *PARMS   QPARMS                Number
+     I                                      244 253 QJOBN                 System
+     I                                      254 263 QUSER                 System
+    šI***** Input Specification ***************************************
+    šI** DATE - YYYYMMDD
+     I            DS
+     I                                        1   80TEMDAT
+     I                                        1   60TEMMM
+     I                                        7   80TEMDD
+     I*=====================================================================
+     C*
+     C           *ENTRY    PLIST
+     C                     PARM           YYMM    60
+     C                     PARM           WOPT    1
+     C                     PARM           XRUNDT  60       run at date
+     C                     PARM           XRUNTM  60       run at time
+     C                     PARM           XCMDKY  2
+     C*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+    šC*
+    šC** to retrieve current system date
+    šC*
+     C                     CALL 'DATGET'
+     C                     PARM 0         QDATE   60       system date
+    šC*
+     C                     Z-ADD0         XCENT   10       system cent
+     C                     Z-ADD0         XDATE   60       system date
+    šC*
+     C                     CALL 'DATCHG'
+     C                     PARM QDATE     XNDATE  60       in date
+     C                     PARM 'SYS'     XNFORM  3        in format
+     C                     PARM 'YMD'     OTFORX  3        out format
+     C           XDATE     PARM 0         OTDATX  60       out date
+     C           XCENT     PARM 0         OTCENT  10       out century
+    šC*
+    šC* Get the screen system date with the century inclusive
+     C*
+     C                     CALL 'DAT508'
+     C                     PARM 0         SYSDAT           With Century
+     C*
+     C                     Z-ADD0         XXRUND           run at date
+     C                     Z-ADD0         XRUNTM           run at time
+     C                     Z-ADDQDATE     XRUNDT           run at date
+    šC*
+     C                     TIME           TTIME   60
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM SYSDAT    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C                     Z-ADDOTDATE    CURDTE  80       System Date
+     C*
+     C*--------------------Current YYYYMM
+     C*
+     C                     MOVELCURDTE    CURYM   60
+     C*
+˜    C           START     TAG
+     C*
+     C                     EXFMTSCRN1
+     C                     MOVEA'000000'  *IN,21
+     C                     MOVEL*BLANKS   ERROR  60
+     C*
+    šC* Cmd 01 = Return
+     C   KA                DO
+     C                     MOVE 'KA'      XCMDKY
+     C                     GOTO END
+     C                     ENDDO                           KA
+     C*
+     C                     MOVELYYMM      VYY     40
+    šC*
+    šC*  Validate Year/Month
+    šC*
+     C           YYMM      IFEQ *ZERO
+     C                     MOVELERR,1     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ELSE
+     C                     Z-ADD0         TEMDAT
+     C                     Z-ADD0         TEMMM
+     C                     Z-ADD0         TEMDD
+     C                     Z-ADDYYMM      TEMMM
+     C                     Z-ADD01        TEMDD
+     C                     Z-ADDTEMDAT    XYYMM   80        YMD
+     C                     Z-ADD0         ZYYMM   80        DMY
+     C                     CALL 'DAT507'
+     C                     PARM XYYMM     INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           ZYYMM     PARM           OTDATE  80        DMY
+     C*
+    šC*  In valid DDMMYYYY format
+     C                     MOVEL*BLANKS   ERRFDT
+     C                     CALL 'SGM525'
+     C                     PARM ZYYMM     INDATE  80       DMY
+     C                     PARM           ERRFDT  1
+     C           ERRFDT    IFEQ 'Y'
+     C                     MOVELERR,6     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDIF
+    šC*  in valid year range
+     C                     MOVEL*BLANKS   ERRFDT
+     C                     CALL 'DAT506'
+     C                     PARM ZYYMM     INDATE  80       DMY
+     C                     PARM           ERRFDT  1
+     C                     PARM           ERROR
+     C           ERRFDT    IFEQ 'Y'
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDIF
+     C                     ENDIF                           WFRMTH<>0
+     C*
+    šC*  Validate option entered
+     C           WOPT      IFEQ *BLANK
+     C                     MOVELERR,7     ERROR
+     C                     SETON                     24
+     C                     GOTO START
+     C                     ENDIF
+     C           WOPT      IFNE '1'
+     C           WOPT      ANDNE'2'
+     C           WOPT      ANDNE'3'
+     C                     MOVELERR,8     ERROR
+     C                     SETON                     24
+     C                     GOTO START
+     C                     ENDIF
+     C                     MOVEL*BLANK    WDESC
+     C           WOPT      IFEQ '1'
+     C                     MOVELDSC,1     WDESC
+     C                     ENDIF
+     C           WOPT      IFEQ '2'
+     C                     MOVELDSC,2     WDESC
+     C                     ENDIF
+     C           WOPT      IFEQ '3'
+     C                     MOVELDSC,3     WDESC
+     C                     ENDIF
+    šC*
+    šC** to skip validation if run at date & time are zero
+    šC*
+     C           XXRUND    IFEQ 0
+     C           XRUNTM    ANDEQ0
+     C                     GOTO SKIP
+     C                     ENDIF                           xxrund=0
+    šC*
+    šC** to validate run at date
+    šC*
+     C           XXRUND    IFEQ 0
+     C                     SETON                     22
+     C                     MOVELERR,2     ERROR
+     C                     GOTO START
+     C                     ELSE                            xxrund<>0
+    šC*
+     C                     Z-ADD0         XRUNCN  10       run at cent
+     C                     Z-ADD0         XRUNDT  60       run at date
+     C                     CALL 'DAT505'
+     C                     PARM 0         XRUNCN           run at cent
+     C                     PARM 0         XRUNDT           run at date
+     C                     PARM           XXRUND           run at date
+    šC*
+     C                     CALL 'IDATE'
+     C                     PARM           XRUNDT           run at date
+     C                     PARM *BLANK    ERRYN   1        error y/n?
+     C                     PARM 'SYS'     XNFORM           in format
+     C           ERRYN     IFEQ 'Y'
+     C                     SETON                     22
+     C                     MOVELERR,2     ERROR
+     C                     GOTO START
+     C                     ENDIF                           erryn='y'
+     C                     ENDIF                           xxrund=0
+    šC*
+    šC** to validate run at date year
+    šC*
+     C                     CALL 'DAT506'
+     C                     PARM           XXRUND           run at date
+     C                     PARM *BLANK    XERROR  1        error y/n?
+     C                     PARM *BLANK    ERRMSG 34        error msg
+     C           XERROR    IFEQ 'Y'
+     C                     MOVELERRMSG    ERROR
+     C                     SETON                     22
+     C                     GOTO START
+     C                     ENDIF                           xerror='y'
+    šC*
+     C                     Z-ADD0         SCHCEN  10       run at cent
+     C                     Z-ADD0         SCHDAT  60       run at date
+     C                     CALL 'DATCHG'
+     C                     PARM XRUNDT    XNDATE           in date
+     C                     PARM 'SYS'     XNFORM           in format
+     C                     PARM 'YMD'     OTFORX           out format
+     C           SCHDAT    PARM 0         OTDATX           out date
+     C           SCHCEN    PARM 0         OTCENT           out century
+    šC*
+    šC** to validate run at date <= current date
+    šC*
+     C           SCHCEN    IFLT XCENT
+     C                     SETON                     22
+     C                     MOVELERR,3     ERROR
+     C                     GOTO START
+     C                     ENDIF                           schcen<xcent
+    šC*
+     C           SCHCEN    IFEQ XCENT
+     C           SCHDAT    ANDLTXDATE
+     C                     SETON                     22
+     C                     MOVELERR,3     ERROR
+     C                     GOTO START
+     C                     ENDIF                           schcen=xcent
+    šC*
+    šC** to validate run at time
+    šC*
+     C           XRUNTM    IFEQ 0
+     C                     SETON                     23
+     C                     MOVELERR,4     ERROR
+     C                     GOTO START
+     C                     ENDIF                           xruntm=0
+    šC*
+     C           XRUNTM    IFLT 0
+     C           XRUNTM    ORGT 235959
+     C                     SETON                     23
+     C                     MOVELERR,5     ERROR
+     C                     GOTO START
+     C                     ENDIF                           xruntm<0
+    šC*
+     C           XRUNTM    DIV  100       XMINUT  20       minutes
+     C                     Z-ADDXRUNTM    XSECND  20       seconds
+    šC*
+     C           XMINUT    IFGT 59
+     C                     SETON                     23
+     C                     MOVELERR,5     ERROR
+     C                     GOTO START
+     C                     ENDIF                           xminut>59
+    šC*
+     C           XSECND    IFGT 59
+     C                     SETON                     23
+     C                     MOVELERR,5     ERROR
+     C                     GOTO START
+     C                     ENDIF                           xsecnd>59
+    šC*
+     C                     TIME           QTIME   60       system time
+     C           SCHCEN    IFEQ XCENT
+     C           SCHDAT    ANDEQXDATE
+     C           XRUNTM    ANDLTQTIME
+     C                     SETON                     23
+     C                     MOVELERR,5     ERROR
+     C                     GOTO START
+     C                     ENDIF                           schcen=xcent
+    šC*
+    ˜C           SKIP      TAG
+     C*
+     C  NKG                GOTO START
+     C*                                                                -----
+     C                     MOVE 'KG'      XCMDKY
+     C*                                                                -----
+˜    C           END       TAG
+     C                     SETON                     LR
+     C                     RETRN
+     C*
+     O* T A B L E S
+     O*=====================================================================
+**
+YMS Schools                                                         01
+Satellite Schools                                                   02
+Both YMS & Satellite Schools                                        03
+**
+      Exam Year/Month must not be blank.                            01
+                Invalid Run at Date entered.                        02
+         Run at Date cannot be before Current Date.                 03
+   Run at Time can only be 0 if the Run at Date is blank.           04
+               Invalid Run at Time entered.                         05
+   Year/Month must be in YYYYMM format.                             06
+  'Print For' must not be blank.                                    07
+  'Print For' must be '1'-YMS, '2'-Satellite,'3'-Both.              08
+    š *****************************************************************

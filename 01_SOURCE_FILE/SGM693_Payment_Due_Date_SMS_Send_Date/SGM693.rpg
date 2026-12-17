@@ -1,0 +1,370 @@
+    F**++++++++++++++++++++++++++++++++++++++++++**++++++++++++++****
+     F* Created By   : Janice Tay                                     *
+     F* Date Created : 28/04/2017                                     *
+     F* Yamaha Req.  :                                                *
+     F* Notes        : Payment Due Date SMS Reminder Send Date Mtd    *
+    F**++++++++++++++++++++++++++++++++++++++++++**++++++++++++++****
+     FSGM693FMCF  E                    WORKSTN
+     FMENUCTL IF  E                    DISK
+     FSCHUSR  IF  E           K        DISK
+     FSGMPTB  UF  E           K        DISK                      A
+     F*=====================================================================
+     E                    ERR     1  10 60               ERROR MESSAGES
+     F*=====================================================================
+     I            DS
+     I                                        1  60 ERMSG
+     I                                       35  40 EFRNM
+     I                                       46  51 ETONM
+    I** DATE - DDMMYY
+     I            DS
+     I                                        1   80TEMDAT
+     I                                        1   60TEMMM
+     I                                        7   80TEMDD
+     I           SDS
+     I*           PROGRAM DATA STRUCTURE
+     I                                     *PROGRAM QPROG                 Screen
+     I                                     *PARMS   QPARMS                Number
+     I                                      244 253 QJOBN                 System
+     I                                      254 263 QUSER                 System
+     I*=====================================================================
+      *
+     C           *ENTRY    PLIST
+     C                     PARM           INNUMA  50
+    C*
+     C           KEYS1     KLIST
+     C                     KFLD           WPBPGM  8
+     C                     KFLD           WPBIYM
+     C                     KFLD           WPBDAY
+     C                     MOVEL'SST979'  WPBPGM
+    C*
+     C                     Z-ADDINNUMA    USRID   50
+      *
+     C           1         CHAINMENUCTL              99
+    C*
+    C* Get the screen system date with the century inclusive
+     C                     CALL 'DAT508'
+     C                     PARM           SCDATE  80       With Century
+    C*
+     C                     CALL 'DAT507'
+     C                     PARM SCDATE    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C                     Z-ADDOTDATE    WSYSDT  80
+    C*
+     C                     TIME           TTIME   60
+    C*
+    C           SCR01     TAG
+     C                     EXFMTSCRN1
+     C                     MOVEA'00000'   *IN,21
+     C                     MOVEL*BLANKS   ERROR
+      *
+     C   KA                GOTO END                        CMD 01 - EXIT
+    C*
+    C*  Cmd 03 = Search Generation date
+     C   KC                DO                              CMD 03
+     C                     Z-ADD*ZEROS    ZPBIYM
+     C                     CALL 'SGM632'
+     C                     PARM 'SST979'  ZPBPGM  8
+     C                     PARM           ZPBIYM  60
+     C                     PARM           ZPBDAY  20
+     C           ZPBIYM    CABEQ*ZEROS    SCR01
+     C                     Z-ADDZPBIYM    WPBIYM
+     C                     Z-ADDZPBDAY    WPBDAY
+     C                     GOTO GETREC
+     C                     ENDDO
+    C*
+    C*  Cmd 05 = Print File
+     C   KE                DO                              CMD 05
+     C                     EXSR PRINT
+     C                     GOTO SCR01
+     C                     ENDDO
+    C*
+    C*  Cmd 09 = Add rec
+     C   KI                DO                              CMD 05
+     C                     SETON                     51
+     C                     SETOF                     52
+     C                     Z-ADD0         WPBIYM
+     C                     Z-ADD0         WPBDAY
+     C                     EXSR INITS2
+     C                     GOTO SCR02
+     C                     ENDDO
+      *
+      *--ROLLUP/ROLLDOWN PROCESSING------------------------
+     C   88                DO
+     C                     SETOF                     55
+     C           WPBPGM    READESGMPTB              N    55
+     C   55                DO
+     C           WPBPGM    SETLLSGMPTB
+     C           WPBPGM    READESGMPTB              N    55
+     C                     ENDDO
+     C  N55                Z-ADDSPBIYM    WPBIYM
+     C  N55                Z-ADDSPBDAY    WPBDAY
+     C                     GOTO SCR01
+     C                     ENDDO
+     C*
+     C   89                DO
+     C                     SETOF                     55
+     C           WPBPGM    REDPESGMPTB              N    55
+     C   55                DO
+     C           WPBPGM    SETGTSGMPTB
+     C           WPBPGM    REDPESGMPTB              N    55
+     C                     ENDDO
+     C  N55                Z-ADDSPBIYM    WPBIYM
+     C  N55                Z-ADDSPBDAY    WPBDAY
+     C                     GOTO SCR01
+     C                     ENDDO
+      *----------------------------------------------------
+    C*
+      * Validate the statement month YYYYMM
+     C           WPBIYM    IFEQ *ZEROS
+     C                     MOVELERR,1     ERROR
+     C                     SETON                     21
+     C                     GOTO SCR01
+     C                     ENDIF
+      *
+     C                     Z-ADD0         TEMDAT
+     C                     Z-ADD0         TEMMM
+     C                     Z-ADD0         TEMDD
+     C                     Z-ADDWPBIYM    TEMMM
+     C                     Z-ADD01        TEMDD
+     C                     Z-ADDTEMDAT    XPBIDT  80        YMD
+     C                     Z-ADD0         ZPBIDT  80        DMY
+     C                     CALL 'DAT507'
+     C                     PARM XPBIDT    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           ZPBIDT    PARM           OTDATE  80        DMY
+    C*
+    C*  In valid DDMMYYYY format
+     C                     MOVEL*BLANKS   ERRFDT
+     C                     CALL 'SGM525'
+     C                     PARM ZPBIDT    INDATE  80       DMY
+     C                     PARM           ERRFDT  1
+     C           ERRFDT    IFEQ 'Y'
+     C                     MOVELERR,2     ERROR
+     C                     SETON                     21
+     C                     GOTO SCR01
+     C                     ENDIF
+    C*  in valid year range
+     C                     MOVEL*BLANKS   ERRFDT
+     C                     CALL 'DAT506'
+     C                     PARM ZPBIDT    INDATE  80       DMY
+     C                     PARM           ERRFDT  1
+     C                     PARM           ERROR
+     C           ERRFDT    IFEQ 'Y'
+     C                     SETON                     21
+     C                     GOTO SCR01
+     C                     ENDIF
+    C*
+    C* validate rec exist
+     C           KEYS1     CHAINSGMPTB               99
+     C   99                DO                              EXIST
+     C                     MOVELERR,6     ERROR
+     C                     SETON                     2122
+     C                     GOTO SCR01
+     C                     ENDDO
+     C*
+     C  NKG                GOTO SCR01
+    C*
+    C           GETREC    TAG
+     C                     EXSR INITS2                     Init Scr 2
+     C                     SETON                     51    Default no rec
+     C           KEYS1     CHAINSGMPTB               99
+    C*
+    C* If rec was found,then
+     C  N99                DO                              EXIST
+     C                     MOVELSPBDSC    WPBDSC
+     C                     Z-ADDSPBDAY    WPBDAY
+    C*
+     C                     CALL 'DAT507'
+     C                     PARM SPBUDT    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           VPBUDT    PARM           OTDATE  80
+     C                     Z-ADDSPBUID    WPBUID
+     C                     Z-ADDSPBUTI    WPBUTI
+    C*
+     C           SPBUID    CHAINSCHUSR               97
+     C  N97                MOVELSCHNAM    WPBUIT
+     C                     SETOF                     51    REC FOUND
+    C*
+     C                     SETOF                     52    AlwUPD
+     C                     Z-ADD0         WPBDAT  80
+     C           SPBIYM    MULT 100       WPBDAT
+     C                     ADD  SPBDAY    WPBDAT
+     C           WPBDAT    IFLT WSYSDT
+     C                     SETON                     52    NotAlwUPD
+     C                     ENDIF
+     C                     ENDDO
+      *
+     C* = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+    C*
+    C           SCR02     TAG
+     C                     EXFMTSCRN2
+     C                     MOVEA'0000'    *IN,21
+     C                     MOVEL*BLANKS   ERROR
+    C*
+    C*
+    C*  Cmd 01 = Return
+     C   KA                GOTO SCR01
+      *
+    C*
+    C*  Cmd 24 = Delete Rec
+     C   KY      KEYS1     CHAINSGMPTB               99
+     C   KYN99             DO
+     C                     DELETSGMPTB
+     C                     ENDDO                           KYN99
+     C   KY                GOTO SCR01
+    C*
+    C*
+    C* For ADD mode
+     C   51                DO
+      * Validate the statement month YYYYMM
+     C           WPBIYM    IFEQ *ZEROS
+     C                     MOVELERR,1     ERROR
+     C                     SETON                     21
+     C                     GOTO SCR02
+     C                     ENDIF
+      *
+     C                     Z-ADD0         TEMDAT
+     C                     Z-ADD0         TEMMM
+     C                     Z-ADD0         TEMDD
+     C                     Z-ADDWPBIYM    TEMMM
+     C                     Z-ADD01        TEMDD
+     C                     Z-ADDTEMDAT    XPBIDT  80        YMD
+     C                     Z-ADD0         ZPBIDT  80        DMY
+     C                     CALL 'DAT507'
+     C                     PARM XPBIDT    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           ZPBIDT    PARM           OTDATE  80        DMY
+    C*
+    C*  In valid DDMMYYYY format
+     C                     MOVEL*BLANKS   ERRFDT
+     C                     CALL 'SGM525'
+     C                     PARM ZPBIDT    INDATE  80       DMY
+     C                     PARM           ERRFDT  1
+     C           ERRFDT    IFEQ 'Y'
+     C                     MOVELERR,2     ERROR
+     C                     SETON                     21
+     C                     GOTO SCR02
+     C                     ENDIF
+    C*  in valid year range
+     C                     MOVEL*BLANKS   ERRFDT
+     C                     CALL 'DAT506'
+     C                     PARM ZPBIDT    INDATE  80       DMY
+     C                     PARM           ERRFDT  1
+     C                     PARM           ERROR
+     C           ERRFDT    IFEQ 'Y'
+     C                     SETON                     21
+     C                     GOTO SCR02
+     C                     ENDIF
+     C                     ENDDO                            Do 51
+    C*
+      * Validate Day Number
+     C           WPBDAY    IFEQ *ZEROS
+     C                     MOVELERR,3     ERROR
+     C                     SETON                     22
+     C                     GOTO SCR02
+     C                     ENDIF
+    C*
+    C*  In valid DDMMYYYY format
+     C                     Z-ADD0         TEMDAT
+     C                     Z-ADD0         TEMMM
+     C                     Z-ADD0         TEMDD
+     C                     Z-ADDWPBIYM    TEMMM
+     C                     Z-ADDWPBDAY    TEMDD
+     C                     Z-ADDTEMDAT    XPBIDT            YMD
+     C                     Z-ADD0         ZPBIDT
+    C*
+     C                     CALL 'DAT507'
+     C                     PARM XPBIDT    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           ZPBIDT    PARM           OTDATE  80        DMY
+    C*
+     C                     MOVEL*BLANKS   ERRFDT
+     C                     CALL 'SGM525'
+     C                     PARM ZPBIDT    INDATE  80       DMY
+     C                     PARM           ERRFDT  1
+     C           ERRFDT    IFEQ 'Y'
+     C                     MOVELERR,4     ERROR
+     C                     SETON                     22
+     C                     GOTO SCR02
+     C                     ENDIF
+    C*
+    C* For Add mode, check for rec exist
+     C   51                DO
+     C           XPBIDT    IFLE WSYSDT
+     C                     MOVELERR,7     ERROR
+     C                     SETON                     22
+     C                     GOTO SCR02
+     C                     ENDIF
+    C*
+     C           KEYS1     CHAINSGMPTB               97
+     C  N97                DO
+     C                     MOVELERR,5     ERROR
+     C                     SETON                     2122
+     C                     GOTO SCR02
+     C                     ENDDO
+     C                     ENDDO                             Do 51
+    C*
+     C  NKG                GOTO SCR02
+    C*
+    C* If chg mode,existing rec then update else create new rec
+     C                     Z-ADDWPBIYM    SPBIYM
+     C                     Z-ADDWPBDAY    SPBDAY
+     C                     MOVELWPBDSC    SPBDSC
+     C                     Z-ADDWSYSDT    SPBUDT
+     C                     Z-ADDTTIME     SPBUTI
+     C                     Z-ADDUSRID     SPBUID
+    C*
+     C  N51N99             UPDATRSGMPTB
+     C   51                DO
+     C                     MOVEL'SST979'  SPBPGM
+     C                     Z-ADDWSYSDT    SPBCDT
+     C                     Z-ADDTTIME     SPBCTI
+     C                     Z-ADDUSRID     SPBCID
+     C                     WRITERSGMPTB
+     C                     ENDDO
+    C*
+     C                     GOTO SCR01
+    C*
+    C           END       TAG
+     C                     SETON                     LR
+     C**===============================================================
+     C           PRINT     BEGSR
+     C                     CALL 'SBM001'
+     C                     PARM 'SGM633'  PGNAME 10        Pgm Name
+     C                     PARM 'SST979'  PGNPAR  8        Parameter
+     C                     ENDSR
+     C**===============================================================
+     C* Initialise Scr 2 variables
+     C**===============================================================
+     C           INITS2    BEGSR
+     C                     MOVEL*BLANK    WPBDSC
+     C                     Z-ADD0         VPBUDT
+     C                     Z-ADD0         WPBUTI
+     C                     Z-ADD0         WPBUID
+     C                     MOVEL*BLANK    WPBUIT
+    C*
+     C                     Z-ADD0         SPBIYM
+     C                     MOVEL*BLANK    SPBDSC
+     C                     Z-ADD0         SPBDAY
+     C                     Z-ADD0         SPBCDT
+     C                     Z-ADD0         SPBCTI
+     C                     Z-ADD0         SPBCID
+     C                     Z-ADD0         SPBUDT
+     C                     Z-ADD0         SPBUTI
+     C                     Z-ADD0         SPBUID
+     C                     ENDSR
+     C**===============================================================
+** ERROR MESSAGES TABLE........60 LENGTH..................
+     Generate month must be entered.                            01
+     Generate month must be in YYYYMM format.                   02
+     Day number must be entered.                                03
+     Day number must within the generate month.                 04
+     Generate rec with the same date exist.Pls check.           05
+     Statement generate rec does not exist.Pls check.           06
+     Statement generate date must be > System date.             07

@@ -1,0 +1,483 @@
+    F**++++++++++++++++++++++++++++++++++++++++++**++++++++++++++****
+    F*  Created By   : Tay Lai Hoon Janice                          **
+    H** Created On   : 22/12/2000                                   **
+    H** Created By   : Janice Tay                                   **
+    H** Yamaha Req   : Closing Hours Information Maintenance        **
+    H*                                                              **
+    H**++++++++++++++++++++++++++++++++++++++++++**++++++++++++++****
+    H*  Date    Name    Description                                 *
+    H* 29/12/00 TAYLH                                               *
+    H* 01/06/05 TAYLH   Add fields in SGMCLD (type,desc)            *
+    H* 24/11/05 TAYLH   Add '?' beside Closing Type                 *
+    H* 16/02/06 TAYLH   Renamed SCDDSC to SCLREM                    *
+    H* 03/12/15 TAYLH   Not allow del if start date of closing code *
+    F**++++++++++++++++++++++++++++++++++++++++++**++++++++++++++****
+     FSGM544FMCF  E                    WORKSTN
+     FMENUCTL IF  E                    DISK                           UC
+     FSGMCLH  IF  E           K        DISK
+     FSGMCLD  UF  E           K        DISK                      A
+     F*=====================================================================
+     E                    ERR     1  20 60               ERROR MESSAGES
+     F*=====================================================================
+     I           SDS
+     I*           PROGRAM DATA STRUCTURE
+     I                                     *PROGRAM QPROG                 Screen
+     I                                     *PARMS   QPARMS                Number
+     I                                      244 253 QJOBN                 System
+     I                                      254 263 QUSER                 System
+     I*=====================================================================
+      *
+     C           *ENTRY    PLIST
+     C                     PARM           INCDEA  3        ClosingCode
+    C*
+     C           KEYDTL    KLIST
+     C                     KFLD           WCLCOD
+     C                     KFLD           WCLSDT
+     C                     KFLD           WCLSTI
+    C*
+    C** menu control file
+    C*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+      *
+     C*
+    C* Get the screen system date with the century inclusive
+     C                     CALL 'DATE10'
+     C                     PARM           SCDATE  80       With Century
+     C**
+03125C                     Z-ADD0         SYSDT8  80
+  |  C                     Z-ADD0         OTDATE
+  |  C                     CALL 'DAT507'
+  |  C                     PARM SCDATE    INDATE  80
+  |  C                     PARM 'DMY'     INFORM  3
+  |  C                     PARM 'YMD'     OTFORM  3
+03125C           SYSDT8    PARM           OTDATE  80       Start Dt    d
+    C*
+     C                     TIME           TTIME   60
+     C*
+     C                     MOVELINCDEA    WCLCOD
+     C*
+     C           WCLCOD    IFNE *BLANK
+     C           WCLCOD    CHAINSGMCLH               99
+     C  N99                MOVELSCLDSC    WCLDSC
+     C                     ENDIF
+    C*
+     C                     Z-ADD*ZEROS    WCLSDT
+     C                     Z-ADD*ZEROS    VCLSDT
+     C                     Z-ADD*ZEROS    WCLSTI
+    C*
+    C           SCR01     TAG
+     C                     EXFMTSCRN1
+     C                     MOVEA'0000000' *IN,21
+     C                     MOVEL*BLANKS   ERROR
+    C*
+    C*  Cmd 01 = Return
+     C   KA                GOTO END                        CMD 01 - EXIT
+      *
+    C*
+    C*  Cmd 02 = Search Closing Hr Code
+     C   KB                DO
+     C                     MOVEL*BLANK    OUTCD1
+     C                     MOVEL*BLANK    WCLDSC
+     C                     CALL 'SGM549'
+     C                     PARM           OUTCD1
+     C           OUTCD1    CABEQ*BLANK    SCR01
+     C                     MOVELOUTCD1    WCLCOD
+     C           WCLCOD    CHAINSGMCLH               99
+     C  N99                MOVELSCLDSC    WCLDSC
+     C                     GOTO SCR01
+     C                     ENDDO
+    C*
+    C*  Cmd 03 = Search Closing Hr Information
+     C   KC                DO
+     C                     MOVELWCLCOD    OUTCD1
+     C                     Z-ADD*ZEROS    OUTNM2
+     C                     Z-ADD*ZEROS    OUTNM3
+     C                     MOVEL*BLANK    OUTCD4
+     C                     CALL 'SGM550'
+     C                     PARM           OUTCD1  3
+     C                     PARM           OUTNM2  80
+     C                     PARM           OUTNM3  40
+     C                     PARM           OUTCD4  1
+     C           OUTCD1    IFEQ *BLANK
+     C                     GOTO SCR01
+     C                     ENDIF
+     C           OUTCD1    CHAINSGMCLH               99
+     C  N99                MOVELSCLDSC    WCLDSC
+     C                     MOVELOUTCD1    WCLCOD
+     C                     Z-ADDOUTNM2    WCLSDT
+     C                     Z-ADDOUTNM3    WCLSTI
+     C*
+     C*          Convert Start Dt to DDMMYYYY
+     C                     CALL 'DAT507'
+     C                     PARM WCLSDT    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           VCLSDT    PARM           OTDATE  80       Start Dt    d
+     C                     GOTO GETREC
+     C*
+     C                     ENDDO
+    C*
+    C*  Cmd 05 = Print File
+     C   KE                DO                              CMD 05
+     C                     EXSR PRINT
+     C                     GOTO SCR01
+     C                     ENDDO
+    C*
+    C*  Rollup/RollDown Processing -----------------------
+     C   88                DO
+     C                     SETOF                     55
+     C                     READ SGMCLD              N    55
+     C   55                MOVEL*BLANK    WCLCOD
+     C   55                Z-ADD*ZEROS    WCLSDT
+     C   55                Z-ADD*ZEROS    WCLSTI
+     C   55      KEYDTL    SETLLSGMCLD
+     C   55                READ SGMCLD              N    55
+     C  N55                DO
+     C                     MOVELSCLCOD    WCLCOD
+     C                     Z-ADDSCLSDT    WCLSDT
+     C*Convert Start Dt to DDMMYYYY
+     C                     Z-ADD0         OTDATE
+     C                     Z-ADD0         VCLSDT
+     C                     CALL 'DAT507'
+     C                     PARM WCLSDT    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           VCLSDT    PARM           OTDATE  80       Start Dt    d
+     C                     Z-ADDSCLSTI    WCLSTI
+     C                     GOTO SCR01
+     C                     ENDDO
+     C                     ENDDO
+     C*
+     C   89                DO
+     C                     SETOF                     55
+     C                     READPSGMCLD              N    55
+     C   55                MOVEL*HIVAL    WCLCOD
+     C   55                Z-ADD*HIVAL    WCLSDT
+     C   55                Z-ADD*HIVAL    WCLSTI
+     C   55      KEYDTL    SETGTSGMCLD
+     C   55                READPSGMCLD              N    55
+     C  N55                DO
+     C                     MOVELSCLCOD    WCLCOD
+     C                     Z-ADDSCLSDT    WCLSDT
+     C*Convert Start Dt to DDMMYYYY
+     C                     Z-ADD0         OTDATE
+     C                     Z-ADD0         VCLSDT
+     C                     CALL 'DAT507'
+     C                     PARM WCLSDT    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           VCLSDT    PARM           OTDATE  80       Start Dt    d
+     C                     Z-ADDSCLSTI    WCLSTI
+     C                     GOTO SCR01
+     C                     ENDDO
+     C                     ENDDO
+      *----------------------------------------------------
+    C*
+    C*    Validate Closing Hr Code
+     C                     MOVEL*BLANK    WCLDSC
+     C           WCLCOD    IFEQ *BLANK
+     C                     MOVELERR,1     ERROR
+     C                     SETON                     21
+     C                     GOTO SCR01
+     C                     ELSE
+     C           WCLCOD    CHAINSGMCLH               96
+     C  N96                MOVELSCLDSC    WCLDSC
+     C   96                DO
+     C                     MOVELERR,2     ERROR
+     C                     SETON                     21
+     C                     GOTO SCR01
+     C                     ENDDO
+     C                     ENDIF
+    C*
+    C*    Validate Start Date
+     C           VCLSDT    IFEQ *ZEROS
+     C                     MOVELERR,3     ERROR
+     C                     SETON                     22
+     C                     GOTO SCR01
+     C                     ELSE
+    C*  in valid ddmmyyyy format
+     C                     MOVEL*BLANKS   ERRFDT
+     C                     CALL 'SGM525'
+     C                     PARM VCLSDT    INDATE  80
+     C                     PARM           ERRFDT  1
+     C           ERRFDT    IFEQ 'Y'
+     C                     MOVELERR,4     ERROR
+     C                     SETON                     22
+     C                     GOTO SCR01
+     C                     ENDIF                           VCLSDT<>' '
+    C*  in valid year range
+     C                     MOVEL*BLANKS   ERRFDT
+     C                     CALL 'DAT506'
+     C                     PARM VCLSDT    INDATE  80
+     C                     PARM           ERRFDT  1
+     C                     PARM           ERROR
+     C           ERRFDT    IFEQ 'Y'
+     C                     SETON                     22
+     C                     GOTO SCR01
+     C                     ENDIF
+     C*
+    C* Convert Str Dt to YYYYMMDD
+     C                     CALL 'DAT507'
+     C                     PARM VCLSDT    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C           WCLSDT    PARM           OTDATE  80                   d
+     C                     ENDIF                           start dt<>0
+    C*    Validate Start Time
+     C           WCLSTI    IFEQ *ZEROS                     start hr=0
+     C                     MOVELERR,5     ERROR
+     C                     SETON                     23
+     C                     GOTO SCR01
+     C                     ENDIF
+     C           WCLSTI    IFLT 0800                       Str Hr <0800
+     C           WCLSTI    ORGT 2030                       or     >2030
+     C                     MOVELERR,6     ERROR
+     C                     SETON                     23
+     C                     GOTO SCR01
+     C                     END
+    C*
+    C*  If Not Cmd 07
+     C  NKG                GOTO SCR01
+     C*
+    C           GETREC    TAG
+     C                     SETON                     51
+     C                     Z-ADD*ZEROS    VCLEDT           End Date
+     C                     Z-ADD*ZEROS    WCLETI           End time
+     C                     MOVEL*BLANK    WCLTYP
+     C                     MOVEL*BLANK    WCLTYT
+     C                     MOVEL*BLANK    WCDDSC
+    C           RETRY     TAG
+     C           KEYDTL    CHAINSGMCLD               9998
+     C   98                DO
+     C                     MOVE *BLANKS   PGMNAM
+     C                     MOVE *BLANKS   FILNAM
+     C                     MOVEL'SGM544'  PGMNAM
+     C                     MOVEL'SGMCLD'  FILNAM
+     C                     MOVE 'Y'       CMD01
+     C                     MOVELERR,13    WRNMSG
+     C                     CALL 'DEV500'
+     C                     PARM           CMDKEY  1
+     C                     PARM           PGMNAM 10
+     C                     PARM           FILNAM 10
+     C                     PARM           CMD01   1
+     C                     PARM           WRNMSG 60
+     C           CMDKEY    IFEQ '1'
+     C                     GOTO SCR01
+     C                     ELSE
+     C                     GOTO RETRY
+     C                     ENDIF                           END IF CMDKY
+     C                     ENDDO                           END DO 98
+    C*
+    C*  If rec was found, then
+     C  N99                DO                              EXIST
+03125C                     SETOF                     71
+  |  C           SCLSDT    IFGT SYSDT8
+  |  C                     SETON                     71    AlwDel
+03125C                     ENDIF
+     C           WCLCOD    CHAINSGMCLH               96
+     C  N96                MOVELSCLDSC    WCLDSC
+     C*
+     C* Convert end dt to DDMMYYYY
+     C                     CALL 'DAT507'
+     C                     PARM SCLEDT    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           VCLEDT    PARM           OTDATE  80       End Dt      d
+     C*
+     C                     Z-ADDSCLETI    WCLETI           End Time
+     C                     MOVELSCLTYP    WCLTYP
+     C*
+     C                     MOVEL*BLANK    WCLTYT
+     C                     MOVEL*BLANK    TBLNAM
+     C                     MOVEL'SCLTYP'  TBLNAM
+     C                     MOVEL*BLANK    TBLVAL
+     C                     MOVELSCLTYP    TBLVAL
+     C                     CALL 'TBLF04'
+     C                     PARM           TBLNAM  6
+     C                     PARM           TBLVAL  6
+     C                     PARM           TBLDSC 35
+     C                     PARM           TBLYN   1
+     C                     MOVELTBLDSC    WCLTYT
+     C                     MOVELSCLREM    WCDDSC
+     C                     SETOF                     51
+     C                     ENDDO                           do N99
+     C*
+    C*
+    C*  If rec not found, then create new rec
+     C   99 51             DO                              EXIST
+     C                     MOVELWCLCOD    SCLCOD
+     C                     Z-ADDWCLSDT    SCLSDT
+     C                     Z-ADDWCLSTI    SCLSTI
+     C                     MOVELWCLTYP    SCLTYP
+     C                     MOVELWCDDSC    SCLREM
+     C                     WRITERSGMCLD
+     C           KEYDTL    CHAINSGMCLD               99
+     C                     ENDDO
+      *
+     C* = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+     C*
+    C           SCR02     TAG
+     C                     EXFMTSCRN2
+     C                     MOVEA'00000'   *IN,24
+     C                     MOVEL*BLANKS   ERROR
+    C*
+    C*  Cmd 01 = Return
+     C   KA                DO
+     C   51                DO
+     C           KEYDTL    CHAINSGMCLD               99
+     C     N99             DELETSGMCLD
+     C                     MOVEL*BLANK    WCLCOD
+     C                     MOVEL*BLANK    WCLDSC
+     C                     Z-ADD*ZEROS    WCLSDT
+     C                     Z-ADD*ZEROS    VCLSDT
+     C                     Z-ADD*ZEROS    WCLSTI
+     C                     MOVEL*BLANK    WCLTYP
+     C                     MOVEL*BLANK    WCDDSC
+     C                     ENDDO                           do 51
+     C                     UNLCKSGMCLD
+     C                     GOTO SCR01
+     C                     ENDDO
+    C*
+    C*  Cmd 24 = Delete Subject Master Rec
+03125C***KY      KEYDTL    CHAINSGMCLD               99
+03125C   KY 71   KEYDTL    CHAINSGMCLD               99
+     C   KYN99             DELETSGMCLD
+     C   KY                GOTO SCR01
+    C*
+    C* validate end date
+     C           VCLEDT    IFEQ *ZEROS                     end dt=0
+     C                     MOVELERR,7     ERROR
+     C                     SETON                     24
+     C                     GOTO SCR02
+     C                     ELSE
+     C*  in valid ddmmyyyy format
+     C                     MOVEL*BLANKS   ERRFDT
+     C                     CALL 'SGM525'
+     C                     PARM VCLEDT    INDATE  80
+     C                     PARM           ERRFDT  1
+     C           ERRFDT    IFEQ 'Y'
+     C                     MOVELERR,8     ERROR
+     C                     SETON                     24
+     C                     GOTO SCR02
+     C                     ENDIF
+     C*  in valid year range
+     C                     MOVEL*BLANKS   ERRFDT
+     C                     CALL 'DAT506'
+     C                     PARM VCLEDT    INDATE  80
+     C                     PARM           ERRFDT  1
+     C                     PARM           ERROR
+     C           ERRFDT    IFEQ 'Y'
+     C                     SETON                     24
+     C                     GOTO SCR02
+     C                     ENDIF
+     C*
+     C* Convert End Dt to YYYYMMDD
+     C                     CALL 'DAT507'
+     C                     PARM VCLEDT    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C           WCLEDT    PARM           OTDATE  80       End Dt      d
+     C*
+     C*end date must be >= Start date
+     C           WCLEDT    IFLT WCLSDT
+     C                     MOVELERR,9     ERROR
+     C                     SETON                     24
+     C                     GOTO SCR02
+     C                     ENDIF                            StrDt<EndDt
+     C                     ENDIF                            Start dt<>0
+    C*
+    C* validate end time
+     C           WCLETI    IFEQ *ZEROS                     start hr=0
+     C                     MOVELERR,10    ERROR
+     C                     SETON                     25
+     C                     GOTO SCR02
+     C                     ENDIF
+     C           WCLETI    IFLT 0830                       Str Hr <0830
+     C           WCLETI    ORGT 2100                       or     >2100
+     C                     MOVELERR,11    ERROR
+     C                     SETON                     25
+     C                     GOTO SCR02
+     C                     ENDIF
+     C           WCLETI    IFLT WCLSTI                     Str Hr <0830
+     C                     MOVELERR,12    ERROR
+     C                     SETON                     24
+     C                     GOTO SCR02
+     C                     ENDIF
+    C*
+    C*    Validate closing type
+     C                     MOVEL*BLANK    WCLTYT
+     C           WCLTYP    IFEQ *BLANK
+     C                     MOVELERR,14    ERROR
+     C                     SETON                     26
+     C                     GOTO SCR02
+     C                     ELSE
+     C           WCLTYP    IFEQ '?'
+     C                     MOVEL'SCLTYP'  TBLNAM
+     C                     MOVEL*BLANK    TBLVAL
+     C                     CALL 'TBLF03'
+     C                     PARM           TBLNAM  6
+     C                     PARM           TBLVAL  6
+     C           TBLVAL    IFNE *BLANK
+     C                     MOVELTBLVAL    WCLTYP
+     C                     ELSE
+     C                     MOVELZCLTYP    WCLTYP
+     C                     ENDIF                           tblval<>' '
+     C                     ENDIF                           WCLTYP = '?'
+     C*
+     C                     MOVEL'SCLTYP'  TBLNAM
+     C                     MOVELWCLTYP    TBLVAL
+     C                     CALL 'TBLF04'
+     C                     PARM           TBLNAM  6
+     C                     PARM           TBLVAL  6
+     C                     PARM           TBLDSC 35
+     C                     PARM           TBLYN   1
+     C           TBLYN     IFNE 'Y'
+     C                     MOVELERR,15    ERROR
+     C                     SETON                     26
+     C                     GOTO SCR02
+     C                     ELSE
+     C                     MOVELTBLDSC    WCLTYT
+     C                     ENDIF                           tblyn <>'y'
+     C                     ENDIF                           wopday<>' '
+     C                     MOVELWCLTYP    ZCLTYP  1
+     C*
+     C  NKG                GOTO SCR02
+    C*
+    C* If chg mode, read the rec again b/f update
+     C           KEYDTL    CHAINSGMCLD               99
+     C  N99                DO
+     C                     Z-ADDWCLEDT    SCLEDT
+     C                     Z-ADDWCLETI    SCLETI
+     C                     MOVELWCLTYP    SCLTYP
+     C                     MOVELWCDDSC    SCLREM
+     C                     UPDATRSGMCLD
+     C                     ENDDO
+     C*
+     C                     GOTO SCR01
+     C*
+    C           END       TAG
+     C                     SETON                     LR
+     C**===============================================================
+     C           PRINT     BEGSR
+     C                     CALL 'SBMPGM'
+     C                     PARM 'SGM545'  PGNAME 10        Pgm Name
+     C                     ENDSR
+     C**===============================================================
+**   ERROR MESSAGES TABLE........60 LENGTH..................
+     Opening hour code must be entered.                         01
+     Openign hour code is not valid.                            02
+     Start date must be entered.                                03
+     Start date is invalid.                                     04
+     Start time must be entered.                                05
+     Start time must be between 0800 and 2030.                  06
+     End date must be entered.                                  07
+     End date is invalid.                                       08
+     End date must be >= start date.                            09
+     End time must be entered.                                  10
+     End time must be between 0830 and 2100.                    11
+     End time must be >= Start time.                            12
+Determine who is using subject no. before pressing Cmd 05       13
+     Closing type must be entered.                              14
+     Closing type is not valid.                                 15

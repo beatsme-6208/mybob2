@@ -1,0 +1,321 @@
+     F****************************************************************
+     F****************************************************************
+     F*                                                              *
+     F*  PROGRAM DOES THE FOLLOWING:                                 *
+     F*                                                              *
+     F*  Extract records to Work File WRKSCH                         *
+     F*  For print Course Income Reports                             *
+     F*                                                              *
+    ›F* Created By   : Janice Tay                                    *
+    ›F* Date Modified: 02/08/2004                                    *
+    ›F* Yamaha Req.  :                                               *
+    ›F* Program      : SPM807                                        *
+    šH*                                                              *
+    šH*  Date   Name   Description                                   *
+    šH* 030406  TAYLH  Add Flg MTRNUM to indicate multi sch selected *
+    šH*                or blank for all schools                      *
+    šH*                Add Flg MCRSCD to indicate multi crs selected *
+    šH*                or blank for all course                       *
+    šH*--------------------------------------------------------------*
+    šH* Modified By  : TeeCH                                         *
+    šH* Modified Date: 26 Sept 2008                                  *
+    šH* Description  : Compilation due to additional field added to  *
+    šH*                SGMMSH  Field:SMMSTS.                         *
+    šH*--------------------------------------------------------------*
+    šH*  Date   Name   Description                                   *
+    šH* 070509 TAYLH   Add txn 53 for CI                             *
+    šH* 140509 TAYLH   Read from SCHGLI for CI instead of hard code  *
+    šH* 110909 TAYLH   Add txn code 64 for Chq Invalid               *
+    šH*                Add GL store# in array for replace to strloc  *
+    šH*                if glstr<>0                                   *
+    šH* 191011  TAYLH  Include check for sales team/staff file for    *
+    šH*                user access stores                             *
+    šH*                use SGM527 instead of check authority of user  *
+    šH*                school authority                               *
+    šH*                store school code in WRKBSE for print heading  *
+    šH*                for report 3 & 4.                              *
+    šH* 280612  TAYLH  Chg arrary to 50 entires                       *
+     F*****************************************************************
+     F* Notes For Public school fee (under misc income) sub-base is 2 *
+     F*       confirm with EDU Sally Lee                              *
+     F*****************************************************************
+     FSCHAUD  IF  E                    DISK
+     FSGMMSH  IF  E           K        DISK
+     FSGMBSEL1IF  E           K        DISK
+tlh--F            RSGMBSE                           KRENAMEGMBSEL1
+     FSCHGLR  IF  E           K        DISK
+14059FSCHGLI  IF  E           K        DISK
+     FSGMCCT  IF  E           K        DISK
+     FSGMCCU  IF  E           K        DISK
+     FWRKDLC  IF  E           K        DISK                      A
+     FWRKDP   IF  E           K        DISK                      A
+tlh--FSCHCPD  IF  E           K        DISK
+05046FTBLSTR  IF  E           K        DISK
+19101F*SCHUAL IF  E           K        DISK
+     FSCHUCT  IF  E           K        DISK
+     FSGMBSE  IF  E           K        DISK
+tlh--FMENUPRF IF  E           K        DISK
+     FWRKSCH  O   E                    DISK                      A
+19101FWRKBSE  UF  E           K        DISK                      A
+     F*
+    šE*****************************************************************
+28062E***                 CRG        30  6 0             Charge#
+  |  E**                  BSE        30  3 0             Base#
+  |  E**                  GLN        30  6 0             GL#
+  |  E*** 11099           STR        30  3 0             GL Store#
+  |  E                    CRG        50  6 0             Charge#
+  |  E                    BSE        50  3 0             Base#
+  |  E                    GLN        50  6 0             GL#
+28062E                    STR        50  3 0             GL Store#
+    šC*****************************************************************
+    šI* Rename field name
+     IRWRKBSE
+     I              SGBNUM                          SGBSCH
+    šI*
+    šI** Description
+     I            DS
+     I                                        1   60TEMYM
+     I                                        1   40TEMYY
+     I                                        5   60TEMMM
+    šI** User Id
+     I           SDS
+     I                                      254 263 USERID
+     C*****************************************************************
+tlh--C           *ENTRY    PLIST
+05046C                     PARM           MTRNUM  1        Sel Sch?
+     C                     PARM           MCRSCD  1        Sel Course?
+     C*
+     C           KEYS1     KLIST
+     C                     KFLD           SGBNUM
+     C                     KFLD           XGBSBS  30
+     C                     KFLD           XGBCAT  30
+     C                     KFLD           XGBSCT  30
+     C                     Z-ADD0         XGBSBS
+     C                     Z-ADD0         XGBCAT
+     C                     Z-ADD0         XGBSCT
+     C*
+     C           KEYS2     KLIST
+     C                     KFLD           SGBNUM
+     C                     KFLD           SGBSBS
+     C                     KFLD           XGBCAT
+     C                     KFLD           XGBSCT
+     C*
+     C           KEYS3     KLIST
+     C                     KFLD           SGBNUM
+     C                     KFLD           SGBSBS
+     C                     KFLD           SGBCAT
+     C                     KFLD           XGBSCT
+     C*
+     C           KEYS4     KLIST
+     C                     KFLD           SGBNUM
+     C                     KFLD           SGBSBS
+     C                     KFLD           SGBCAT
+     C                     KFLD           SGBSCT
+     C*
+     C*
+    ˜C           START     TAG
+     C                     MOVEA*ZEROS    CRG
+     C                     MOVEA*ZEROS    BSE
+     C                     MOVEA*ZEROS    GLN
+11099C                     MOVEA*ZEROS    STR
+     C                     EXSR INTDTL
+tlh--C*
+     C*
+     C           USERID    CHAINMENUPRF              97
+     C  N97                Z-ADDMENUSR    INUSR#  50
+     C   97                Z-ADD0         INUSR#
+     C*
+03046C           KEYSTR    KLIST
+     C                     KFLD           INUSR#
+     C                     KFLD           STRNUM
+     C*
+tlh--C           MTRNUM    IFEQ 'N'
+04046C           *LOVAL    SETLLTBLSTR
+     C                     READ TBLSTR                   98
+     C           *IN98     DOWEQ'0'
+19101C***        KEYSTR    CHAINSCHUAL               97
+  |  C***        *IN97     IFEQ '0'
+  |  C                     MOVEL*BLANK    OUTCDA
+  |  C                     CALL 'SGM527'
+  |  C                     PARM INUSR#    QNUSR#  50        User#
+  |  C                     PARM STRNUM    QTRNUM  30        SchoolCde
+  |  C                     PARM           OUTCDA  1         Y-OK,N-Err
+19101C           OUTCDA    IFEQ 'Y'
+     C           STRNUM    CHAINWRKDLC               99
+     C           *IN99     IFEQ '1'
+     C                     Z-ADDSTRNUM    WSTORE
+     C                     WRITERWRKDLC
+     C                     ENDIF
+     C                     ENDIF
+    ˜C           NXTSTR    TAG
+     C                     READ TBLSTR                   98
+     C                     ENDDO
+tlh--C                     ENDIF
+     C*
+     C           KEY5      KLIST
+     C                     KFLD           INUSR#
+     C                     KFLD           SGBNUM
+     C*
+ tlh-C           MCRSCD    IFEQ 'N'
+     C           INUSR#    CHAINSCHUCT               97
+     C  N97                DO
+     C           SUSBSL    IFEQ 'A'
+     C           SUSBSL    OREQ 'S'
+     C           READER    TAG
+     C                     SETOF                     58
+     C                     READ SGMBSE                   58
+     C           *IN58     DOWEQ'0'
+     C           SGBMAJ    IFNE 0
+     C           SUSBSL    IFEQ 'S'
+     C           KEY5      CHAINSCHCPD               57
+     C           *IN57     IFEQ '1'
+     C                     GOTO READER
+     C                     ENDIF
+     C                     ENDIF                            SUSBSL='S'
+     C                     Z-ADDSGBNUM    IDEPT
+     C                     Z-ADD0         ISDEPT
+     C                     Z-ADD0         ICLAS
+     C                     Z-ADD0         ISCLAS
+     C                     WRITERWRKDP
+     C                     ENDIF                            SGBMAJ<>0
+     C                     READ SGMBSE                   58
+     C                     ENDDO                            Do 58
+     C                     ENDIF                            SUSBSL=A/S
+     C                     ENDDO                            Do 97
+     C                     ENDIF                            MCRSCD='N'
+     C*
+     C                     Z-ADD0         A       20
+     C           *LOVAL    SETLLSCHGLR
+     C                     READ SCHGLR                   55
+     C           *IN55     DOWEQ'0'
+     C           SGLCM2    IFEQ 601
+11099C           SGLDM2    OREQ 601
+  |  C           SGLDM2    IFEQ 601
+  |  C                     Z-ADDSGLDM1    WMAJ1   40
+  |  C                     Z-ADDSGLDM3    WSTR    30
+  |  C                     ENDIF
+  |  C           SGLCM2    IFEQ 601
+  |  C                     Z-ADDSGLCM1    WMAJ1   40
+  |  C                     Z-ADDSGLCM3    WSTR    30
+  |  C                     ENDIF
+11099C           WMAJ1     CHAINSGMBSEL1             51
+11099C******     SGLCM1    CHAINSGMBSEL1             51
+     C  N51                Z-ADDSGBNUM    WGBNUM  30
+     C   51                Z-ADD0         WGBNUM
+     C           SGBNUM    CHAINWRKDP                99
+     C   99                GOTO NXTGLR
+     C                     Z-ADDSGLNUM    WGLNUM  60
+     C           *LOVAL    SETLLSGMMSH
+     C                     READ SGMMSH                   56
+     C           *IN56     DOWEQ'0'
+     C           SGLNUM    IFEQ WGLNUM
+     C                     ADD  1         A
+     C                     Z-ADDSMMNUM    CRG,A
+     C                     Z-ADDWGBNUM    BSE,A
+     C                     Z-ADDSGLNUM    GLN,A
+11099C                     Z-ADDWSTR      STR,A
+     C                     ENDIF
+     C                     READ SGMMSH                   56
+     C                     ENDDO
+     C                     ENDIF
+    ˜C           NXTGLR    TAG
+     C                     READ SCHGLR                   55
+     C                     ENDDO
+     C*
+     C                     READ SCHAUD                   55
+     C           *IN55     DOWEQ'0'
+14059C*          STXTYP    IFEQ 01
+ |   C*          STXTYP    OREQ 09
+ |   C*          STXTYP    OREQ 10
+ |   C*          STXTYP    OREQ 21
+ |   C*          STXTYP    OREQ 31
+ |   C*          STXTYP    OREQ 35
+ |   C*          STXTYP    OREQ 40
+14059C***        STXTYP    OREQ 53
+ |   C           STXTYP    CHAINSCHGLI               96
+ |   C   96                GOTO NXTSCH
+ |   C  N96                DO
+ |   C           SCIAC2    IFNE 601
+ |   C           SCOAC2    ANDNE601
+ |   C                     GOTO NXTSCH
+ |   C                     ENDIF
+14059C                     ENDDO                            Do N96
+     C           STRLOC    CHAINWRKDLC               96
+     C   96                GOTO NXTSCH
+19101C  N96                DO
+  |  C           STRLOC    CHAINWRKBSE               99
+  |  C           *IN99     IFEQ '1'
+  |  C                     Z-ADDSTRLOC    SGBSCH
+  |  C                     WRITERWRKBSE
+  |  C                     ENDIF
+19101C                     ENDDO                           Do N96
+     C           STITEM    CHAINSGMCCU               97
+     C   97                GOTO NXTSCH
+     C           SGCNUM    CHAINSGMCCT               98
+     C   98                GOTO NXTSCH
+     C           KEYS1     CHAINWRKDP                91
+     C   91                DO
+     C           KEYS2     CHAINWRKDP                92
+     C   92                DO
+     C           KEYS3     CHAINWRKDP                93
+     C   93                DO
+     C           KEYS4     CHAINWRKDP                94
+     C   94                DO
+     C                     GOTO NXTSCH
+     C                     ENDDO                            Do 94
+     C                     ENDDO                            Do 93
+     C                     ENDDO                            Do 92
+     C                     ENDDO                            Do 99
+     C                     MOVEL*BLANK    STRREF
+     C                     MOVELSGUSNM    STRREF
+     C                     WRITERWRKSCH
+    ˜C           NXTSCH    TAG
+14059C****                 ENDIF
+     C*
+     C* For Course income collected under misc. income, then check
+     C* any misc. code base selected for reporting
+     C*
+     C           A         IFNE 0
+     C           STXTYP    IFEQ 04
+     C           STXTYP    OREQ 24
+     C           STXTYP    OREQ 44
+11099C           STXTYP    OREQ 64
+     C                     SETOF                     32     RecNotFnd
+     C                     Z-ADD1         C       20       counter
+     C           STITEM    LOKUPCRG,C                    95
+     C   95                DO
+     C                     Z-ADDBSE,C     SGBNUM
+     C                     Z-ADDGLN,C     XGLNUM  60
+     C                     Z-ADD0         XSTR    30
+11099C                     Z-ADDSTR,C     XSTR
+  |  C           XSTR      IFNE 0
+  |  C                     Z-ADDXSTR      STRLOC
+11099C                     ENDIF
+     C                     MOVEL*BLANK    STRREF
+     C                     MOVELXGLNUM    STRREF
+     C                     Z-ADD2         SGBSBS
+     C                     Z-ADD999       SGBCAT
+     C                     SETON                     32
+     C                     ENDDO
+     C           STRLOC    CHAINWRKDLC               96
+     C   96                GOTO NXTSC2
+     C   32                WRITERWRKSCH
+    ˜C           NXTSC2    TAG
+     C                     ENDIF
+     C                     ENDIF                            A<>0
+     C                     READ SCHAUD                   55
+     C                     ENDDO
+     C*
+    ˜C           END       TAG
+     C                     SETON                     LR
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC* Initialise variables
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           INTDTL    BEGSR
+     C                     Z-ADD0         STRLOC
+     C                     Z-ADD0         STITEM
+     C                     Z-ADD0         STXTYP
+     C                     Z-ADD0         STRCEN
+     C                     Z-ADD0         STXDAT
+     C                     ENDSR
+    šC*****************************************************************

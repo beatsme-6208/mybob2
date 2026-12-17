@@ -1,0 +1,482 @@
+    F**++++++++++++++++++++++++++++++++++++++++++**++++++++++++++****
+    F*  Created By   : Tay Lai Hoon Janice                          **
+    H** Created On   : 05/06/2001                                   **
+    H** Created By   : Janice Tay                                   **
+    H** Yamaha Req   : Student Movement Control Table Maintenance   **
+    H*                                                               *
+    H*  Date   Name    Description                                   *
+    H* 060502  TAYLH   Log record in CHGLOG for mtd mode             *
+    H* 140704  TAYLH   Add in option#8258 to control no. of mths     *
+    H*                 EDU user can backward                         *
+    H* 200704  TAYLH   Skip txn# 11 on check for no. of mths backward*
+    H* 060904  TAYLH   Limit no. of mth backward for txn#11          *
+    F**++++++++++++++++++++++++++++++++++++++++++**++++++++++++++****
+     FSST611FMCF  E                    WORKSTN
+     FMENUCTL IF  E                    DISK                           UC
+     FOPTIONS IF  E           K        DISK                           UC
+     FSCHUSR  IF  E           K        DISK
+     FSSTMTM  IF  E           K        DISK
+     FSSTMOVL1IF  E           K        DISK
+     F            RSSTMOV                           KRENAMESUBL1
+     FSSTMOV  UF  E           K        DISK                      A
+     F*=====================================================================
+     E                    ERR     1  20 60               ERROR MESSAGES
+     F*=====================================================================
+     I           SDS
+     I*           PROGRAM DATA STRUCTURE
+     I                                     *PROGRAM QPROG                 Screen
+     I                                     *PARMS   QPARMS                Number
+     I                                      244 253 QJOBN                 System
+     I                                      254 263 QUSER                 System
+     I*=====================================================================
+      *
+     C           *ENTRY    PLIST
+     C                     PARM           INNUMB  50       User Id
+    C*
+    C** menu control file
+    C*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+    C*
+    C** to get no.of month allow EDU user to set backward and forward
+    C*  for movement table rec
+     C                     Z-ADD0         MTHALW  20
+     C                     OPEN OPTIONS
+     C           8258      CHAINOPTIONS              99
+     C  N99                Z-ADDCTLQNV    MTHALW
+      *
+     C*
+    C* Get the screen system date with the century inclusive
+     C                     CALL 'DATE10'
+     C                     PARM           SCDATE  80       With Century
+    C*
+     C                     TIME           TTIME   60
+    C*
+    C           SCR01     TAG
+     C                     EXFMTSCRN1
+     C                     MOVEA'0'       *IN,21
+     C                     SETON                     51    rec not fnd
+     C                     MOVEL*BLANKS   ERROR
+    C*
+    C*  Cmd 01 = Return
+     C   KA                GOTO END                        CMD 01 - EXIT
+      *
+    C*
+    C*  Cmd 02 = Search Movement Txn
+     C   KB                DO
+     C                     Z-ADD*ZEROS    XMVTXN
+     C                     MOVEL'M'       OUTCD1
+     C                     CALL 'SST612'
+     C                     PARM           XMVTXN  20
+     C                     PARM           OUTCD1  1
+     C           XMVTXN    CABEQ*ZEROS    SCR01
+     C                     Z-ADDXMVTXN    WMVTXN
+     C                     SETOF                     51
+     C                     GOTO GETREC
+     C                     END
+    C*
+    C*  Rollup/RollDown Processing -----------------------
+     C   88                DO
+     C                     SETOF                     55
+     C                     READ SSTMOV              N    55
+     C   55                Z-ADD*ZEROS    WMVTXN
+     C   55      WMVTXN    SETLLSSTMOV
+     C   55                READ SSTMOV              N    55
+     C  N55                Z-ADDSMVTXN    WMVTXN
+     C                     GOTO SCR01
+     C                     ENDDO
+     C*
+     C   89                DO
+     C                     SETOF                     55
+     C                     READPSSTMOV              N    55
+     C   55                Z-ADD*HIVAL    WMVTXN
+     C   55      WMVTXN    SETGTSSTMOV
+     C   55                READPSSTMOV              N    55
+     C  N55                Z-ADDSMVTXN    WMVTXN
+     C                     GOTO SCR01
+     C                     ENDDO
+      *----------------------------------------------------
+    C*
+    C*    Validate the movement txn code
+     C                     MOVEL*BLANK    WMVDSC
+     C           WMVTXN    IFEQ *ZEROS
+     C                     MOVELERR,1     ERROR
+     C                     SETON                     21
+     C                     GOTO SCR01
+     C                     ELSE
+     C           WMVTXN    CHAINSSTMOV              N99
+     C  N99                MOVELSMVDSC    WMVDSC
+     C                     ENDIF
+    C*
+    C*  If Not Cmd 07
+     C  NKG                GOTO SCR01
+     C*
+    C           GETREC    TAG
+     C                     EXSR INITS2                     Init Scr 2
+    C           RETRY     TAG
+     C           WMVTXN    CHAINSSTMOV               9998
+     C   98                DO
+     C                     MOVE *BLANKS   PGMNAM
+     C                     MOVE *BLANKS   FILNAM
+     C                     MOVEL'SST611'  PGMNAM
+     C                     MOVEL'SSTMOV'  FILNAM
+     C                     MOVE 'Y'       CMD01
+     C                     MOVELERR,13    WRNMSG
+     C                     CALL 'DEV500'
+     C                     PARM           CMDKEY  1
+     C                     PARM           PGMNAM 10
+     C                     PARM           FILNAM 10
+     C                     PARM           CMD01   1
+     C                     PARM           WRNMSG 60
+     C           CMDKEY    IFEQ '1'
+     C                     GOTO SCR01
+     C                     ELSE
+     C                     GOTO RETRY
+     C                     ENDIF                           END IF CMDKY
+     C                     ENDDO                           END DO 98
+    C*
+    C*  If rec was found, then
+     C  N99                DO                              EXIST
+     C                     SETOF                     51
+     C                     MOVELSMVDSC    WMVDSC
+     C                     MOVELSMVSNM    WMVSNM
+     C                     Z-ADDSMVBCK    WMVBCK
+     C                     Z-ADDSMVFWD    WMVFWD
+     C                     Z-ADDSMVGAP    WMVGAP
+     C                     MOVELSMVXSH    WMVXSH
+     C                     MOVELSMVRSF    WMVRSF
+     C*
+     C                     MOVELSMVTGT    WMVTGT
+     C                     MOVELSMVTGT    ZMVTGT  1
+     C                     MOVEL'SMVTGT'  TBLNAM
+     C                     MOVEL*BLANKS   TBLVAL
+     C                     MOVELWMVTGT    TBLVAL
+     C                     CALL 'TBLF04'
+     C                     PARM           TBLNAM
+     C                     PARM           TBLVAL
+     C                     PARM           TBLDSC 35
+     C                     PARM           TBLYN   1
+     C           TBLYN     IFEQ 'Y'
+     C                     MOVELTBLDSC    WMVTGX
+     C                     ELSE
+     C                     MOVEL*BLANK    WMVTGX
+     C                     ENDIF
+     C*
+     C                     MOVELSMVDSP    WMVDSP
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM SMVUDT    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           VMVUDT    PARM           OTDATE  80
+     C                     Z-ADDSMVUTI    WMVUTI
+     C                     Z-ADDSMVUID    WMVUID
+     C*
+     C                     MOVEL*BLANKS   WMVUIT
+     C           SMVUID    CHAINSCHUSR               96
+     C  N96                MOVELSCHNAM    WMVUIT
+     C                     ENDDO
+    C*
+    C*  If rec not found, then create new rec
+     C   99 51             DO                              EXIST
+     C                     Z-ADDWMVTXN    SMVTXN
+     C                     CALL 'DAT507'
+     C                     PARM SCDATE    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C                     Z-ADDOTDATE    SMVCDT
+     C                     Z-ADDTTIME     SMVCTI
+     C                     Z-ADDINNUMB    SMVCID
+     C                     WRITERSSTMOV
+     C           WMVTXN    CHAINSSTMOV               99
+     C                     ENDDO
+      *
+     C* = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+     C*
+    C           SCR02     TAG
+     C                     EXFMTSCRN2
+     C                     MOVEA'00000000'*IN,22
+     C                     MOVEA'00'      *IN,30
+     C                     MOVEL*BLANKS   ERROR
+    C*
+    C*  Cmd 01 = Return
+     C   KA                DO
+     C   51      WMVTXN    CHAINSSTMOV               99
+     C   51N99             DELETSSTMOV
+     C   51                Z-ADD*ZEROS    WMVTXN
+     C   51                MOVEL*BLANK    WMVDSC
+     C                     UNLCKSSTMOV
+     C                     GOTO SCR01
+     C                     ENDDO
+    C*
+    C*  Cmd 24 = Delete Movement Txn Code Rec
+     C   KY                DO
+     C                     SETOF                     90
+     C           WMVTXN    CHAINSSTMOV               99
+     C  N99                DO
+     C           *LOVAL    SETLLSSTMTM
+     C                     READ SSTMTM                   97
+     C           *IN97     DOWEQ'0'
+     C           SMTXTX    IFEQ WMVTXN
+     C                     SETON                     90
+     C                     ENDIF
+     C                     READ SSTMTM                   97
+     C                     ENDDO
+     C  N90                DELETSSTMOV
+     C   90                DO
+     C                     MOVELERR,15    ERROR
+     C                     GOTO SCR02
+     C                     ENDDO                            Do 90
+     C                     ENDDO                            Do 99
+     C                     GOTO SCR01
+     C                     ENDDO
+    C*
+    C*    Validate Description
+     C           WMVDSC    IFEQ *BLANKS
+     C                     MOVELERR,2     ERROR
+     C                     SETON                     22
+     C                     GOTO SCR02
+     C                     END
+    C*
+    C*    Validate Short Name
+     C           WMVSNM    IFEQ *BLANKS
+     C                     MOVELERR,3     ERROR
+     C                     SETON                     23
+     C                     GOTO SCR02
+     C                     END
+    C*
+    C*    Validate No.of month backward  for txn# 11
+     C           WMVTXN    IFEQ 11
+     C           WMVBCK    IFGT 24
+     C                     MOVELERR,16    ERROR
+     C                     SETON                     24
+     C                     GOTO SCR02
+     C                     ENDIF
+     C                     ENDIF
+    C*
+    C*    Validate No.of month backward
+     C           WMVTXN    IFNE 11
+     C           WMVBCK    IFNE 0
+     C           WMVBCK    ANDGTMTHALW
+     C                     MOVELERR,14    ERROR
+     C                     SETON                     24
+     C                     GOTO SCR02
+     C                     ENDIF
+     C                     ENDIF
+      *
+     C           WMVSNM    CHAINSSTMOVL1            N96
+     C  N96                DO
+     C           WMVTXN    IFNE SMVTXN
+     C                     MOVELERR,4     ERROR
+     C                     SETON                     23
+     C                     GOTO SCR02
+     C                     ENDIF
+     C                     ENDDO
+    C*
+    C*    Validate  move to other school flag,
+     C           WMVXSH    IFEQ *BLANK
+     C                     MOVELERR,5     ERROR
+     C                     SETON                     27
+     C                     GOTO SCR02
+     C                     ELSE
+     C           WMVXSH    IFNE 'Y'
+     C           WMVXSH    ANDNE'N'
+     C                     MOVELERR,6     ERROR
+     C                     SETON                     27
+     C                     GOTO SCR02
+     C                     ENDIF
+     C                     ENDIF
+    C*
+    C* Validate student class exist reason code required flag
+     C           WMVRSF    IFEQ *BLANK
+     C                     MOVELERR,7     ERROR
+     C                     SETON                     28
+     C                     GOTO SCR02
+     C                     ELSE
+     C           WMVRSF    IFNE 'Y'
+     C           WMVRSF    ANDNE'N'
+     C                     MOVELERR,8     ERROR
+     C                     SETON                     28
+     C                     GOTO SCR02
+     C                     ENDIF
+     C                     ENDIF
+    C*
+    C*    Validate target class,
+     C                     MOVEL*BLANK    WMVTGX
+     C           WMVTGT    IFEQ *BLANK
+     C                     MOVELERR,9     ERROR
+     C                     SETON                     29
+     C                     GOTO SCR02
+     C                     ELSE
+     C           WMVTGT    IFEQ '?'
+     C                     MOVEL'SMVTGT'  TBLNAM
+     C                     MOVE *BLANKS   TBLVAL
+     C                     CALL 'TBLF03'
+     C                     PARM           TBLNAM  6
+     C                     PARM           TBLVAL  6
+     C           TBLVAL    IFNE *BLANK
+     C                     MOVELTBLVAL    WMVTGT
+     C                     ELSE
+     C                     MOVELZMVTGT    WMVTGT
+     C                     ENDIF
+     C                     ENDIF
+     C*
+     C                     MOVEL'SMVTGT'  TBLNAM
+     C                     MOVEL*BLANKS   TBLVAL
+     C                     MOVELWMVTGT    TBLVAL
+     C                     CALL 'TBLF04'
+     C                     PARM           TBLNAM
+     C                     PARM           TBLVAL
+     C                     PARM           TBLDSC 35
+     C                     PARM           TBLYN   1
+     C*
+     C           TBLYN     IFNE 'Y'
+     C                     MOVELERR,10    ERROR
+     C                     SETON                     29
+     C                     GOTO SCR02
+     C                     ELSE
+     C                     MOVELTBLDSC    WMVTGX
+     C                     ENDIF
+     C                     ENDIF
+     C                     MOVELWMVTGT    ZMVTGT
+    C*
+    C*    Validate  display record flag,
+     C           WMVDSP    IFEQ *BLANK
+     C                     MOVELERR,11    ERROR
+     C                     SETON                     30
+     C                     GOTO SCR02
+     C                     ELSE
+     C           WMVDSP    IFNE 'Y'
+     C           WMVDSP    ANDNE'N'
+     C                     MOVELERR,12    ERROR
+     C                     SETON                     30
+     C                     GOTO SCR02
+     C                     ENDIF
+     C                     ENDIF
+     C*
+     C  NKG                GOTO SCR02
+    C*
+    C* If chg mode, read the rec again b/f update
+     C           WMVTXN    CHAINSSTMOV               99
+     C  N99                DO
+     C                     MOVELSMVTXN    LOGKEY 15
+     C                     Z-ADDSMVBCK    VMVBCK  20       Value B/F
+     C                     Z-ADDSMVFWD    VMVFWD  20
+     C                     Z-ADDWMVBCK    XMVBCK  20       Value A/F
+     C                     Z-ADDWMVFWD    XMVFWD  20
+     C                     Z-ADDWMVTXN    SMVTXN
+     C                     MOVELWMVDSC    SMVDSC
+     C                     MOVELWMVSNM    SMVSNM
+     C                     Z-ADDWMVBCK    SMVBCK
+     C                     Z-ADDWMVFWD    SMVFWD
+     C                     Z-ADDWMVGAP    SMVGAP
+     C                     MOVELWMVXSH    SMVXSH
+     C                     MOVELWMVRSF    SMVRSF
+     C                     MOVELWMVTGT    SMVTGT
+     C                     MOVELWMVDSP    SMVDSP
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM SCDATE    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C                     Z-ADDOTDATE    SMVUDT
+     C                     Z-ADDTTIME     SMVUTI
+     C                     Z-ADDINNUMB    SMVUID
+     C                     UPDATRSSTMOV
+     C* Backward month
+     C                     MOVEL'SSTMOV'  LOGFIL 10
+     C                     MOVEL'SMVBCK'  FLD     6
+     C                     MOVEL'SST611'  LOGPGM 10
+     C                     MOVELVMVBCK    LBF    40
+     C                     MOVELXMVBCK    LAF    40
+     C                     CALL 'CHG001'
+     C                     PARM           LOGFIL
+     C                     PARM           LOGKEY
+     C                     PARM           FLD
+     C                     PARM           LOGPGM
+     C                     PARM           LBF
+     C                     PARM           LAF
+     C* Forward month
+     C                     MOVEL'SSTMOV'  LOGFIL 10
+     C                     MOVEL'SMVFWD'  FLD     6
+     C                     MOVEL'SST611'  LOGPGM 10
+     C                     MOVEL'SMVFWD'  FLD     6
+     C                     MOVELVMVFWD    LBF    40
+     C                     MOVELXMVFWD    LAF    40
+     C                     CALL 'CHG001'
+     C                     PARM           LOGFIL
+     C                     PARM           LOGKEY
+     C                     PARM           FLD
+     C                     PARM           LOGPGM
+     C                     PARM           LBF
+     C                     PARM           LAF
+     C*
+     C                     CALL 'CHG001'
+     C                     PARM '*END    'LOGFIL
+     C                     PARM           LOGKEY
+     C                     PARM           FLD
+     C                     PARM           LOGPGM
+     C                     PARM           LBF
+     C                     PARM           LAF
+     C                     ENDDO
+     C*
+     C                     GOTO SCR01
+     C*
+    C           END       TAG
+     C                     SETON                     LR
+     C**===============================================================
+     C           INITS2    BEGSR
+     C* Initialise Scr 2 variables
+     C**===============================================================
+     C                     MOVEL*BLANK    WMVDSC
+     C                     MOVEL*BLANK    WMVSNM
+     C                     Z-ADD0         WMVBCK
+     C                     Z-ADD0         WMVFWD
+     C                     Z-ADD0         WMVGAP
+     C                     MOVEL*BLANK    WMVXSH
+     C                     MOVEL*BLANK    WMVRSF
+     C                     MOVEL*BLANK    WMVTGT
+     C                     MOVEL*BLANK    ZMVTGT
+     C                     MOVEL*BLANK    WMVTGX
+     C                     MOVEL*BLANK    WMVDSP
+     C                     Z-ADD0         VMVUDT
+     C                     Z-ADD0         WMVUID
+     C                     Z-ADD0         WMVUTI
+     C                     MOVEL*BLANK    WMVUIT
+     C                     MOVEL*BLANK    SMVDSC
+     C                     MOVEL*BLANK    SMVSNM
+     C                     Z-ADD0         SMVBCK
+     C                     Z-ADD0         SMVFWD
+     C                     Z-ADD0         SMVGAP
+     C                     MOVEL*BLANK    SMVXSH
+     C                     MOVEL*BLANK    SMVRSF
+     C                     MOVEL*BLANK    SMVTGT
+     C                     MOVEL*BLANK    SMVDSP
+     C                     Z-ADD0         SMVCDT
+     C                     Z-ADD0         SMVCTI
+     C                     Z-ADD0         SMVCID
+     C                     Z-ADD0         SMVUDT
+     C                     Z-ADD0         SMVUTI
+     C                     Z-ADD0         SMVUID
+     C                     ENDSR
+     C**===============================================================
+**   ERROR MESSAGES TABLE........60 LENGTH..................
+     Movement txn code must be entered.                         01
+     Description must be entered.                               02
+     Short name must be entered.                                03
+     Short name already exist in other record.                  04
+     Move to other school flag must be entered.                 05
+     Move to other school flag must be 'Y' or 'N'.              06
+     Class exist reason code flag must be entered.              07
+     Class exist reason code flag must be 'Y' or 'N'.           08
+     Target class flag must be entered.                         09
+     Target class flag is not valid.                            10
+     Display record flag must be entered.                       11
+     Display record flag must be 'Y' or 'N'.                    12
+Determine who is using movement txn before pressing Cmd 05      13
+No. of months exceed limit.Pls get approval from account.       14
+Movement txn exist in student class rec.Not allow to delete.    15
+No. of months backward cannot be greater than 24 months.        16

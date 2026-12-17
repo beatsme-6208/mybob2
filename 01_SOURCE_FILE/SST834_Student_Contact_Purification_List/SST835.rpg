@@ -1,0 +1,283 @@
+     F*****************************************************************
+     F*****************************************************************
+     F*                                                               *
+    F* Created By   : Tee Chong Hong                                 *
+    F* Date Modified: 29/04/2008                                     *
+    F* Yamaha Req.  :                                                *
+    F* Program      : SST835
+    F* Notes        : Generate Student Contact Records               *
+    H*--------------------------------------------------------------*/
+    H** Date    Name     Description                                */
+    H** 080721  TAYLH    Requested by YCJ to remove Gender, Race,   */
+    H**                  Marital status                             */
+    H** 201222  TAYLH    Amend logic                                */
+    H*--------------------------------------------------------------*/
+     FSGMCLSL2IF  E           K        DISK
+     FSGMCLJ  IF  E           K        DISK
+     FSGMCLJL1IF  E           K        DISK
+     F            RSGMCLJ                           KRENAMELASTSC
+     FSSTMTML2IF  E           K        DISK
+     FSGMCCU  IF  E           K        DISK
+     FSSTMST  IF  E           K        DISK
+     FWRKREG  O   E           K        DISK                      A
+    E**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    C*****************************************************************
+     IRSGMCLJ
+     I              SCLNUM                          JCLNUM
+    I*
+    I** Description
+     I            DS
+     I                                        1  40 TXNDSC
+     I                                        7  14 INVNUM
+     I                                       15  22 TRMID
+     I            DS
+     I                                        1   60IYYMM
+     I                                        7   80IDD
+     I                                        1   80IYMDC
+     C*
+     I            DS
+     I                                        1   60PYM
+     I                                        7   80ODAY
+     I                                        1   80PRTYMD
+     C*
+     C*****************************************************************
+    C*
+     C           *ENTRY    PLIST
+     C                     PARM           INNUMB  50
+     C                     PARM           INSTR   30
+     C                     PARM           INCLS   80
+     C                     PARM           INTCH   50
+     C*
+     C*                    Z-ADD167       INSTR   30
+     C*                    Z-ADD0         INCLS   80
+     C*                    Z-ADD0         INTCH   50
+     C*
+     C                     Z-ADDINCLS     CLS#    80
+     C                     Z-ADDINTCH     TCH#    50
+     C*
+     C           INCLS     IFNE 0
+     C                     SETON                     15
+     C                     ELSE
+     C                     SETOF                     15
+     C                     ENDIF
+     C*
+     C           INTCH     IFNE 0
+     C                     SETON                     16
+     C                     ELSE
+     C                     SETOF                     16
+     C                     ENDIF
+     C*
+    C* Get the screen system date with the century inclusive
+     C*
+     C                     CALL 'DATE10'
+     C                     PARM           SCDATE  80       With Century
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM SCDATE    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C                     Z-ADDOTDATE    PRTDTE  80       Current Date
+     C*
+     C                     Z-ADDPRTDTE    WPRDTE
+     C*
+     C                     MOVELPRTDTE    CURYM   60
+     C*
+     C                     Z-ADDCURYM     OLDYM   60       YYMM
+     C                     Z-ADDCURYM     PYM     60
+     C                     Z-ADD01        ODAY    20       YYMM
+     C*
+    C           START     TAG
+     C*
+20122C           *LOVAL    SETLLSGMCLSL2
+     C                     READ SGMCLSL2                 55
+     C*
+     C           *IN55     DOWEQ'0'
+20122C                     Z-ADD0         WTRNUM
+  |  C                     Z-ADD0         WCLASD
+  |  C                     Z-ADD0         WCLAED
+  |  C                     Z-ADD0         WCJTCH
+  |  C                     Z-ADD0         WCLNUM
+  |  C                     Z-ADD0         WTDNUM
+  |  C                     Z-ADD0         WCJSTI
+  |  C                     Z-ADD0         WCJETI
+  |  C                     MOVEL*BLANK    WCJDAY
+  |  C                     Z-ADD0         WGUNUM
+  |  C                     Z-ADD0         WGULVL
+20122C                     MOVEL*BLANK    WGUTYP
+     C*
+     C           STRNUM    IFNE INSTR
+     C                     GOTO NXTREC
+     C                     ENDIF
+     C*
+     C*Skip record when checking class is on
+     C*to compare with the input class
+     C*
+     C   15                DO
+     C           SCLNUM    IFNE INCLS
+     C                     GOTO NXTREC
+     C                     ENDIF
+     C                     ENDDO
+     C*
+     C                     Z-ADDSTRNUM    WTRNUM
+20122C                     Z-ADDSCLASD    WCLASD
+20122C                     Z-ADDSCLAED    WCLAED
+     C*
+     C           SCLNUM    SETLLSGMCLJ
+     C           SUBJEC    TAG
+     C           SCLNUM    READESGMCLJ                   91
+     C           *IN,91    DOWEQ'0'
+20122C***                  Z-ADDSCLASD    WCLASD
+20122C***                  Z-ADDSCLAED    WCLAED
+     C*
+     C*IF INPUT BY TEACHER
+     C*
+     C   16                DO
+     C           SCJTCH    IFNE INTCH
+     C                     GOTO SUBJEC
+     C                     ENDIF
+     C                     ENDDO
+     C*
+     C           SCJSDT    IFEQ SCJEDT
+     C                     GOTO SUBJEC
+     C                     ENDIF
+     C*
+     C           SCJEDT    IFEQ 0
+     C                     Z-ADD999999999 SCJEDT
+     C                     ENDIF
+     C*
+     C                     EXSR CONDTE
+     C*
+     C           IYYMM     IFGE XCJSDT
+     C           IYYMM     ANDLEXCJEDT
+     C                     Z-ADDSCJTCH    WCJTCH
+     C                     Z-ADDSCLNUM    WCLNUM
+     C                     Z-ADDSTDNUM    WTDNUM
+     C                     Z-ADDSCJSTI    WCJSTI
+     C                     Z-ADDSCJETI    WCJETI
+     C                     MOVELSCJDAY    WCJDAY
+     C                     GOTO NEXT
+     C                     ELSE
+     C                     GOTO SUBJEC
+     C                     ENDIF
+20122C           SCLNUM    READESGMCLJ                   91
+     C                     ENDDO
+     C*
+     C*Not found, get last schedule
+     C*
+     C           SCLNUM    CHAINLASTSC               89
+     C  N89                DO
+     C   16                DO
+     C           SCJTCH    IFNE INTCH
+     C                     GOTO NXTREC
+     C                     ENDIF
+     C                     ENDDO
+     C                     Z-ADDSCJTCH    WCJTCH
+     C                     Z-ADDSCLNUM    WCLNUM
+     C                     Z-ADDSTDNUM    WTDNUM
+     C                     Z-ADDSCJSTI    WCJSTI
+     C                     Z-ADDSCJETI    WCJETI
+     C                     MOVELSCJDAY    WCJDAY
+     C                     GOTO NEXT
+     C                     ENDDO
+20122C***91                GOTO NXTREC
+     C*
+     C           NEXT      TAG
+     C           SGUNUM    CHAINSGMCCU               96
+     C  N96                DO
+     C                     Z-ADDSGUNUM    WGUNUM
+     C                     Z-ADDSGULVL    WGULVL
+     C                     MOVELSGUTYP    WGUTYP
+     C                     ENDDO
+     C*
+     C                     EXSR STUREC
+     C*
+     C           NXTREC    TAG
+     C                     READ SGMCLSL2                 55
+     C                     ENDDO
+     C*
+    C           END       TAG
+     C                     SETON                     LR
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    C** To retrieve record from SSTMTM and then write to WRKREG
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           STUREC    BEGSR
+     C*
+     C           SCLNUM    SETLLSSTMTML2
+     C           SCLS      TAG
+     C           SCLNUM    READESSTMTML2                 98
+     C  N98                DO
+     C*
+     C                     EXSR INIVAR
+     C*
+20122C                     Z-ADD0         STRYM
+     C                     MOVELSSMCSD    STRYM   60
+     C*
+     C           SSMCSD    IFEQ SSMCED
+     C                     GOTO SCLS
+     C                     ENDIF
+     C*
+     C           SSMCED    IFNE 0
+     C           SSMCED    ANDLTPRTYMD
+     C                     GOTO SCLS
+     C                     ELSE
+     C*
+     C                     Z-ADDSSNUMB    WSNUMB
+     C                     Z-ADDSSMCSD    WSMCSD
+     C                     Z-ADDSSMCED    WSMCED
+     C*
+20122C                     MOVEL*BLANK    WSTELH
+20122C                     Z-ADD0         WSSAGE
+     C           SSNUMB    CHAINSSTMST               97
+     C  N97                DO
+     C*
+     C*Compute student age
+     C*
+     C                     CALL 'SST509'
+     C                     PARM           SSBDAT  80
+     C                     PARM           PRTDTE
+     C                     PARM           WSSAGE
+    C*
+     C                     MOVELSSTELH    WSTELH
+08071C***                  MOVELSSGENC    WSGENC
+     C                     ENDDO                           SSTMST
+     C*
+     C                     Z-ADDWTRNUM    FEESTR  30
+     C*
+     C                     WRITERWRKREG
+     C                     ENDIF
+     C                     GOTO SCLS
+     C                     ENDDO                           SSTMTM
+     C                     ENDSR
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    C** To initialise month's variables                            ***
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           INIVAR    BEGSR
+     C                     Z-ADD0         WFEE1
+     C                     Z-ADD0         M1DTE1
+     C                     Z-ADD0         M1DTE2
+     C                     Z-ADD0         M1DTE3
+     C                     Z-ADD0         M1DTE4
+     C                     Z-ADD0         M1DTE5
+     C                     Z-ADD0         WFEE2
+     C                     Z-ADD0         M2DTE1
+     C                     Z-ADD0         M2DTE2
+     C                     Z-ADD0         M2DTE3
+     C                     Z-ADD0         M2DTE4
+     C                     Z-ADD0         M2DTE5
+     C                     Z-ADD0         WFEE3
+     C                     Z-ADD0         M3DTE1
+     C                     Z-ADD0         M3DTE2
+     C                     Z-ADD0         M3DTE3
+     C                     Z-ADD0         M3DTE4
+     C                     Z-ADD0         M3DTE5
+     C                     ENDSR
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    C* To convert pay item YYYYMM to YYYYMMDD
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           CONDTE    BEGSR
+     C                     Z-ADDCURYM     IYYMM
+     C           SCJSDT    DIV  100       XCJSDT  60
+     C           SCJEDT    DIV  100       XCJEDT  60
+     C                     ENDSR
+    C*****************************************************************

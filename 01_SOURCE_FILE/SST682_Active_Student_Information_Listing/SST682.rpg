@@ -1,0 +1,288 @@
+    H*****************************************************************
+    H*  PROGRAM NAME  :  SST682                                      *
+    H*  DESCRIPTION   :  Print Active Student Listing By Teacher     *
+    H*  DATE WRITTEN  :  06/08/2003                                  *
+    H*  WRITTEN BY    :  Janice Tay                                  *
+    H**                                                             **
+    H** Date   Name    Description                                  **
+    H* 220212  TAYLH  Include check for sales team/staff file for    *
+    H*                user access stores                             *
+    H*****************************************************************
+     FSST682FMCF  E                    WORKSTN
+     FMENUCTL IF  E                    DISK                           UC
+     FTBLSTR  IF  E           K        DISK
+22022F*SCHUAL IF  E           K        DISK
+     FSGMCLS  IF  E           K        DISK
+     FSGMCCU  IF  E           K        DISK
+     FSTCMST  IF  E           K        DISK
+    F*****************************************************************
+     E                    ERR     1  15 60               ERROR MESSAGE
+    E*******************************************************
+    I** DATE - DDMMYY
+     I            DS
+     I                                        1   80TEMDAT
+     I                                        1   60TEMMM
+     I                                        7   80TEMDD
+     I           SDS
+     I*           PROGRAM DATA STRUCTURE
+     I                                     *PROGRAM QPROG                 Screen
+     I                                     *PARMS   QPARMS                Number
+     I                                      244 253 QJOBN                 System
+     I                                      254 263 QUSER                 System
+     I*=====================================================================
+     C*
+     C           *ENTRY    PLIST
+     C                     PARM           INNUMB  50
+     C                     PARM           XCMDKY  2
+     C                     PARM           OUTYM   60
+     C                     PARM           OUTSTR  30
+     C                     PARM           OUTCLS  80
+     C                     PARM           OUTTCH  50
+      *
+     C           KEYSTR    KLIST
+     C                     KFLD           INNUMB
+     C                     KFLD           XTRNUM
+     C*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+     C*
+    C* Get the screen system date with the century inclusive
+     C*
+     C                     CALL 'DATE10'
+     C                     PARM           SYSDAT           With Century
+     C*
+     C                     TIME           TTIME   60
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM SYSDAT    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C                     Z-ADDOTDATE    CURDTE  80       System Date
+     C           CURDTE    DIV  100       CURYM   60
+     C*
+     C                     Z-ADD0         XTRNUM
+     C                     Z-ADD0         XCLNUM
+     C                     Z-ADD0         XTCNUM
+     C                     SETOF                     15
+     C                     SETOF                     16
+     C*
+    C           START     TAG
+     C*
+     C                     EXFMTSCRN1
+     C                     MOVEA'000000'  *IN,21
+     C                     MOVEL*BLANKS   ERROR
+     C*
+    C* Cmd 01 = Return
+     C   KA                DO
+     C                     MOVE 'KA'      XCMDKY
+     C                     GOTO END
+     C                     ENDDO                           KA
+     C*
+    C* Cmd 02 = School Search
+     C*
+     C   KB                DO
+     C                     Z-ADD0         OUTNM1
+     C                     Z-ADD0         OUTNM2
+     C                     CALL 'SGM526'
+     C                     PARM INNUMB    OUTNM1  50       User#
+     C                     PARM XTRNUM    OUTNM2  30       Sch#
+     C           OUTNM2    CABEQ*ZEROS    START
+     C                     Z-ADDOUTNM2    XTRNUM
+     C           XTRNUM    CHAINTBLSTR               97
+     C  N97                MOVELSTRNAM    XTRNAM
+     C                     ENDDO                           KB
+     C*
+    C* Cmd 03 = Class Search
+     C*
+     C   KC                DO
+     C                     Z-ADD0         XTCNUM
+     C                     Z-ADDXTRNUM    INSTRY
+     C                     Z-ADD0         CLS#
+     C                     CALL 'SGM602'
+     C                     PARM           INSTRY  30
+     C                     PARM           CLS#    80
+     C           CLS#      CABEQ0         START
+     C                     Z-ADDINSTRY    XTRNUM
+     C                     Z-ADDCLS#      XCLNUM
+     C                     ENDDO                           KC
+     C*
+    C* Cmd 03 = Teacher Search
+     C*
+     C   KD                DO
+     C                     Z-ADD0         TCH#    50
+     C                     CALL 'STC501'
+     C                     PARM           TCH#
+     C           TCH#      CABEQ0         START
+     C                     Z-ADDTCH#      XTCNUM
+     C                     Z-ADD0         XCLNUM
+     C           TCH#      CHAINSTCMST               90
+     C                     EXSR GETTCH
+     C                     ENDDO                           KD
+     C*
+    C* Validate report YM
+     C           XREPYM    IFEQ *ZERO
+     C                     MOVELERR,1     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDIF
+     C                     Z-ADD0         TEMDAT
+     C                     Z-ADD0         TEMMM
+     C                     Z-ADD0         TEMDD
+     C                     Z-ADDXREPYM    TEMMM
+     C                     Z-ADD01        TEMDD
+     C                     Z-ADDTEMDAT    XYMD    80        YMD
+     C                     Z-ADD0         ZDMY    80        DMY
+     C                     CALL 'DAT507'
+     C                     PARM XYMD      INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           ZDMY      PARM           OTDATE  80        DMY
+     C*
+    C*  In valid DDMMYYYY format
+     C                     MOVEL*BLANKS   ERRFDT
+     C                     CALL 'SGM525'
+     C                     PARM ZDMY      INDATE  80       DMY
+     C                     PARM           ERRFDT  1
+     C           ERRFDT    IFEQ 'Y'
+     C                     MOVELERR,9     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDIF
+    C*  in valid year range
+     C                     MOVEL*BLANKS   ERRFDT
+     C                     CALL 'DAT506'
+     C                     PARM ZDMY      INDATE  80       DMY
+     C                     PARM           ERRFDT  1
+     C                     PARM           ERROR
+     C           ERRFDT    IFEQ 'Y'
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDIF
+    C* Valid Report YM >= System YM
+     C           XREPYM    IFLT CURYM
+     C                     MOVELERR,10    ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDIF
+     C*
+    C* Validate school number
+     C*
+     C           XTRNUM    IFEQ *ZERO
+     C                     MOVELERR,2     ERROR
+     C                     SETON                     22
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C                     MOVEL*BLANK    STRNAM
+     C           XTRNUM    CHAINTBLSTR               99
+     C   99                DO
+     C                     MOVELERR,3     ERROR
+     C                     SETON                     22
+     C                     GOTO START
+     C                     ENDDO
+     C  N99                MOVELSTRNAM    XTRNAM
+22022C**         KEYSTR    CHAINSCHUAL               98
+  |  C** 98                DO
+  |  C                     MOVEL*BLANK    OUTCDA
+  |  C                     CALL 'SGM527'
+  |  C                     PARM INNUMB    QNUSR#  50        User#
+  |  C                     PARM XTRNUM    QTRNUM  30        SchoolCde
+  |  C                     PARM           OUTCDA  1         Y-OK,N-Err
+22022C           OUTCDA    IFNE 'Y'
+     C                     MOVELERR,8     ERROR
+     C                     SETON                     22
+     C                     GOTO START
+22022C                     ENDIF
+22022C**                   ENDDO
+     C*
+    C* Validate Class number
+     C*
+     C           XCLNUM    IFNE 0
+     C           XTCNUM    ANDNE0
+     C                     MOVELERR,6     ERROR
+     C                     SETON                     23
+     C                     SETON                     24
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C           XCLNUM    IFEQ 0
+     C           XTCNUM    ANDEQ0
+     C                     SETOF                     1516
+     C                     ENDIF
+     C*
+     C                     MOVEL*BLANK    XGUSNM
+     C                     MOVEL*BLANK    XGUDSC
+     C                     MOVEL*BLANK    XTCNAM
+     C*
+     C           XCLNUM    IFNE *ZERO
+     C           XCLNUM    CHAINSGMCLS               98
+     C   98                DO
+     C                     MOVELERR,4     ERROR
+     C                     SETON                     23
+     C                     GOTO START
+     C                     ENDDO                            98
+     C  N98                DO
+     C           XTRNUM    IFNE STRNUM
+     C                     MOVELERR,5     ERROR
+     C                     SETON                     23
+     C                     GOTO START
+     C                     ELSE
+     C                     SETON                     16
+     C           SGUNUM    CHAINSGMCCU               97
+     C  N97                DO
+     C                     MOVELSGUSNM    XGUSNM
+     C                     MOVELSGUDSC    XGUDSC
+     C                     ENDDO                           N97
+     C                     ENDIF
+     C                     ENDDO                           N98
+     C                     ENDIF
+     C*
+    C* Validate teacher number
+     C           XTCNUM    IFNE 0
+     C           XTCNUM    CHAINSTCMST               95
+     C   95                DO
+     C                     MOVELERR,7     ERROR
+     C                     SETON                     24
+     C                     GOTO START
+     C                     ENDDO
+     C   95                EXSR GETTCH
+     C                     ENDIF
+     C*
+     C  NKG                GOTO START
+     C*                                                                -----
+     C                     MOVE 'KG'      XCMDKY
+     C                     Z-ADDXREPYM    OUTYM
+     C                     Z-ADDXTRNUM    OUTSTR
+     C                     Z-ADDXCLNUM    OUTCLS
+     C                     Z-ADDXTCNUM    OUTTCH
+     C*                                                                -----
+    C           END       TAG
+     C                     SETON                     LR
+     C                     RETRN
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    C** GETTCH - Get Teacher Name                                   **
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           GETTCH    BEGSR
+     C                     MOVEL*BLANK    XTCNAM
+     C                     MOVEL*BLANK    NAME   40
+     C                     CALL 'SST508'
+     C                     PARM           STFNAM
+     C                     PARM           STLNAM
+     C                     PARM           STONAM
+     C                     PARM           NAME
+     C                     MOVELNAME      XTCNAM
+     C                     ENDSR                           init
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+**
+      Printing Year / Month must not be blank !             01
+      School number must be entered.                        02
+      School number does not exist.                         03
+      Class number does not exist.                          04
+      This class is not conducted in the selected school.   05
+      Please either enter the class# or the Teacher# Only!  06
+      Invalid Teacher number !                              07
+   You are not authorised to access this school.            08
+    Report Year/Month must be in YYYYMM format.             09
+    Report Year/Month must be >= System Year/Month.         10

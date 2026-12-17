@@ -1,0 +1,398 @@
+     F**************************************************************
+     F*  JDA SOFTWARE SERVICES                                     *
+     F*  PROGRAM NAME : ARR830                                     *
+     F*  PROGRAM USE  : Customer Alpha Index Search                *
+     F*  WRITTEN BY   : ALAN SCHENEMAN                             *
+     F*  DATE WRITTEN : MAY 18, 1988                               *
+     F*                                                            *
+     F*  MODIFIED BY  : SARA NEWENHAM                              *
+     F*  MODIFICATIONS: BIG TICKET INTERNATIONALISATION            *
+     F*                 E1008 - CONREF NUMBER                      *
+     F*  MOD. DATE    : 20TH AUGUST, 1991                          *
+    F*****************************************************************
+    F* MODIFIED ON : 03/05/93                                        *
+    F* PROGRAMMER  : KONG CHEE KWAN (CATHERINE)                      *
+    F* YAMAHA REQ  : E09000                                          *
+    F* NOTES       : - MODIFIED FROM ARR003                          *
+    F*               - ALLOW USER TO SEARCH BY SURNAME(FIRST NAME)   *
+    F*                 INSTEAD OF MIDDLE/LAST NAME                   *
+    F*****************************************************************
+    F* MODIFIED ON  : 23/07/93                                       *
+    F* MODIFIED BY  : CATHERINE KONG C K                             *
+    F* YAMAHA REQ   : E09000                                         *
+    F* MODIFICATION : IN ORDER TO MAKE PROMPT SCREEN MORE READABLE;  *
+    F*                - ADD TEXT 'TEL:' TO TELF FIELD;               *
+    F*                - ADD IN CSADD2 TO PROMPT SCREEN AND PROMPT    *
+    F*                  ALL ADDRESS RELEVENT FIELDS AT ONE SIDE;     *
+    F*                - CALL ARR004 TO SCRUNCH CSFRST/CSLAST/CSMAID  *
+    F*                  TO 40 CHAR FIELD (NAME).                     *
+    F*****************************************************************
+    H* Modified On  : 27 Nov 95                                      *
+    H* Modified By  : Lee Lay Eng                                    *
+    H* YAMAHA Req#  : 960148                                         *
+    H* Modification : Able to display Subfile correctly.             *
+    H*****************************************************************
+    H*  DATE MODIFIED :  7th March 1996                              *
+    H*  MODIFIED BY   :  Jacinta Kong                                *
+    H*  NOTES         :  Change pgm to read from ARCUST instead of   *
+    H*                   ARINDX                                      *
+    H*****************************************************************
+    H** Modified On  : 08/10/1998                                   **
+    H** Modified By  : Chua Ee Shan                                 **
+    H** Notes        : display dates in dd/mm/yyyy format           **
+    H*****************************************************************
+    H** Modified On  : 22/05/2003                                   **
+    H** Modified By  : LIM SWEE ANN                                 **
+    H** Notes        : To remove the option 3 for ARCASH customer   **
+    H*****************************************************************
+    H** Modified On  : 22/08/2003                                   **
+    H** Modified By  : Chua Ee Shan                                 **
+    H** Modification : to display current status                    **
+    H*****************************************************************
+    H** Modified On  : 06/07/2004                                   **
+    H** Modified By  : LIM SWEE ANN                                 **
+    H** Modification : to ADD CUST SEARCH BY CUST TYPE/REF#         **
+    H*****************************************************************
+    H** Modified On  : 01/09/2005                                   **
+    H** Modified By  : Chua Ee Shan                                 **
+    H** Modification : to change addresses to 40 (from ECMMBR)      **
+    H*****************************************************************
+    H** Modified On  : 12/09/2005                                   **
+    H** Modified By  : Chua Ee Shan                                 **
+    H** Modification : to add customer search by nric no.           **
+    H*****************************************************************
+    H** Modified On  : 30/05/2006                                   **
+    H** Modified By  : Chua Ee Shan                                 **
+    H** Modification : to remove mandatory entry for Middle/Last    **
+    H**              : Name field                                   **
+    H*****************************************************************
+     FARR830FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN2
+     FARCUSTLDIF  E           K        DISK
+ces  FECMMBR  IF  E           K        DISK
+     FMENUCTL IF  E                    DISK                           UC
+ces  FMKTCIDL1IF  E           K        DISK
+    E****  Array Specifications  *************************************
+     E                    ERR     1   4 60               Error Messages
+    I****  Input Specifications  *************************************
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+     I           SDS
+     I                                      254 263 USERID
+ces  I****        DS
+ces  I****                                    1   5 TELFLD
+ces  I****                                    6  25 CSTELF
+ces  I****                                    1  25 TELF
+    C****  Calculation Specifications  *******************************
+     C           *ENTRY    PLIST
+     C                     PARM           OUTNBR
+     C                     PARM           ALLOW   1
+     C                     PARM           OUTINV
+     C*
+     C           *LIKE     DEFN CSNUMB    OUTNBR
+     C           *LIKE     DEFN CSNUMB    CUST#
+     C           *LIKE     DEFN OUTINV    INVOIC
+     C           *LIKE     DEFN RRN       SAVRRN
+    C*
+     C                     MOVEL'B'       SRCETP  1        source type
+    C*
+     C           KEYCID    KLIST
+     C                     KFLD           SRCETP           source type
+     C                     KFLD           CSNUMB           customer #
+     C*
+     C           KEYCUS    KLIST
+     C                     KFLD           SURNME
+     C                     KFLD           MIDLST
+     C                     KFLD           LSTMAD
+     C*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+     C*
+ces--C                     Z-ADD0         SYSDAT
+ |   C                     CALL 'DATE10'
+ces--C                     PARM 0         SYSDAT
+     C*
+ces  C******               Z-ADD12        SCRNSZ  30
+ces  C                     Z-ADD15        SCRNSZ  30
+     C                     MOVE *BLANKS   SELECT
+     C*
+    C* If Allow is No, don't display or Accept the 'I'nquiry because
+    C* this program is being called by ARR007 already
+    -C           ALLOW     IFEQ 'N'
+   | C                     SETON                     20
+   |-C                     ELSE
+   | C                     SETOF                     20
+    -C                     ENDIF                           ALLOW = 'N'
+     C*
+    C           SELTAG    TAG
+     C                     EXFMTSCRN4
+     C                     MOVE *BLANKS   ERROR
+     C*
+    C*--------------  Cmd 01 = Return  ------------------------------*
+     C   KA                GOTO END
+     C*
+    -C           SELECT    IFNE '1'
+   | C           SELECT    ANDNE'2'
+   | C           SELECT    ANDNE'3'
+   | C                     MOVELERR,1     ERROR
+   | C                     GOTO SELTAG
+    -C                     ENDIF                           SELECT
+     C*
+    -C           SELECT    IFEQ '1'
+   | C                     MOVE ' '       SELECT
+   | C                     GOTO LOAD
+    -C                     ENDIF                           SELECT = '1'
+     C*
+    -C           SELECT    IFEQ '2'
+   | C                     MOVE ' '       SELECT
+   | C                     GOTO DOBUSN
+    -C                     ENDIF                           SELECT = '2'
+     C*
+    -C           SELECT    IFEQ '3'
+   | C                     MOVE ' '       SELECT
+   | C                     GOTO DOMEM
+    -C                     ENDIF                           SELECT = '3'
+     C*
+    C           LOAD      TAG
+     C                     MOVE *BLANKS   SURNME
+     C                     MOVE *BLANKS   MIDLST
+     C                     MOVE *BLANKS   LSTMAD
+     C                     EXSR NEWOPT
+     C*
+    C           START     TAG
+     C                     WRITESCRN3
+     C                     EXFMTSCRN1                      SCRN1
+     C                     SETOF                     2223
+     C                     MOVE *BLANKS   ERROR
+     C                     Z-ADDSFLLOC    SFSTRT
+     C*
+    C*--------------  Cmd 01 = Return  ------------------------------*
+    -C   KA                DO
+   | C                     SETON                     50
+   | C                     WRITESCRN1
+   | C                     SETOF                     505155
+   | C                     MOVE *BLANKS   SURNME
+   | C                     MOVE *BLANKS   MIDLST
+   | C                     GOTO SELTAG
+    -C                     ENDDO
+     C*
+    C*--------------  Cmd 04 = Customer Post Code Search  -----------*
+    -C   KD                DO
+   | C                     Z-ADD0         CUST#
+   | C                     Z-ADD0         INVOIC
+   | C*
+   | C                     CALL 'ARR468'
+   | C                     PARM           CUST#
+   | C                     PARM           INVOIC
+   | C*
+   | C           CUST#     CABEQ0         START
+   | C*
+   | C                     Z-ADDCUST#     OUTNBR
+   | C                     Z-ADDINVOIC    OUTINV
+   | C                     GOTO END
+    -C                     ENDDO                           KD
+     C*
+    C*--------------  Cmd 06 = ConRef Search  -----------------------*
+    C* Modification E1008
+    -C   KF                DO
+   | C                     Z-ADD0         CUST#
+   | C                     CALL 'ARR654'
+   | C                     PARM           CUST#
+   | C*
+   | C           CUST#     CABEQ0         START
+   | C*
+   | C                     Z-ADDCUST#     OUTNBR
+   | C                     GOTO END
+    -C                     ENDDO                           KF
+    C*
+ces-C** cmd 08 = nric search
+ |  C*
+ |   C   KH                DO
+ |   C                     Z-ADD0         CUST#
+ |   C                     CALL 'ARR501'
+ |   C                     PARM           CUST#
+ |   C*
+ |   C           CUST#     CABEQ0         START
+ |   C*
+ |   C                     Z-ADDCUST#     OUTNBR
+ |   C                     GOTO END
+ces- C                     ENDDO                           kh
+     C*
+    C* New search field entered ?
+    -C           *IN02     IFEQ '1'                        02 = CHG ON SCR
+   | C                     EXSR NEWOPT
+   | C                     GOTO START
+    -C                     ENDIF                           *IN02
+     C*
+    C*--------------  Rollup Key Activated  -------------------------*
+     C           *IN03     CASEQ'1'       LDSFLE
+     C                     END
+     C*
+     C** Any Selection? (ie. Subfile not empty)
+     C  N51                GOTO START                       NO DETAIL
+     C*                                                     RECORDS
+     C*
+     C** Process Detail Records -- Any Selected ?
+     C                     SETOF                     99
+     C                     READCSCRN2                    99
+   --C           *IN99     DOWEQ'0'
+  |  C*
+  | -C           SEL       IFEQ 'X'
+  || C                     Z-ADDCSNUMB    OUTNBR
+  || C           OUTNBR    CABNE0         END
+  | -C                     ENDIF                           SEL = 'X'
+  |  C*
+  | -C  N20      SEL       IFEQ 'I'                        Do Not Call
+  || C                     CALL 'ARR007'                   if *IN20 is
+  || C                     PARM           CSNUMB           ON.
+  | -C                     ENDIF                           SEL = 'I'
+  |  C*
+  |  C                     MOVE ' '       SEL
+  |  C                     UPDATSCRN2
+  |  C*
+  |  C                     READCSCRN2                    99
+   --C                     ENDDO                           *IN99
+     C*                                                                  *
+     C                     GOTO START
+     C*                                                                  *
+    C           DOBUSN    TAG
+     C                     CALL 'ARR462'
+     C                     PARM           OUTNBR
+     C           OUTNBR    CABEQ0         SELTAG
+     C                     GOTO END
+     C*                                                                ***
+    C           DOMEM     TAG
+     C                     CALL 'ARR979'
+     C                     PARM           OUTNBR
+     C           OUTNBR    CABEQ0         SELTAG
+     C                     GOTO END
+     C*                                                                ***
+    C           DOCASH    TAG
+     C                     CALL 'ARR465'
+     C                     PARM           OUTINV  80
+     C           OUTINV    CABEQ0         SELTAG
+     C*                                                                ***
+    C           END       TAG
+     C                     SETON                     LR
+     C                     RETRN
+    C*---------------------------------------------------------------*
+    C* Subroutine  : LDSFLE                                          *
+    C* Description : Subroutine (Load 1 page of subfile)             *
+    C*---------------------------------------------------------------*
+     C           LDSFLE    BEGSR
+     C*
+     C                     Z-ADDSAVRRN    RRN
+     C                     Z-ADD0         SCRCTR  20
+ces  C********             MOVEL'TEL:'    TELFLD
+     C*
+    C           READER    TAG
+     C                     SETOF                     55
+     C                     READ ARCUSTLD                 55
+     C   55                GOTO ENREAD
+     C*
+   --C           CSBUSN    IFEQ *BLANKS
+  |  C                     CALL 'ARR004'
+  |  C                     PARM           CSFRST
+  |  C                     PARM           CSLAST
+  |  C                     PARM           CSMAID
+  |  C                     PARM           NAME
+  |  C*
+  | -C           CSFRS2    IFNE *BLANKS
+  || C           CSMAD2    ORNE *BLANKS
+  || C           CSLST2    ORNE *BLANKS
+  || C                     MOVE *BLANKS   W0NAME
+  || C                     CALL 'ARR004'
+  || C                     PARM           CSFRS2
+  || C                     PARM           CSLST2
+  || C                     PARM           CSMAD2
+  || C                     PARM           W0NAME
+  | -C                     ENDIF
+    C*
+ces--C                     MOVEL*BLANK    TELF
+ |   C                     MOVELCSTELF    TELF
+ |  C*
+ |   C                     MOVEL*BLANK    XSADD1
+ |   C                     MOVEL*BLANK    XSADD2
+ |   C                     MOVEL*BLANK    XSADD3
+ |   C           KEYCID    CHAINMKTCIDL1             98
+ |   C   98                DO
+ |   C                     MOVELCSADD1    XSADD1
+ |   C                     MOVELCSADD2    XSADD2
+ |   C                     MOVELCSADD3    XSADD3
+ |   C                     ENDDO                           98
+ |  C*
+ |   C  N98                DO
+ |   C           CIDNUM    CHAINECMMBR               97
+ |   C  N97                DO
+ |   C                     MOVELEMBAD1    XSADD1
+ |   C                     MOVELEMBAD2    XSADD2
+ |   C                     MOVELEMBAD3    XSADD3
+ |   C                     ENDDO                           n97
+ces--C                     ENDDO                           n98
+     C*
+  |--C                     ELSE
+  |  C                     GOTO READER
+   --C                     ENDIF                           CSBUSN = ' '
+     C*
+     C                     MOVE *BLANKS   SEL
+     C                     ADD  1         RRN
+     C                     ADD  1         SCRCTR
+     C  N51                SETON                     51
+     C                     WRITESCRN2
+     C*
+     C           SCRCTR    CABLTSCRNSZ    READER
+     C*
+    C           ENREAD    TAG
+     C                     Z-ADDRRN       SFSTRT
+     C                     Z-ADDRRN       SAVRRN
+     C*
+     C                     ENDSR
+    C*---------------------------------------------------------------*
+    C* Subroutine  : NEWOPT                                          *
+    C* Description : Reset file                                      *
+    C*---------------------------------------------------------------*
+     C           NEWOPT    BEGSR
+     C*
+     C                     MOVE *ZEROS    RRN     50
+     C                     MOVE *ZEROS    SAVRRN
+     C                     SETON                     50
+     C                     WRITESCRN1
+     C                     SETOF                     505155
+     C*
+  ---C           SURNME    IFEQ *BLANKS
+ | --C           MIDLST    IFEQ *BLANKS
+ || -C           LSTMAD    IFNE *BLANKS
+ ||| C                     SETON                     2223
+ ||| C                     MOVELERR,3     ERROR
+ ||| C                     GOTO START
+ || -C                     ENDIF                           LSTMAD <>' '
+ ||  C*
+ ||--C                     ELSE
+ ||  C*
+ ||  C                     SETON                     22
+ ||  C                     MOVELERR,2     ERROR
+ ||  C                     GOTO START
+ | --C                     ENDIF                           MIDLST = ' '
+ |   C*
+ |---C                     ELSE
+ |   C*
+ces  C***        MIDLST    IFEQ *BLANKS
+ | | C***        LSTMAD    ANDNE*BLANKS
+ | | C***                  SETON                     23
+ | | C***                  MOVELERR,4     ERROR
+ | | C***                  GOTO START
+ |  -C***                  ENDIF                           MIDLST/LSTMAD
+  ---C                     ENDIF                           SURNME = ' '
+     C*
+     C           KEYCUS    SETLLARCUSTLD
+     C                     EXSR LDSFLE
+     C                     Z-ADD1         SFSTRT
+     C*
+     C                     ENDSR
+     *****************************************************************
+** ERR
+               Please Enter 1 OR 2 OR 3 ONLY !                       01
+                   Surname must be entered.                          02
+        Surname and Middle/Last Name must be entered.                03
+                 Middle/Last Name must be entered.                   04

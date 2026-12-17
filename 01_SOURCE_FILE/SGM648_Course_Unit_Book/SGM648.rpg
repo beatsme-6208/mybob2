@@ -1,0 +1,600 @@
+    H****************************************************************
+    H* Program Name : SGM648                                        *
+    H* Created By   : TeeCH                                         *
+    H* Created On   : 10 April 2007                                 *
+    H* Description  : Maintain Course Unit Books / Materials        *
+    H*--------------------------------------------------------------*
+    H* Date     Name     Description                                *
+    H* 250416   TAYLH    Amend logic to allow delete of rec         *
+    H****************************************************************
+     FSGM648FMCF  E                    WORKSTN
+     FMENUCTL IF  E                    DISK
+     FSCHUSR  IF  E           K        DISK
+     FSGMUBK  UF  E           K        DISK                      A
+     FSGMCCU  IF  E           K        DISK
+     FSGMCCUL1IF  E           K        DISK
+     F            RSGMCCU                           KRENAMECCU
+     FSGMCCT  IF  E           K        DISK
+     FINVMST  IF  E           K        DISK
+    F*****************************************************************
+     E                    ERR     1  20 60               ERROR MESSAGE
+    E*****************************************************************
+     I           SDS
+     I*           PROGRAM DATA STRUCTURE
+     I                                     *PROGRAM QPROG                 Screen
+     I                                     *PARMS   QPARMS                Number
+     I                                      244 253 QJOBN                 System
+     I                                      254 263 QUSER                 System
+     I*=====================================================================
+     C           *ENTRY    PLIST
+     C                     PARM           INNUMB  50
+     C***
+     C                     MOVEL*BLANKS   CUNIT
+     C                     Z-ADD0         UNTNUM
+     C***
+     C           1         CHAINMENUCTL              99
+     C***
+    C* Get the screen system date with the century inclusive
+     C                     CALL 'DATE10'
+     C                     PARM           SCDATE           With Century
+     C                     TIME           TTIME   60
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM SCDATE    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C                     PARM           UPDDTD  80
+     C                     Z-ADDUPDDTD    CURDTE  80
+     C*
+     C           UNITCD    KLIST
+     C                     KFLD           UNTNUM
+     C                     KFLD           SKU#
+     C                     KFLD           SYMD
+    C*
+     C           KEYFLD    KLIST
+     C                     KFLD           TBLNAM  6
+     C                     KFLD           TBLVAL  6
+     C*
+     C                     EXSR INITV
+    C*
+     C           START     TAG
+     C                     EXFMTSCRN1
+     C                     MOVEA'0000000' *IN,21
+     C                     MOVEL*BLANKS   ERROR
+     C*
+    C*  Cmd 01 = End
+     C   KA                GOTO END                        CMD 01
+     C*
+    C*  Cmd 05 = Print course unit book used
+     C   KE                DO
+     C                     CALL 'SBMPGM'
+     C                     PARM 'SGM650'  PGNAME 10        Pgm Name
+     C                     GOTO START
+     C                     ENDDO
+     C*----------------------------------------------------
+     C*
+    C*  Cmd 02 = Search course unit books/material rec
+     C   KB                DO
+     C                     MOVEL*BLANK    CMDKEY  2
+     C                     CALL 'SGM649'
+     C                     PARM           UNTNUM
+     C                     PARM           SKU#
+     C                     PARM           SYMD
+     C                     PARM           CMDKEY
+     C*
+     C           CMDKEY    IFEQ 'KA'
+     C                     EXSR INITV
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C           UNTNUM    IFEQ 0
+     C                     GOTO START
+     C                     ELSE
+     C                     GOTO TAG01
+     C                     ENDIF
+     C                     ENDDO
+     C*
+    C*  Cmd 03 = Search Next Course Unit
+     C   KC                DO
+     C                     Z-ADD*ZEROS    UNTNUM
+     C                     MOVEL*BLANKS   CUNIT
+     C                     MOVEL*BLANKS   CDSC
+     C                     CALL 'SGM551'
+     C                     PARM           UNTNUM
+     C                     PARM           CUNIT
+     C           CUNIT     CABEQ*BLANK    START
+     C           CUNIT     CHAINCCU                 N97
+     C  N97                MOVELSGUDSC    CDSC
+     C                     GOTO START
+     C                     ENDDO
+     C*
+    C*  Cmd 04 = Search SKU#
+     C   KD                DO
+     C                     Z-ADD0         SKU#
+     C                     CALL 'INV002'
+     C                     PARM           SKU#
+     C           SKU#      IFNE *ZEROS
+     C           SKU#      CHAININVMST               93
+     C  N93                DO
+     C           IDSCCD    IFNE 'A'
+     C                     MOVELERR,13    ERROR
+     C                     SETON                     22
+     C                     GOTO START
+     C                     ENDIF
+     C                     MOVELIDESCR    SKUDSC
+     C                     ENDDO
+     C   93                MOVEL*BLANK    SKUDSC
+     C                     ENDIF
+     C                     GOTO START
+     C                     ENDDO
+     C*
+     C   88                DO
+     C                     SETOF                     55
+     C                     READ SGMUBK                   55
+     C   55                Z-ADD0         UNTNUM
+     C   55      UNTNUM    SETLLSGMUBK
+     C   55                READ SGMUBK                   55
+     C           SBUNUM    CHAINSGMCCU               87
+     C  N87                MOVELSGUSNM    CUNIT
+     C  N87                MOVELSGUSNM    CUNIT
+     C  N87                MOVELSGUDSC    CDSC
+     C  N87                Z-ADDSBMSKU    SKU#
+     C  N87                Z-ADDSGUNUM    UNTNUM
+     C   87                MOVEL*BLANK    CUNIT
+     C                     Z-ADDSGUNUM    UNTNUM
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM SBKSDT    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C                     PARM           UPDDTD  80
+     C                     Z-ADDUPDDTD    BKMSDT
+     C*
+     C           SKU#      CHAININVMST               85
+     C                     MOVELIDESCR    SKUDSC
+     C*
+     C                     GOTO START
+     C                     ENDDO
+     C*
+     C   89                DO
+     C                     SETOF                     55
+     C                     READPSGMUBK                   55
+     C   55                MOVEL*HIVAL    UNTNUM
+     C   55      UNTNUM    SETGTSGMUBK
+     C   55                READPSGMUBK                   55
+     C           SBUNUM    CHAINSGMCCU               86
+     C  N86                MOVELSGUSNM    CUNIT
+     C  N86                MOVELSGUDSC    CDSC
+     C  N86                Z-ADDSBMSKU    SKU#
+     C  N86                Z-ADDSGUNUM    UNTNUM
+     C   86                MOVEL*BLANK    CUNIT
+     C                     Z-ADDSGUNUM    UNTNUM
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM SBKSDT    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C                     PARM           UPDDTD  80
+     C                     Z-ADDUPDDTD    BKMSDT
+     C*
+     C           SKU#      CHAININVMST               85
+     C                     MOVELIDESCR    SKUDSC
+     C*
+     C                     GOTO START
+     C                     END
+     C*
+     C           CUNIT     IFEQ *BLANK
+     C                     MOVELERR,1     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C           CUNIT     CHAINCCU                  97
+     C   97                DO
+     C                     MOVELERR,11    ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDDO
+     C  N97                Z-ADDSGUNUM    UNTNUM
+     C  N97                MOVELSGUDSC    CDSC
+     C*
+     C           UNTNUM    CHAINSGMCCU               99
+     C   99                DO
+     C                     MOVELERR,3     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDDO
+     C*
+     C           SKU#      IFEQ 0
+     C                     MOVELERR,02    ERROR
+     C                     SETON                     22
+     C                     GOTO START
+     C                     ELSE
+     C           SKU#      CHAININVMST               85
+     C   85                DO
+     C                     MOVELERR,04    ERROR
+     C                     SETON                     22
+     C                     GOTO START
+     C                     ENDDO
+     C  N85                DO
+     C           IDSCCD    IFNE 'A'
+     C                     MOVELERR,13    ERROR
+     C                     SETON                     22
+     C                     GOTO START
+     C                     ENDIF
+     C                     MOVELIDESCR    SKUDSC
+     C                     ENDDO
+     C                     ENDIF
+     C*
+     C           BKMSDT    IFEQ 0
+     C                     MOVELERR,05    ERROR
+     C                     SETON                     23
+     C                     GOTO START
+     C                     ELSE
+     C                     MOVEL*BLANK    FLG     1
+     C                     CALL 'SGM525'
+     C                     PARM           BKMSDT
+     C                     PARM           FLG
+     C           FLG       IFEQ 'Y'
+     C                     MOVELERR,6     ERROR
+     C                     SETON                     23
+     C                     GOTO START
+     C                     ELSE
+     C                     MOVEL*BLANK    FLG1    1
+     C                     CALL 'SST510'
+     C                     PARM           BKMSDT
+     C                     PARM           FLG1
+     C                     PARM           ERRMSG 40
+     C           FLG1      IFEQ 'Y'
+     C                     MOVELERRMSG    ERROR
+     C                     SETON                     23
+     C                     GOTO START
+     C                     ENDIF
+     C                     ENDIF
+     C                     ENDIF
+     C*
+     C  NKG                GOTO START
+     C*
+     C                     MOVEL*BLANK    RECTYP
+     C                     Z-ADD0         BKMEDT
+     C                     Z-ADD0         CREDTE
+     C                     Z-ADD0         CRETIM
+     C                     Z-ADD0         CREUSR
+     C                     MOVEL*BLANK    CRENAM
+     C                     Z-ADD0         UPDDTE
+     C                     Z-ADD0         UPDTIM
+     C                     Z-ADD0         UPDUSR
+     C                     MOVEL*BLANK    UPDNAM
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM BKMSDT    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C                     PARM           UPDDTD  80
+     C                     Z-ADDUPDDTD    SYMD    80
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM BKMEDT    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C                     PARM           UPDDTD  80
+     C                     Z-ADDUPDDTD    EYMD    80
+     C*
+     C           TAG01     TAG
+     C           UNITCD    CHAINSGMUBK              N10
+     C  N10                EXSR ASSIGN
+     C*
+     C*RETRIEVE COURSE UNIT NAME
+     C*
+     C           UNTNUM    CHAINSGMCCU               98
+     C  N98                DO
+     C                     MOVELSGCNUM    CRSNUM
+     C                     MOVELSGUSNM    UNTNAM
+     C           CRSNUM    CHAINSGMCCT               99
+     C  N99                DO
+     C                     MOVELSGCSNM    CRSTNM
+     C                     MOVELSGCDSC    CRSDSC
+     C                     ENDDO
+     C                     ENDDO
+     C*
+     C           TAG02     TAG
+     C                     EXFMTSCRN2
+     C                     MOVEA'0000000' *IN,21
+     C                     MOVEA'0000000' *IN,28
+     C                     MOVEL*BLANKS   ERROR
+     C*
+     C*RETRIEVE COURSE UNIT NAME
+     C*
+     C           UNTNUM    CHAINSGMCCU               98
+     C  N98                DO
+     C                     MOVELSGCNUM    CRSNUM
+     C                     MOVELSGUSNM    UNTNAM
+     C           CRSNUM    CHAINSGMCCT               99
+     C  N99                DO
+     C                     MOVELSGCSNM    CRSTNM
+     C                     MOVELSGCDSC    CRSDSC
+     C                     ENDDO
+     C                     ENDDO
+     C*
+    C*  Cmd 01 = Return
+     C   KA                EXSR INITV
+     C   KA                GOTO START
+     C*
+    C*  Cmd 24 = Delete
+25046C   KY                DO
+  |  C           UNITCD    CHAINSGMUBK               10
+  |  C  N10                DO
+  |  C                     EXSR WRTLOG
+  |  C                     DELETRSGMUBK
+  |  C                     MOVEL*BLANKS   CUNIT
+  |  C                     Z-ADD0         UNTNUM
+  |  C                     Z-ADD0         SKU#
+  |  C                     Z-ADD0         SYMD
+  |  C                     MOVELERR,14    ERROR
+  |  C                     GOTO START
+  |  C                     ENDDO
+25046C                     ENDDO
+     C*
+     C           RECTYP    IFEQ *BLANKS
+     C                     MOVELERR,7     ERROR
+     C                     SETON                     24
+     C                     GOTO TAG02
+     C                     ELSE
+     C           RECTYP    IFNE 'C'
+     C           RECTYP    ANDNE'O'
+     C                     MOVELERR,7     ERROR
+     C                     SETON                     24
+     C                     GOTO TAG02
+     C                     ENDIF
+     C                     ENDIF
+     C*
+     C           BKMEDT    IFEQ 0
+     C                     ELSE
+     C                     MOVEL*BLANK    FLG     1
+     C                     CALL 'SGM525'
+     C                     PARM           BKMEDT
+     C                     PARM           FLG
+     C           FLG       IFEQ 'Y'
+     C                     MOVELERR,6     ERROR
+     C                     SETON                     25
+     C                     GOTO TAG02
+     C                     ELSE
+     C                     MOVEL*BLANK    FLG1    1
+     C                     CALL 'SST510'
+     C                     PARM           BKMEDT
+     C                     PARM           FLG1
+     C                     PARM           ERRMSG 40
+     C           FLG1      IFEQ 'Y'
+     C                     MOVELERRMSG    ERROR
+     C                     SETON                     25
+     C                     GOTO TAG02
+     C                     ENDIF
+     C                     ENDIF
+     C                     ENDIF
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM BKMSDT    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C                     PARM           UPDDTD  80
+     C                     Z-ADDUPDDTD    SBKSDT
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM BKMEDT    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C                     PARM           UPDDTD  80
+     C                     Z-ADDUPDDTD    SBKEDT
+     C*
+     C           SBKEDT    IFNE 0
+     C           SBKEDT    IFLT CURDTE
+     C                     MOVELERR,10    ERROR
+     C                     SETON                     25
+     C                     GOTO TAG02
+     C                     ENDIF
+     C*
+     C           SBKEDT    IFLT SBKSDT
+     C                     MOVELERR,8     ERROR
+     C                     SETON                     25
+     C                     GOTO TAG02
+     C                     ENDIF
+     C                     ENDIF
+     C*
+     C*  Cmd 07 - Accept Records
+     C*
+     C  NKG                GOTO TAG02
+     C*
+     C   KG                DO
+     C*
+     C           UNITCD    CHAINSGMUBK               10
+     C                     Z-ADDUNTNUM    SBUNUM
+     C                     Z-ADDSKU#      SBMSKU
+     C                     MOVELRECTYP    SBKUSE
+     C                     MOVELCREUSR    SBFCID
+     C                     MOVELUPDUSR    SBFUID
+     C                     MOVELCRETIM    SBFCTI
+     C                     MOVELUPDTIM    SBFUTI
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM BKMSDT    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C                     PARM           UPDDTD  80
+     C                     Z-ADDUPDDTD    SBKSDT
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM BKMEDT    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C                     PARM           UPDDTD  80
+     C                     Z-ADDUPDDTD    SBKEDT
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM CREDTE    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C                     PARM           UPDDTD  80
+     C                     Z-ADDUPDDTD    SBFCDT
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM UPDDTE    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C                     PARM           UPDDTD  80
+     C                     Z-ADDUPDDTD    SBFUID
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM SCDATE    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C*
+     C                     TIME           SBFUTI
+     C                     Z-ADDOTDATE    SBFUDT
+     C                     Z-ADDINNUMB    SBFUID
+     C*
+     C  N10                UPDATRSGMUBK
+     C*
+     C*IF RECORD NOT EXIST, WRITE NEW RECORD
+     C*
+     C   10                DO
+     C                     Z-ADDUNTNUM    SBUNUM
+     C                     Z-ADDSKU#      SBMSKU
+     C                     MOVELRECTYP    SBKUSE
+     C                     TIME           SBFCTI
+     C                     Z-ADDOTDATE    SBFCDT
+     C                     Z-ADDINNUMB    SBFCID
+     C                     Z-ADD0         SBFUTI
+     C                     Z-ADD0         SBFUDT
+     C                     Z-ADD0         SBFUID
+     C                     WRITERSGMUBK
+     C                     ENDDO
+     C                     ENDDO
+     C*
+     C                     EXSR INITV
+     C                     GOTO START
+     C*
+     C           END       TAG
+     C                     SETON                     LR
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    C** Subroutine to initialize variable                           **
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           INITV     BEGSR
+     C                     MOVEL*BLANKS   CUNIT
+     C                     Z-ADD0         UNTNUM
+     C                     MOVEL*BLANK    CDSC
+     C                     Z-ADD0         SKU#
+     C                     MOVEL*BLANK    SKUDSC
+     C                     Z-ADD0         BKMSDT
+     C                     ENDSR
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    C** Subroutine to assign variable                               **
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           ASSIGN    BEGSR
+     C*
+     C                     Z-ADDSBUNUM    UNTNUM
+     C                     MOVELSBMSKU    SKU#
+     C                     MOVELSBKUSE    RECTYP
+     C                     MOVELSBFCID    CREUSR
+     C                     MOVELSBFUID    UPDUSR
+     C                     MOVELSBFCTI    CRETIM
+     C                     MOVELSBFUTI    UPDTIM
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM SBKSDT    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C                     PARM           UPDDTD  80
+     C                     Z-ADDUPDDTD    BKMSDT
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM SBKEDT    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C                     PARM           UPDDTD  80
+     C                     Z-ADDUPDDTD    BKMEDT
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM SBFCDT    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C                     PARM           UPDDTD  80
+     C                     Z-ADDUPDDTD    CREDTE
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM SBFUDT    INDATE  80
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C                     PARM           UPDDTD  80
+     C                     Z-ADDUPDDTD    UPDDTE
+     C*
+     C                     MOVEL*BLANKS   CRENAM
+     C                     MOVEL*BLANKS   UPDNAM
+     C           CREUSR    CHAINSCHUSR               99
+     C  N99                MOVELSCHNAM    CRENAM
+     C*
+     C           UPDUSR    CHAINSCHUSR               99
+     C  N99                MOVELSCHNAM    UPDNAM
+     C*
+     C                     ENDSR
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    C* To create records to CHGLOG
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+25046C           WRTLOG    BEGSR
+     C*
+     C                     MOVE *BLANKS   LOGFIL 10
+     C                     MOVE *BLANKS   LOGKEY 15
+     C                     MOVE *BLANKS   LOGPGM 10
+     C                     MOVE *BLANKS   LOGBEF 40
+     C                     MOVE *BLANKS   LOGAFT 40
+     C                     MOVEL*BLANK    LBF
+     C                     MOVEL*BLANK    LAF
+     C*
+     C                     MOVELUNTNUM    LOGKEY 15
+     C                     MOVEL'SGM648'  LOGPGM 10
+     C                     MOVEL'*DEL  '  LOGFLD
+     C                     MOVEL'SGMUBK  'LOGFIL 10
+     C                     MOVEL*BLANK    WFLD   40
+     C                     MOVELUNTNUM    WFLD
+     C                     MOVEL*BLANK    WFLD2
+     C                     MOVELSKU#      WFLD2   8
+     C           WFLD      CAT  WFLD2:1   WFLD
+     C                     MOVEL*BLANK    WFLD2
+     C                     MOVELSYMD      WFLD2
+     C           WFLD      CAT  WFLD2:1   WFLD
+     C                     MOVELWFLD      LBF    40
+     C                     MOVELWFLD      LAF    40
+     C                     CALL 'CHG001'
+     C                     PARM           LOGFIL
+     C                     PARM           LOGKEY
+     C                     PARM           LOGFLD
+     C                     PARM           LOGPGM
+     C                     PARM           LBF
+     C                     PARM           LAF
+     C*
+     C                     CALL 'CHG001'
+     C                     PARM '*END    'LOGFIL
+     C                     PARM           LOGKEY
+     C                     PARM '      '  LOGFLD  6
+     C                     PARM           LOGPGM
+     C                     PARM           LBF
+     C                     PARM           LAF
+25046C                     ENDSR
+     O*=====================================================================
+     O* T A B L E S
+     O*=====================================================================
+**
+Course Unit Code cannot be blanK !                          01
+SKU# must not be blank !                                    02
+Course Unit Number not exist,please check !                 03
+SKU# not exist, please check !                              04
+Used Effective Date must not be blank !                     05
+Invalid Effective Date !                                    06
+Only 'C'-Compulsory, or 'O'-Optional are allowed !          07
+Used End Date cannot be earlier than Used Effective Date !  08
+Course Unit Code not exist,please check !                   09
+Used End Date Cannot be earlier that Current Date !         10
+Course Unit Code not exist, please check !                  11
+Report Submitted For printing ..................            12
+SKU not valid , please check !                              13
+Rec deleted successfully.                                   14

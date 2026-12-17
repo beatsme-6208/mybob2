@@ -1,0 +1,159 @@
+    F**++++++++++++++++++++++++++++++++++++++++++**++++++++++++++*****
+     H* Program Name : SPM008                                         *
+     H* Written By   : TEECH                                          *
+    H* Date Written : 23 Oct 2009                                    *
+    H* Description  : Special Authorisation for High level users to  *
+    H*                authorise refund for the purpose of by pass    *
+    H*                all refund restrictions,eg.cannot refund if    *
+    H*                student has O/S, if authorise, will be allowed *
+    H*                This authorisation is allow when Option:8290   *
+    H*                is being set with the student# by AFD or who   *
+    H*                ever with higher authorised power.             *
+    H*--------------------------------------------------------------*
+     FSPM008FMCF  E                    WORKSTN
+     FMENUCTL IF  E                    DISK                           UC
+     FSSTMSX  IF  E           K        DISK
+     FSPMRPHL1IF  E           K        DISK
+     FOPTIONS IF  E           K        DISK
+     F*=====================================================================
+     E                    ERR     1  25 60               ERROR MESSAGES
+     F*=====================================================================
+    I** DATE - DDMMYY
+     I            DS
+     I                                        1   80TEMDAT
+     I                                        1   60TEMMM
+     I                                        7   80TEMDD
+     I           SDS
+     I*           PROGRAM DATA STRUCTURE
+    I** user id
+     I                                     *PROGRAM QPROG                 Screen
+     I                                     *PARMS   QPARMS                Number
+     I                                      244 253 QJOBN                 System
+     I                                      254 263 USERID                System
+    I** Workstation Terminal Id
+     I                                      244 253 TERMID                System
+     I*=====================================================================
+     C           *ENTRY    PLIST
+     C                     PARM           INNUMB  50
+     C*
+    C* Get the screen system date with the century inclusive
+     C                     CALL 'DAT508'
+     C                     PARM           SCDATE  80       With Century
+     C*
+     C                     Z-ADD0         WSYSD   80
+     C                     CALL 'DAT507'
+     C                     PARM SCDATE    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C           WSYSD     PARM           OTDATE  80       YYYYMMDD    d
+     C           WSYSD     DIV  100       WSYSYM  60
+    C*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              92
+     C                     CLOSEMENUCTL
+     C*
+     C                     SETOF                     99
+     C           8290      CHAINOPTIONS              99
+     C  N99                Z-ADDCTLQNV    AUTSTD  80
+     C   99                Z-ADD0         AUTSTD
+     C*
+    C*Variables
+     C                     Z-ADD0         WTNUMB
+     C                     MOVEL*BLANK    WTNAME
+     C*
+    C           START     TAG
+     C                     EXFMTSCRN1
+     C                     MOVEA'0000'    *IN,20
+     C                     MOVEL*BLANKS   ERROR
+    C*
+    C*  Cmd 01 = Return
+     C   KA                GOTO END                        CMD 01 - EXIT
+     C*
+    C*  Cmd 02 = Student Class
+     C   KB                DO                                          T
+     C                     CALL 'SST604'
+     C                     PARM           WTNUMB
+     C                     PARM 0         CLS#    80
+     C                     PARM 0         CDTE    80
+     C                     PARM 'I'       FLG     1
+     C                     GOTO START
+     C                     ENDDO
+    C*
+    C*  Cmd 03 = Search Student#
+     C   KC                DO                                          T
+     C                     Z-ADD0         XTNUMB  80
+     C                     CALL 'SST501'
+     C                     PARM           XTNUMB
+     C           XTNUMB    CABEQ*ZEROS    START
+     C                     Z-ADDXTNUMB    WTNUMB
+     C                     MOVEL*BLANK    WTNAME
+     C                     MOVEL'1'       XTTYPE  1
+     C*
+     C                     MOVEL*BLANKS   WTNAME
+     C                     SETOF                     91
+     C           WTNUMB    CHAINSSTMSX              N91
+     C  N91                MOVELSSNAME    WTNAME
+     C*
+     C                     GOTO START
+     C                     ENDDO                           KC
+    C*  Validate Student
+     C                     MOVEL*BLANK    WTNAME
+     C           WTNUMB    IFEQ *ZEROS
+     C                     MOVELERR,3     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C                     MOVEL*BLANKS   WTNAME
+     C           WTNUMB    CHAINSSTMSX              N91
+     C  N91                MOVELSSNAME    WTNAME
+     C   91                DO
+     C                     MOVELERR,4     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDDO
+     C*
+     C                     MOVEL*BLANK    GOTAP   1
+     C           WTNUMB    SETLLSPMRPHL1
+     C           NXTAP     TAG
+     C           WTNUMB    READESPMRPHL1                 98
+     C  N98                DO
+     C           SPRSTF    IFNE 'A'
+     C                     GOTO NXTAP
+     C                     ENDIF
+     C                     MOVEL'Y'       GOTAP
+     C                     GOTO OUTAP
+     C                     ENDDO
+     C*
+     C           OUTAP     TAG
+     C           GOTAP     IFEQ *BLANK
+     C                     MOVELERR,5     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C           WTNUMB    IFNE AUTSTD
+     C                     MOVELERR,6     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDIF
+    C*
+     C  NKG                GOTO START
+     C*
+     C                     CALL 'SPM033'
+     C                     PARM           INNUMB
+     C                     PARM           WTNUMB
+     C                     PARM           WTNAME
+     C*
+     C                     GOTO START
+     C*
+    C           END       TAG
+     C                     SETON                     LR
+     C**===============================================================
+**   ERROR MESSAGES TABLE........60 LENGTH..................
+    Student type must be entered.                           01
+    Student type must be 1.                                 02
+    Please enter a valid student number !                   03
+    Student number does not exist.                          04
+    Student does not have AP to be authorised for REFUND !  05
+Please get HIGHER Authorisation approve for the student !   06

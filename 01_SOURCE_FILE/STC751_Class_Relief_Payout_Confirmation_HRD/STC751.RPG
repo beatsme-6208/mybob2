@@ -1,0 +1,473 @@
+    šH****************************************************************
+     H* Program Name : STC751
+     H* Written By   : TEECH
+    šH* Created On   : 01 AUG 2013                                   *
+    šH* Description  : HRD Confirmation Of classRelief Payout        *
+    šH*--------------------------------------------------------------*
+    šH* Modified By  : TeeCH                                         *
+    šH* Modified On  : 19 AUG 2013                                   *
+    šH* Description  : Default Payroll Date as current month.        *
+    ›F*---------------------------------------------------------------*
+    šH* Modified By  : TeeCH                                          *
+    šH* Modified Date: 09 Oct 2013                                    *
+    šH* Description  : Change display name from STCMSX to STCMST      *
+    ›F*---------------------------------------------------------------*
+    šH* Modified By  : TeeCH                                          *
+    šH* Modified Date: 12 Feb 2014                                    *
+    šH* Description  : Include UnConfirm records function.            *
+    šH*--------------------------------------------------------------*
+    šH* Date      Name     Description                               *
+    šH* 110516    TAYLH    Add Payroll Batch# to allow user to view  *
+    šH*                    Teacher#&Batch# or batch# or Teacher#     *
+    šH*                    chg calling prog                          *
+    šH* 190816  TAYLH      Add check for quit date for teacher       *
+    šH* 290120  TAYLH      Get payroll process date to get payroll YM*
+    šH* 040226  TAYLH      Call student leave application batch = '6'*
+    šH*--------------------------------------------------------------*
+     FSTC751FMCF  E                    WORKSTN
+     FMENUCTL IF  E                    DISK
+11056F*TCAPL  IF  E           K        DISK
+     FSTCMST  IF  E           K        DISK
+     FSGMTRD  IF  E           K        DISK
+11056FSTCPRH  IF  E           K        DISK
+11056FSTCPRDL3IF  E           K        DISK
+11056F            RSTCPRD                           KRENAMETCPRDL3
+19086FSTCPRD  IF  E           K        DISK
+29010FSTCLPR  IF  E           K        DISK
+    šF*******************************************************
+     E                    ERR     1  20 60               ERROR MESSAGE
+    šE*******************************************************
+     I           SDS
+     I*           PROGRAM DATA STRUCTURE
+     I                                     *PROGRAM QPROG                 Screen
+     I                                     *PARMS   QPARMS                Number
+     I                                      244 253 QJOBN                 System
+     I                                      254 263 QUSER                 System
+     I*=====================================================================
+     C           *ENTRY    PLIST
+     C                     PARM           INNUMB  50
+     C*
+     C           1         CHAINMENUCTL              99
+     C*
+    šC* Get the screen system date with the century inclusive
+     C*
+     C                     CALL 'DAT508'
+     C                     PARM           SCDATE  80       With Century
+     C*
+     C                     CALL 'DAT507'
+     C                     PARM SCDATE    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C                     PARM           OTDATE  80
+     C                     Z-ADDOTDATE    CURDTE  80       System Date
+     C*
+     C                     MOVELINDATE    DAY     20
+     C*
+     C                     MOVELCURDTE    CURYM   60
+     C*
+     C                     TIME           STIME   60
+     C*
+     C*To Retrieve Processing Date from SGMTRD
+     C*
+     C           CURYM     CHAINSGMTRD               87
+     C  N87                Z-ADDSGMPRD    PDAY    20
+     C   87                DO
+     C                     MOVELERR,04    ERROR
+     C                     SETON                     2122
+     C                     GOTO START
+     C                     ENDDO
+ ˆ   C*
+     C                     Z-ADDCURYM     PYYMM
+     C*
+29010C                     SETOF                     71
+  |  C           PYYMM     IFNE 0
+  |  C           PYYMM     SETLLSTCLPR
+  |  C           PYYMM     READESTCLPR                   99
+  |  C           *IN99     DOWEQ'0'
+  |  C           STCPRF    IFEQ 'C'
+  |  C                     SETON                     71    Processed
+  |  C                     LEAVE
+  |  C                     ENDIF
+  |  C           PYYMM     READESTCLPR                   99
+  |  C                     ENDDO
+29010C                     ENDIF
+     C*
+     C*          DAY       IFGE PDAY
+     C*          PYYMM     ADD  1         PYYMM
+     C*                    MOVE PYYMM     MTH     20
+     C*          MTH       IFGT 12
+     C*          PYYMM     ADD  88        PYYMM
+     C*                    ENDIF
+     C*                    ENDIF
+     C*
+29010C           DAY       IFGE PDAY
+  |  C           *IN71     ANDEQ'1'
+  |  C           PYYMM     ADD  1         PYYMM
+  |  C                     MOVE PYYMM     MTH     20
+  |  C           MTH       IFGT 12
+  |  C           PYYMM     ADD  88        PYYMM
+  |  C                     ENDIF
+29010C                     ENDIF
+    ˜C*
+     C           START     TAG
+     C                     EXFMTSCRN1
+     C                     MOVEA'0000000' *IN,21
+     C                     MOVEL*BLANKS   ERROR
+04026C                     SETON                     1516
+ ˆ   C*
+     C   KA                GOTO END                        CMD 01
+     C*==========================================================
+11056 *CMD 02 = SEARCH UnConfirm Relief Records
+     C*==========================================================
+11056C** KB                DO
+  |  C*                    Z-ADD0         MAPP#   80
+  |  C*                    CALL 'STC754'
+  |  C*                    PARM           PYYMM
+  |  C****                 PARM           MAPP#
+  |  C*          MAPP#     IFNE 0
+  |  C*          MAPP#     CHAINSTCAPL               98
+  |  C*  98                DO
+  |  C*                    MOVELERR,2     ERROR
+  |  C*                    SETON                     21
+  |  C*                    GOTO START
+  |  C*                    ENDDO
+  |  C* N98                DO
+  |  C*                    Z-ADDSAPTC#    MTCHR#
+  |  C*                    CALL 'STC752'
+  |  C*                    PARM           INNUMB
+  |  C*                    PARM           MTCHR#
+  |  C*                    PARM           PYYMM
+  |  C*
+  |  C*                    ENDDO
+  |  C*                    ENDIF
+  |  C*                    GOTO START
+11056C****                 ENDDO
+ ˆ   C*
+     C*==========================================================
+11056 *CMD 03 = SEARCH Confirm Relief Records(tobeabletoUnConfirm)
+  |  C*==========================================================
+  |  C***KC                DO
+  |  C*                    Z-ADD0         MAPP#   80
+  |  C*                    CALL 'STC763'
+  |  C*                    PARM           PYYMM
+  |  C*                    PARM           MAPP#
+  |  C*          MAPP#     IFNE 0
+  |  C*          MAPP#     CHAINSTCAPL               98
+  |  C*  98                DO
+  |  C*                    MOVELERR,2     ERROR
+  |  C*                    SETON                     21
+  |  C*                    GOTO START
+  |  C*                    ENDDO
+  |  C* N98                DO
+  |  C*                    Z-ADDSAPTC#    MTCHR#
+  |  C*                    CALL 'STC764'
+  |  C*                    PARM           INNUMB
+  |  C*                    PARM           MTCHR#
+  |  C*                    PARM           PYYMM
+  |  C*
+  |  C*                    ENDDO
+  |  C*                    ENDIF
+  |  C*                    GOTO START
+11056C*****                ENDDO
+ ˆ   C*
+11056C           MTCHR#    IFEQ 0
+11056C           WTPNUM    ANDEQ0
+  |  C                     MOVEL*BLANK    MTCHNM
+  |  C                     MOVELERR,8     ERROR
+  |  C                     SETON                     2123
+  |  C                     GOTO START
+11056C                     ENDIF
+     C*
+11056C***        MTCHR#    IFEQ 0
+  |  C*                    MOVELERR,1     ERROR
+  |  C*                    SETON                     21
+  |  C*                    GOTO START
+11056C***                  ENDIF
+     C*
+11056C                     MOVEL*BLANKS   MTCHNM
+11056C           MTCHR#    IFNE 0
+     C           MTCHR#    CHAINSTCMST              N94
+     C   94                DO
+     C                     MOVELERR,02    ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDDO
+     C*
+11055C***                  MOVEL*BLANKS   MTCHNM
+     C                     MOVEL*BLANKS   TCHNAX 44
+11056C***        MTCHR#    CHAINSTCMST              N95
+     C**N95                DO
+11056C  N94                DO
+     C                     CALL 'SST508'
+     C                     PARM           STFNAM 12
+     C                     PARM           STLNAM 16
+     C                     PARM           STONAM 16
+     C                     PARM           TCHNAX 44
+     C                     MOVELTCHNAX    MTCHNM
+19086C           STQDAT    IFNE 0
+  |  C           STQDAT    ANDLECURDTE
+  |  C                     MOVELERR,14    ERROR
+  |  C                     SETON                     21
+  |  C                     GOTO START
+19086C                     ENDIF
+     C                     ENDDO
+11056C***95                DO
+  |  C*                    MOVELERR,2     ERROR
+  |  C*                    SETON                     21
+  |  C*                    GOTO START
+11056C***                  ENDDO
+  |  C*
+  |  C                     SETOF                     13
+  |  C* Check approved bath exist for this teacher in payroll mth
+  |  C           MTCHR#    SETLLSTCPRDL3
+  |  C           MTCHR#    READESTCPRDL3                 55
+  |  C           *IN55     DOWEQ'0'
+  |  C*
+  |  C* Only select Approved rec or unconfirm rec
+  |  C           STPPCF    IFEQ ' '
+  |  C           STPNUM    CHAINSTCPRH               56
+  |  C   56                DO
+  |  C                     MOVELERR,9     ERROR
+  |  C                     SETON                     21
+  |  C                     GOTO START
+  |  C                     ENDDO
+  |  C  N56                DO
+  |  C           STPMTH    IFEQ PYYMM
+  |  C           STPSTS    ANDEQ'A'
+  |  C                     SETON                     13     RecFnd
+  |  C                     GOTO ENDPRD
+  |  C                     ENDIF
+  |  C                     ENDDO
+  |  C                     ENDIF
+  |  C           MTCHR#    READESTCPRDL3                 55
+  |  C                     ENDDO
+  |  C           ENDPRD    TAG
+  |  C  N13                DO
+  |  C                     MOVELERR,10    ERROR
+  |  C                     SETON                     21
+  |  C                     GOTO START
+  |  C                     ENDDO
+  |  C                     ENDIF
+  |  C*
+  |  C*
+  |  C           WTPNUM    IFNE 0
+  |  C                     SETOF                     14     RecFnd?
+  |  C* Check adjustment batch# is it approved and in payroll mth
+  |  C           WTPNUM    CHAINSTCPRH               56
+  |  C   56                DO
+  |  C                     MOVELERR,7     ERROR
+  |  C                     SETON                     23
+  |  C                     GOTO START
+  |  C                     ENDDO
+  |  C  N56                DO
+  |  C           STPTYP    IFNE '1'
+  |  C           STPTYP    ANDNE'6'
+  |  C                     MOVELERR,13    ERROR
+  |  C                     SETON                     23
+  |  C                     GOTO START
+  |  C                     ENDIF
+  |  C           STPMTH    IFEQ PYYMM
+  |  C           STPSTS    ANDEQ'A'
+  |  C                     SETON                     14     RecFnd
+  |  C                     ENDIF
+11056C                     ENDDO
+11056C  N14                DO
+  |  C                     MOVELERR,6     ERROR
+  |  C                     SETON                     23
+  |  C                     GOTO START
+11056C                     ENDDO
+     C*
+     C* check if only teacher#=0 and payment batch# <>0
+19086C   14                DO
+  |  C           MTCHR#    IFEQ 0
+  |  C           WTPNUM    SETLLSTCPRD
+  |  C           WTPNUM    READESTCPRD                   65
+  |  C           *IN65     DOWEQ'0'
+  |  C           STCNUM    IFNE 0
+  |  C           STCNUM    CHAINSTCMST              N94
+  |  C   94                DO
+     C                     MOVELERR,15    ERROR
+     C                     SETON                     23
+     C                     GOTO START
+  |  C                     ENDDO
+  |  C  N94                DO
+  |  C           STQDAT    IFNE 0
+  |  C           STQDAT    ANDLECURDTE
+  |  C                     MOVELERR,16    ERROR
+  |  C                     SETON                     23
+  |  C                     GOTO START
+  |  C                     ENDIF
+  |  C                     ENDDO
+  |  C                     ENDIF
+  |  C           WTPNUM    READESTCPRD                   65
+19086C                     ENDDO
+  |  C                     ENDIF
+19086C                     ENDDO                           Do 14
+11056C                     ENDIF
+  |  C*
+11056C* move to after validate teacher#
+     C*==========================================================
+11056 *CMD 02 = SEARCH UnConfirm Relief Records
+  |  C*==========================================================
+  |  C   KB                DO
+11056C*
+  |  C*
+  |  C           MTCHR#    IFNE 0
+  |  C                     SETOF                     13
+  |  C* Chk approved & unconfirm exist for this teacher in payroll mth
+  |  C           MTCHR#    SETLLSTCPRDL3
+  |  C           MTCHR#    READESTCPRDL3                 55
+  |  C           *IN55     DOWEQ'0'
+  |  C*
+  |  C* Only select Approved rec or unconfirm rec
+  |  C           STPPCF    IFEQ ' '
+  |  C           STPAPP    IFEQ 'A'
+  |  C           STPAPP    OREQ ' '
+  |  C           STPNUM    CHAINSTCPRH               56
+  |  C  N56                DO
+  |  C           STPMTH    IFEQ PYYMM
+  |  C           STPSTS    ANDEQ'A'
+  |  C                     SETON                     13     RecFnd
+  |  C                     GOTO ENDPR2
+  |  C                     ENDIF
+  |  C                     ENDDO
+  |  C                     ENDIF
+  |  C                     ENDIF
+  |  C           MTCHR#    READESTCPRDL3                 55
+  |  C                     ENDDO
+  |  C           ENDPR2    TAG
+  |  C  N13                DO
+  |  C                     MOVELERR,11    ERROR
+  |  C                     SETON                     21
+  |  C                     GOTO START
+  |  C                     ENDDO
+  |  C                     ENDIF
+11056C*
+04026C           WTPNUM    IFNE 0
+04026C           MTCHR#    ANDEQ0
+  |  C           WTPNUM    CHAINSTCPRH               56
+  |  C  N56                DO
+  |  C           STPTYP    IFEQ '1'
+  |  C                     SETOF                     16    SkipSST221
+  |  C                     ENDIF
+  |  C           STPTYP    IFEQ '6'
+  |  C                     SETOF                     15    SkipSTC791
+  |  C                     ENDIF
+  |  C                     ENDDO
+04026C                     ENDIF
+  |  C*
+04026C   15                DO
+11056C                     CALL 'STC791'
+  |  C                     PARM PYYMM     QYYMM   60
+  |  C                     PARM MTCHR#    QTCHR#  50
+11056C                     PARM WTPNUM    QTPNUM  80
+04026C                     ENDDO
+  |  C   16                DO
+  |  C                     CALL 'SST221'
+  |  C                     PARM PYYMM     QYYMM   60
+  |  C                     PARM MTCHR#    QTCHR#  50
+  |  C                     PARM WTPNUM    QTPNUM  80
+  |  C                     ENDDO
+04026C*
+11056C                     GOTO START
+11056C                     ENDDO
+     C*==========================================================
+11056 *CMD 03 = SEARCH Confirm Relief Records
+  |  C*==========================================================
+  |  C   KC                DO
+  |  C*
+  |  C           MTCHR#    IFNE 0
+  |  C                     SETOF                     13
+  |  C* Check confirm rec exist for this teacher in payroll mth
+  |  C           MTCHR#    SETLLSTCPRDL3
+  |  C           MTCHR#    READESTCPRDL3                 55
+  |  C           *IN55     DOWEQ'0'
+  |  C*
+  |  C* Only select Approved rec or unconfirm rec
+  |  C           STPPCF    IFEQ ' '
+  |  C           STPAPP    IFEQ 'C'
+  |  C           STPNUM    CHAINSTCPRH               56
+  |  C  N56                DO
+  |  C           STPMTH    IFEQ PYYMM
+  |  C           STPSTS    ANDEQ'A'
+  |  C                     SETON                     13     RecFnd
+  |  C                     GOTO ENDPR3
+  |  C                     ENDIF
+  |  C                     ENDDO
+  |  C                     ENDIF
+  |  C                     ENDIF
+  |  C           MTCHR#    READESTCPRDL3                 55
+  |  C                     ENDDO
+  |  C           ENDPR3    TAG
+  |  C  N13                DO
+  |  C                     MOVELERR,12    ERROR
+  |  C                     SETON                     21
+  |  C                     GOTO START
+  |  C                     ENDDO
+  |  C                     ENDIF
+11056C*
+04026C           WTPNUM    IFNE 0
+  |  C           MTCHR#    ANDEQ0
+  |  C           WTPNUM    CHAINSTCPRH               56
+  |  C  N56                DO
+  |  C           STPTYP    IFEQ '1'
+  |  C                     SETOF                     16    SkipSST222
+  |  C                     ENDIF
+  |  C           STPTYP    IFEQ '6'
+  |  C                     SETOF                     15    SkipSTC792
+  |  C                     ENDIF
+  |  C                     ENDDO
+04026C                     ENDIF
+  |  C*
+  |  C*
+  |  C   15                DO
+11056C                     CALL 'STC792'
+  |  C                     PARM PYYMM     QYYMM   60
+  |  C                     PARM MTCHR#    QTCHR#  50
+11056C                     PARM WTPNUM    QTPNUM  80
+04026C                     ENDDO
+  |  C*
+  |  C   16                DO
+  |  C                     CALL 'SST222'
+  |  C                     PARM PYYMM     QYYMM   60
+  |  C                     PARM MTCHR#    QTCHR#  50
+  |  C                     PARM WTPNUM    QTPNUM  80
+04026C                     ENDDO
+     C*
+11056C                     GOTO START
+11056C                     ENDDO
+     C*==========================================================
+ ˆ   C*
+     C  NKG                GOTO START
+ ˆ   C*
+     C*          NEXTS     TAG
+     C*
+     C*                    CALL 'STC752'
+     C*                    PARM           INNUMB
+     C*                    PARM           MTCHR#
+     C*                    PARM           PYYMM
+     C*
+     C                     GOTO START
+     C*
+     C           END       TAG
+     C                     SETON                     LR
+     C*
+     O* T A B L E S
+     O*=====================================================================
+**
+       Teacher# must not be BLANK !                         01
+       Teacher is not exist, please check !                 02
+     Teacher has no MC/HL/LV Leave records !                03
+       Teacher Payroll Processing Day not being set up !    04
+      Teacher does not have MC/HL/LV adjustment rec.        05
+ Payroll batch# not approved or not in payroll month.       06
+ Payroll batch# not found in leave adjustment.              07
+ Please enter Teacher# or Payroll Batch#.                   08
+ Payroll batch# header not found.Pls check.                 09
+ Batch not in approved status or rec not found.             10
+ Teacher does not have any adj rec need to be Confirmed.    11
+ Teacher does not have any confirmed rec.                   12
+ This is not Class Relief Adjustment batch.                 13
+ Teacher already quitted.                                   14
+ One of the teacher in batch missing.Pls check.             15
+ One of the teacher quitted.Not allow by batch# only.       16
