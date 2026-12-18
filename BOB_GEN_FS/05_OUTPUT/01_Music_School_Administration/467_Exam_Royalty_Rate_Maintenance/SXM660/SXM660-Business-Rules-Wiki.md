@@ -60,7 +60,7 @@ level (1-15), and create/update audit fields.
 The user can:
 
 - on the search screen (SCRN1), enter an Exam Grade Code and a Royalty Start Date and
-  press Enter to load an existing record for change -- the record must exist;
+  press Cmd07 (Accept) to load an existing record for change -- the record must exist;
 - press Cmd03 to open the Exam Royalty search screen (SXM658 in maintenance mode) and
   pick a record, which returns the grade number and royalty effective date;
 - press Cmd04 to open the Exam Grade search screen (SXM508) and pick a grade code;
@@ -136,7 +136,7 @@ Source: SXM660.RPG lines 32-34 (QUSER CHAIN MENUPRF 97; N97 Z-ADDMENUSR INUSR# 5
 
 ### BR-003: Adding Requires Cmd09; Enter on the Search Screen Changes an Existing Record
 
-**Rule:** Pressing Enter on the search screen (SCRN1) requires the royalty record for
+**Rule:** Proceeding from the search screen (SCRN1) with Cmd07 (Accept) requires the royalty record for
 the entered grade + start date to already exist; if it does not, the program shows
 "Examiner Fee Record not exist, please check." (reused message text, see Technical
 Observations) and reloads the screen. A new record can only be started with Cmd09
@@ -316,7 +316,7 @@ flowchart TD
     E -- Cmd04 grade search --> H[SXM508 grade pick fills code, name, number] --> E
     E -- Roll up or down --> I[Step to adjacent royalty record, reposition] --> E
     E -- Cmd09 Add --> J[Clear all fields, open blank SCRN2 in add mode]
-    E -- Enter with grade and start date --> K{Grade exists and record exists?}
+    E -- Cmd07 Accept with grade and start date --> K{Grade exists and record exists?}
     K -- no --> L[Error: grade not exist or record not exist] --> E
     K -- yes --> M[Load record, open SCRN2 in change mode]
     J --> N{User action on SCRN2}
@@ -350,7 +350,7 @@ Narrative:
 | V-002 | SCRN1/SCRN2 | Exam Grade Code | Not blank; must exist in Exam Grade Master | "Exam Grade Code must not be blank." / "Exam Grade Code is not exist, please check." |
 | V-003 | SCRN1/SCRN2 | Royalty start date | Not blank | "Examiner Fee Start Date must not be blank." (reused text) |
 | V-004 | SCRN1/SCRN2 | Start date value | Valid DD/MM/YYYY via SGM525 | SCRN1: "Fee Record already exist, <ADD> is not allow, please check." / SCRN2: "Invalid Date key in, please check." |
-| V-005 | SCRN1 | Royalty record (grade + start date) | Must already exist (Enter = change path) | "Examiner Fee Record not exist, please check." (reused text) |
+| V-005 | SCRN1 | Royalty record (grade + start date) | Must already exist (Cmd07 = change path) | "Examiner Fee Record not exist, please check." (reused text) |
 | V-006 | SCRN2 | End date (when entered) | Valid date; not before start; not in the past | "Invalid Date key in, please check." / "End Date must be later than Start Date, please check." / "End Date must be current or future date." |
 | V-007 | SCRN2 (Add mode) | Existing records for the grade | No open-ended record; no date-range clash | "Active Examiner Fee Rate record exist." / "New Examiner Fee Rate record clash with existing rec." (reused texts) |
 | V-008 | SCRN2 | Grade Syllabus (when entered) | Valid value of business table SXYSYL | "Exam Syllabus not valid." |

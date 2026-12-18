@@ -220,7 +220,7 @@ provable from the staged sources.
 | Note | Detail |
 |---|---|
 | 2-part composite key | A royalty record is addressed by Grade Number + Effective Date. |
-| Add vs change on one screen | Enter on SCRN1 requires an existing record; Cmd09 opens a blank Add form; save chains the key to decide UPDATE vs WRITE. |
+| Add vs change on one screen | Cmd07 on SCRN1 requires an existing record; Cmd09 opens a blank Add form; save chains the key to decide UPDATE vs WRITE. |
 | Clash protection is Add-mode only | The overlap/open-ended scan runs only when adding, and (uniquely in this program) runs BEFORE the end-date validations. |
 | End-date policy differs from sibling | SXM660 enforces "end date >= current date" (the sibling SXM659 removed this check in 2016). |
 | Open-ended dates stored as zero | End Date 0 means open-ended; clash check substitutes 99999999. |

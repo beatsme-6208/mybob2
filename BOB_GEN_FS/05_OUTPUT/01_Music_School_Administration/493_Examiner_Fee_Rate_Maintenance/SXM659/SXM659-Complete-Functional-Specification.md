@@ -129,7 +129,7 @@ initially); and opens SCRN1 with cleared search fields.
 
 ### 3.3 Search Screen (SCRN1)
 
-- **Enter:** validates grade code (not blank; exists in SGMGRD -- fills number and
+- **Enter / Cmd07:** validates grade code (proceeding to SCRN2 requires Cmd07, the Accept key) (not blank; exists in SGMGRD -- fills number and
   description), start date (not blank; valid date via SGM525), then requires the
   fee-rate record (grade + start date) to exist. On success the record is loaded
   (GETERF) and SCRN2 opens in change mode. Any failure shows its error and redisplays
@@ -187,8 +187,7 @@ Single-program module with two screens and one subroutine:
 
 1. SXM659CL performs the SGM580 School User check (minimum level 1); on failure the
    program ends silently.
-2. SCRN1 is the search/entry screen: type a grade code and fee start date and press
-   Enter to change an existing record, use Cmd03/Cmd04/roll keys to find one, or press
+2. SCRN1 is the search/entry screen: type a grade code and fee start date and press Cmd07 (Accept) to change an existing record, use Cmd03/Cmd04/roll keys to find one, or press
    Cmd09 to add.
 3. SCRN2 shows the record with audit trail; Cmd07 validates and saves (update or add
    with full audit stamp), Cmd24 deletes future-dated records, Cmd01 returns.
@@ -209,7 +208,7 @@ flowchart TD
     E -- Cmd04 grade search --> H[SXM508 grade pick fills code, name, number] --> E
     E -- Roll up or down --> I[Step to adjacent fee rate record, reposition] --> E
     E -- Cmd09 Add --> J[Clear all fields, open blank SCRN2 in add mode]
-    E -- Enter with grade and start date --> K{Grade exists and record exists?}
+    E -- Cmd07 Accept with grade and start date --> K{Grade exists and record exists?}
     K -- no --> L[Error: grade not exist or record not exist] --> E
     K -- yes --> M[Load record, open SCRN2 in change mode]
     J --> N{User action on SCRN2}
@@ -231,7 +230,7 @@ flowchart TD
 | Decision | Condition | Outcome |
 |---|---|---|
 | Auth gate | SGM580 cancel code = 'OK' | Launch SXM659, else end silently |
-| Enter on SCRN1 | Record for grade + start date exists | Load and open SCRN2 (change), else ERR,3 |
+| Cmd07 on SCRN1 | Record for grade + start date exists | Load and open SCRN2 (change), else ERR,3 |
 | Save path | FEEKEY chain result | Found -> UPDATE; not found -> WRITE (new) |
 | Delete eligibility | Stored effective date > system date | DELETE, else no-op |
 | Allow-change indicator | Record future-dated OR end date > today OR end date = 0 | End date field editable |
@@ -280,7 +279,7 @@ Source: SXM659.RPG lines 35-37 (QUSER CHAIN MENUPRF 97; N97 Z-ADDMENUSR INUSR# 5
 
 ### BR-003: Adding a Fee Rate Requires Cmd09; Enter on the Search Screen Changes an Existing Record
 
-Pressing Enter on the search screen (SCRN1) requires the fee-rate record for the
+Proceeding from the search screen (SCRN1) with Cmd07 (Accept) requires the fee-rate record for the
 entered grade + start date to already exist; if it does not, the program shows
 "Examiner Fee Record not exist, please check." and reloads the screen. A new fee rate
 can only be started with Cmd09 (Add), which clears the grade, dates, amount, type, and
@@ -431,7 +430,7 @@ to work on using several helpers, **so that** I can reach it without knowing exa
 keys.
 
 Acceptance criteria:
-- Given I type a grade code and start date and press Enter: grade validated (not blank,
+- Given I type a grade code and start date and press Cmd07 (Accept): grade validated (not blank,
   exists), date validated, record must exist; on success SCRN2 opens in change mode.
 - Given Cmd03: SXM657 (maintenance mode) opens; a pick returns grade number + effective
   date and opens SCRN2; cancel returns to SCRN1.
@@ -669,7 +668,7 @@ provable from the staged sources.
 | Note | Detail |
 |---|---|
 | 2-part composite key | A fee rate is addressed by Grade Number + Effective Date; one grade can hold several rate records over time. |
-| Add vs change on one screen | Enter on SCRN1 requires an existing record (change); Cmd09 opens a blank Add form; save chains the key to decide UPDATE vs WRITE. |
+| Add vs change on one screen | Cmd07 on SCRN1 requires an existing record (change); Cmd09 opens a blank Add form; save chains the key to decide UPDATE vs WRITE. |
 | Clash protection is Add-mode only | The overlap/open-ended scan runs only when adding; editing dates does not re-run it. |
 | Open-ended dates stored as zero | End Date 0 means open-ended; the clash check substitutes 99999999 so the record blocks overlaps indefinitely. |
 | Delete guard | Cmd24 deletes only records whose stored Effective Date is after the system date. |
@@ -686,7 +685,7 @@ provable from the staged sources.
 | V-002 | SCRN1/SCRN2 | Exam Grade Code | Not blank; must exist in Exam Grade Master | "Exam Grade Code must not be blank." / "Exam Grade Code is not exist, please check." |
 | V-003 | SCRN1/SCRN2 | Fee start date | Not blank | "Examiner Fee Start Date must not be blank." |
 | V-004 | SCRN1/SCRN2 | Start date value | Valid DD/MM/YYYY via SGM525 | SCRN1: "Fee Record already exist, <ADD> is not allow, please check." / SCRN2: "Invalid Date key in, please check." |
-| V-005 | SCRN1 | Fee-rate record (grade + start date) | Must already exist (Enter = change path) | "Examiner Fee Record not exist, please check." |
+| V-005 | SCRN1 | Fee-rate record (grade + start date) | Must already exist (Cmd07 = change path) | "Examiner Fee Record not exist, please check." |
 | V-006 | SCRN2 | End date (when entered) | Valid DD/MM/YYYY via SGM525; must not be before start date | "Invalid Date key in, please check." / "End Date must be later than Start Date, please check." |
 | V-007 | SCRN2 (Add mode) | Existing records for the grade | No open-ended record; no date-range clash | "Active Examiner Fee Rate record exist." / "New Examiner Fee Rate record clash with existing rec." |
 | V-008 | SCRN2 | Fee Rate Type | Not blank; valid value of business table SXFTYP | "Type is not valid." |
@@ -831,7 +830,7 @@ RPG. Authentication failure ends the controller silently.
 |---|---|---|
 | ERR,1 | Exam Grade Code must not be blank. | Blank grade code on Enter |
 | ERR,2 | Examiner Fee Start Date must not be blank. | Blank start date on Enter |
-| ERR,3 | Examiner Fee Record not exist, please check. | SCRN1 Enter, record not found |
+| ERR,3 | Examiner Fee Record not exist, please check. | SCRN1 Cmd07, record not found |
 | ERR,4 | Invalid Date key in, please check. | Invalid date on SCRN2 |
 | ERR,5 | End Date must be later than Start Date, please check. | End before start |
 | ERR,6 | Fee Record already exist, <ADD> is not allow, please check. | Invalid start date on SCRN1 (mismatched message, see 23.4) |
@@ -960,6 +959,10 @@ five reference files). No batch processing, no spooled output.
   text does not match the date-format condition. Documented as-is; not corrected.
 - SGMGRDL1 is declared (F-spec line 14) but no operation on it is visible in the
   staged body.
+- The proceed-from-SCRN1 guard `NKG GOTO START` (line 237) tests indicator KG, which is
+  never set explicitly in the visible source. The adjacent comment `Cmd 07 - Accept` and
+  the SCRN1 prompt `Cmd 07 = Accept` indicate Cmd07 sets it; the exact assignment mechanism:
+  Unable to determine from source code.
 
 ---
 

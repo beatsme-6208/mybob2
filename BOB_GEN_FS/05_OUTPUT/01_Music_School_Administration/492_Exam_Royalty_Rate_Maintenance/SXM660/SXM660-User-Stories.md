@@ -90,8 +90,7 @@ opens,
 
 #### Acceptance Criteria
 
-- Given I type an Exam Grade Code and a Royalty Start Date and press Enter: grade
-  validated (not blank, exists), date validated, record must exist; on success SCRN2
+- Given I type an Exam Grade Code and a Royalty Start Date and press Cmd07 (Accept): grade validated (not blank, exists), date validated, record must exist; on success SCRN2
   opens in change mode.
 - Given Cmd03: the Exam Royalty search screen (SXM658, maintenance mode) opens; a pick
   returns grade number + effective date and opens SCRN2; cancel returns to SCRN1.

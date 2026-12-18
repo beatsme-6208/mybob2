@@ -128,8 +128,6 @@ Source: SXM603CL.CLP lines 20-23; SXM603.RPG lines 107-118, 216-233; ERR line 60
 
 - SXM542 (the Cmd 03 display-only view) is not staged; its internals are "Unable to determine
   from source code."
-- The Cmd 03 header-found / header-not-found branches appear inverted relative to the message
-  texts (error 02 raised when the header IS found); documented verbatim.
 - Error 03 is unreachable (commented-out completed-record rejection).
 - Voiding erases completed results at application and session level; the authority gate
   (SGM580 + SGM527) is the only control.

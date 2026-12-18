@@ -130,7 +130,7 @@ with cleared search fields.
 
 ### 3.3 Search Screen (SCRN1)
 
-- **Enter:** validates grade code (not blank; exists in SGMGRD -- fills number and
+- **Enter / Cmd07:** validates grade code (proceeding to SCRN2 requires Cmd07, the Accept key) (not blank; exists in SGMGRD -- fills number and
   description), start date (not blank; valid via SGM525), then requires the royalty
   record (grade + start date) to exist. On success the record is loaded (GETRYT) and
   SCRN2 opens in change mode.
@@ -186,8 +186,7 @@ Single-program module with two screens and one subroutine:
 
 1. SXM660CL performs the SGM580 School User check (minimum level 1); on failure the
    program ends silently.
-2. SCRN1 is the search/entry screen: grade code + royalty start date and Enter to
-   change, or Cmd03/Cmd04/roll keys to find, or Cmd09 to add.
+2. SCRN1 is the search/entry screen: grade code + royalty start date and Cmd07 (Accept) to change, or Cmd03/Cmd04/roll keys to find, or Cmd09 to add.
 3. SCRN2 shows the record with audit trail; Cmd07 validates and saves, Cmd24 deletes
    future-dated records, Cmd01 returns.
 
@@ -207,7 +206,7 @@ flowchart TD
     E -- Cmd04 grade search --> H[SXM508 grade pick fills code, name, number] --> E
     E -- Roll up or down --> I[Step to adjacent royalty record, reposition] --> E
     E -- Cmd09 Add --> J[Clear all fields, open blank SCRN2 in add mode]
-    E -- Enter with grade and start date --> K{Grade exists and record exists?}
+    E -- Cmd07 Accept with grade and start date --> K{Grade exists and record exists?}
     K -- no --> L[Error: grade not exist or record not exist] --> E
     K -- yes --> M[Load record, open SCRN2 in change mode]
     J --> N{User action on SCRN2}
@@ -229,7 +228,7 @@ flowchart TD
 | Decision | Condition | Outcome |
 |---|---|---|
 | Auth gate | SGM580 cancel code = 'OK' | Launch SXM660, else end silently |
-| Enter on SCRN1 | Record for grade + start date exists | Load and open SCRN2 (change), else ERR,3 |
+| Cmd07 on SCRN1 | Record for grade + start date exists | Load and open SCRN2 (change), else ERR,3 |
 | Save path | ROYKEY chain result | Found -> UPDATE; not found -> WRITE (new) |
 | Delete eligibility | Stored effective date > system date | DELETE, else no-op |
 | Allow-change indicator | Record future-dated OR end date > today OR end date = 0 | End date and value fields editable |
@@ -279,7 +278,7 @@ Source: SXM660.RPG lines 32-34, 492, 508, 511.
 
 ### BR-003: Adding Requires Cmd09; Enter on the Search Screen Changes an Existing Record
 
-Pressing Enter on the search screen (SCRN1) requires the royalty record for the entered
+Proceeding from the search screen (SCRN1) with Cmd07 (Accept) requires the royalty record for the entered
 grade + start date to already exist; if it does not, the program shows "Examiner Fee
 Record not exist, please check." (reused message text) and reloads the screen. A new
 record can only be started with Cmd09 (Add), which clears all fields and opens the
@@ -450,7 +449,7 @@ want to work on using several helpers, **so that** I can reach it without knowin
 file keys.
 
 Acceptance criteria:
-- Given I type a grade code and start date and press Enter: grade validated, date
+- Given I type a grade code and start date and press Cmd07 (Accept): grade validated, date
   validated, record must exist; on success SCRN2 opens in change mode.
 - Given Cmd03: SXM658 (maintenance mode) opens; a pick returns grade number + effective
   date and opens SCRN2; cancel returns to SCRN1.
@@ -690,7 +689,7 @@ provable from the staged sources.
 | Note | Detail |
 |---|---|
 | 2-part composite key | A royalty record is addressed by Grade Number + Effective Date. |
-| Add vs change on one screen | Enter on SCRN1 requires an existing record; Cmd09 opens a blank Add form; save chains the key to decide UPDATE vs WRITE. |
+| Add vs change on one screen | Cmd07 on SCRN1 requires an existing record; Cmd09 opens a blank Add form; save chains the key to decide UPDATE vs WRITE. |
 | Clash protection is Add-mode only | The overlap/open-ended scan runs only when adding, and (uniquely in this program) runs BEFORE the end-date validations. |
 | End-date policy differs from sibling | SXM660 enforces "end date >= current date" (the sibling SXM659 removed this check in 2016). |
 | Open-ended dates stored as zero | End Date 0 means open-ended; clash check substitutes 99999999. |
@@ -707,7 +706,7 @@ provable from the staged sources.
 | V-002 | SCRN1/SCRN2 | Exam Grade Code | Not blank; must exist in Exam Grade Master | "Exam Grade Code must not be blank." / "Exam Grade Code is not exist, please check." |
 | V-003 | SCRN1/SCRN2 | Royalty start date | Not blank | "Examiner Fee Start Date must not be blank." (reused text) |
 | V-004 | SCRN1/SCRN2 | Start date value | Valid DD/MM/YYYY via SGM525 | SCRN1: "Fee Record already exist, <ADD> is not allow, please check." / SCRN2: "Invalid Date key in, please check." |
-| V-005 | SCRN1 | Royalty record (grade + start date) | Must already exist (Enter = change path) | "Examiner Fee Record not exist, please check." (reused text) |
+| V-005 | SCRN1 | Royalty record (grade + start date) | Must already exist (Cmd07 = change path) | "Examiner Fee Record not exist, please check." (reused text) |
 | V-006 | SCRN2 | End date (when entered) | Valid date; not before start; not in the past | "Invalid Date key in, please check." / "End Date must be later than Start Date, please check." / "End Date must be current or future date." |
 | V-007 | SCRN2 (Add mode) | Existing records for the grade | No open-ended record; no date-range clash | "Active Examiner Fee Rate record exist." / "New Examiner Fee Rate record clash with existing rec." (reused texts) |
 | V-008 | SCRN2 | Grade Syllabus (when entered) | Valid value of business table SXYSYL | "Exam Syllabus not valid." |
