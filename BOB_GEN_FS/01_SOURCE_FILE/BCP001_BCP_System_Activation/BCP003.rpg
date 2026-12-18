@@ -1,0 +1,455 @@
+    H*****************************************************************
+     H** Program Name : BCP003                                       **
+    H** Created On   : 18/08/2021                                   **
+    H** Created By   : Chua Ee Shan                                 **
+    H** Description  : BCP System Activation Batch - Select Contacts**
+    H*****************************************************************
+    H** Modified On  : 16/07/2026                                   **
+    H** Modified By  : Chua Ee Shan                                 **
+    H** Modification : to use activation date & time as sms         **
+    H**              : schedule send date & time                    **
+    H*****************************************************************
+     FBCP003FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN2
+     FBCPDTL  UF  E           K        DISK                      A
+     FBCPHDR  UF  E           K        DISK
+     FBCPLST  IF  E           K        DISK
+     FGLCNTL  IF  E           K        DISK
+     FMENUCTL IF  E                    DISK                           UC
+     FMENUPRF IF  E           K        DISK                           UC
+     FMKTCIRLFIF  E           K        DISK
+     FMKTSMD  O   E           K        DISK                      A
+     FMKTSMH  UF  E           K        DISK                      A
+     FSYSEMX  IF  E           K        DISK
+    E*****************************************************************
+     E                    ERR     1   1 60               error messages
+    I*****************************************************************
+    I** subfile location
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+    I** user id
+     I           SDS
+     I                                      254 263 USERID
+    C*****************************************************************
+     C           *ENTRY    PLIST
+     C                     PARM           BATCHN  80       batch #
+    C*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+    C*
+    C** to retrieve current date
+    C*
+     C                     Z-ADD0         SYSDAT           current dmyy
+     C                     CALL 'DATE10'
+     C                     PARM 0         SYSDAT           current dmyy
+    C*
+     C                     Z-ADD0         CUYYMD  80       current yymd
+     C                     CALL 'DAT507'
+     C                     PARM SYSDAT    INDAT   80       in date
+     C                     PARM 'DMY'     INFORM  3        in format
+     C                     PARM 'YMD'     OTFORM  3        out format
+     C           CUYYMD    PARM 0         OUTDAT  80       out date
+    C*
+    C** to retrieve company no.
+    C*
+     C                     Z-ADD0         GLCMP#           company #
+     C                     READ GLCNTL                   99
+    C*
+    C** to retrieve user no.
+    C*
+     C                     Z-ADD0         USERNO  50       user #
+     C                     OPEN MENUPRF
+     C           USERID    CHAINMENUPRF              99
+     C  N99                Z-ADDMENUSR    USERNO           user #
+     C                     CLOSEMENUPRF
+    C*
+    C** key lists
+    C*
+     C           KEYCIR    KLIST
+     C                     KFLD           CUSTYP           cust type
+     C                     KFLD           BCLSTF           teacher #
+    C*
+     C           KEYDTL    KLIST
+     C                     KFLD           BATCHN           batch #
+     C                     KFLD           BCLSTF           staff #
+    C*
+     C           KEYEMX    KLIST
+     C                     KFLD           GLCMP#           company #
+     C                     KFLD           BCLSTF           staff #
+    C*
+    C** to initialise program variables
+    C*
+     C                     Z-ADD9         SCRNSZ  30       screen size
+     C                     MOVEL'YMT'     CUSTYP  3        cust type
+    C*
+    C** to display batch header details
+    C*
+     C                     Z-ADD0         AVDMYY           activatedmyy
+     C                     Z-ADD0         BCHADT           activatedmyy
+     C                     Z-ADD0         BCHATI           activatehhmm
+     C                     MOVEL*BLANK    BCHTXT           sms text
+     C           BATCHN    CHAINBCPHDR              N98
+     C  N98                DO
+     C                     CALL 'DAT507'
+     C                     PARM BCHADT    INDAT            in date
+     C                     PARM 'YMD'     INFORM           in format
+     C                     PARM 'DMY'     OTFORM           out format
+     C           AVDMYY    PARM 0         OUTDAT           out date
+    C*
+     C           BCHADT    DIV  1000000   AVYEAR  20       activateyear
+     C                     MVR            AVYMD   60       activateymd
+    C*
+     C                     Z-ADD0         AVMDY   60       activatemdy
+     C                     CALL 'DATCHG'
+     C                     PARM AVYMD     INDATE  60       in date
+     C                     PARM 'YMD'     INFORM           in format
+     C                     PARM 'MDY'     OTFORM           out format
+     C           AVMDY     PARM 0         OTDATE  60       out date
+     C                     PARM 0         OTCENT  10       out century
+    C*
+    C** to calculate expiry send date
+    C*
+     C                     Z-ADD0         EXPMDY  60       expiry mdy
+     C                     Z-ADD1         DIFDAY           days diff
+     C                     CALL 'DATE02'
+     C                     PARM AVMDY     BEGDAT  60       begin date
+     C           EXPMDY    PARM           ENDDAT  60       end date
+     C                     PARM 0         DIFDAT  60       date diff
+     C                     PARM 0         DIFMON  40       months diff
+     C                     PARM           DIFDAY  60       days diff
+    C*
+     C                     Z-ADD0         EXPDMY  60       expiry dmy
+     C                     Z-ADD0         EXPCEN  10       expiry cent
+     C                     CALL 'DATCHG'
+     C                     PARM EXPMDY    INDATE           in date
+     C                     PARM 'MDY'     INFORM           in format
+     C                     PARM 'DMY'     OTFORM           out format
+     C           EXPDMY    PARM 0         OTDATE           out date
+     C           EXPCEN    PARM 0         OTCENT           out century
+    C*
+     C                     Z-ADD0         EPDMYY  80       expiry dmyy
+     C                     CALL 'DAT505'
+     C                     PARM           EXPCEN           expiry cent
+     C                     PARM           EXPDMY           expiry dmy
+     C                     PARM           EPDMYY           expiry dmyy
+    C*
+     C                     Z-ADD0         EPYYMD  80       expiry yymd
+     C                     CALL 'DAT507'
+     C                     PARM EPDMYY    INDAT            in date
+     C                     PARM 'DMY'     INFORM           in format
+     C                     PARM 'YMD'     OTFORM           out format
+     C           EPYYMD    PARM 0         OUTDAT           out date
+     C                     ENDDO                           n98
+    C*
+     C                     EXSR NEWOPT                     new sel optn
+    C*
+    C           START     TAG
+     C                     WRITESCRN3
+     C                     EXFMTSCRN1
+     C                     MOVEL*BLANK    ERROR
+    C*
+     C                     Z-ADDSFLLOC    SFSTRT           sfl start
+    C*
+    C** cmd 01 = return
+    C*
+     C   KA                GOTO END                        ka
+    C*
+    C** cmd 06 = select all
+    C*
+     C   KF                EXSR WRTSEL                     select all
+    C*
+    C** rollup key activated, load next page
+    C*
+     C   03                DO
+     C                     EXSR LDSFLE                     load subfile
+     C                     GOTO START
+     C                     ENDDO                           03
+    C*
+    C** see if any selection made, if yes, process detail records
+    C*
+     C  N51                GOTO START                       n51
+    C*
+     C                     SETOF                     97
+     C                     READCSCRN2                    97
+     C           *IN97     DOWEQ'0'
+    C*
+     C           SEL       IFNE 'X'
+     C                     MOVEL*BLANK    SEL              sel field
+     C                     ENDIF                           sel<>'x'
+    C*
+     C                     UPDATSCRN2
+    C*
+     C                     READCSCRN2                    97
+     C                     ENDDO                           *in97='0'
+    C*
+     C  NKJ
+     CANNKG                GOTO START                      nkj & nkg
+    C*
+    C** to check must have at least 1 contact selected
+    C*
+     C                     MOVEL'N'       ANYSEL  1        any selected
+     C           1         DO   SAVRRN    RRN#    50
+     C           RRN#      CHAINSCRN2                8787
+     C           *IN87     IFEQ '0'
+     C           SEL       IFEQ 'X'
+     C                     MOVEL'Y'       ANYSEL           any selected
+     C                     GOTO SKIP
+     C                     ENDIF                           sel='x'
+     C                     ENDIF                           *in87='0'
+     C                     ENDDO                           1 do savrrn
+    C*
+    C           SKIP      TAG
+     C           ANYSEL    IFEQ 'N'
+     C                     MOVELERR,1     ERROR
+     C                     GOTO START
+     C                     ENDIF                           anysel='n'
+    C*
+     C                     TIME           CUTIME  60       current time
+    C*
+     C           BCHATI    MULT 100       AVTIME  60       activatetime
+    C*
+    C** to get time after adding 60 mins to activation time
+    C*
+     C           AVTIME    DIV  10000     AVHOUR  20       activatehour
+     C                     MVR            MINSEC  40       actv minsec
+     C           AVHOUR    MULT 3600      TOTSEC  60       actv tot sec
+     C           MINSEC    DIV  100       AVMINS  20       activatemins
+     C                     MVR            AVSECS  20       activatesecs
+     C           AVMINS    MULT 60        TMPSEC  60       actv min sec
+     C                     ADD  TMPSEC    TOTSEC           actv tot sec
+     C                     ADD  AVSECS    TOTSEC           actv tot sec
+     C                     ADD  3600      TOTSEC           add 60 mins
+    C*
+     C           TOTSEC    DIV  3600      TOTHRS  85H      time hour
+     C                     Z-ADDTOTHRS    TIMHRS  20       time hour
+     C           TOTHRS    SUB  TIMHRS    TTMINS  85       curr minsec
+     C           TTMINS    MULT 60        TOTMIN  85H      curr tot min
+     C                     Z-ADDTOTMIN    TIMMIN  20       time minutes
+     C           TOTMIN    SUB  TIMMIN    TTSECS  85       curr tot sec
+     C           TTSECS    MULT 60        TIMSEC  20H      time seconds
+    C*
+     C           TIMSEC    IFEQ 60
+     C                     ADD  1         TIMMIN           time minutes
+     C                     Z-ADD0         TIMSEC           time seconds
+     C                     ENDIF                           timsec=60
+    C*
+     C           TIMMIN    IFEQ 60
+     C                     ADD  1         TIMHRS           time hours
+     C                     Z-ADD0         TIMMIN           time minutes
+     C                     ENDIF                           timmin=60
+    C*
+     C           TIMHRS    MULT 10000     EXPHMS  60       exp snd time
+     C           TIMMIN    MULT 100       EXPMIN  40       exp snd mins
+     C                     ADD  EXPMIN    EXPHMS           exp snd time
+     C                     ADD  TIMSEC    EXPHMS           exp snd time
+    C*
+    C** cmd 10 = save
+    C*
+     C   KJ                DO
+     C                     MOVEL'S'       STATUS  1        status
+     C                     EXSR UPDHDR                     upd bcphdr
+     C                     EXSR WRTDTL                     write bcpdtl
+     C                     ENDDO                           kj
+    C*
+    C** cmd 07 = accept
+    C*
+     C   KG                DO
+     C                     MOVEL'C'       STATUS           status
+     C                     EXSR UPDHDR                     upd bcphdr
+     C                     EXSR WRTDTL                     write bcpdtl
+    C*
+    C** to get next send batch no.
+    C*
+     C           *HIVAL    SETGTMKTSMH
+     C                     READPMKTSMH                   91
+     C   91                Z-ADD1         SMHBCH           send batch #
+     C  N91                ADD  1         SMHBCH           send batch #
+    C*
+    C** to write mktsmh record
+    C*
+     C                     MOVEL'BCP'     SMHTYP           message type
+     C                     MOVEL'1'       SMHSRC           source type
+     C                     Z-ADDCUYYMD    SMHDAT           created date
+     C                     Z-ADDCUTIME    SMHTIM           created time
+     C                     Z-ADDUSERNO    SMHSBY           created by
+     C                     Z-ADD120       SMHSTR           by store
+     C                     Z-ADDBCHADT    SMHSSD           scd snd date
+     C                     Z-ADDAVTIME    SMHSST           scd snd time
+     C                     Z-ADDEPYYMD    SMHESD           exp snd date
+     C                     Z-ADDEXPHMS    SMHEST           exp snd time
+     C                     MOVEL*BLANK    SMHTXT           snd msg text
+     C                     MOVELBCHTXT    SMHTXT           snd msg text
+     C                     MOVEL'N'       SMHSTS           send status
+     C                     WRITERMKTSMH                    write mktsmh
+    C*
+    C** to write mktsmd record
+    C*
+     C                     Z-ADD0         SEQNO   80       batch seq #
+     C           1         DO   SAVRRN    XXXRRN  50
+     C           XXXRRN    CHAINSCRN2                9090
+     C           *IN90     IFEQ '0'
+     C           SEL       ANDEQ'X'
+     C                     Z-ADDSMHBCH    SMDBCH           send batch #
+     C                     ADD  1         SEQNO            batch seq #
+     C                     Z-ADDSEQNO     SMDSEQ           batch seq #
+     C                     MOVEL'D'       SMDSRC           source type
+     C                     Z-ADDBCLSTF    SMDREF           mbrship ref#
+     C                     MOVEL*BLANK    SMDTEL           send to tel#
+     C                     MOVELBCLTEL    SMDTEL           send to tel#
+    C*
+     C                     MOVEL*BLANK    MBL3    3        1st 3 mobile
+     C                     MOVELSMDTEL    MBL3             1st 3 mobile
+     C           MBL3      IFEQ '+65'
+     C                     MOVEL*BLANK    MBL11  11        mobile #
+     C                     MOVELSMDTEL    MBL11            mobile #
+     C                     MOVEL*BLANK    MBL8    8        mobile #
+     C                     MOVE MBL11     MBL8             mobile #
+     C                     MOVEL*BLANK    SMDTEL           snd 2 phone#
+     C                     MOVELMBL8      SMDTEL           snd 2 phone#
+     C                     ENDIF                           mbl3='+65'
+    C*
+     C                     Z-ADD0         SMDDAT           send date
+     C                     Z-ADD0         SMDTIM           send time
+     C                     MOVEL*BLANK    SMDSTS           send status
+     C                     WRITERMKTSMD                    write mktsmd
+    C*
+    C** to update mobile phone no. to bcpdtl
+    C*
+     C           KEYDTL    CHAINBCPDTL               86
+     C  N86                DO
+     C                     MOVEL*BLANK    BCDTEL           mobile phone
+     C                     MOVELBCLTEL    BCDTEL           mobile phone
+     C                     UPDATRBCPDTL                    upd bcpdtl
+     C                     ENDDO                           n86
+     C                     ENDIF                           *in90='0'
+     C                     ENDDO                           1 do savrrn
+    C*
+    C** to update mktsmh status
+    C*
+     C           SMHBCH    CHAINMKTSMH               89
+     C  N89                DO
+     C                     MOVEL'A'       SMHSTS           send status
+     C                     UPDATRMKTSMH                    upd mktsmh
+     C                     ENDDO                           n89
+     C                     ENDDO                           kg
+    C*
+    C           END       TAG
+     C                     SETON                     LR
+     C                     RETRN
+    C*
+    C*****************************************************************
+    C** ldsfle -- to load one page of subfile                       **
+    C*****************************************************************
+     C           LDSFLE    BEGSR
+    C*
+     C                     Z-ADDSAVRRN    RRN
+    C*
+     C                     SETOF                     55
+     C                     READ BCPLST                   55
+     C           *IN55     DOWEQ'0'
+    C*
+    C** to retrieve staff name
+    C*
+     C                     MOVEL*BLANK    EMXNAM           staff name
+     C           KEYEMX    CHAINSYSEMX               88
+     C   88                DO
+     C           KEYCIR    CHAINMKTCIRLF             85
+     C  N85                MOVELCIRNAM    EMXNAM
+     C                     ENDDO                           88
+    C*
+    C** to mark 'x' for records selected
+    C*
+     C                     MOVEL*BLANK    SEL              sel field
+     C           KEYDTL    CHAINBCPDTL               95
+     C  N95                MOVEL'X'       SEL
+    C*
+     C  N51                SETON                     51
+    C*
+     C                     ADD  1         RRN
+     C                     WRITESCRN2
+    C*
+     C                     READ BCPLST                   55
+     C                     ENDDO                           n55
+    C*
+     C                     Z-ADDRRN       SFSTRT           sfl start
+     C                     Z-ADDRRN       SAVRRN
+    C*
+     C                     ENDSR                           ldsfle
+    C*****************************************************************
+    C** newopt -- new selection option specified                    **
+    C*****************************************************************
+     C           NEWOPT    BEGSR
+    C*
+     C           *LOVAL    SETLLBCPLST
+    C*
+     C                     Z-ADD0         RRN     50
+     C                     Z-ADD0         SAVRRN  50
+     C                     SETON                     50
+     C                     WRITESCRN1
+     C                     SETOF                     505155
+    C*
+     C                     EXSR LDSFLE
+     C                     Z-ADD1         SFSTRT           sfl start
+    C*
+     C                     ENDSR                           newopt
+    C*****************************************************************
+    C** updhdr -- to update bcphdr                                  **
+    C*****************************************************************
+     C           UPDHDR    BEGSR
+    C*
+     C           BATCHN    CHAINBCPHDR               92
+     C  N92                DO
+     C                     MOVELSTATUS    BCHSTS           status
+     C                     Z-ADDUSERNO    BCHUID           updated by
+     C                     Z-ADDCUYYMD    BCHUDT           updated yymd
+     C                     Z-ADDCUTIME    BCHUTI           updated time
+     C                     UPDATRBCPHDR                    upd bcphdr
+     C                     ENDDO                           n92
+    C*
+     C                     ENDSR                           updhdr
+    C*****************************************************************
+    C** wrtdtl -- to write selected to bcpdtl                       **
+    C*****************************************************************
+     C           WRTDTL    BEGSR
+    C*
+    C** to delete bcpdtl
+    C*
+     C           BATCHN    SETLLBCPDTL
+     C           BATCHN    READEBCPDTL                   93
+     C           *IN93     DOWEQ'0'
+     C                     DELETRBCPDTL                    del bcpdtl
+     C           BATCHN    READEBCPDTL                   93
+     C                     ENDDO                           *in93='0'
+    C*
+    C** to write bcpdtl
+    C*
+     C           1         DO   SAVRRN    XRRN    50
+     C           XRRN      CHAINSCRN2                9494
+     C           *IN94     IFEQ '0'
+     C           SEL       ANDEQ'X'
+     C                     Z-ADDBATCHN    BCDBCH           batch #
+     C                     Z-ADDBCLSTF    BCDSTF           staff #
+     C                     MOVEL*BLANK    BCDTEL           mobile phone
+     C                     WRITERBCPDTL                    write bcpdtl
+     C                     ENDIF                           *in94='0'
+     C                     ENDDO                           1 do savrrn
+    C*
+     C                     ENDSR                           wrtdtl
+    C*****************************************************************
+    C** wrtsel -- to mark 'x' at sel field for all records          **
+    C*****************************************************************
+     C           WRTSEL    BEGSR
+    C*
+     C           1         DO   SAVRRN    XXRRN   50
+     C           XXRRN     CHAINSCRN2                9696
+     C           *IN96     IFEQ '0'
+     C                     MOVEL'X'       SEL              sel field
+     C                     UPDATSCRN2
+     C                     ENDIF                           *in96='0'
+     C                     ENDDO                           1 do savrrn
+    C*
+     C                     ENDSR                           wrtsel
+    C*****************************************************************
+** ERR 89012345678901234567890123456789012345678901234567890
+            At least 1 contact must be selected.            01

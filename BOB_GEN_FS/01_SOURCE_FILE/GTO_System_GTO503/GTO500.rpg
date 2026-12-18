@@ -1,0 +1,942 @@
+    H*****************************************************************
+     H** Program Name : GTO500                                       **
+    H** Created On   : 17/07/2008                                   **
+    H** Created By   : LIM SWEE ANN                                 **
+    H** Description  : TO PROCESS SALES, SCHOOL AND MISC DATA FOR   **
+    H**                GTO REQUIREMENT                              **
+    H**                                                             **
+    H*****************************************************************
+    H** Modified On  : 15/11/2010                                   **
+    H** Created By   : LIM SWEE ANN                                 **
+    H** Description  : TO PROCESS SALES, SCHOOL AND MISC DATA FOR   **
+    H**                GTO REQUIREMENT FOR Marina Store             **
+    H*****************************************************************
+     FOPTIONS IF  E           K        DISK
+     FINVAUDL7IF  E           K        DISK
+     FGTOCTL  IF  E           K        DISK
+     FINVCHG  IF  E           K        DISK
+     FGTOGLA  IF  E           K        DISK
+     FGTODTL  O   E           K        DISK                      A
+     FGTODTX  O   E           K        DISK                      A
+     FPOSDTL  IF  E           K        DISK
+     FPOSHDRL1IF  E           K        DISK
+     FARRETD  IF  E           K        DISK
+     FDELREC  IF  E           K        DISK
+    I*****************************************************************
+    I*
+     I            DS
+     I                                        1   4 SPA11
+     I                                        5  12 SPA22
+     I                                       13  16 SPA33
+     I                                       17  18 SPA44
+     I                                       19  25 SPA55
+     I                                        1  25 TXNDSC
+    I**
+     I            DS
+     I                                        1   40MAJOR
+     I                                        5   70MINOR
+     I                                        1   70MAMI
+     I            DS
+     I                                        1   4 XTYP
+     I                                        5  12 DOC##
+     I                                       13  14 FILL1
+     I                                       15  20 SKUSEQ
+     I                                       21  22 FILL2
+     I                                       23  25 SUBSEQ
+     I                                        1  25 AUDDSC
+    I**
+    C*****************************************************************
+     C           *ENTRY    PLIST
+     C                     PARM           INCENT  10
+     C                     PARM           INDATE  60
+    C*
+     C           7503      CHAINOPTIONS              99
+     C  N99                MOVELCTLQAL    GSTCDE  2
+    C*
+     C                     Z-ADDINCENT    IICENT  10
+     C                     Z-ADDINDATE    IIDATE  60
+    C*
+     C                     Z-ADD0         ISDATE  60
+     C                     Z-ADD0         ISCENT  10
+     C                     CALL 'DATCHG'
+     C                     PARM IIDATE    INDATE
+     C                     PARM 'YMD'     INFORM
+     C                     PARM 'SYS'     OTFORM
+     C           ISDATE    PARM           OTDATE  60
+     C           ISCENT    PARM           OTCENT  10
+    C*
+     C           ISDATE    IFNE 0
+     C                     CALL 'DAT505'
+     C                     PARM           ISCENT
+     C                     PARM           ISDATE
+     C                     PARM 0         TDMY    80
+    C*
+     C                     Z-ADD0         TYMD    80
+     C                     CALL 'DAT507'
+     C                     PARM TDMY      INDATX  80       in date
+     C                     PARM 'DMY'     INFORM  3        in format
+     C                     PARM 'YMD'     OTFORM  3        out format
+     C           TYMD      PARM 0         OUTYMD  80       out date
+    C*
+     C                     Z-ADDTYMD      GTDDAT
+     C                     Z-ADDTYMD      GDXDAT
+     C                     ENDIF
+    C*
+     C           KEYAUD    KLIST
+     C                     KFLD           IICENT
+     C                     KFLD           IIDATE
+    C*
+     C                     Z-ADD0         STRDAT
+     C           *LOVAL    SETLLGTOCTL
+     C           NXTCTL    TAG
+     C                     READ GTOCTL                   55
+     C  N55                DO
+    C*
+     C           GCTSTS    IFNE 'A'
+     C                     GOTO NXTCTL
+     C                     ENDIF
+    C*
+     C                     Z-ADDGCTCPD    STRDAT  80
+    C*
+     C                     EXSR GETSAL
+     C                     EXSR GETRTN
+     C                     EXSR GETOTH
+     C                     EXSR GETTEC
+     C                     EXSR GETSCH
+    C*
+     C                     GOTO NXTCTL
+     C                     ENDDO
+    C*
+    C           END       TAG
+     C                     SETON                     LR
+    C*****************************************************************
+     C* TO CREATE GTODTL FOR SALES TXN
+    C*****************************************************************
+     C           GETSAL    BEGSR
+    C*
+     C                     Z-ADD0         GRSLS  112
+     C                     Z-ADD0         GRDSC  112
+     C                     Z-ADD0         GADSLS 112
+     C                     Z-ADD0         GADDSC 112
+    C*
+     C                     Z-ADD0         ADSLS  112
+     C                     Z-ADD0         RSLS   112
+     C           KEYAUD    SETLLINVAUDL7
+     C           NXTREC    TAG
+     C           KEYAUD    READEINVAUDL7                 55
+    C*
+     C           *IN55     DOWEQ'0'
+    C*
+     C           ITRTYP    IFNE 11
+     C           ITRTYP    ANDNE21
+     C                     GOTO NXTREC
+     C                     ENDIF
+    C*
+     C           ITRLOC    IFNE GCTSTR
+     C                     GOTO NXTREC
+     C                     ENDIF
+    C*
+     C           ITRRET    MULT ITRQTY    EXTAMT 112
+     C           ITRTYP    IFEQ 11
+     C                     ADD  EXTAMT    RSLS
+     C                     ELSE
+     C                     ADD  EXTAMT    ADSLS
+     C                     ENDIF
+    C*
+     C                     Z-ADD0         GROAMT
+     C           ITRRET    ADD  ITDAMT    GROAMT 112
+     C           GROAMT    MULT ITRQTY    EXTGRO 132
+     C           ITDAMT    MULT ITRQTY    EXTDSC 132
+    C*
+     C           ITRTYP    IFEQ 11
+     C                     ADD  EXTGRO    GRSLS
+     C                     ADD  EXTDSC    GRDSC
+     C                     ELSE
+     C                     ADD  EXTGRO    GADSLS
+     C                     ADD  EXTDSC    GADDSC
+     C                     ENDIF
+    C*
+     C           KEYAUD    READEINVAUDL7                 55
+     C                     ENDDO
+    C*
+     C                     Z-ADDGCTSTR    GTDSTR
+     C                     MOVEL'D'       GTDTYP
+     C                     MOVEL'S'       GTDTTY
+    C*
+     C                     Z-ADD11        GTDTXN
+     C                     Z-ADDRSLS      GTDAMT
+     C                     Z-ADD0         GTDADJ
+     C                     WRITERGTODTL
+    C*
+     C                     Z-ADD21        GTDTXN
+     C                     Z-ADDADSLS     GTDAMT
+     C                     Z-ADD0         GTDADJ
+     C                     WRITERGTODTL
+    C*
+     C                     EXSR CHKGST
+    C*
+     C                     Z-ADDGCTSTR    GDXSTR
+     C                     MOVEL'D'       GDXTYP
+     C                     MOVEL'S'       GDXTTY
+    C*
+    C* NET REG SALES
+    C*
+     C                     Z-ADD0         RNET
+     C                     Z-ADD11        GDXTXN
+     C                     Z-ADDGRSLS     GDXGRE
+     C                     Z-ADDGRDSC     GDXDSE
+     C           GRSLS     SUB  GRDSC     RNET   112
+    C*
+    C* NET REG SALES GST
+    C*
+     C                     Z-ADD0         TEMPX
+     C           RNET      MULT SCRRAT    TEMPX  156
+     C           TEMPX     DIV  100       TEMPX
+     C                     Z-ADDTEMPX     GDXGSA    H
+    C*
+    C* REG GROSS SALES WITH GST
+    C*
+     C                     Z-ADD0         TMPGRG
+     C           GRSLS     MULT SCRRAT    TMPGRG 156
+     C           TMPGRG    DIV  100       TMPGRG
+     C                     Z-ADDTMPGRG    TPGRG  112H
+     C           GRSLS     ADD  TPGRG     GDXGRI
+    C*
+    C* REG DISCOUNT WITH GST
+    C*
+     C                     Z-ADD0         TMPGRD
+     C           GRDSC     MULT SCRRAT    TMPGRD 156
+     C           TMPGRD    DIV  100       TMPGRD
+     C                     Z-ADDTMPGRD    TPGRD  112H
+     C           GRDSC     ADD  TPGRD     GDXDSI
+    C*
+     C                     WRITERGTODTX
+    C*
+    C* NET AD SALES
+    C*
+     C                     Z-ADD0         ADNET
+     C                     Z-ADD21        GDXTXN
+     C                     Z-ADDGADSLS    GDXGRE
+     C                     Z-ADDGADDSC    GDXDSE
+     C           GADSLS    SUB  GADDSC    ADNET  112
+    C*
+    C* NET AD SALES GST
+    C*
+     C                     Z-ADD0         TEMPY
+     C           ADNET     MULT SCRRAT    TEMPY  156
+     C           TEMPY     DIV  100       TEMPY
+     C                     Z-ADDTEMPY     GDXGSA    H
+    C*
+    C* AD GROSS SALES WITH GST
+    C*
+     C                     Z-ADD0         TMPADG
+     C           GADSLS    MULT SCRRAT    TMPADG 156
+     C           TMPADG    DIV  100       TMPADG
+     C                     Z-ADDTMPADG    TPADG  112H
+     C           GADSLS    ADD  TPADG     GDXGRI
+    C*
+    C* AD DISCOUNT WITH GST
+    C*
+     C                     Z-ADD0         TMPADD
+     C           GADDSC    MULT SCRRAT    TMPADD 156
+     C           TMPADD    DIV  100       TMPADD
+     C                     Z-ADDTMPADD    TPADD  112H
+     C           GADDSC    ADD  TPADD     GDXDSI
+    C*
+     C                     WRITERGTODTX
+    C*
+     C                     ENDSR
+    C*****************************************************************
+     C* TO CREATE GTODTL FOR RETURN TXN
+    C*****************************************************************
+     C           GETRTN    BEGSR
+    C*
+     C                     Z-ADD0         GRRTN  112
+     C                     Z-ADD0         GRRDS  112
+     C                     Z-ADD0         GADRTN 112
+     C                     Z-ADD0         GADRDS 112
+     C                     Z-ADD0         GSRTN  112
+     C                     Z-ADD0         GSRDS  112
+    C*
+     C                     Z-ADD0         ADRTN  112
+     C                     Z-ADD0         RRTN   112
+     C                     Z-ADD0         SRTN   112
+    C*
+     C                     Z-ADD0         ADADJ  112
+     C                     Z-ADD0         RADJ   112
+     C                     Z-ADD0         SADJ   112
+    C*
+     C           KEYAUD    SETLLINVAUDL7
+     C           NXTRE1    TAG
+     C           KEYAUD    READEINVAUDL7                 55
+    C*
+     C           *IN55     DOWEQ'0'
+    C*
+     C           ITRTYP    IFNE 12
+     C           ITRTYP    ANDNE22
+     C           ITRTYP    ANDNE38
+     C                     GOTO NXTRE1
+     C                     ENDIF
+    C*
+     C           ITRLOC    IFNE GCTSTR
+     C                     GOTO NXTRE1
+     C                     ENDIF
+    C*
+    C**************************************************************
+    C*
+     C                     MOVELITRDSC    AUDDSC
+    C*
+     C                     Z-ADD0         POSREC
+     C                     Z-ADD0         TMPSEQ
+     C           XTYP      IFEQ 'PRTN'
+     C           XTYP      OREQ 'ARTN'
+     C                     MOVE DOC##     POSREC  80
+     C                     MOVE SKUSEQ    TMPSEQ  80
+     C                     Z-ADDTMPSEQ    POSSEQ  30
+    C*
+     C           KEYDTL    KLIST
+     C                     KFLD           PSHTID
+     C                     KFLD           PSHTRN
+     C                     KFLD           POSSEQ
+    C*
+     C                     Z-ADD0         RTNREC  80
+     C           POSREC    CHAINPOSHDRL1             99
+     C  N99                DO
+     C           KEYDTL    CHAINPOSDTL               98
+     C  N98                DO
+     C                     Z-ADDPSDORC    RTNREC
+     C           RTNREC    CHAINPOSHDRL1             97
+     C  N97                DO
+    C*
+     C                     Z-ADD0         PSHDAX  60
+     C                     CALL 'DATCHG'
+     C                     PARM PSHDAT    PDATE   60
+     C                     PARM 'YMD'     INFORM
+     C                     PARM 'DMY'     OTFORM
+     C           PSHDAX    PARM           OTDATE
+     C                     PARM           OTCENT
+    C*
+     C           PSHDAX    IFNE 0
+     C                     CALL 'DAT505'
+     C                     PARM           OTCENT
+     C                     PARM           PSHDAX
+     C                     PARM 0         POSDMY  80
+     C                     Z-ADD0         POSYMD  80
+     C                     CALL 'DAT507'
+     C                     PARM POSDMY    INDATX  80       in date
+     C                     PARM 'DMY'     INFORM  3        in format
+     C                     PARM 'YMD'     OTFORM  3        out format
+     C           POSYMD    PARM 0         OUTYMD  80       out date
+     C                     ENDIF
+    C*
+     C           POSYMD    IFLT STRDAT
+    C*
+     C           ITRRET    MULT ITRQTY    EXTAMT 112
+     C           ITRTYP    IFEQ 12
+     C                     ADD  EXTAMT    RADJ
+     C                     ENDIF
+     C           ITRTYP    IFEQ 22
+     C                     ADD  EXTAMT    ADADJ
+     C                     ENDIF
+     C           ITRTYP    IFEQ 38
+     C                     ADD  EXTAMT    SADJ
+     C                     ENDIF
+    C*
+     C                     GOTO NXTRE1
+     C                     ENDIF
+    C*
+     C                     ENDDO                           N97
+     C   97                GOTO NXTRE1
+     C                     ENDDO                           N98
+     C   98                GOTO NXTRE1
+     C                     ENDDO                           N99
+     C   99                GOTO NXTRE1
+    C*
+     C                     ELSE
+    C*
+     C                     Z-ADD0         CRDREC
+     C                     Z-ADD0         TMPSEQ
+     C                     MOVE DOC##     CRDREC  80
+     C                     MOVE SKUSEQ    TMPSEQ  80
+     C                     Z-ADDTMPSEQ    CRDSEQ  30
+    C*
+     C           KEYCRD    KLIST
+     C                     KFLD           CRDREC
+     C                     KFLD           CRDSEQ
+    C*
+     C           KEYCRD    CHAINARRETD               94
+     C   94                GOTO NXTRE1
+     C  N94                DO
+     C           RTDDI#    CHAINDELREC               95
+     C   95                GOTO NXTRE1
+     C  N95                DO
+    C*
+     C                     Z-ADD0         DRTCDX  60
+     C                     CALL 'DATCHG'
+     C                     PARM DRTCDT    DDATE   60
+     C                     PARM 'YMD'     INFORM
+     C                     PARM 'DMY'     OTFORM
+     C           DRTCDX    PARM           OTDATE
+     C                     PARM           OTCENT
+    C*
+     C           DRTCDX    IFNE 0
+     C                     CALL 'DAT505'
+     C                     PARM           OTCENT
+     C                     PARM           DRTCDX
+     C                     PARM 0         DIDMY   80
+     C                     Z-ADD0         DIYMD   80
+     C                     CALL 'DAT507'
+     C                     PARM DIDMY     INDATX  80       in date
+     C                     PARM 'DMY'     INFORM  3        in format
+     C                     PARM 'YMD'     OTFORM  3        out format
+     C           DIYMD     PARM 0         OUTYMD  80       out date
+     C                     ENDIF
+    C*
+     C           DIYMD     IFLT STRDAT
+    C*
+     C           ITRRET    MULT ITRQTY    EXTAMT 112
+     C           ITRTYP    IFEQ 12
+     C                     ADD  EXTAMT    RADJ
+     C                     ENDIF
+     C           ITRTYP    IFEQ 22
+     C                     ADD  EXTAMT    ADADJ
+     C                     ENDIF
+     C           ITRTYP    IFEQ 38
+     C                     ADD  EXTAMT    SADJ
+     C                     ENDIF
+    C*
+     C                     GOTO NXTRE1
+     C                     ENDIF
+    C*
+     C                     ENDDO                           N95
+     C                     ENDDO                           N94
+    C*
+     C                     ENDIF
+    C**************************************************************
+    C*
+     C           ITRRET    MULT ITRQTY    EXTAMT 112
+     C           ITRTYP    IFEQ 12
+     C                     ADD  EXTAMT    RRTN
+     C                     ENDIF
+     C           ITRTYP    IFEQ 22
+     C                     ADD  EXTAMT    ADRTN
+     C                     ENDIF
+     C           ITRTYP    IFEQ 38
+     C                     ADD  EXTAMT    SRTN
+     C                     ENDIF
+    C*
+    C*=============================
+    C*
+     C                     Z-ADD0         GRRAMT
+     C           ITRRET    ADD  ITDAMT    GRRAMT 112
+     C           GRRAMT    MULT ITRQTY    EXTGRR 132
+     C           ITDAMT    MULT ITRQTY    EXRDSC 132
+    C*
+     C           ITRTYP    IFEQ 12
+     C                     ADD  EXTGRR    GRRTN
+     C                     ADD  EXRDSC    GRRDS
+     C                     ENDIF
+     C           ITRTYP    IFEQ 22
+     C                     ADD  EXTGRR    GADRTN
+     C                     ADD  EXRDSC    GADRDS
+     C                     ENDIF
+     C           ITRTYP    IFEQ 38
+     C                     ADD  EXTGRR    GSRTN
+     C                     ADD  EXRDSC    GSRDS
+     C                     ENDIF
+    C*
+    C*=============================
+    C*
+     C           KEYAUD    READEINVAUDL7                 55
+     C                     ENDDO
+    C*
+     C                     Z-ADDGCTSTR    GTDSTR
+     C                     MOVEL'D'       GTDTYP
+     C                     MOVEL'S'       GTDTTY
+    C*
+     C                     Z-ADD12        GTDTXN
+     C                     Z-SUBRRTN      GTDAMT
+     C                     Z-SUBRADJ      GTDADJ
+     C                     WRITERGTODTL
+    C*
+     C                     Z-ADD22        GTDTXN
+     C                     Z-SUBADRTN     GTDAMT
+     C                     Z-SUBADADJ     GTDADJ
+     C                     WRITERGTODTL
+    C*
+     C                     Z-ADD38        GTDTXN
+     C                     Z-SUBSRTN      GTDAMT
+     C                     Z-SUBSADJ      GTDADJ
+     C                     WRITERGTODTL
+    C******
+     C                     EXSR CHKGST
+    C*
+     C                     Z-ADDGCTSTR    GDXSTR
+     C                     MOVEL'D'       GDXTYP
+     C                     MOVEL'S'       GDXTTY
+    C*
+    C* NET REG RTN
+    C*
+     C                     Z-ADD0         RRRTN
+     C                     Z-ADD12        GDXTXN
+     C                     Z-SUBGRRTN     GDXGRE
+     C                     Z-SUBGRRDS     GDXDSE
+     C           GRRTN     SUB  GRRDS     RRRTN  112
+    C*
+    C* NET REG RTN GST
+    C*
+     C                     Z-ADD0         TEMPX
+     C           RRRTN     MULT SCRRAT    TEMPX  156
+     C           TEMPX     DIV  100       TEMPX
+     C                     Z-SUBTEMPX     GDXGSA    H
+    C*
+    C* REG GROSS RTN WITH GST
+    C*
+     C                     Z-ADD0         TMPGRG
+     C           GRRTN     MULT SCRRAT    TMPGRG 156
+     C           TMPGRG    DIV  100       TMPGRG
+     C                     Z-ADDTMPGRG    TPGRG  112H
+     C           GRRTN     ADD  TPGRG     GDXGRI
+     C                     Z-SUBGDXGRI    GDXGRI
+    C*
+    C* REG RTN DISCOUNT WITH GST
+    C*
+     C                     Z-ADD0         TMPGRD
+     C           GRRDS     MULT SCRRAT    TMPGRD 156
+     C           TMPGRD    DIV  100       TMPGRD
+     C                     Z-ADDTMPGRD    TPGRD  112H
+     C           GRRDS     ADD  TPGRD     GDXDSI
+     C                     Z-SUBGDXDSI    GDXDSI
+    C*
+     C                     WRITERGTODTX
+    C******
+    C*
+    C* NET AD RTN
+    C*
+     C                     Z-ADD0         ADRRTN
+     C                     Z-ADD22        GDXTXN
+     C                     Z-SUBGADRTN    GDXGRE
+     C                     Z-SUBGADRDS    GDXDSE
+     C           GADRTN    SUB  GADRDS    ADRRTN 112
+    C*
+    C* NET AD RTN GST
+    C*
+     C                     Z-ADD0         TEMPY
+     C           ADRRTN    MULT SCRRAT    TEMPY  156
+     C           TEMPY     DIV  100       TEMPY
+     C                     Z-SUBTEMPY     GDXGSA    H
+    C*
+    C* AD GROSS RTN WITH GST
+    C*
+     C                     Z-ADD0         TMPADG
+     C           GADRTN    MULT SCRRAT    TMPADG 156
+     C           TMPADG    DIV  100       TMPADG
+     C                     Z-ADDTMPADG    TPADG  112H
+     C           GADRTN    ADD  TPADG     GDXGRI
+     C                     Z-SUBGDXGRI    GDXGRI
+    C*
+    C* AD RTN DISCOUNT WITH GST
+    C*
+     C                     Z-ADD0         TMPADD
+     C           GADRDS    MULT SCRRAT    TMPADD 156
+     C           TMPADD    DIV  100       TMPADD
+     C                     Z-ADDTMPADD    TPADD  112H
+     C           GADRDS    ADD  TPADD     GDXDSI
+     C                     Z-SUBGDXDSI    GDXDSI
+    C*
+     C                     WRITERGTODTX
+    C******
+    C* NET SPC RTN
+    C*
+     C                     Z-ADD0         SRRTN
+     C                     Z-ADD38        GDXTXN
+     C                     Z-SUBGSRTN     GDXGRE
+     C                     Z-SUBGSRDS     GDXDSE
+     C           GSRTN     SUB  GSRDS     SRRTN  112
+    C*
+    C* NET SPC RTN GST
+    C*
+     C                     Z-ADD0         TEMPY
+     C           SRRTN     MULT SCRRAT    TEMPY  156
+     C           TEMPY     DIV  100       TEMPY
+     C                     Z-SUBTEMPY     GDXGSA    H
+    C*
+    C* SPC GROSS RTN WITH GST
+    C*
+     C                     Z-ADD0         TMPADG
+     C           GSRTN     MULT SCRRAT    TMPADG 156
+     C           TMPADG    DIV  100       TMPADG
+     C                     Z-ADDTMPADG    TPADG  112H
+     C           GSRTN     ADD  TPADG     GDXGRI
+     C                     Z-SUBGDXGRI    GDXGRI
+    C*
+    C* SPC RTN DISCOUNT WITH GST
+    C*
+     C                     Z-ADD0         TMPADD
+     C           GSRDS     MULT SCRRAT    TMPADD 156
+     C           TMPADD    DIV  100       TMPADD
+     C                     Z-ADDTMPADD    TPADD  112H
+     C           GSRDS     ADD  TPADD     GDXDSI
+     C                     Z-SUBGDXDSI    GDXDSI
+    C*
+     C                     WRITERGTODTX
+    C*
+     C                     ENDSR
+    C*****************************************************************
+     C* TO CREATE GTODTL FOR NON STOCK ITEMS
+    C*****************************************************************
+     C           GETOTH    BEGSR
+    C*
+     C                     Z-ADD0         NONG85 112
+     C                     Z-ADD0         NONG86 112
+     C                     Z-ADD0         NGDS85 112
+     C                     Z-ADD0         NGDS86 112
+    C*
+     C                     Z-ADD0         NON85  112
+     C                     Z-ADD0         NON86  112
+     C                     Z-ADD0         NONAJ  112
+    C*
+     C           KEYAUD    SETLLINVAUDL7
+     C           NXTRE2    TAG
+     C           KEYAUD    READEINVAUDL7                 55
+    C*
+     C           *IN55     DOWEQ'0'
+    C*
+     C           ITRTYP    IFNE 85
+     C           ITRTYP    ANDNE86
+     C                     GOTO NXTRE2
+     C                     ENDIF
+    C*
+     C                     Z-ADDINUMBR    MISC    30
+     C           MISC      CHAININVCHG               99
+     C   99                GOTO NXTRE2
+     C  N99                DO
+    C*
+     C           MSTRCR    IFEQ 0
+     C           ITRLOC    IFNE GCTSTR
+     C                     GOTO NXTRE2
+     C                     ENDIF
+     C                     ENDIF
+    C*
+     C           MSTRCR    IFNE 0
+     C           MSTRCR    IFNE GCTSTR
+     C                     GOTO NXTRE2
+     C                     ENDIF
+     C                     ENDIF
+    C*
+     C                     MOVEL'N'       ACCFLG  1
+     C                     Z-ADDMSRCR     MAJMIN  70
+     C                     Z-ADDMAJMIN    MAMI
+     C                     Z-ADDMINOR     XMINOR  40
+     C                     Z-ADDMAJOR     XMAJOR  40
+     C                     EXSR CHKACC
+     C           ACCFLG    IFEQ 'N'
+     C                     GOTO NXTRE2
+     C                     ENDIF
+    C*
+     C                     ENDDO
+    C*
+    C**************************************************************
+    C*
+     C           ITRTYP    IFEQ 86
+    C*
+     C                     MOVELITRDSC    AUDDSC
+    C*
+     C                     Z-ADD0         POSREC
+     C                     Z-ADD0         TMPSEQ
+    C*
+     C           XTYP      IFEQ 'PMIS'
+     C                     MOVE DOC##     POSREC  80
+     C                     MOVE SKUSEQ    TMPSEQ  80
+     C                     Z-ADDTMPSEQ    POSSEQ  30
+    C*
+     C                     Z-ADD0         RTNREC  80
+     C           POSREC    CHAINPOSHDRL1             99
+     C  N99                DO
+     C           KEYDTL    CHAINPOSDTL               98
+     C  N98                DO
+     C                     Z-ADDPSDORC    RTNREC
+     C           RTNREC    CHAINPOSHDRL1             97
+     C  N97                DO
+    C*
+     C                     Z-ADD0         PSHDAX  60
+     C                     CALL 'DATCHG'
+     C                     PARM PSHDAT    PDATE   60
+     C                     PARM 'YMD'     INFORM
+     C                     PARM 'DMY'     OTFORM
+     C           PSHDAX    PARM           OTDATE
+     C                     PARM           OTCENT
+    C*
+     C           PSHDAX    IFNE 0
+     C                     CALL 'DAT505'
+     C                     PARM           OTCENT
+     C                     PARM           PSHDAX
+     C                     PARM 0         POSDMY  80
+     C                     Z-ADD0         POSYMD  80
+     C                     CALL 'DAT507'
+     C                     PARM POSDMY    INDATX  80       in date
+     C                     PARM 'DMY'     INFORM  3        in format
+     C                     PARM 'YMD'     OTFORM  3        out format
+     C           POSYMD    PARM 0         OUTYMD  80       out date
+     C                     ENDIF
+    C*
+     C           POSYMD    IFLT STRDAT
+     C           ITRRET    MULT ITRQTY    EXTAMT 112
+     C                     ADD  EXTAMT    NONAJ
+     C                     GOTO NXTRE2
+     C                     ENDIF
+    C*
+     C                     ENDDO                           N97
+     C   97                GOTO NXTRE2
+     C                     ENDDO                           N98
+     C   98                GOTO NXTRE2
+     C                     ENDDO                           N99
+     C   99                GOTO NXTRE2
+    C*
+     C                     ELSE
+    C*
+     C                     Z-ADD0         CRDREC
+     C                     Z-ADD0         TMPSEQ
+     C                     MOVE DOC##     CRDREC  80
+     C                     MOVE SKUSEQ    TMPSEQ  80
+     C                     Z-ADDTMPSEQ    CRDSEQ  30
+    C*
+     C           KEYCRD    CHAINARRETD               94
+     C   94                GOTO NXTRE2
+     C  N94                DO
+     C           RTDDI#    CHAINDELREC               95
+     C   95                GOTO NXTRE2
+     C  N95                DO
+    C*
+     C                     Z-ADD0         DRTCDX  60
+     C                     CALL 'DATCHG'
+     C                     PARM DRTCDT    DDATE   60
+     C                     PARM 'YMD'     INFORM
+     C                     PARM 'DMY'     OTFORM
+     C           DRTCDX    PARM           OTDATE
+     C                     PARM           OTCENT
+    C*
+     C           DRTCDX    IFNE 0
+     C                     CALL 'DAT505'
+     C                     PARM           OTCENT
+     C                     PARM           DRTCDX
+     C                     PARM 0         DIDMY   80
+     C                     Z-ADD0         DIYMD   80
+     C                     CALL 'DAT507'
+     C                     PARM DIDMY     INDATX  80       in date
+     C                     PARM 'DMY'     INFORM  3        in format
+     C                     PARM 'YMD'     OTFORM  3        out format
+     C           DIYMD     PARM 0         OUTYMD  80       out date
+     C                     ENDIF
+    C*
+     C           DIYMD     IFLT STRDAT
+     C           ITRRET    MULT ITRQTY    EXTAMT 112
+     C                     ADD  EXTAMT    NONAJ
+     C                     GOTO NXTRE2
+     C                     ENDIF
+    C*
+     C                     ENDDO                           N95
+     C                     ENDDO                           N94
+    C*
+     C                     ENDIF
+    C*
+     C                     ENDIF
+    C*
+    C**************************************************************
+    C*
+     C           ITRRET    MULT ITRQTY    EXTAMT 112
+    C*
+     C           ITRTYP    IFEQ 85
+     C                     ADD  EXTAMT    NON85
+     C                     ELSE
+     C                     ADD  EXTAMT    NON86
+     C                     ENDIF
+    C*
+    C*=============================
+    C*
+     C                     Z-ADD0         GRNAMT
+     C           ITRRET    ADD  ITDAMT    GRNAMT 112
+     C           GRNAMT    MULT ITRQTY    EXTGRR 132
+     C           ITDAMT    MULT ITRQTY    EXRDSC 132
+    C*
+     C           ITRTYP    IFEQ 85
+     C                     ADD  EXTGRR    NONG85
+     C                     ADD  EXRDSC    NGDS85
+     C                     ENDIF
+     C           ITRTYP    IFEQ 86
+     C                     ADD  EXTGRR    NONG86
+     C                     ADD  EXRDSC    NGDS86
+     C                     ENDIF
+    C*
+    C*=============================
+    C*
+     C           KEYAUD    READEINVAUDL7                 55
+     C                     ENDDO
+    C*
+     C                     Z-ADDGCTSTR    GTDSTR
+     C                     MOVEL'D'       GTDTYP
+     C                     MOVEL'N'       GTDTTY
+    C*
+     C                     Z-ADD85        GTDTXN
+     C                     Z-ADDNON85     GTDAMT
+     C                     Z-ADD0         GTDADJ
+     C                     WRITERGTODTL
+    C*
+     C                     Z-ADD86        GTDTXN
+     C                     Z-SUBNON86     GTDAMT
+     C                     Z-SUBNONAJ     GTDADJ
+     C                     WRITERGTODTL
+    C*
+    C*=============================
+    C*
+    C* NET NON 85
+    C*
+     C                     Z-ADD0         NG85
+     C                     Z-ADD85        GDXTXN
+     C                     MOVEL'N'       GDXTTY
+     C                     Z-ADDNONG85    GDXGRE
+     C                     Z-ADDNGDS85    GDXDSE
+     C           NONG85    SUB  NGDS85    NG85   112
+    C*
+    C* NET NON 85 GST
+    C*
+     C                     Z-ADD0         TEMPY
+     C           NG85      MULT SCRRAT    TEMPY  156
+     C           TEMPY     DIV  100       TEMPY
+     C                     Z-ADDTEMPY     GDXGSA    H
+    C*
+    C* GROSS 85 WITH GST
+    C*
+     C                     Z-ADD0         TMPADG
+     C           NONG85    MULT SCRRAT    TMPADG 156
+     C           TMPADG    DIV  100       TMPADG
+     C                     Z-ADDTMPADG    TPADG  112H
+     C           NONG85    ADD  TPADG     GDXGRI
+    C*
+    C* 85 DISCOUNT WITH GST
+    C*
+     C                     Z-ADD0         TMPADD
+     C           NGDS85    MULT SCRRAT    TMPADD 156
+     C           TMPADD    DIV  100       TMPADD
+     C                     Z-ADDTMPADD    TPADD  112H
+     C           NGDS85    ADD  TPADD     GDXDSI
+    C*
+     C                     WRITERGTODTX
+    C*
+    C* NET NON 86
+    C*
+     C                     Z-ADD0         NG86
+     C                     Z-ADD86        GDXTXN
+     C                     MOVEL'N'       GDXTTY
+     C                     Z-SUBNONG86    GDXGRE
+     C                     Z-SUBNGDS86    GDXDSE
+     C           NONG86    SUB  NGDS86    NG86   112
+    C*
+    C* NET NON 86 GST
+    C*
+     C                     Z-ADD0         TEMPY
+     C           NG86      MULT SCRRAT    TEMPY  156
+     C           TEMPY     DIV  100       TEMPY
+     C                     Z-SUBTEMPY     GDXGSA    H
+    C*
+    C* GROSS 86 WITH GST
+    C*
+     C                     Z-ADD0         TMPADG
+     C           NONG86    MULT SCRRAT    TMPADG 156
+     C           TMPADG    DIV  100       TMPADG
+     C                     Z-ADDTMPADG    TPADG  112H
+     C           NONG86    ADD  TPADG     GDXGRI
+     C                     Z-SUBGDXGRI    GDXGRI
+    C*
+    C* 86 DISCOUNT WITH GST
+    C*
+     C                     Z-ADD0         TMPADD
+     C           NGDS86    MULT SCRRAT    TMPADD 156
+     C           TMPADD    DIV  100       TMPADD
+     C                     Z-ADDTMPADD    TPADD  112H
+     C           NGDS86    ADD  TPADD     GDXDSI
+     C                     Z-SUBGDXDSI    GDXDSI
+    C*
+     C                     WRITERGTODTX
+    C*
+    C*=============================
+     C                     ENDSR
+    C*****************************************************************
+     C* TO CREATE GTODTL FOR TECHNICAL INCOME
+    C*****************************************************************
+     C           GETTEC    BEGSR
+    C*
+     C                     CALL 'GTO507'
+     C                     PARM           INCENT
+     C                     PARM           INDATE
+     C                     PARM           GCTSTR
+    C*
+     C                     ENDSR
+    C*****************************************************************
+     C* TO CHK GTOGLA TO GET THE MINOR ACCOUNT THAT NEED TO REPORT
+    C*****************************************************************
+     C           CHKACC    BEGSR
+    C*
+    C*  CHECK MINOR ACCOUNT FIRST
+    C*
+     C                     MOVEL'N'       GTYPE   1
+    C*
+     C           GTYPE     SETLLGTOGLA
+     C           GLANXT    TAG
+     C           GTYPE     READEGTOGLA                   52
+     C   52                GOTO ENDGLA
+     C  N52                DO
+    C*
+     C           XMINOR    IFGE GTGFAC
+     C           XMINOR    ANDLEGTGTAC
+     C                     GOTO GOMAJ
+     C                     ENDIF
+    C*
+     C                     GOTO GLANXT
+     C                     ENDDO
+    C*
+     C           GOMAJ     TAG
+    C*
+    C*  CHECK MAJOR ACCOUNT NEXT
+    C*
+     C                     MOVEL'M'       GTYPE
+    C*
+     C           GTYPE     SETLLGTOGLA
+     C           GLMNXT    TAG
+     C           GTYPE     READEGTOGLA                   52
+     C   52                GOTO ENDGLA
+     C  N52                DO
+    C*
+     C           XMAJOR    IFGE GTGFAC
+     C           XMAJOR    ANDLEGTGTAC
+     C                     MOVEL'Y'       ACCFLG
+     C                     GOTO ENDGLA
+     C                     ENDIF
+    C*
+     C                     GOTO GLMNXT
+     C                     ENDDO
+    C*
+     C           ENDGLA    ENDSR
+    C*****************************************************************
+     C           GETSCH    BEGSR
+    C*
+     C                     CALL 'GTO504'
+     C                     PARM           INCENT
+     C                     PARM           INDATE
+     C                     PARM TYMD      I8DATE  80
+     C                     PARM           GCTSTR
+     C                     PARM           GCTCPD
+    C*
+     C           ENDSCH    ENDSR
+      *================================================================
+     C           CHKGST    BEGSR
+     C                     MOVE 'Y'       VALID   1
+     C                     CALL 'GETGST'
+     C                     PARM GSTCDE    INGCDE  2
+     C                     PARM INCENT    INGCEN  10
+     C                     PARM INDATE    INGDAT  60
+     C                     PARM           SCRRAT  52
+     C                     PARM           VALID   1
+     C                     ENDSR
+     C*
+    C*****************************************************************

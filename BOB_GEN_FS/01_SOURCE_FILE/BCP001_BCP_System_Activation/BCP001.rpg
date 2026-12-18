@@ -1,0 +1,374 @@
+    H*****************************************************************
+     H** Program Name : BCP001                                       **
+    H** Created On   : 17/08/2021                                   **
+    H** Created By   : Chua Ee Shan                                 **
+    H** Description  : BCP System Activation Contact List Maintenance*
+    H*****************************************************************
+     FBCP001FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN2
+     FBCPLST  UF  E           K        DISK                      A
+     FGLCNTL  IF  E           K        DISK
+     FMENUCTL IF  E                    DISK                           UC
+     FMENUPRF IF  E           K        DISK
+     FMKTCIRLFIF  E           K        DISK
+     FSTCMST  IF  E           K        DISK
+     FSYSEMP  IF  E           K        DISK
+     FSYSEMX  IF  E           K        DISK
+    E*****************************************************************
+     E                    ERR     1   6 60               error messages
+     E                    STF       999  5 0             staff no.
+    I*****************************************************************
+    I** subfile location
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+    I** user id
+     I           SDS
+     I                                      254 263 USERID
+    C*****************************************************************
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+    C*
+    C** to retrieve current date
+    C*
+     C                     Z-ADD0         SYSDAT           system date
+     C                     CALL 'DATE10'
+     C                     PARM 0         SYSDAT           system date
+    C*
+     C                     Z-ADD0         CUYYMD  80       current date
+     C                     CALL 'DAT507'
+     C                     PARM SYSDAT    INDATE  80       in date
+     C                     PARM 'DMY'     INFORM  3        in format
+     C                     PARM 'YMD'     OTFORM  3        out format
+     C           CUYYMD    PARM 0         OTDATE  80       out date
+    C*
+    C** to retrieve user no.
+    C*
+     C                     Z-ADD0         USERNO  50       user #
+     C           USERID    CHAINMENUPRF              99
+     C  N99                Z-ADDMENUSR    USERNO           user #
+    C*
+    C** to retrieve company no.
+    C*
+     C                     Z-ADD0         GLCMP#           company #
+     C                     READ GLCNTL                   99
+    C*
+    C** key list
+    C*
+     C           KEYCIR    KLIST
+     C                     KFLD           CUSTYP           cust type
+     C                     KFLD           STAFFN           teacher #
+    C*
+     C           KEYEMX    KLIST
+     C                     KFLD           GLCMP#           company #
+     C                     KFLD           STAFFN           staff #
+    C*
+     C                     MOVEL'YMT'     CUSTYP  3        cust type
+     C                     Z-ADD15        SCRNSZ  30       screen size
+     C                     EXSR NEWOPT
+    C*
+    C           START     TAG
+     C                     WRITESCRN3
+     C                     EXFMTSCRN1
+     C                     MOVEA'00'      *IN,20
+     C                     MOVEL*BLANK    ERROR
+    C*
+     C                     Z-ADDSFLLOC    SFSTRT           sfl start
+    C*
+    C** cmd 01 = return
+    C*
+     C   KA                GOTO END                        ka
+    C*
+    C** cmd 03 = staff search
+    C*
+     C   KC                DO
+     C                     CALL 'SYS501'
+     C                     PARM 0         XSTAFF  50       staff #
+     C                     PARM 'SC'      XMODE   2        search mode
+     C                     PARM 'ALL'     XTYPE   3        search flds
+     C           XSTAFF    IFNE 0
+     C           XRRN      CHAINSCRN2                95
+     C  N95                DO
+     C                     Z-ADDXSTAFF    STAFFN           staff #
+     C                     MOVEL*BLANK    EMXNAM           staff name
+     C           KEYEMX    CHAINSYSEMX               99
+     C                     UPDATSCRN2
+     C                     ENDDO                           n95
+     C                     ENDIF                           xstaff<>0
+     C                     ENDDO                           kc
+    C*
+    C** roll key activated, load next page
+    C*
+     C   03                DO
+     C                     EXSR LDSFLE                     load subfile
+     C                     EXSR LDBLNK                     load blanks
+     C                     GOTO START
+     C                     ENDDO                           03
+    C*
+    C** any selection (ie. subfile not empty)
+    C*
+     C  N51                GOTO START                      n51
+    C*
+    C** process detail records
+    C*
+     C                     Z-ADD0         A       40       counter
+     C                     MOVEA*ZEROS    STF              staff #
+    C*
+     C           1         DO   SAVRRN    CHKRRN
+     C           CHKRRN    CHAINSCRN2                98
+     C  N98                DO
+    C*
+    C** to validate staff no.
+    C*
+     C                     MOVEL*BLANK    EMXNAM
+     C           STAFFN    IFNE 0
+     C           KEYEMX    CHAINSYSEMX               93
+     C   93                DO
+     C           STAFFN    CHAINSTCMST               91
+     C   91                DO
+     C                     SETON                     20
+     C                     MOVELERR,4     ERROR
+     C                     Z-ADDRRN       SFSTRT
+     C                     UPDATSCRN2
+     C                     GOTO START
+     C                     ENDDO                           91
+    C*
+     C  N91                DO
+     C           STQDAT    IFNE 0
+     C           STQDAT    ANDLECUYYMD
+     C                     SETON                     20
+     C                     MOVELERR,5     ERROR
+     C                     Z-ADDRRN       SFSTRT
+     C                     UPDATSCRN2
+     C                     GOTO START
+     C                     ENDIF                           stqdat<>0
+    C*
+     C           KEYCIR    CHAINMKTCIRLF             89
+     C                     MOVEL*BLANK    EMXNAM
+     C                     MOVELCIRNAM    EMXNAM
+     C                     GOTO SKIP
+     C                     ENDDO                           n91
+    C*
+     C                     SETON                     20
+     C                     MOVELERR,4     ERROR
+     C                     Z-ADDRRN       SFSTRT
+     C                     UPDATSCRN2
+     C                     GOTO START
+     C                     ENDDO                           93
+    C*
+     C  N93                DO
+     C           KEYEMX    CHAINSYSEMP               92
+     C  N92      EMPTDT    IFNE 0
+     C                     SETON                     20
+     C                     MOVELERR,5     ERROR
+     C                     Z-ADDRRN       SFSTRT
+     C                     UPDATSCRN2
+     C                     GOTO START
+     C                     ENDIF                           emptdt<>0
+     C                     ENDDO                           n93
+    C*
+    C           SKIP      TAG
+    C*
+    C** to check duplicate staff no.
+    C*
+     C                     Z-ADD1         X       30       counter
+     C                     MOVEL'N'       DUPERR  1        duplicate?
+    C*
+     C           STAFFN    LOKUPSTF,X                    94
+     C   94                MOVEL'Y'       DUPERR           duplicate?
+     C  N94                DO
+     C                     ADD  1         A                counter
+     C                     Z-ADDSTAFFN    STF,A            staff array
+     C                     ENDDO                           n94
+    C*
+     C           DUPERR    IFEQ 'Y'
+     C                     SETON                     20
+     C                     MOVELERR,3     ERROR
+     C                     Z-ADDRRN       SFSTRT
+     C                     UPDATSCRN2
+     C                     GOTO START
+     C                     ENDIF                           duperr='y'
+    C*
+    C** to validate mobile no.
+    C*
+     C           MOBILE    IFNE *BLANK
+     C                     CALL 'CHKMBL'
+     C                     PARM           MOBILE           mobile #
+     C                     PARM *BLANK    ERRYN   1        error y/n?
+     C           ERRYN     IFEQ 'Y'
+     C                     SETON                     21
+     C                     MOVELERR,6     ERROR
+     C                     Z-ADDRRN       SFSTRT
+     C                     UPDATSCRN2
+     C                     GOTO START
+    C*
+     C                     ELSE                            erryn<>'y'
+    C*
+     C                     MOVEL*BLANK    PLUS    1        plus sign
+     C                     MOVELMOBILE    PLUS             plus sign
+     C                     MOVEL*BLANK    MBL3    3        1st 3 mobile
+     C                     MOVELMOBILE    MBL3             1st 3 mobile
+     C           PLUS      IFEQ '+'
+     C           MBL3      IFNE '+65'
+     C                     SETON                     21
+     C                     MOVELERR,6     ERROR
+     C                     Z-ADDRRN       SFSTRT
+     C                     UPDATSCRN2
+     C                     GOTO START
+     C                     ENDIF                           mbl3<>'+65'
+     C                     ENDIF                           plus='+'
+     C                     ENDIF                           erryn='y'
+     C                     ENDIF                           mobile<>''
+     C                     ENDIF                           staffn<>0
+    C*
+    C** to validate if staff no. entered, mobile no. must be entered
+    C*
+     C           STAFFN    IFNE 0
+     C           MOBILE    ANDEQ*BLANK
+     C                     SETON                     21
+     C                     MOVELERR,1     ERROR
+     C                     Z-ADDRRN       SFSTRT
+     C                     UPDATSCRN2
+     C                     GOTO START
+     C                     ENDIF                           staffn<>0
+    C*
+    C** to validate if mobile no. entered, staff no. must be entered
+    C*
+     C           STAFFN    IFEQ 0
+     C           MOBILE    ANDNE*BLANK
+     C                     SETON                     20
+     C                     MOVELERR,2     ERROR
+     C                     MOVEL*BLANK    EMXNAM
+     C                     Z-ADDRRN       SFSTRT
+     C                     UPDATSCRN2
+     C                     GOTO START
+     C                     ENDIF                           staffn=0
+    C*
+     C                     UPDATSCRN2
+     C                     ENDDO                           n98
+     C                     ENDDO                           1 do savrrn
+    C*
+     C  NKG                GOTO START                      nkg
+    C*
+    C** cmd 07 = accept
+    C*
+     C   KG                DO
+    C*
+    C** to delete bcplst records before writing
+    C*
+     C           *LOVAL    SETLLBCPLST
+     C                     READ BCPLST                   97
+     C           *IN97     DOWEQ'0'
+     C                     DELETRBCPLST                    del bcplst
+     C                     READ BCPLST                   97
+     C                     ENDDO                           *in97='0'
+    C*
+    C** to write bcplst records
+    C*
+     C           1         DO   SAVRRN    CHKRRN
+     C           CHKRRN    CHAINSCRN2                96
+     C           *IN96     IFEQ '0'
+     C           STAFFN    IFNE 0
+     C                     Z-ADDSTAFFN    BCLSTF
+     C                     MOVEL*BLANK    BCLTEL
+     C                     MOVELMOBILE    BCLTEL
+     C                     Z-ADDUSERNO    BCLUID           updated by
+     C                     Z-ADDCUYYMD    BCLUDT           updated date
+     C                     TIME           BCLUTI           updated time
+     C                     WRITERBCPLST                    write bcplst
+     C                     ENDIF                           staffn<>0
+     C                     ENDIF                           *in96='0'
+     C                     ENDDO                           1 do savrrn
+    C*
+     C                     GOTO END
+     C                     ENDDO                           kg
+    C*
+    C           END       TAG
+     C                     SETON                     LR
+     C                     RETRN
+    C*
+    C****************************************************************
+    C** ldblnk -- to load blank entries to subfile                 **
+    C****************************************************************
+     C           LDBLNK    BEGSR
+    C*
+     C                     Z-ADDSAVRRN    RRN
+     C           SAVRRN    DIV  15        CHKRRN
+     C                     MVR            HLDRRN  50
+     C                     ADD  1         HLDRRN
+    C*
+     C           HLDRRN    DO   SCRNSZ
+     C                     Z-ADD0         STAFFN
+     C                     MOVEL*BLANK    EMXNAM
+     C                     MOVEL*BLANK    MOBILE
+    C*
+     C  N51                SETON                     51
+     C                     ADD  1         RRN
+     C                     WRITESCRN2
+     C                     ENDDO                           hldrrn
+    C*
+     C                     Z-ADDRRN       SFSTRT           sfl start
+     C                     Z-ADDRRN       SAVRRN
+    C*
+     C                     ENDSR                           ldblnk
+    C****************************************************************
+    C** ldsfle -- to load one page of subfile                      **
+    C****************************************************************
+     C           LDSFLE    BEGSR
+    C*
+     C                     SETOF                     55
+    C           READ      TAG
+     C                     READ BCPLST              N    55
+     C           *IN55     IFEQ '0'
+    C*
+     C                     Z-ADDBCLSTF    STAFFN
+     C                     MOVEL*BLANK    EMXNAM
+     C           KEYEMX    CHAINSYSEMX               93
+    C*
+     C   93                DO
+     C           KEYCIR    CHAINMKTCIRLF             90
+     C  N90                MOVELCIRNAM    EMXNAM
+     C                     ENDDO                           93
+    C*
+     C                     MOVEL*BLANK    MOBILE
+     C                     MOVELBCLTEL    MOBILE
+    C*
+     C  N51                SETON                     51
+    C*
+     C                     ADD  1         RRN
+     C                     WRITESCRN2
+     C                     GOTO READ
+     C                     ENDIF                           *in55='0'
+    C*
+     C                     Z-ADDRRN       SAVRRN
+    C*
+     C                     ENDSR                           ldsfle
+    C****************************************************************
+    C** newopt -- new selection option specified                   **
+    C****************************************************************
+     C           NEWOPT    BEGSR
+    C*
+     C           *LOVAL    SETLLBCPLST
+    C*
+     C                     Z-ADD0         RRN     50
+     C                     Z-ADD0         SAVRRN  50
+     C                     Z-ADD0         CHKRRN  50
+    C*
+     C                     SETON                     50
+     C                     WRITESCRN1
+     C                     SETOF                     5055
+     C                     SETOF                     51
+    C*
+     C                     EXSR LDSFLE                     load subfile
+     C                     EXSR LDBLNK                     load blanks
+     C                     Z-ADD1         SFSTRT           sfl start
+    C*
+     C                     ENDSR                           newopt
+    C*****************************************************************
+** ERR 89012345678901234567890123456789012345678901234567890
+             Mobile Phone no. must be entered.               01
+             Staff/Teacher no. must be entered.              02
+             Duplicate Staff/Teacher no. entered.            03
+             Invalid Staff/Teacher no. entered.              04
+              Resigned Staff/Teacher not allowed.            05
+                 Invalid Mobile no. entered.                 06

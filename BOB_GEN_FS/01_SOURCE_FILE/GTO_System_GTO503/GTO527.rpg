@@ -1,0 +1,271 @@
+    H*****************************************************************
+     H** Program Name : GTO527                                       **
+    H** Created On   : 06/10/2016                                   **
+    H** Created By   : LIM SWEE ANN                                 **
+    H** Description  : SAFRA TENANT MASTER SETUP                    **
+    H*****************************************************************
+     FGTO527FMCF  E                    WORKSTN
+     FGTOSAF  UF  E           K        DISK                      A
+     FMENUCTL IF  E                    DISK                           UC
+     FMENUPRF IF  E           K        DISK
+     FTBLSTR  IF  E           K        DISK
+    E*****************************************************************
+     E                    ERR     1  29 60               error messages
+     E                    FLD     1   4  6               ctl fieldnames
+     E                    LAF         4 40               log aft gtoctl
+     E                    LBF         4 40               log bef gtoctl
+    I*****************************************************************
+    I** user id
+     I           SDS
+     I                                      254 263 USERID
+    C*****************************************************************
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+    C*
+    C** to retrieve current date
+    C*
+     C                     Z-ADD0         SYSDAT           current date
+     C                     CALL 'DATE10'
+     C                     PARM 0         SYSDAT           current date
+    C*
+     C                     Z-ADD0         CURDTE  80       current date
+     C                     CALL 'DAT507'
+     C                     PARM SYSDAT    INDATE  80       in date
+     C                     PARM 'DMY'     INFORM  3        in format
+     C                     PARM 'YMD'     OTFORM  3        out format
+     C           CURDTE    PARM 0         OTDATE  80       out date
+    C*
+    C** to retrieve user no.
+    C*
+     C                     Z-ADD0         USERNO  50       user #
+     C           USERID    CHAINMENUPRF              99
+     C  N99                Z-ADDMENUSR    USERNO           user #
+    C*
+    C** to initialise screen 1 variables
+    C*
+    C           INISC1    TAG
+     C                     Z-ADD0         STR#             store #
+     C                     MOVEL*BLANK    STRNAM           store name
+    C*
+    C           SCR01     TAG
+     C                     EXFMTSCRN1
+     C                     MOVEA'0'       *IN,20
+     C                     MOVEL*BLANK    ERROR
+    C*
+    C** cmd 01 = return
+    C*
+     C   KA                GOTO END                        ka
+    C*
+    C** cmd 03 = store search
+    C*
+     C   KC                DO
+     C                     CALL 'TBL009'
+     C                     PARM 0         STOREN  30       store #
+     C           STOREN    IFNE 0
+     C                     Z-ADDSTOREN    STR#             store #
+     C                     MOVEL*BLANK    STRNAM           store name
+     C           STR#      CHAINTBLSTR               98
+     C                     ENDIF                           storen<>0
+     C                     ENDDO                           kc
+    C*
+    C** to validate store no.
+    C*
+     C                     MOVEL*BLANK    STRNAM           store name
+     C           STR#      IFEQ 0
+     C                     SETON                     20
+     C                     MOVELERR,1     ERROR
+     C                     GOTO SCR01
+    C*
+     C                     ELSE                            storno<>0
+    C*
+     C           STR#      CHAINTBLSTR               97
+     C   97                DO
+     C                     SETON                     20
+     C                     MOVELERR,2     ERROR
+     C                     GOTO SCR01
+     C                     ENDDO                           97
+     C                     ENDIF                           storno=0
+    C*
+    C** to retrieve details for screen 2
+    C*
+     C                     MOVEL*BLANK    PRONUM
+     C                     MOVEL*BLANK    TENNUM
+     C                     MOVEL*BLANK    POSID
+     C                     MOVEL*BLANK    POSSTS
+     C           STR#      CHAINGTOSAF              N96
+     C  N96                DO
+     C                     MOVELSAFPNO    PRONUM
+     C                     MOVELSAFTNO    TENNUM
+     C                     MOVELSAFPOS    POSID
+     C                     MOVELSAFSTS    POSSTS
+     C                     ENDDO                           n96
+    C*
+    C           SCR02     TAG
+     C                     EXFMTSCRN2
+     C                     MOVEA'0000'    *IN,21
+     C                     MOVEL*BLANK    ERROR
+    C*
+    C** cmd 01 = return
+    C*
+     C   KA                GOTO INISC1                     ka
+    C*
+    C** to validate property No
+    C*
+     C           PRONUM    IFEQ *BLANK
+     C                     SETON                     21
+     C                     MOVELERR,3     ERROR
+     C                     GOTO SCR02
+     C                     ENDIF
+    C*
+    C** to validate tenant No
+    C*
+     C           TENNUM    IFEQ *BLANK
+     C                     SETON                     22
+     C                     MOVELERR,4     ERROR
+     C                     GOTO SCR02
+     C                     ENDIF
+    C*
+    C** to validate POS ID
+    C*
+     C           POSID     IFEQ *BLANK
+     C                     SETON                     23
+     C                     MOVELERR,5     ERROR
+     C                     GOTO SCR02
+     C                     ENDIF
+    C*
+    C** to validate STS
+    C*
+     C           POSSTS    IFNE 'A'
+     C           POSSTS    ANDNE'I'
+     C                     SETON                     24
+     C                     MOVELERR,6     ERROR
+     C                     GOTO SCR02
+     C                     ENDIF
+    C*
+     C  NKG                GOTO SCR02                      nkg
+    C*
+    C** cmd 07 = accept
+    C*
+     C   KG                DO
+    C*
+     C                     TIME           CURTIM  60       current time
+    C*
+     C           STR#      CHAINGTOSAF               95
+    C*
+     C                     EXSR LOGBEF                     log bef chgs
+    C*
+     C                     Z-ADDSTR#      SAFSTR
+     C                     MOVEL*BLANK    SAFPNO
+     C                     MOVELPRONUM    SAFPNO
+     C                     MOVEL*BLANK    SAFTNO
+     C                     MOVELTENNUM    SAFTNO
+     C                     MOVEL*BLANK    SAFPOS
+     C                     MOVELPOSID     SAFPOS
+     C                     MOVEL*BLANK    SAFSTS
+     C                     MOVELPOSSTS    SAFSTS
+    C*
+     C                     Z-ADDUSERNO    SAFUID           updated by
+     C                     Z-ADDCURDTE    SAFUDT           updated date
+     C                     Z-ADDCURTIM    SAFUTI           updated time
+    C*
+     C   95                DO
+     C                     Z-ADDUSERNO    SAFCID           created by
+     C                     Z-ADDCURDTE    SAFCDT           created date
+     C                     Z-ADDCURTIM    SAFCTI           created time
+     C                     WRITERGTOSAF                    write gtoctl
+     C                     ENDDO                           95
+    C*
+     C  N95                UPDATRGTOSAF
+    C*
+     C                     EXSR LOGAFT                     log aft chgs
+    C*
+     C                     GOTO INISC1
+     C                     ENDDO                           kg
+    C*
+    C           END       TAG
+    C*
+    C** to set on lr in program chg001, provided it is called before
+    C*
+     C   11                DO
+     C                     CALL 'CHG001'
+     C                     PARM '*END  '  LOGFIL           log filename
+     C                     PARM LOGSTR    LOGKEY           log key
+     C                     PARM *BLANK    LOGFLD  6        field names
+     C                     PARM 'GTO527'  LOGPGM           program name
+     C                     PARM *BLANK    LOGBFR 40        log bef recs
+     C                     PARM *BLANK    LOGAFR 40        log aft recs
+     C                     ENDDO                           11 or 13
+    C*
+     C                     SETON                     LR
+    C*
+    C*****************************************************************
+    C** logaft -- to store changed gtoctl fields to chglog file     **
+    C*****************************************************************
+     C           LOGAFT    BEGSR
+    C*
+    C** to write after-logged field values to array
+    C*
+     C                     MOVEA*BLANK    LAF              log aft fld
+     C                     MOVEL*BLANK    LAF,1            log aft fld
+     C                     MOVELSAFPNO    LAF,1            log aft fld
+     C                     MOVEL*BLANK    LAF,2            log aft fld
+     C                     MOVELSAFTNO    LAF,2            log aft fld
+     C                     MOVEL*BLANK    LAF,3            log aft fld
+     C                     MOVELSAFPOS    LAF,3            log aft fld
+     C                     MOVEL*BLANK    LAF,4            log aft fld
+     C                     MOVELSAFSTS    LAF,4            log aft fld
+    C*
+    C** to write changed fields to chglog file
+    C*
+     C                     MOVEL*BLANK    LOGSTR  3        store #
+     C                     MOVELSAFSTR    LOGSTR           store #
+     C                     SETOF                     11
+    C*
+     C           1         DO   4         C       20       counter
+     C           LBF,C     IFNE LAF,C
+     C           LBF,C     ANDNE*BLANK
+     C                     CALL 'CHG001'
+     C                     PARM 'GTOSAF'  LOGFIL 10        log filename
+     C                     PARM LOGSTR    LOGKEY 15        log key
+     C                     PARM           FLD,C            field names
+     C                     PARM 'GTO527'  LOGPGM 10        program name
+     C                     PARM           LBF,C            log bef recs
+     C                     PARM           LAF,C            log aft recs
+    C*
+     C                     SETON                     11
+     C                     ENDIF                           lbf,c<>laf,c
+     C                     ENDDO                           1 do 11 c
+    C*
+     C                     ENDSR                           logaft
+    C*****************************************************************
+    C** logbef -- to store old gtoctl record                        **
+    C*****************************************************************
+     C           LOGBEF    BEGSR
+    C*
+    C** to write before-logged field values to array
+    C*
+     C                     MOVEA*BLANK    LBF              log bef fld
+     C                     MOVEL*BLANK    LBF,1            log bef fld
+     C                     MOVELSAFPNO    LBF,1            log bef fld
+     C                     MOVEL*BLANK    LBF,2            log bef fld
+     C                     MOVELSAFTNO    LBF,2            log bef fld
+     C                     MOVEL*BLANK    LBF,3            log bef fld
+     C                     MOVELSAFPOS    LBF,3            log bef fld
+     C                     MOVEL*BLANK    LBF,4            log bef fld
+     C                     MOVELSAFSTS    LBF,4            log bef fld
+    C*
+     C                     ENDSR                           logbef
+    C*****************************************************************
+** ERR 89012345678901234567890123456789012345678901234567890
+                Store no. must be entered.                  01
+                Invalid Store no. entered.                  02
+                Property No must be entered.                03
+                Tenant No must be entered.                  04
+                POS No must be entered.                     05
+                Status must 'A' or 'I' only                 06
+** FLD
+SAFPNO
+SAFTNO
+SAFPOS
+SAFSTS

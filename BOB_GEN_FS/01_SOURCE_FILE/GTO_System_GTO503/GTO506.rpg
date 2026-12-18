@@ -1,0 +1,315 @@
+    H*****************************************************************
+     H** Program Name : GTO506                                       **
+    H** Created On   : 18/07/2008                                   **
+    H** Created By   : Chua Ee Shan                                 **
+    H** Description  : Store Selection to Schedule GTO FTP          **
+    H**              : Processing                                   **
+    H*****************************************************************
+     FGTO506FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN2
+     FGTOCTLL1IF  E           K        DISK
+     FMENUCTL IF  E                    DISK                           UC
+     FMENUPRF IF  E           K        DISK
+     FSLSCRG  IF  E           K        DISK
+     FSLSCTL  IF  E           K        DISK
+     FTBLSTR  IF  E           K        DISK
+    E*****************************************************************
+     E                    RDS        99  3 0             reg/dist/str
+    I*****************************************************************
+    I** subfile location
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+    I** user id
+     I           SDS
+     I                                      254 263 USERID
+    C*****************************************************************
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+    C*
+    C** to retrieve current date
+    C*
+     C                     Z-ADD0         SYSDAT           current date
+     C                     CALL 'DATE10'
+     C                     PARM 0         SYSDAT           current date
+    C*
+     C                     CALL 'DATGET'
+     C                     PARM           CURDMY  60       current date
+    C*
+     C                     Z-ADD0         CURMDY  60       current date
+     C                     CALL 'DATCHG'
+     C                     PARM CURDMY    INDATE  60       in date
+     C                     PARM 'DMY'     INFORM  3        in format
+     C                     PARM 'MDY'     OTFORM  3        out format
+     C           CURMDY    PARM 0         OTDATE  60       out date
+     C                     PARM 0         OTCENT  10       out century
+    C*
+    C** to calculate next date
+    C*
+     C                     Z-ADD0         NXTMDY  60       next date
+     C                     CALL 'DATE02'
+     C                     PARM CURMDY    BEGDAT  60       begin date
+     C           NXTMDY    PARM 0         ENDDAT  60       end date
+     C                     PARM 0         DIFDAT  60       date diff
+     C                     PARM 0         DIFMON  40       months diff
+     C                     PARM 1         DIFDAY  60       days diff
+    C*
+     C                     Z-ADD0         NXTDMY  60       next date
+     C                     CALL 'DATCHG'
+     C                     PARM NXTMDY    INDATE           in date
+     C                     PARM 'MDY'     INFORM           in format
+     C                     PARM 'DMY'     OTFORM           out format
+     C           NXTDMY    PARM 0         OTDATE           out date
+     C                     PARM 0         OTCENT           out century
+    C*
+    C** to retrieve user no.
+    C*
+     C                     Z-ADD0         USERNO  50       user #
+     C           USERID    CHAINMENUPRF              99
+     C  N99                Z-ADDMENUSR    USERNO           user #
+    C*
+    C** to retrieve user's access level
+    C*
+     C                     MOVEL*BLANK    SLSCOM           cmp hierarcy
+     C           USERNO    CHAINSLSCTL               96
+     C  N96                DO
+     C           SLSCOM    IFEQ 'C'                        chain
+     C                     GOTO SKPCRG                     skip slscrg
+     C                     ENDIF                           slscom='c'
+    C*
+     C                     Z-ADD1         A       30       counter
+    C*
+    C** to write user's access region/district/store to array
+    C*
+     C           USERNO    SETLLSLSCRG
+     C           USERNO    READESLSCRG                   95
+     C           *IN95     DOWEQ'0'
+    C*
+     C           SLSCOM    IFEQ 'R'                        region
+     C                     Z-ADDSLSREG    RDS,A            reg/dist/str
+     C                     ELSE                            slscom<>'r'
+     C           SLSCOM    IFEQ 'D'                        district
+     C                     Z-ADDSLSDST    RDS,A            reg/dist/str
+     C                     ELSE                            slscom<>'d'
+     C           SLSCOM    IFEQ 'S'                        store
+     C                     Z-ADDSLSSTR    RDS,A            reg/dist/str
+     C                     ENDIF                           slscom='s'
+     C                     ENDIF                           slscom='d'
+     C                     ENDIF                           slscom='r'
+    C*
+     C                     ADD  1         A                counter
+    C*
+     C           USERNO    READESLSCRG                   95
+     C                     ENDDO                           *in95='0'
+     C                     ENDDO                           n96
+    C*
+    C** user not found in slsctl => not authorised to this program
+    C*
+     C   96                DO
+    C           SCR0      TAG
+    C*
+    C** cmd 01 = return
+    C*
+     C   KA                GOTO END                        ka
+    C*
+     C                     EXFMTSCRN4
+     C                     GOTO SCR0
+     C                     ENDDO                           96
+    C*
+    C           SKPCRG    TAG
+    C*
+    C** to initialise program variables
+    C*
+     C                     Z-ADD16        SCRNSZ  50       screen size
+    C*
+     C                     EXSR NEWOPT                     new sel optn
+    C*
+    C           START     TAG
+     C                     WRITESCRN3
+     C                     EXFMTSCRN1
+     C                     Z-ADDSFLLOC    SFSTRT           sfl start
+    C*
+    C** cmd 01 = return
+    C*
+     C   KA                GOTO END                        ka
+    C*
+    C** rollup key activated, load next page
+    C*
+     C   03                DO
+     C                     EXSR LDSFLE                     load subfile
+     C                     GOTO START
+     C                     ENDDO                           03
+    C*
+     C  NKG                GOTO START                      nkg
+    C*
+    C** cmd 07 = accept
+    C*
+     C   KG                DO
+     C                     TIME           CURTIM  60       current time
+     C           CURTIM    DIV  10000     CURHRS  20       current hour
+     C                     MVR            MINSEC  40       curr minsec
+     C           CURHRS    MULT 3600      TOTSEC  60       curr tot sec
+     C           MINSEC    DIV  100       CURMIN  20       current mins
+     C                     MVR            CURSEC  20       current secs
+     C           CURMIN    MULT 60        TMPSEC  60       curr min sec
+     C                     ADD  TMPSEC    TOTSEC           curr tot sec
+     C                     ADD  CURSEC    TOTSEC           curr tot sec
+     C                     ADD  300       TOTSEC           addn 5 mins
+     C                     EXSR CNVTIM                     convert time
+    C*
+     C           1         DO   SAVRRN    RRN
+     C           RRN       CHAINSCRN2                9797
+     C           *IN97     IFEQ '0'
+     C           SELECT    ANDEQ'X'
+    C*
+    C** to determine schedule date :-
+    C**   gctsch > curtim => schedule date = current date
+    C**   gctsch <= curtim => schedule date = current date + 1
+    C*
+     C                     Z-ADD0         SCHDTE  60       schdule date
+     C           GCTSCH    IFGT CURTIM
+     C                     Z-ADDCURDMY    SCHDTE           schdule date
+     C                     ELSE                            gctsch<=curtim
+     C                     Z-ADDNXTDMY    SCHDTE           schdule date
+     C                     ENDIF                           gctsch>curtim
+    C*
+    C** to schedule gto ftp processing
+    C*
+     C                     CALL 'GTO506CL'
+     C                     PARM           GCTMID           machine id
+     C                     PARM           GCTJOB           job sch name
+     C                     PARM           SCHDTE           schdule date
+     C                     PARM           GCTSCH           schdule time
+    C*
+     C                     ENDIF                           *in97='0'
+     C                     ENDDO                           1 do savrrn
+    C*
+     C                     GOTO END
+     C                     ENDDO                           kg
+    C*
+    C           END       TAG
+     C                     SETON                     LR
+     C                     RETRN
+    C*
+    C*****************************************************************
+    C** cnvtim - to convert time from seconds to hhmmss             **
+    C*****************************************************************
+     C           CNVTIM    BEGSR
+    C*
+     C           TOTSEC    DIV  3600      TOTHRS  85H      time hour
+     C                     Z-ADDTOTHRS    TIMHRS  20       time hour
+     C           TOTHRS    SUB  TIMHRS    TTMINS  85       curr minsec
+     C           TTMINS    MULT 60        TOTMIN  85H      curr tot min
+     C                     Z-ADDTOTMIN    TIMMIN  20       time minutes
+     C           TOTMIN    SUB  TIMMIN    TTSECS  85       curr tot sec
+     C           TTSECS    MULT 60        TIMSEC  20H      time seconds
+    C*
+     C           TIMSEC    IFEQ 60
+     C                     ADD  1         TIMMIN           time minutes
+     C                     Z-ADD0         TIMSEC           time seconds
+     C                     ENDIF                           timsec=60
+    C*
+     C           TIMMIN    IFEQ 60
+     C                     ADD  1         TIMHRS           time hours
+     C                     Z-ADD0         TIMMIN           time minutes
+     C                     ENDIF                           timmin=60
+    C*
+     C           TIMHRS    MULT 10000     TIMHMS  60       schdule time
+     C           TIMMIN    MULT 100       TIMEMN  40       schdule mins
+     C                     ADD  TIMEMN    TIMHMS           schdule time
+     C                     ADD  TIMSEC    TIMHMS           schdule time
+    C*
+     C           TIMHMS    IFNE 240000
+     C                     Z-ADDTIMHMS    CURTIM           current time
+     C                     ELSE                            timhms=240000
+     C                     Z-ADD0         CURTIM           current time
+     C                     ENDIF                           timhms<>240000
+    C*
+     C                     ENDSR                           cnvtim
+    C*****************************************************************
+    C** ldsfle -- to load one page of subfile                       **
+    C*****************************************************************
+     C           LDSFLE    BEGSR
+    C*
+     C                     Z-ADDSAVRRN    RRN
+    C*
+     C           1         DO   SCRNSZ
+    C           NXTCTL    TAG
+     C                     READ GTOCTLL1                 55
+     C  N55                DO
+    C*
+    C** to retrieve 'a'ctive stores only
+    C*
+     C           GCTSTS    IFNE 'A'
+     C                     GOTO NXTCTL                     next gtoctl
+     C                     ENDIF                           gctsts<>'a'
+    C*
+    C** to select stores that user authorised to access
+    C*
+     C                     MOVEL*BLANK    STRNAM           store name
+     C           GCTSTR    CHAINTBLSTR               98
+     C  N98                DO
+     C           SLSCOM    IFEQ 'C'
+     C                     GOTO ENDCHK                     end check
+    C*
+     C                     ELSE                            slscom<>'c'
+    C*
+     C                     Z-ADD1         B       30       counter
+     C           SLSCOM    IFEQ 'R'                        region
+     C           REGNUM    LOKUPRDS,B                    94
+     C                     ELSE                            slscom<>'r'
+     C           SLSCOM    IFEQ 'D'                        district
+     C           STRDST    LOKUPRDS,B                    94
+     C                     ELSE                            slscom<>'d'
+     C           SLSCOM    IFEQ 'S'                        store
+     C           GCTSTR    LOKUPRDS,B                    94
+     C                     ENDIF                           slscom='s'
+     C                     ENDIF                           slscom='d'
+     C                     ENDIF                           slscom='r'
+    C*
+     C  N94                GOTO NXTCTL                     next gtoctl
+     C                     ENDIF                           slscom='c'
+     C                     ENDDO                           n98
+    C*
+    C           ENDCHK    TAG
+    C*
+     C           MCHNID    IFNE GCTMID
+     C                     SETOF                     10
+     C                     MOVEL*BLANK    MACHID           machine id
+     C                     MOVELGCTMID    MACHID           machine id
+     C                     MOVEL*BLANK    MCHNID           machine id
+     C                     MOVELGCTMID    MCHNID           machine id
+     C                     ELSE                            mchnid=gctmid
+     C                     SETON                     10
+     C                     MOVEL*BLANK    MACHID           machine id
+     C                     ENDIF                           mchnid<>gctmid
+    C*
+     C  N51                SETON                     51
+     C                     ADD  1         RRN
+    C*
+     C                     WRITESCRN2
+     C                     ENDDO                           n55
+     C                     ENDDO                           1 do scrnsz
+    C*
+     C                     Z-ADDRRN       SFSTRT
+     C                     Z-ADDRRN       SAVRRN
+    C*
+     C                     ENDSR                           ldsfle
+    C*****************************************************************
+    C** newopt -- new selection option specified                    **
+    C*****************************************************************
+     C           NEWOPT    BEGSR
+    C*
+     C           *LOVAL    SETLLGTOCTLL1
+    C*
+     C                     Z-ADD0         RRN     50
+     C                     Z-ADD0         SAVRRN  50
+     C                     SETON                     50
+     C                     WRITESCRN1
+     C                     SETOF                     505155
+    C*
+     C                     EXSR LDSFLE                     load subfile
+     C                     Z-ADD1         SFSTRT           sfl start
+    C*
+     C                     ENDSR                           newopt
+    C*****************************************************************

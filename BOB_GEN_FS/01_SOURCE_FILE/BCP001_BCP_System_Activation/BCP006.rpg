@@ -1,0 +1,148 @@
+    H*****************************************************************
+     H** Program Name : BCP006                                       **
+    H** Created On   : 19/08/2021                                   **
+    H** Created By   : Chua Ee Shan                                 **
+    H** Description  : BCP System Activation Batch Inquiry -        **
+    H**                Selected Contacts                            **
+    H*****************************************************************
+     FBCP006FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN2
+     FBCPDTL  IF  E           K        DISK
+     FBCPHDR  IF  E           K        DISK
+     FBCPLST  IF  E           K        DISK
+     FGLCNTL  IF  E           K        DISK
+     FMENUCTL IF  E                    DISK                           UC
+     FMKTCIRLFIF  E           K        DISK
+     FSYSEMX  IF  E           K        DISK
+    I*****************************************************************
+    I** subfile location
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+    C*****************************************************************
+     C           *ENTRY    PLIST
+     C                     PARM           BATCHN  80       batch #
+    C*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+    C*
+    C** to retrieve current date
+    C*
+     C                     Z-ADD0         SYSDAT           current dmyy
+     C                     CALL 'DATE10'
+     C                     PARM 0         SYSDAT           current dmyy
+    C*
+    C** to retrieve company no.
+    C*
+     C                     Z-ADD0         GLCMP#           company #
+     C                     READ GLCNTL                   99
+    C*
+    C** key lists
+    C*
+     C           KEYCIR    KLIST
+     C                     KFLD           CUSTYP           cust type
+     C                     KFLD           BCDSTF           teacher #
+    C*
+     C           KEYDTL    KLIST
+     C                     KFLD           BATCHN           batch #
+     C                     KFLD           BCLSTF           staff #
+    C*
+     C           KEYEMX    KLIST
+     C                     KFLD           GLCMP#           company #
+     C                     KFLD           BCDSTF           staff #
+    C*
+    C** to initialise program variables
+    C*
+     C                     Z-ADD15        SCRNSZ  30       screen size
+     C                     MOVEL'YMT'     CUSTYP  3        cust type
+    C*
+    C** to get batch status
+    C*
+     C                     MOVEL*BLANK    BCHSTS           status
+     C           BATCHN    CHAINBCPHDR               98
+    C*
+     C                     EXSR NEWOPT                     new sel optn
+    C*
+    C           START     TAG
+     C                     WRITESCRN3
+     C                     EXFMTSCRN1
+    C*
+     C                     Z-ADDSFLLOC    SFSTRT           sfl start
+    C*
+    C** cmd 01 = return
+    C*
+     C   KA                GOTO END                        ka
+    C*
+    C** rollup key activated, load next page
+    C*
+     C   03                DO
+     C                     EXSR LDSFLE                     load subfile
+     C                     GOTO START
+     C                     ENDDO                           03
+    C*
+     C                     GOTO START
+    C*
+    C           END       TAG
+     C                     SETON                     LR
+     C                     RETRN
+    C*
+    C*****************************************************************
+    C** ldsfle -- to load one page of subfile                       **
+    C*****************************************************************
+     C           LDSFLE    BEGSR
+    C*
+     C                     Z-ADDSAVRRN    RRN
+    C*
+     C                     SETOF                     55
+     C           BATCHN    READEBCPDTL                   55
+     C           *IN55     DOWEQ'0'
+    C*
+    C** to retrieve staff name
+    C*
+     C                     MOVEL*BLANK    EMXNAM           staff name
+     C           KEYEMX    CHAINSYSEMX               88
+     C   88                DO
+     C           KEYCIR    CHAINMKTCIRLF             87
+     C  N87                MOVELCIRNAM    EMXNAM
+     C                     ENDDO                           88
+    C*
+    C** to display mobile phone no.
+    C*
+     C                     MOVEL*BLANK    MOBILE           mobile phone
+     C           BCHSTS    IFEQ 'C'
+     C                     MOVELBCDTEL    MOBILE           mobile phone
+     C                     ELSE                            bchsts<>'c'
+     C           BCDSTF    CHAINBCPLST               97
+     C  N97                MOVELBCLTEL    MOBILE           mobile phone
+     C                     ENDIF                           bchsts='c'
+    C*
+     C  N51                SETON                     51
+    C*
+     C                     ADD  1         RRN
+     C                     WRITESCRN2
+    C*
+     C           BATCHN    READEBCPDTL                   55
+     C                     ENDDO                           n55
+    C*
+     C                     Z-ADDRRN       SFSTRT           sfl start
+     C                     Z-ADDRRN       SAVRRN
+    C*
+     C                     ENDSR                           ldsfle
+    C*****************************************************************
+    C** newopt -- new selection option specified                    **
+    C*****************************************************************
+     C           NEWOPT    BEGSR
+    C*
+     C           BATCHN    SETLLBCPDTL
+    C*
+     C                     Z-ADD0         RRN     50
+     C                     Z-ADD0         SAVRRN  50
+     C                     SETON                     50
+     C                     WRITESCRN1
+     C                     SETOF                     505155
+    C*
+     C                     EXSR LDSFLE
+     C                     Z-ADD1         SFSTRT           sfl start
+    C*
+     C                     ENDSR                           newopt
+    C*****************************************************************

@@ -1,0 +1,1522 @@
+    H*****************************************************************
+    H** Program Name : GTO504                                       **
+    H** Created On   : 18/07/2008                                   **
+    H** Created By   : Tee Chong Hong                               **
+    H** Description  : To retrive School Course Income, Exam, Studio**
+    H**                and Misc Income for GTO processing.          **
+    H**-------------------------------------------------------------**
+    H** Modified On  :  6/08/2008                                   **
+    H** Modified By  : Tee Chong Hong                               **
+    H** Description  : To exclude refund for record for payment     **
+    H**                before GTO implementation.                   **
+    H**-------------------------------------------------------------**
+    H** Modified On  : 12/11/2010                                   **
+    H** Modified By  : Tee Chong Hong                               **
+    H** Description  : To add record to GTODTX.                     **
+    H**-------------------------------------------------------------**
+    H** Modified On  : 25/06/2013                                   **
+    H** Modified By  : Tee Chong Hong                               **
+    H** Description  : To add Unearn/ReceiptInAdvance adjustment to **
+    H**                StudioIncome, 69 and 70 to GTO               **
+    H*****************************************************************
+    H** Modified On  : 27/09/2022                                   **
+    H** Modified By  : Janice Tay                                   **
+    H** Description  : To break course income for 1st of the month  **
+    H**                into daily submission  (01/09/10)            **
+    H*****************************************************************
+    H*  Date   Name    Description                                  **
+    H* 021222  TAYLH   Amend date compute error                     **
+    H*                 Chg add *TODTY add logic                     **
+    H*****************************************************************
+     FSCHAUDL2IF  E           K        DISK
+     FSGMGRD  IF  E           K        DISK
+     FSGMEXM  IF  E           K        DISK
+     FSCHGLR  IF  E           K        DISK
+     FSGMSRH  IF  E           K        DISK
+     FSGMMSH  IF  E           K        DISK
+     FGTOGLA  IF  E           K        DISK
+     FSGMBSE  IF  E           K        DISK
+     FSPMIVH  IF  E           K        DISK
+     FSPMPYH  IF  E           K        DISK
+     FOPTIONS IF  E           K        DISK
+     FINVDAT  IF  E                    DISK
+27092FINVCAL  IF  E           K        DISK
+     FGTODTL  O   E           K        DISK                      A
+     FGTODTX  O   E           K        DISK                      A
+27092FGTODTY  UF  E           K        DISK                      A
+    I*****************************************************************
+    I** Yr/Mth/Day
+27092I            DS
+  |  I                                        1   60XYMD
+  |  I                                        1   20XYY
+  |  I                                        3   40XMM
+27092I                                        5   60XDD
+    I*
+     I            DS
+     I                                        1   4 SPA11
+     I                                        5  12 SPA22
+     I                                       13  16 SPA33
+     I                                       17  18 SPA44
+     I                                       19  25 SPA55
+     I                                        1  25 TXNDSC
+     I            DS
+     I                                        1   6 TEXT
+     I                                        7  14 INV#C
+     I                                       15  40 TEXT1
+     I                                        1  40 SCHDSC
+    I** SCHAUD Description - retrieve inv#
+     I            DS
+     I                                        1  40 STRDSO
+     I                                        7  16 APTERM
+     I                                       17  24 INVNUM
+    I** SCHAUD Description - retrieve Payment Term+paymtbatch#
+     I            DS
+     I                                        1  40 STRDSX
+     I                                        7  16 PAYTEM
+     I                                       17  22 PBATCH
+    I**
+    C*****************************************************************
+     C           *ENTRY    PLIST
+     C                     PARM           INCENT  10
+     C                     PARM           INDATE  60       YYMMDD
+     C                     PARM           ITRXDT  80       YYYYMMDD
+     C                     PARM           INSTR   30       Store
+     C                     PARM           GTOEFF  80       GTO Eff Date
+    C*
+     C           7503      CHAINOPTIONS              99
+     C  N99                MOVELCTLQAL    VCODE   2
+     C   99                MOVEL*BLANK    VCODE
+    C*
+     C           KEYAUD    KLIST
+     C                     KFLD           INCENT
+     C                     KFLD           INDATE
+     C                     KFLD           INSTR
+    C*
+     C           KEYBSE    KLIST
+     C                     KFLD           SGBNUM           base #
+     C                     KFLD           TMPSBS           sub-base #
+     C                     KFLD           TMPCAT           category #
+     C                     KFLD           TMPSCT           sub-cat #
+    C*
+     C           RTRGLC    KLIST
+     C                     KFLD           SGLNUM           base #
+     C                     KFLD           STXTYP           sub-base #
+    C*
+     C           PAYREC    KLIST
+     C                     KFLD           PTERM            PaymentTerminal
+     C                     KFLD           PNUM             Payment Batch#
+    C*
+27092C           KEYDTY    KLIST
+  |  C                     KFLD           GTDSTR
+  |  C                     KFLD           WYMD8
+  |  C                     KFLD           GTDTTY
+27092C                     KFLD           GTDTXN
+     C*
+    C*
+27092C                     Z-ADD0         XYMD
+  |  C                     Z-ADD0         WYMD8   80
+  |  C                     Z-ADDINDATE    XYMD
+  |  C                     Z-ADDXDD       ZDD     20
+  |  C           ZDD       IFEQ 01
+  |  C                     Z-ADDITRXDT    WYMD8   80
+  |  C                     EXSR GETDTY
+  |  C                     ELSE
+  |  C                     Z-ADD0         WYM6    60
+  |  C           ITRXDT    DIV  100       WYM6
+  |  C           WYM6      MULT 100       WYMD8
+  |  C                     ADD  1         WYMD8
+27092C                     ENDIF
+    C*
+     C                     Z-ADD0         TMPSBS  30       sub-base #
+     C                     Z-ADD0         TMPCAT  30       category #
+     C                     Z-ADD0         TMPSCT  30       sub-cat #
+    C*
+     C                     Z-ADD0         CRSAMT 112
+     C                     Z-ADD0         MSCAMT 112
+    C*
+     C                     MOVEL*BLANK    GOTCRS  1
+     C                     MOVEL*BLANK    GOTMIS  1
+    C*
+    C*
+    C*Pre-assign common values
+    C*
+     C                     Z-ADD0         GTDSTR
+     C                     Z-ADDINSTR     GTDSTR
+     C                     Z-ADD0         GTDDAT
+     C                     Z-ADDITRXDT    GTDDAT
+     C                     MOVEL*BLANKS   GTDTYP
+     C                     MOVEL'D'       GTDTYP
+    C*
+     C                     EXSR INIVAR
+     C                     EXSR RTRGST
+    C*
+     C           KEYAUD    SETLLSCHAUDL2
+     C           NXTAUD    TAG
+     C           KEYAUD    READESCHAUDL2                 55
+     C  N55                DO
+    C*Course Income
+     C           STXTYP    IFEQ 1
+     C           CRSAM1    ADD  STRRET    CRSAM1 112
+     C                     MOVEL'Y'       GOTCRS
+     C                     ENDIF
+    C*--------------------------
+     C           STXTYP    IFEQ 9
+     C           CRSAM9    ADD  STRRET    CRSAM9 112
+     C                     MOVEL'Y'       GOTCRS
+     C                     ENDIF
+    C*--------------------------
+     C           STXTYP    IFEQ 10
+     C           CRSA10    ADD  STRRET    CRSA10 112
+     C                     MOVEL'Y'       GOTCRS
+     C                     ENDIF
+    C*--------------------------
+     C           STXTYP    IFEQ 21
+    C*
+    C*Read invoice creation date
+    C*
+     C                     MOVELSTRDSC    SCHDSC
+     C                     MOVELINV#C     INV#N   80
+     C                     SETOF                     98
+     C                     Z-ADD0         INVDTE  80
+     C           INV#N     CHAINSPMIVH               98
+     C  N98                Z-ADDSIHDAT    INVDTE  80
+    C*
+     C           INVDTE    IFNE 0
+     C           INVDTE    ANDLTGTOEFF
+     C           RRSA21    ADD  STRRET    RRSA21 112
+    C*
+     C                     ELSE
+     C           CRSA21    ADD  STRRET    CRSA21 112
+     C                     MOVEL'Y'       GOTCRS
+     C                     ENDIF
+     C                     ENDIF
+    C*--------------------------
+     C           STXTYP    IFEQ 31
+     C           CRSA31    ADD  STRRET    CRSA31 112
+     C                     MOVEL'Y'       GOTCRS
+     C                     ENDIF
+    C*--------------------------
+     C           STXTYP    IFEQ 35
+     C           CRSA35    ADD  STRRET    CRSA35 112
+     C                     MOVEL'Y'       GOTCRS
+     C                     ENDIF
+    C*--------------------------
+     C           STXTYP    IFEQ 40
+     C           CRSA40    ADD  STRRET    CRSA40 112
+     C                     MOVEL'Y'       GOTCRS
+     C                     ENDIF
+    C*--------------------------
+     C           STXTYP    IFEQ 53
+     C           CRSA53    ADD  STRRET    CRSA53 112
+     C                     MOVEL'Y'       GOTCRS
+     C                     ENDIF
+    C*--------------------------
+    C*Exam Income
+     C           STXTYP    IFEQ 2
+     C                     SETOF                     91
+     C           STITEM    CHAINSGMGRD               91
+     C  N91                DO
+     C                     SETOF                     92
+     C           SXMNUM    CHAINSGMEXM               92
+     C  N92                DO
+     C                     SETOF                     93
+     C           RTRGLC    CHAINSCHGLR               93
+     C  N93                DO
+    C*
+     C                     Z-ADDSGLDM1    XMAJOR  40
+    C*
+     C           XMAJOR    IFEQ 0
+     C                     SETOF                     59
+     C           KEYBSE    CHAINSGMBSE               59
+     C  N59                Z-ADDSGBMAJ    XMAJOR
+     C                     ENDIF
+    C*Read debit Major/Minor
+     C                     Z-ADDSGLDM2    XMINOR  40
+    C*
+     C                     EXSR CHKACC
+     C           ACCFLG    IFEQ 'Y'
+     C           MISAM2    ADD  STRRET    MISAM2 112
+     C                     MOVEL'Y'       GOTMIS
+     C                     ELSE
+    C*Read credit Major/Minor
+     C                     Z-ADDSGLCM1    XMAJOR  40
+    C*
+     C           XMAJOR    IFEQ 0
+     C                     SETOF                     59
+     C           KEYBSE    CHAINSGMBSE               59
+     C  N59                Z-ADDSGBMAJ    XMAJOR
+     C                     ENDIF
+     C                     Z-ADDSGLCM2    XMINOR  40
+    C*
+     C                     EXSR CHKACC
+     C           ACCFLG    IFEQ 'Y'
+     C           MISAM2    ADD  STRRET    MISAM2 112
+     C                     MOVEL'Y'       GOTMIS
+     C                     ENDIF
+    C*
+     C                     ENDIF
+    C*
+     C                     ENDDO
+     C                     ENDDO
+     C                     ENDDO
+     C                     ENDIF
+    C*--------------------------
+    C*Exam Refund
+     C           STXTYP    IFEQ 22
+     C                     SETOF                     91
+     C           STITEM    CHAINSGMGRD               91
+     C  N91                DO
+     C                     SETOF                     92
+     C           SXMNUM    CHAINSGMEXM               92
+     C  N92                DO
+     C                     SETOF                     93
+     C           RTRGLC    CHAINSCHGLR               93
+     C  N93                DO
+    C*
+     C                     Z-ADDSGLDM1    XMAJOR  40
+    C*
+     C           XMAJOR    IFEQ 0
+     C                     SETOF                     59
+     C           KEYBSE    CHAINSGMBSE               59
+     C  N59                Z-ADDSGBMAJ    XMAJOR
+     C                     ENDIF
+    C*
+    C*Read debit Major/Minor
+     C                     Z-ADDSGLDM2    XMINOR  40
+    C*
+     C                     EXSR CHKACC
+     C           ACCFLG    IFEQ 'Y'
+    C*
+    C*Read invoice creation date
+    C*
+     C                     MOVEL*BLANKS   STRDSO
+     C                     MOVELSTRDSC    STRDSO
+     C                     MOVELINVNUM    INV#N
+     C                     SETOF                     98
+     C                     Z-ADD0         INVDTE  80
+     C           INV#N     CHAINSPMIVH               98
+     C  N98                Z-ADDSIHDAT    INVDTE  80
+    C*
+     C           INVDTE    IFNE 0
+     C           INVDTE    ANDLTGTOEFF
+     C           RISA22    ADD  STRRET    RISA22 112
+     C                     ELSE
+     C           MISA22    ADD  STRRET    MISA22 112
+     C                     ENDIF
+    C*
+     C                     MOVEL'Y'       GOTMIS
+     C                     ELSE
+    C*Read credit Major/Minor
+     C                     Z-ADDSGLCM1    XMAJOR  40
+    C*
+     C           XMAJOR    IFEQ 0
+     C                     SETOF                     59
+     C           KEYBSE    CHAINSGMBSE               59
+     C  N59                Z-ADDSGBMAJ    XMAJOR
+     C                     ENDIF
+     C                     Z-ADDSGLCM2    XMINOR  40
+    C*
+     C                     EXSR CHKACC
+     C           ACCFLG    IFEQ 'Y'
+    C*
+    C*Read invoice creation date
+    C*
+     C                     MOVEL*BLANKS   STRDSO
+     C                     MOVELSTRDSC    STRDSO
+     C                     MOVELINVNUM    INV#N
+     C                     SETOF                     98
+     C                     Z-ADD0         INVDTE  80
+     C           INV#N     CHAINSPMIVH               98
+     C  N98                Z-ADDSIHDAT    INVDTE  80
+    C*
+     C           INVDTE    IFNE 0
+     C           INVDTE    ANDLTGTOEFF
+     C           RISA22    ADD  STRRET    RISA22 112
+     C                     ELSE
+     C           MISA22    ADD  STRRET    MISA22 112
+     C                     ENDIF
+     C                     MOVEL'Y'       GOTMIS
+     C                     ENDIF
+     C                     ENDIF
+    C*
+     C                     ENDDO
+     C                     ENDDO
+     C                     ENDDO
+     C                     ENDIF
+    C*--------------------------
+    C*Exam Bounce cheque
+    C*
+     C           STXTYP    IFEQ 42
+     C                     SETOF                     91
+     C           STITEM    CHAINSGMGRD               91
+     C  N91                DO
+     C                     SETOF                     92
+     C           SXMNUM    CHAINSGMEXM               92
+     C  N92                DO
+     C                     SETOF                     93
+     C           RTRGLC    CHAINSCHGLR               93
+     C  N93                DO
+    C*
+     C                     Z-ADDSGLDM1    XMAJOR  40
+    C*
+     C           XMAJOR    IFEQ 0
+     C                     SETOF                     59
+     C           KEYBSE    CHAINSGMBSE               59
+     C  N59                Z-ADDSGBMAJ    XMAJOR
+     C                     ENDIF
+    C*
+    C*Read debit Major/Minor
+     C                     Z-ADDSGLDM2    XMINOR  40
+    C*
+     C                     EXSR CHKACC
+     C           ACCFLG    IFEQ 'Y'
+    C*
+    C*Check payment receipt date
+     C                     MOVEL*BLANKS   STRDSX
+     C                     MOVELSTRDSC    STRDSX
+     C                     MOVELPAYTEM    PTERM  10
+     C                     MOVELPBATCH    PNUM    60
+     C                     SETOF                     98
+     C                     Z-ADD0         PAYDTE  80
+     C           PAYREC    CHAINSPMPYH               98
+     C  N98                Z-ADDSPHDAT    PAYDTE
+    C*
+     C           PAYDTE    IFNE 0
+     C           PAYDTE    ANDLTGTOEFF
+     C           RISA42    ADD  STRRET    RISA42 112
+     C                     ELSE
+     C           MISA42    ADD  STRRET    MISA42 112
+     C                     ENDIF
+    C*
+     C                     MOVEL'Y'       GOTMIS
+     C                     ELSE
+    C*Read credit Major/Minor
+     C                     Z-ADDSGLCM1    XMAJOR  40
+    C*
+     C           XMAJOR    IFEQ 0
+     C                     SETOF                     59
+     C           KEYBSE    CHAINSGMBSE               59
+     C  N59                Z-ADDSGBMAJ    XMAJOR
+     C                     ENDIF
+    C*
+     C                     Z-ADDSGLCM2    XMINOR  40
+    C*
+     C                     EXSR CHKACC
+     C           ACCFLG    IFEQ 'Y'
+    C*
+    C*Check payment receipt date
+     C                     MOVEL*BLANKS   STRDSX
+     C                     MOVELSTRDSC    STRDSX
+     C                     MOVELPAYTEM    PTERM
+     C                     MOVELPBATCH    PNUM
+     C                     SETOF                     98
+     C                     Z-ADD0         PAYDTE  80
+     C           PAYREC    CHAINSPMPYH               98
+     C  N98                Z-ADDSPHDAT    PAYDTE
+    C*
+     C           PAYDTE    IFNE 0
+     C           PAYDTE    ANDLTGTOEFF
+     C           RISA42    ADD  STRRET    RISA42 112
+     C                     ELSE
+     C           MISA42    ADD  STRRET    MISA42 112
+     C                     ENDIF
+    C*
+     C                     MOVEL'Y'       GOTMIS
+     C                     ENDIF
+     C                     ENDIF
+    C*
+     C                     ENDDO
+     C                     ENDDO
+     C                     ENDDO
+     C                     ENDIF
+    C*--------------------------
+    C*Studio Income
+     C           STXTYP    IFEQ 3
+     C           STXTYP    OREQ 69
+     C           STXTYP    OREQ 70
+     C                     SETOF                     90
+     C           STITEM    CHAINSGMSRH               90
+     C  N90                DO
+     C                     SETOF                     91
+     C           RTRGLC    CHAINSCHGLR               91
+     C  N91                DO
+    C*
+    C*Read debit Major/Minor Account
+     C                     Z-ADDSGLDM1    XMAJOR  40
+     C                     Z-ADDSGLDM2    XMINOR  40
+     C                     EXSR CHKACC
+     C           ACCFLG    IFEQ 'Y'
+     C           MISAM3    ADD  STRRET    MISAM3 112
+     C                     MOVEL'Y'       GOTMIS
+     C                     ELSE
+    C*Read credit Major/Minor Account
+     C                     Z-ADDSGLCM1    XMAJOR  40
+     C                     Z-ADDSGLCM2    XMINOR  40
+     C                     EXSR CHKACC
+     C           ACCFLG    IFEQ 'Y'
+     C           MISAM3    ADD  STRRET    MISAM3 112
+     C                     MOVEL'Y'       GOTMIS
+     C                     ENDIF
+     C                     ENDIF
+    C*
+     C                     ENDDO
+     C                     ENDDO
+     C                     ENDIF
+    C*--------------------------
+    C*Studio refund
+     C           STXTYP    IFEQ 23
+     C                     SETOF                     90
+     C           STITEM    CHAINSGMSRH               90
+     C  N90                DO
+     C                     SETOF                     91
+     C           RTRGLC    CHAINSCHGLR               91
+     C  N91                DO
+    C*
+    C*Read debit Major/Minor Account
+     C                     Z-ADDSGLDM1    XMAJOR  40
+     C                     Z-ADDSGLDM2    XMINOR  40
+     C                     EXSR CHKACC
+     C           ACCFLG    IFEQ 'Y'
+    C*
+    C*Read invoice creation date
+    C*
+     C                     MOVEL*BLANKS   STRDSO
+     C                     MOVELSTRDSC    STRDSO
+     C                     MOVELINVNUM    INV#N
+     C                     SETOF                     98
+     C                     Z-ADD0         INVDTE  80
+     C           INV#N     CHAINSPMIVH               98
+     C  N98                Z-ADDSIHDAT    INVDTE  80
+    C*
+     C           INVDTE    IFNE 0
+     C           INVDTE    ANDLTGTOEFF
+     C           RISA23    ADD  STRRET    RISA23 112
+     C                     ELSE
+     C           MISA23    ADD  STRRET    MISA23 112
+     C                     ENDIF
+    C*
+     C                     MOVEL'Y'       GOTMIS
+     C                     ELSE
+    C*Read credit Major/Minor Account
+     C                     Z-ADDSGLCM1    XMAJOR  40
+     C                     Z-ADDSGLCM2    XMINOR  40
+     C                     EXSR CHKACC
+     C           ACCFLG    IFEQ 'Y'
+    C*
+    C*Read invoice creation date
+    C*
+     C                     MOVEL*BLANKS   STRDSO
+     C                     MOVELSTRDSC    STRDSO
+     C                     MOVELINVNUM    INV#N
+     C                     SETOF                     98
+     C                     Z-ADD0         INVDTE  80
+     C           INV#N     CHAINSPMIVH               98
+     C  N98                Z-ADDSIHDAT    INVDTE  80
+    C*
+     C           INVDTE    IFNE 0
+     C           INVDTE    ANDLTGTOEFF
+     C           RISA23    ADD  STRRET    RISA23 112
+     C                     ELSE
+    C*
+     C           MISA23    ADD  STRRET    MISA23 112
+     C                     ENDIF
+     C                     MOVEL'Y'       GOTMIS
+     C                     ENDIF
+     C                     ENDIF
+    C*
+     C                     ENDDO
+     C                     ENDDO
+     C                     ENDIF
+    C*--------------------------
+    C*Studio bounce cheque
+     C           STXTYP    IFEQ 48
+     C                     SETOF                     90
+     C           STITEM    CHAINSGMSRH               90
+     C  N90                DO
+     C                     SETOF                     91
+     C           RTRGLC    CHAINSCHGLR               91
+     C  N91                DO
+    C*
+    C*Read debit Major/Minor Account
+     C                     Z-ADDSGLDM1    XMAJOR  40
+     C                     Z-ADDSGLDM2    XMINOR  40
+     C                     EXSR CHKACC
+     C           ACCFLG    IFEQ 'Y'
+     C           MISA48    ADD  STRRET    MISA48 112
+     C                     MOVEL'Y'       GOTMIS
+     C                     ELSE
+    C*Read credit Major/Minor Account
+     C                     Z-ADDSGLCM1    XMAJOR  40
+     C                     Z-ADDSGLCM2    XMINOR  40
+     C                     EXSR CHKACC
+     C           ACCFLG    IFEQ 'Y'
+     C           MISA48    ADD  STRRET    MISA48 112
+     C                     MOVEL'Y'       GOTMIS
+     C                     ENDIF
+     C                     ENDIF
+    C*
+     C                     ENDDO
+     C                     ENDDO
+     C                     ENDIF
+    C*--------------------------
+    C*Miscellanous Income
+     C           STXTYP    IFEQ 4
+     C                     SETOF                     90
+     C           STITEM    CHAINSGMMSH               90
+     C  N90                DO
+     C                     SETOF                     91
+     C           RTRGLC    CHAINSCHGLR               91
+     C  N91                DO
+    C*
+    C*Read debit Major/Minor Account
+     C                     Z-ADDSGLDM1    XMAJOR  40
+     C                     Z-ADDSGLDM2    XMINOR  40
+     C                     EXSR CHKACC
+     C           ACCFLG    IFEQ 'Y'
+    C*By quantity
+     C                     Z-ADD0         MTOTAL  92
+     C           STRRET    MULT STRQTY    MTOTAL
+     C           MISAM4    ADD  MTOTAL    MISAM4 112
+     C                     MOVEL'Y'       GOTMIS
+     C                     ELSE
+    C*Read credit Major/Minor
+     C                     Z-ADDSGLCM1    XMAJOR  40
+     C                     Z-ADDSGLCM2    XMINOR  40
+     C                     EXSR CHKACC
+     C           ACCFLG    IFEQ 'Y'
+     C                     Z-ADD0         MTOTAL  92
+     C           STRRET    MULT STRQTY    MTOTAL
+     C           MISAM4    ADD  MTOTAL    MISAM4 112
+     C                     MOVEL'Y'       GOTMIS
+     C                     ENDIF
+     C                     ENDIF
+    C*
+     C                     ENDDO
+     C                     ENDDO
+     C                     ENDIF
+    C*--------------------------
+    C*Misc refund
+     C           STXTYP    IFEQ 24
+     C                     SETOF                     90
+     C           STITEM    CHAINSGMMSH               90
+     C  N90                DO
+     C                     SETOF                     91
+     C           RTRGLC    CHAINSCHGLR               91
+     C  N91                DO
+    C*
+    C*Read debit Major/Minor Account
+     C                     Z-ADDSGLDM1    XMAJOR  40
+     C                     Z-ADDSGLDM2    XMINOR  40
+     C                     EXSR CHKACC
+     C           ACCFLG    IFEQ 'Y'
+    C*
+    C*Read invoice creation date
+    C*
+     C                     MOVEL*BLANKS   STRDSO
+     C                     MOVELSTRDSC    STRDSO
+     C                     MOVELINVNUM    INV#N
+     C                     SETOF                     98
+     C                     Z-ADD0         INVDTE  80
+     C           INV#N     CHAINSPMIVH               98
+     C  N98                Z-ADDSIHDAT    INVDTE  80
+    C*
+     C           INVDTE    IFNE 0
+     C           INVDTE    ANDLTGTOEFF
+     C                     Z-ADD0         MTOTAL  92
+     C           STRRET    MULT STRQTY    MTOTAL
+     C           RISA24    ADD  MTOTAL    RISA24 112
+     C                     ELSE
+    C*
+    C*By quantity
+     C                     Z-ADD0         MTOTAL  92
+     C           STRRET    MULT STRQTY    MTOTAL
+     C           MISA24    ADD  MTOTAL    MISA24 112
+     C                     ENDIF
+    C*
+     C                     MOVEL'Y'       GOTMIS
+     C                     ELSE
+    C*Read credit Major/Minor Account
+     C                     Z-ADDSGLCM1    XMAJOR  40
+     C                     Z-ADDSGLCM2    XMINOR  40
+     C                     EXSR CHKACC
+     C           ACCFLG    IFEQ 'Y'
+    C*
+    C*Read invoice creation date
+    C*
+     C                     MOVEL*BLANKS   STRDSO
+     C                     MOVELSTRDSC    STRDSO
+     C                     MOVELINVNUM    INV#N
+     C                     SETOF                     98
+     C                     Z-ADD0         INVDTE  80
+     C           INV#N     CHAINSPMIVH               98
+     C  N98                Z-ADDSIHDAT    INVDTE  80
+    C*
+     C           INVDTE    IFNE 0
+     C           INVDTE    ANDLTGTOEFF
+     C                     Z-ADD0         MTOTAL  92
+     C           STRRET    MULT STRQTY    MTOTAL
+     C           RISA24    ADD  MTOTAL    RISA24 112
+     C                     ELSE
+     C                     Z-ADD0         MTOTAL  92
+     C           STRRET    MULT STRQTY    MTOTAL
+     C           MISA24    ADD  MTOTAL    MISA24 112
+     C                     ENDIF
+     C                     MOVEL'Y'       GOTMIS
+     C                     ENDIF
+     C                     ENDIF
+    C*
+     C                     ENDDO
+     C                     ENDDO
+     C                     ENDIF
+    C*--------------------------
+    C*Misc Bounce cheque
+     C           STXTYP    IFEQ 44
+     C                     SETOF                     90
+     C           STITEM    CHAINSGMMSH               90
+     C  N90                DO
+     C                     SETOF                     91
+     C           RTRGLC    CHAINSCHGLR               91
+     C  N91                DO
+    C*
+    C*Read debit Major/Minor Account
+     C                     Z-ADDSGLDM1    XMAJOR  40
+     C                     Z-ADDSGLDM2    XMINOR  40
+     C                     EXSR CHKACC
+     C           ACCFLG    IFEQ 'Y'
+    C*
+    C*Check payment receipt date
+     C                     MOVEL*BLANKS   STRDSX
+     C                     MOVELSTRDSC    STRDSX
+     C                     MOVELPAYTEM    PTERM
+     C                     MOVELPBATCH    PNUM
+     C                     SETOF                     98
+     C                     Z-ADD0         PAYDTE  80
+     C           PAYREC    CHAINSPMPYH               98
+     C  N98                Z-ADDSPHDAT    PAYDTE
+    C*
+     C           PAYDTE    IFNE 0
+     C           PAYDTE    ANDLTGTOEFF
+    C*By quantity
+     C                     Z-ADD0         MTOTAL  92
+     C           STRRET    MULT STRQTY    MTOTAL
+     C           RISA44    ADD  MTOTAL    RISA44 112
+     C                     ELSE
+    C*By quantity
+     C                     Z-ADD0         MTOTAL  92
+     C           STRRET    MULT STRQTY    MTOTAL
+     C           MISA44    ADD  MTOTAL    MISA44 112
+     C                     ENDIF
+     C                     MOVEL'Y'       GOTMIS
+     C                     ELSE
+    C*Read credit Major/Minor
+     C                     Z-ADDSGLCM1    XMAJOR  40
+     C                     Z-ADDSGLCM2    XMINOR  40
+     C                     EXSR CHKACC
+     C           ACCFLG    IFEQ 'Y'
+    C*
+    C*Check payment receipt date
+     C                     MOVEL*BLANKS   STRDSX
+     C                     MOVELSTRDSC    STRDSX
+     C                     MOVELPAYTEM    PTERM
+     C                     MOVELPBATCH    PNUM
+     C                     SETOF                     98
+     C                     Z-ADD0         PAYDTE  80
+     C           PAYREC    CHAINSPMPYH               98
+     C  N98                Z-ADDSPHDAT    PAYDTE
+    C*
+     C           PAYDTE    IFNE 0
+     C           PAYDTE    ANDLTGTOEFF
+    C*By quantity
+     C                     Z-ADD0         MTOTAL  92
+     C           STRRET    MULT STRQTY    MTOTAL
+     C           RISA44    ADD  MTOTAL    RISA44 112
+     C                     ELSE
+     C                     Z-ADD0         MTOTAL  92
+     C           STRRET    MULT STRQTY    MTOTAL
+     C           MISA44    ADD  MTOTAL    MISA44 112
+     C                     ENDIF
+    C*
+     C                     MOVEL'Y'       GOTMIS
+     C                     ENDIF
+     C                     ENDIF
+     C                     ENDDO
+     C                     ENDDO
+     C                     ENDIF
+    C*--------------------------
+    C*Admin Surcharge
+     C           STXTYP    IFEQ 6
+     C           MISAM6    ADD  STRRET    MISAM6 112
+     C                     MOVEL'Y'       GOTMIS
+     C                     ENDIF
+    C*--------------------------
+     C           STXTYP    IFEQ 26
+    C*
+    C*Read invoice creation date
+    C*
+     C                     MOVEL*BLANKS   STRDSO
+     C                     MOVELSTRDSC    STRDSO
+     C                     MOVELINVNUM    INV#N
+     C                     SETOF                     98
+     C                     Z-ADD0         INVDTE  80
+     C           INV#N     CHAINSPMIVH               98
+     C  N98                Z-ADDSIHDAT    INVDTE  80
+    C*
+     C           INVDTE    IFNE 0
+     C           INVDTE    ANDLTGTOEFF
+     C           RISA26    ADD  STRRET    RISA26 112
+     C                     ELSE
+     C           MISA26    ADD  STRRET    MISA26 112
+     C                     ENDIF
+     C                     MOVEL'Y'       GOTMIS
+     C                     ENDIF
+    C*--------------------------
+     C           STXTYP    IFEQ 46
+    C*
+    C*Check payment receipt date
+     C                     MOVEL*BLANKS   STRDSX
+     C                     MOVELSTRDSC    STRDSX
+     C                     MOVELPAYTEM    PTERM
+     C                     MOVELPBATCH    PNUM
+     C                     SETOF                     98
+     C                     Z-ADD0         PAYDTE  80
+     C           PAYREC    CHAINSPMPYH               98
+     C  N98                Z-ADDSPHDAT    PAYDTE
+    C*
+     C           PAYDTE    IFNE 0
+     C           PAYDTE    ANDLTGTOEFF
+     C           RISA46    ADD  STRRET    RISA46 112
+     C                     ELSE
+     C           MISA46    ADD  STRRET    MISA46 112
+     C                     ENDIF
+     C                     MOVEL'Y'       GOTMIS
+     C                     ENDIF
+    C*--------------------------
+     C           STXTYP    IFEQ 16
+     C           MISA16    ADD  STRRET    MISA16 112
+     C                     MOVEL'Y'       GOTMIS
+     C                     ENDIF
+    C*--------------------------
+    C*Registration
+     C           STXTYP    IFEQ 5
+     C           MISAM5    ADD  STRRET    MISAM5 112
+     C                     MOVEL'Y'       GOTMIS
+     C                     ENDIF
+    C*--------------------------
+     C           STXTYP    IFEQ 25
+    C*
+    C*Read invoice creation date
+    C*
+     C                     MOVEL*BLANKS   STRDSO
+     C                     MOVELSTRDSC    STRDSO
+     C                     MOVELINVNUM    INV#N
+     C                     SETOF                     98
+     C                     Z-ADD0         INVDTE  80
+     C           INV#N     CHAINSPMIVH               98
+     C  N98                Z-ADDSIHDAT    INVDTE  80
+    C*
+     C           INVDTE    IFNE 0
+     C           INVDTE    ANDLTGTOEFF
+     C           RISA25    ADD  STRRET    RISA25 112
+     C                     ELSE
+     C           MISA25    ADD  STRRET    MISA25 112
+     C                     ENDIF
+     C                     MOVEL'Y'       GOTMIS
+     C                     ENDIF
+    C*--------------------------
+     C           STXTYP    IFEQ 45
+    C*
+    C*Check payment receipt date
+     C                     MOVEL*BLANKS   STRDSX
+     C                     MOVELSTRDSC    STRDSX
+     C                     MOVELPAYTEM    PTERM
+     C                     MOVELPBATCH    PNUM
+     C                     SETOF                     98
+     C                     Z-ADD0         PAYDTE  80
+     C           PAYREC    CHAINSPMPYH               98
+     C  N98                Z-ADDSPHDAT    PAYDTE
+    C*
+     C           PAYDTE    IFNE 0
+     C           PAYDTE    ANDLTGTOEFF
+     C           RISA45    ADD  STRRET    RISA45 112
+     C                     ELSE
+     C           MISA45    ADD  STRRET    MISA45 112
+     C                     ENDIF
+     C                     MOVEL'Y'       GOTMIS
+     C                     ENDIF
+    C*--------------------------
+     C           STXTYP    IFEQ 15
+     C           MISA15    ADD  STRRET    MISA15 112
+     C                     MOVEL'Y'       GOTMIS
+     C                     ENDIF
+    C*
+     C                     GOTO NXTAUD
+     C                     ENDDO
+    C*
+     C           GOTCRS    IFEQ 'Y'
+     C                     MOVEL*BLANKS   GTDTTY
+     C                     MOVEL'C'       GTDTTY
+     C                     ENDIF
+    C*----------------------------------------------------------------
+    C*Insert Records
+    C*----------------------------------------------------------------
+     C           CRSAM1    IFNE 0
+02122C           ZDD       ANDNE01
+     C                     Z-ADD0         GTDTXN
+     C                     Z-ADD1         GTDTXN
+     C                     Z-ADD0         GTDAMT
+     C                     Z-ADD0         GTDADJ
+     C                     Z-ADDCRSAM1    GTDAMT
+     C                     WRITERGTODTL
+     C                     EXSR WRTDTX
+     C                     ENDIF
+     C           CRSAM9    IFNE 0
+02122C           ZDD       ANDNE01
+     C                     Z-ADD0         GTDTXN
+     C                     Z-ADD9         GTDTXN
+     C                     Z-ADD0         GTDAMT
+     C                     Z-ADD0         GTDADJ
+     C                     Z-ADDCRSAM9    GTDAMT
+     C                     WRITERGTODTL
+     C                     EXSR WRTDTX
+     C                     ENDIF
+     C           CRSA10    IFNE 0
+02122C           ZDD       ANDNE01
+     C                     Z-ADD0         GTDTXN
+     C                     Z-ADD10        GTDTXN
+     C                     Z-ADD0         GTDAMT
+     C                     Z-ADD0         GTDADJ
+     C                     Z-ADDCRSA10    GTDAMT
+     C                     WRITERGTODTL
+     C                     EXSR WRTDTX
+     C                     ENDIF
+    C*
+     C           CRSA21    IFNE 0
+     C                     Z-ADD0         GTDTXN
+     C                     Z-ADD21        GTDTXN
+     C                     Z-ADD0         GTDAMT
+     C                     Z-ADDCRSA21    GTDAMT
+     C                     Z-ADD0         GTDADJ
+     C                     WRITERGTODTL
+     C                     EXSR WRTDTX
+     C                     ENDIF
+     C           CRSA31    IFNE 0
+     C                     Z-ADD0         GTDTXN
+     C                     Z-ADD31        GTDTXN
+     C                     Z-ADD0         GTDAMT
+     C                     Z-ADDCRSA31    GTDAMT
+     C                     Z-ADD0         GTDADJ
+     C                     WRITERGTODTL
+     C                     EXSR WRTDTX
+     C                     ENDIF
+     C           CRSA35    IFNE 0
+     C                     Z-ADD0         GTDTXN
+     C                     Z-ADD35        GTDTXN
+     C                     Z-ADD0         GTDAMT
+     C                     Z-ADDCRSA35    GTDAMT
+     C                     Z-ADD0         GTDADJ
+     C                     WRITERGTODTL
+     C                     EXSR WRTDTX
+     C                     ENDIF
+     C           CRSA40    IFNE 0
+     C                     Z-ADD0         GTDTXN
+     C                     Z-ADD40        GTDTXN
+     C                     Z-ADD0         GTDAMT
+     C                     Z-ADDCRSA40    GTDAMT
+     C                     Z-ADD0         GTDADJ
+     C                     WRITERGTODTL
+     C                     EXSR WRTDTX
+     C                     ENDIF
+     C           CRSA53    IFNE 0
+     C                     Z-ADD0         GTDTXN
+     C                     Z-ADD53        GTDTXN
+     C                     Z-ADD0         GTDAMT
+     C                     Z-ADDCRSA53    GTDAMT
+     C                     Z-ADD0         GTDADJ
+     C                     WRITERGTODTL
+     C                     EXSR WRTDTX
+     C                     ENDIF
+    C*
+     C           GOTMIS    IFEQ 'Y'
+     C                     MOVEL*BLANKS   GTDTTY
+     C                     MOVEL'M'       GTDTTY
+     C                     ENDIF
+    C*
+    C*Exam Payment
+    C*
+     C           MISAM2    IFNE 0
+     C                     Z-ADD0         GTDTXN
+     C                     Z-ADD2         GTDTXN
+     C                     Z-ADD0         GTDAMT
+     C                     Z-ADDMISAM2    GTDAMT
+     C                     Z-ADD0         GTDADJ
+     C                     WRITERGTODTL
+     C                     EXSR WRTDTX
+     C                     ENDIF
+    C*
+     C           MISA22    IFNE 0
+     C           RISA22    ORNE 0
+     C                     Z-ADD0         GTDTXN
+     C                     Z-ADD22        GTDTXN
+     C                     Z-ADD0         GTDADJ
+     C                     Z-ADDRISA22    GTDADJ
+     C                     Z-ADD0         GTDAMT
+     C                     Z-ADDMISA22    GTDAMT
+     C                     WRITERGTODTL
+     C                     EXSR WRTDTX
+     C                     ENDIF
+    C*
+     C           MISA42    IFNE 0
+     C           RISA42    ORNE 0
+     C                     Z-ADD0         GTDTXN
+     C                     Z-ADD42        GTDTXN
+     C                     Z-ADD0         GTDADJ
+     C                     Z-ADDRISA42    GTDADJ
+     C                     Z-ADD0         GTDAMT
+     C                     Z-ADDMISA42    GTDAMT
+     C                     WRITERGTODTL
+     C                     EXSR WRTDTX
+     C                     ENDIF
+    C*
+    C*Studio Payment
+    C*
+     C           MISAM3    IFNE 0
+     C                     Z-ADD0         GTDTXN
+     C                     Z-ADD3         GTDTXN
+     C                     Z-ADD0         GTDAMT
+     C                     Z-ADDMISAM3    GTDAMT
+     C                     Z-ADD0         GTDADJ
+     C                     WRITERGTODTL
+     C                     EXSR WRTDTX
+     C                     ENDIF
+    C*
+     C           MISA23    IFNE 0
+     C           RISA23    ORNE 0
+     C                     Z-ADD0         GTDTXN
+     C                     Z-ADD23        GTDTXN
+     C                     Z-ADD0         GTDADJ
+     C                     Z-ADDRISA23    GTDADJ
+     C                     Z-ADD0         GTDAMT
+     C                     Z-ADDMISA23    GTDAMT
+     C                     WRITERGTODTL
+     C                     EXSR WRTDTX
+     C                     ENDIF
+    C*
+     C           MISA48    IFNE 0
+     C                     Z-ADD0         GTDTXN
+     C                     Z-ADD48        GTDTXN
+     C                     Z-ADD0         GTDAMT
+     C                     Z-ADDMISA48    GTDAMT
+     C                     Z-ADD0         GTDADJ
+     C                     WRITERGTODTL
+     C                     EXSR WRTDTX
+     C                     ENDIF
+    C*
+    C*Misc Payment
+    C*
+     C           MISAM4    IFNE 0
+     C                     Z-ADD0         GTDTXN
+     C                     Z-ADD4         GTDTXN
+     C                     Z-ADD0         GTDAMT
+     C                     Z-ADDMISAM4    GTDAMT
+     C                     Z-ADD0         GTDADJ
+     C                     WRITERGTODTL
+     C                     EXSR WRTDTX
+     C                     ENDIF
+    C*
+     C           MISA24    IFNE 0
+     C           RISA24    ORNE 0
+     C                     Z-ADD0         GTDTXN
+     C                     Z-ADD24        GTDTXN
+     C                     Z-ADD0         GTDADJ
+     C                     Z-ADDRISA24    GTDADJ
+     C                     Z-ADD0         GTDAMT
+     C                     Z-ADDMISA24    GTDAMT
+     C                     WRITERGTODTL
+     C                     EXSR WRTDTX
+     C                     ENDIF
+    C*
+     C           MISA44    IFNE 0
+     C           RISA44    ORNE 0
+     C                     Z-ADD0         GTDTXN
+     C                     Z-ADD44        GTDTXN
+     C                     Z-ADD0         GTDADJ
+     C                     Z-ADDRISA44    GTDADJ
+     C                     Z-ADD0         GTDAMT
+     C                     Z-ADDMISA44    GTDAMT
+     C                     WRITERGTODTL
+     C                     EXSR WRTDTX
+     C                     ENDIF
+    C*
+    C*Admin Surcharge
+    C*
+     C           MISAM6    IFNE 0
+     C                     Z-ADD0         GTDTXN
+     C                     Z-ADD6         GTDTXN
+     C                     Z-ADD0         GTDAMT
+     C                     Z-ADDMISAM6    GTDAMT
+     C                     Z-ADD0         GTDADJ
+     C                     WRITERGTODTL
+     C                     EXSR WRTDTX
+     C                     ENDIF
+    C*
+     C           MISA26    IFNE 0
+     C           RISA26    ORNE 0
+     C                     Z-ADD0         GTDTXN
+     C                     Z-ADD26        GTDTXN
+     C                     Z-ADD0         GTDADJ
+     C                     Z-ADDRISA26    GTDADJ
+     C                     Z-ADD0         GTDAMT
+     C                     Z-ADDMISA26    GTDAMT
+     C                     WRITERGTODTL
+     C                     EXSR WRTDTX
+     C                     ENDIF
+    C*
+     C           MISA46    IFNE 0
+     C           RISA46    ORNE 0
+     C                     Z-ADD0         GTDTXN
+     C                     Z-ADD46        GTDTXN
+     C                     Z-ADD0         GTDADJ
+     C                     Z-ADDRISA46    GTDADJ
+     C                     Z-ADD0         GTDAMT
+     C                     Z-ADDMISA46    GTDAMT
+     C                     WRITERGTODTL
+     C                     EXSR WRTDTX
+     C                     ENDIF
+    C*
+     C           MISA16    IFNE 0
+     C                     Z-ADD0         GTDTXN
+     C                     Z-ADD16        GTDTXN
+     C                     Z-ADD0         GTDAMT
+     C                     Z-ADDMISA16    GTDAMT
+     C                     Z-ADD0         GTDADJ
+     C                     WRITERGTODTL
+     C                     EXSR WRTDTX
+     C                     ENDIF
+    C*
+    C*Registration
+    C*
+     C           MISAM5    IFNE 0
+     C                     Z-ADD0         GTDTXN
+     C                     Z-ADD5         GTDTXN
+     C                     Z-ADD0         GTDAMT
+     C                     Z-ADDMISAM5    GTDAMT
+     C                     Z-ADD0         GTDADJ
+     C                     WRITERGTODTL
+     C                     EXSR WRTDTX
+     C                     ENDIF
+    C*
+     C           MISA25    IFNE 0
+     C           RISA25    ORNE 0
+     C                     Z-ADD0         GTDTXN
+     C                     Z-ADD25        GTDTXN
+     C                     Z-ADD0         GTDADJ
+     C                     Z-ADDRISA25    GTDADJ
+     C                     Z-ADD0         GTDAMT
+     C                     Z-ADDMISA25    GTDAMT
+     C                     WRITERGTODTL
+     C                     EXSR WRTDTX
+     C                     ENDIF
+    C*
+     C           MISA45    IFNE 0
+     C           RISA45    ORNE 0
+     C                     Z-ADD0         GTDTXN
+     C                     Z-ADD45        GTDTXN
+     C                     Z-ADD0         GTDADJ
+     C                     Z-ADDRISA45    GTDADJ
+     C                     Z-ADD0         GTDAMT
+     C                     Z-ADDMISA45    GTDAMT
+     C                     WRITERGTODTL
+     C                     EXSR WRTDTX
+     C                     ENDIF
+    C*
+     C           MISA15    IFNE 0
+     C                     Z-ADD0         GTDTXN
+     C                     Z-ADD15        GTDTXN
+     C                     Z-ADD0         GTDAMT
+     C                     Z-ADDMISA15    GTDAMT
+     C                     Z-ADD0         GTDADJ
+     C                     WRITERGTODTL
+     C                     EXSR WRTDTX
+     C                     ENDIF
+    C*
+27092C                     EXSR CHKDTY
+    C*
+    C           END       TAG
+     C                     SETON                     LR
+    C*===========================================================
+    C*To initialise variables
+    C*===========================================================
+     C           INIVAR    BEGSR
+    C*Courses
+     C                     Z-ADD0         CRSAM1 112
+     C                     Z-ADD0         CRSAM9 112
+     C                     Z-ADD0         CRSA10 112
+     C                     Z-ADD0         CRSA21 112
+     C                     Z-ADD0         CRSA31 112
+     C                     Z-ADD0         CRSA35 112
+     C                     Z-ADD0         CRSA40 112
+     C                     Z-ADD0         CRSA53 112
+    C*Cater for reversal
+     C                     Z-ADD0         RRSAM1 112
+     C                     Z-ADD0         RRSAM9 112
+     C                     Z-ADD0         RRSA10 112
+     C                     Z-ADD0         RRSA21 112
+     C                     Z-ADD0         RRSA31 112
+     C                     Z-ADD0         RRSA35 112
+     C                     Z-ADD0         RRSA40 112
+     C                     Z-ADD0         RRSA53 112
+    C*Miscellaneous
+     C                     Z-ADD0         MISAM2 112
+     C                     Z-ADD0         MISA22 112
+     C                     Z-ADD0         MISA42 112
+     C                     Z-ADD0         MISAM3 112
+     C                     Z-ADD0         MISA23 112
+     C                     Z-ADD0         MISA48 112
+     C                     Z-ADD0         MISAM4 112
+     C                     Z-ADD0         MISA24 112
+     C                     Z-ADD0         MISA44 112
+     C                     Z-ADD0         MISAM6 112
+     C                     Z-ADD0         MISA26 112
+     C                     Z-ADD0         MISA46 112
+     C                     Z-ADD0         MISA16 112
+     C                     Z-ADD0         MISAM5 112
+     C                     Z-ADD0         MISA25 112
+     C                     Z-ADD0         MISA45 112
+     C                     Z-ADD0         MISA15 112
+    C*Miscellaneous - Reversal
+     C                     Z-ADD0         RISAM2 112
+     C                     Z-ADD0         RISA22 112
+     C                     Z-ADD0         RISA42 112
+     C                     Z-ADD0         RISAM3 112
+     C                     Z-ADD0         RISA23 112
+     C                     Z-ADD0         RISA48 112
+     C                     Z-ADD0         RISAM4 112
+     C                     Z-ADD0         RISA24 112
+     C                     Z-ADD0         RISA44 112
+     C                     Z-ADD0         RISAM6 112
+     C                     Z-ADD0         RISA26 112
+     C                     Z-ADD0         RISA46 112
+     C                     Z-ADD0         RISA16 112
+     C                     Z-ADD0         RISAM5 112
+     C                     Z-ADD0         RISA25 112
+     C                     Z-ADD0         RISA45 112
+     C                     Z-ADD0         RISA15 112
+     C                     ENDSR
+    C*****************************************************************
+     C* TO CHK GTOGLA TO GET THE MINOR ACCOUNT THAT NEED TO REPORT
+    C*****************************************************************
+     C           CHKACC    BEGSR
+    C*
+    C*  CHECK MINOR ACCOUNT FIRST
+    C*
+     C                     MOVEL'N'       ACCFLG  1
+     C                     MOVEL'N'       GTYPE   1
+    C*
+     C           GTYPE     SETLLGTOGLA
+     C           GLANXT    TAG
+     C           GTYPE     READEGTOGLA                   52
+     C   52                GOTO ENDGLA
+     C  N52                DO
+    C*
+     C           XMINOR    IFGE GTGFAC
+     C           XMINOR    ANDLEGTGTAC
+     C                     GOTO GOMAJ
+     C                     ENDIF
+    C*
+     C                     GOTO GLANXT
+     C                     ENDDO
+    C*
+     C           GOMAJ     TAG
+    C*
+    C*  CHECK MAJOR ACCOUNT NEXT
+    C*
+     C                     MOVEL'M'       GTYPE
+    C*
+     C           GTYPE     SETLLGTOGLA
+     C           GLMNXT    TAG
+     C           GTYPE     READEGTOGLA                   52
+     C   52                GOTO ENDGLA
+     C  N52                DO
+    C*
+     C           XMAJOR    IFGE GTGFAC
+     C           XMAJOR    ANDLEGTGTAC
+     C                     MOVEL'Y'       ACCFLG
+     C                     GOTO ENDGLA
+     C                     ENDIF
+    C*
+     C                     GOTO GLMNXT
+     C                     ENDDO
+    C*
+     C           ENDGLA    ENDSR
+    C*****************************************************************
+     C* TO write record to GTODTX
+    C*****************************************************************
+     C           WRTDTX    BEGSR
+     C                     Z-ADD0         GDXSTR
+     C                     Z-ADDINSTR     GDXSTR
+     C                     Z-ADD0         GDXDAT
+     C                     Z-ADDITRXDT    GDXDAT
+     C                     MOVEL*BLANKS   GDXTYP
+     C                     MOVEL'D'       GDXTYP
+    C*
+     C                     MOVEL*BLANKS   GDXTTY
+     C                     MOVELGTDTTY    GDXTTY
+     C                     Z-ADD0         GDXTXN
+     C                     Z-ADDGTDTXN    GDXTXN
+     C                     Z-ADD0         GDXGRE
+     C                     Z-ADDGTDAMT    GDXGRE
+    C*
+     C           GTDAMT    MULT GST       XXXGST 125H
+     C                     Z-ADDXXXGST    WXXGST  72H
+    C*
+     C                     Z-ADD0         GDXGRI
+     C           GTDAMT    ADD  WXXGST    GDXGRI
+    C*
+     C                     Z-ADD0         GDXDSE
+     C                     Z-ADDGTDADJ    GDXDSE
+     C           GTDADJ    MULT GST       AXXGST 125H
+     C                     Z-ADDAXXGST    TXXGST  72H
+    C*
+     C                     Z-ADD0         GDXDSI
+     C           GTDADJ    ADD  TXXGST    GDXDSI
+    C*
+     C                     Z-ADD0         GDXGSA
+     C           WXXGST    SUB  TXXGST    GDXGSA
+     C                     WRITERGTODTX
+    C*
+     C                     ENDSR
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    C** To retrieve GST rate - for advance payment only (no invoice)
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           RTRGST    BEGSR
+    C*
+     C                     Z-ADD0         QDATE
+     C                     Z-ADD0         ICENT
+    C*
+     C           1         CHAININVDAT               99
+     C  N99                Z-ADDDATCUR    QDATE   60       YMD
+     C  N99                Z-ADDDATCEN    ICENT   10       YMD-CENTRY
+    C*
+    C*fetch GST rate
+    C*
+     C                     CALL 'GETGST'
+     C                     PARM           VCODE
+     C                     PARM           ICENT
+     C                     PARM           QDATE
+     C                     PARM           IRATE   52
+     C                     PARM           IVALID  1
+    C*
+     C                     MOVE IRATE     GSTRAT  52
+    C*
+     C           GSTRAT    IFNE 0
+     C           GSTRAT    DIV  100       GST     52
+     C                     ELSE
+     C                     Z-ADD0         GST
+     C                     ENDIF
+    C*
+     C                     ENDSR
+    C*****************************************************************
+     C* To get Daily amount for 1st of the month Course Income
+    C*****************************************************************
+27092C           GETDTY    BEGSR
+  |  C*
+  |  C           KEYCAL    KLIST
+  |  C                     KFLD           INCENT
+  |  C                     KFLD           INDAT6  60
+  |  C*
+     C                     Z-ADDINDATE    XYMD
+     C                     Z-ADDINDATE    WFYMD   60
+     C                     Z-ADDXDD       WDD     20
+     C                     Z-ADDXMM       WMM     20
+     C                     Z-ADDXYY       WYY     20
+    C*
+     C           WMM       IFEQ 12
+     C                     ADD  1         WYY
+02122C***                  Z-ADD1         WMM
+02122C                     Z-ADD0         WMM
+     C                     ENDIF
+     C                     Z-ADD0         XYMD
+     C                     Z-ADDWDD       XDD
+     C                     Z-ADDWMM       XMM
+     C                     ADD  1         XMM
+     C                     Z-ADDWYY       XYY
+     C                     Z-ADDXYMD      WTYMD   60
+    C*
+    C* Get Days diff
+     C                     Z-ADDWFYMD     INDAT6
+     C                     Z-ADD0         WFDAY   30
+     C                     Z-ADD0         WTDAY   30
+     C                     Z-ADD0         WTTCNT
+     C                     Z-ADD0         WCNT1
+     C           KEYCAL    CHAININVCAL               99
+     C   99                GOTO END
+     C  N99                Z-ADDDATCDY    WFDAY
+     C                     Z-ADDWTYMD     INDAT6
+02122C***        KEYCAL    CHAININVCAL               99
+  |  C           KEYCAL    SETLLINVCAL
+02122C                     READPINVCAL                   99
+     C   99                GOTO END
+     C  N99                Z-ADDDATCDY    WTDAY
+     C           WTDAY     SUB  WFDAY     WDIFD   30
+02122C                     ADD  1         WDIFD
+     C           WDIFD     IFLE 0
+     C                     GOTO END
+     C                     ENDIF
+     C                     Z-ADDWDIFD     WTTCNT  30
+     C           WTTCNT    SUB  1         WCNT1   30
+    C*
+    C*
+    C* Get Last Date
+     C                     Z-ADDWTYMD     BEGDAT
+     C                     Z-ADD0         ENDDAT
+     C                     Z-ADD0         DIFDAY
+     C                     Z-ADD0         WTYMD   60
+     C                     CALL 'DATE05'
+     C                     PARM           BEGDAT  60
+     C           WTYMD     PARM           ENDDAT  60
+     C                     PARM 1         DIFDAY  60
+     C                     PARM 'YMD'     FORMAT  3
+    C*
+     C                     Z-ADD0         INCEN1  10
+     C                     Z-ADD0         INDAT6  60
+     C                     Z-ADD0         OTDAT8  80
+     C                     Z-ADD0         WTTLDT  80
+     C                     CALL 'DAT512'
+     C                     PARM INCENT    INCEN1
+     C                     PARM WTYMD     INDAT6  60
+     C           WTTLDT    PARM           OTDAT8  80
+    C*
+     C                     Z-ADD0         GTYSTR
+     C                     Z-ADDINSTR     GTYSTR
+     C                     Z-ADD0         GTYSDT
+     C                     Z-ADDITRXDT    GTYSDT
+     C                     Z-ADDWTTCNT    GTYCNT
+     C                     Z-ADDWTTLDT    GTYLDT
+    C*
+     C                     Z-ADD0         CCSAM1 112
+     C                     Z-ADD0         CCSAM9 112
+     C                     Z-ADD0         CCSA10 112
+    C*
+     C                     MOVEL*BLANK    ZTTCRS  1
+     C           KEYAUD    SETLLSCHAUDL2
+     C           NXTAU1    TAG
+     C           KEYAUD    READESCHAUDL2                 55
+     C  N55                DO
+     C           STXTYP    IFNE 1
+     C           STXTYP    ANDNE9
+     C           STXTYP    ANDNE10
+     C                     GOTO NXTAU1
+     C                     ENDIF
+    C*
+     C           STXTYP    IFEQ 1
+     C           CCSAM1    ADD  STRRET    CCSAM1 112
+     C                     MOVEL'Y'       ZTTCRS
+     C                     ENDIF
+    C*--------------------------
+     C           STXTYP    IFEQ 9
+     C           CCSAM9    ADD  STRRET    CCSAM9 112
+     C                     MOVEL'Y'       ZTTCRS
+     C                     ENDIF
+    C*--------------------------
+     C           STXTYP    IFEQ 10
+     C           CCSA10    ADD  STRRET    CCSA10 112
+     C                     MOVEL'Y'       ZTTCRS
+     C                     ENDIF
+    C*
+     C                     GOTO NXTAU1
+     C                     ENDDO
+    C*
+     C           ZTTCRS    IFEQ 'Y'
+     C                     MOVEL*BLANKS   GTYTTY
+     C                     MOVEL'C'       GTYTTY
+     C                     ENDIF
+    C*
+    C*Insert Records
+    C*
+     C           CCSAM1    IFNE 0
+     C                     Z-ADD0         GTYTXN
+     C                     Z-ADD1         GTYTXN
+     C                     Z-ADD0         GTYTAM
+     C                     Z-ADDCCSAM1    GTYTAM
+     C                     Z-ADD0         GTYDAM
+     C           GTYTAM    DIV  WTTCNT    GTYDAM
+     C                     Z-ADD0         WAMT   112
+     C                     Z-ADD0         WBAL   112
+     C           GTYDAM    MULT WCNT1     WAMT
+     C           GTYTAM    SUB  WAMT      WBAL
+     C                     Z-ADDWBAL      GTYADJ
+     C                     WRITERGTODTY
+     C                     ENDIF
+     C           CCSAM9    IFNE 0
+     C                     Z-ADD9         GTYTXN
+     C                     Z-ADD0         GTYTAM
+     C                     Z-ADDCCSAM9    GTYTAM
+     C                     Z-ADD0         GTYDAM
+     C           GTYTAM    DIV  WTTCNT    GTYDAM
+     C                     Z-ADD0         WAMT   112
+     C                     Z-ADD0         WBAL   112
+     C           GTYDAM    MULT WCNT1     WAMT
+     C           GTYTAM    SUB  WAMT      WBAL
+     C                     Z-ADDWBAL      GTYADJ
+     C                     WRITERGTODTY
+     C                     ENDIF
+     C           CCSA10    IFNE 0
+     C                     Z-ADD10        GTYTXN
+     C                     Z-ADD0         GTYTAM
+     C                     Z-ADDCCSA10    GTYTAM
+     C                     Z-ADD0         GTYDAM
+     C           GTYTAM    DIV  WTTCNT    GTYDAM
+     C                     Z-ADD0         WAMT
+     C                     Z-ADD0         WBAL
+     C           GTYDAM    MULT WCNT1     WAMT
+     C           GTYTAM    SUB  WAMT      WBAL
+     C                     Z-ADDWBAL      GTYADJ
+     C                     WRITERGTODTY
+     C                     ENDIF
+    C*
+     C                     ENDSR
+    C*****************************************************************
+     C* To chk Daily amount added in details
+    C*****************************************************************
+27092C           CHKDTY    BEGSR
+    C*
+27092C           KCHKDT    KLIST
+  |  C                     KFLD           GTYSTR
+  |  C                     KFLD           ITRXDT
+  |  C*
+  |  C           KDTY      KLIST
+  |  C                     KFLD           INSTR
+  |  C                     KFLD           WYMD8
+    C*
+     C           KDTY      SETLLGTODTY
+     C           NXTDTY    TAG
+     C           KDTY      READEGTODTY              N    65
+     C           *IN65     DOWEQ'0'
+    C*
+     C                     SETOF                     15    Not Found
+     C           ITRXDT    IFGE GTYSDT
+     C           ITRXDT    ANDLEGTYLDT
+    C*
+     C                     Z-ADDGTYSTR    GTDSTR
+     C                     Z-ADDITRXDT    GTDDAT
+     C                     MOVEL*BLANKS   GTDTYP
+     C                     MOVEL'D'       GTDTYP
+     C                     MOVEL*BLANKS   GTDTTY
+     C                     MOVELGTYTTY    GTDTTY
+     C                     Z-ADDGTYTXN    GTDTXN
+     C                     Z-ADD0         GTDAMT
+     C                     Z-ADD0         GTDADJ
+     C           GTDDAT    IFEQ GTYLDT
+     C                     Z-ADDGTYADJ    GTDAMT
+     C                     ELSE
+     C                     Z-ADDGTYDAM    GTDAMT
+     C                     ENDIF
+     C                     WRITERGTODTL
+02122C                     EXSR WRTDTX
+    C*
+     C                     ENDIF                            ITRXDT
+  |  C*
+  |  C           KDTY      READEGTODTY              N    65
+  |  C                     ENDDO
+  |  C*
+27092C                     ENDSR

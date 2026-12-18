@@ -1,0 +1,146 @@
+    H*****************************************************************
+     H** Program Name : BCP004                                       **
+    H** Created On   : 18/08/2021                                   **
+    H** Created By   : Chua Ee Shan                                 **
+    H** Description  : BCP System Activation Batch Search/Inquiry   **
+    H*****************************************************************
+     FBCP004FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN2
+     FMENUCTL IF  E                    DISK                           UC
+     FBCPHDR  IF  E           K        DISK
+    I*****************************************************************
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+    C*****************************************************************
+     C           *ENTRY    PLIST
+     C                     PARM           BCHNUM  80       batch #
+     C                     PARM           TYPE    1        search/inq
+    C*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+    C*
+    C** to retrieve current date
+    C*
+     C                     Z-ADD0         SYSDAT           current date
+     C                     CALL 'DATE10'
+     C                     PARM 0         SYSDAT           current date
+    C*
+    C** to initialise program variables
+    C*
+     C                     Z-ADD0         BATCHN           batch #
+     C                     Z-ADD15        SCRNSZ  30       screen size
+    C*
+     C                     SETOF                     10
+     C           TYPE      COMP 'I'                      10
+    C*
+     C                     EXSR NEWOPT                     new sel optn
+    C*
+    C           START     TAG
+     C                     WRITESCRN3
+     C                     EXFMTSCRN1
+    C*
+     C                     Z-ADDSFLLOC    SFSTRT           sfl start
+    C*
+    C** cmd 01 = return
+    C*
+     C   KA                GOTO END                        ka
+    C*
+    C** new search field entered?
+    C*
+     C   02                DO
+     C                     EXSR NEWOPT                     new sel optn
+     C                     GOTO START
+     C                     ENDDO                           02
+    C*
+    C** rollup key activated, load next page
+    C*
+     C   03                DO
+     C                     EXSR LDSFLE                     load subfile
+     C                     GOTO START
+     C                     ENDDO                           03
+    C*
+    C** see if any selection made, if yes, process detail records
+    C*
+     C  N51                GOTO START                       n51
+    C*
+     C                     SETOF                     98
+     C                     READCSCRN2                    98
+     C           *IN98     DOWEQ'0'
+    C*
+     C  N10      SEL       IFEQ 'X'
+     C                     Z-ADDBCHBCH    BCHNUM           batch #
+     C                     GOTO END
+     C                     ENDIF                           sel='x'
+    C*
+     C           SEL       IFEQ 'I'
+     C                     CALL 'BCP005'
+     C                     PARM           BCHBCH           batch #
+     C                     ENDIF                           sel='x'
+    C*
+     C                     MOVEL*BLANK    SEL              sel field
+     C                     UPDATSCRN2
+    C*
+     C                     READCSCRN2                    98
+     C                     ENDDO                           *in98='0'
+    C*
+     C                     GOTO START
+    C*
+    C           END       TAG
+     C                     SETON                     LR
+     C                     RETRN
+    C*
+    C*****************************************************************
+    C** newopt -- new selection option specified                    **
+    C*****************************************************************
+     C           NEWOPT    BEGSR
+    C*
+     C           BATCHN    SETLLBCPHDR
+    C*
+     C                     Z-ADD0         RRN     50
+     C                     Z-ADD0         SAVRRN  50
+     C                     SETON                     50
+     C                     WRITESCRN1
+     C                     SETOF                     505155
+    C*
+     C                     EXSR LDSFLE
+     C                     Z-ADD1         SFSTRT           sfl start
+    C*
+     C                     ENDSR                           newopt
+    C*****************************************************************
+    C** ldsfle -- to load one page of subfile                       **
+    C*****************************************************************
+     C           LDSFLE    BEGSR
+    C*
+     C                     Z-ADDSAVRRN    RRN
+     C           1         DO   SCRNSZ
+    C*
+     C                     SETOF                     55
+     C                     READ BCPHDR                   55
+     C  N55                DO
+    C*
+    C** to display activation date
+    C*
+     C                     Z-ADD0         AVDMYY           activatedmyy
+     C                     CALL 'DAT507'
+     C                     PARM BCHADT    INDAT   80       in date
+     C                     PARM 'YMD'     INFORM  3        in format
+     C                     PARM 'DMY'     OTFORM  3        out format
+     C           AVDMYY    PARM 0         OUTDAT  80       out date
+    C*
+     C                     MOVEL*BLANK    SMSTXT           sms text
+     C                     MOVELBCHTXT    SMSTXT           sms text
+    C*
+     C                     MOVEL*BLANK    SEL              sel field
+     C  N51                SETON                     51
+     C                     ADD  1         RRN
+    C*
+     C                     WRITESCRN2
+     C                     ENDDO                           n55
+     C  N55                ENDDO                           1 do scrnsz
+    C*
+     C                     Z-ADDRRN       SFSTRT           sfl start
+     C                     Z-ADDRRN       SAVRRN
+    C*
+     C                     ENDSR                           ldsfle
+    C*****************************************************************

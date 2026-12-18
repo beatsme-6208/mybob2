@@ -1,0 +1,244 @@
+    H*****************************************************************
+     H** Program Name : BCP002                                       **
+    H** Created On   : 17/08/2021                                   **
+    H** Created By   : Chua Ee Shan                                 **
+    H** Description  : BCP System Activation Batch Maintenance      **
+    H*****************************************************************
+     FBCP002FMCF  E                    WORKSTN
+     FBCPHDR  UF  E           K        DISK                      A
+     FMENUCTL IF  E                    DISK                           UC
+     FMENUPRF IF  E           K        DISK                           UC
+    E*****************************************************************
+     E                    ERR     1   6 65               error messages
+    I*****************************************************************
+     I           SDS
+     I                                      254 263 USERID
+    C*****************************************************************
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+    C*
+    C** to retrieve current date
+    C*
+     C                     Z-ADD0         SYSDAT           current date
+     C                     CALL 'DATE10'
+     C                     PARM 0         SYSDAT           current date
+    C*
+     C                     Z-ADD0         CUYYMD  80       current yymd
+     C                     CALL 'DAT507'
+     C                     PARM SYSDAT    INDAT   80       in date
+     C                     PARM 'DMY'     INFORM  3        in format
+     C                     PARM 'YMD'     OTFORM  3        out format
+     C           CUYYMD    PARM 0         OUTDAT  80       out date
+    C*
+    C** to retrieve user no.
+    C*
+     C                     Z-ADD0         USERNO  50       user #
+     C                     OPEN MENUPRF
+     C           USERID    CHAINMENUPRF              99
+     C  N99                Z-ADDMENUSR    USERNO           user #
+     C                     CLOSEMENUPRF
+    C*
+    C** to initialise screen 1 variables
+    C*
+    C           INISC1    TAG
+     C                     Z-ADD0         BATCHN           batch #
+    C*
+    C           SCR01     TAG
+     C                     EXFMTSCRN1
+     C                     MOVEA'0'       *IN,21
+     C                     MOVEL*BLANK    ERROR
+    C*
+    C** cmd 01 = return
+    C*
+     C   KA                GOTO END                        ka
+    C*
+    C** cmd 03 = batch search
+    C*
+     C   KC                DO
+     C                     CALL 'BCP004'
+     C                     PARM 0         BCHNUM  80       batch #
+     C                     PARM 'S'       TYPE    1        search/inq
+     C           BCHNUM    IFNE 0
+     C                     Z-ADDBCHNUM    BATCHN           batch #
+     C                     ENDIF                           bchnum<>0
+     C                     ENDDO                           kc
+    C*
+    C** cmd 09 = add new batch
+    C*
+     C   KI                DO
+     C                     TIME           CUTIME  60       current time
+    C*
+     C           *HIVAL    SETGTBCPHDR
+     C                     READPBCPHDR                   97
+     C   97                Z-ADD1         BCHBCH           batch #
+     C  N97                ADD  1         BCHBCH           batch #
+    C*
+     C                     Z-ADDBCHBCH    BATCHN           batch #
+     C                     Z-ADD0         BCHADT           activateyymd
+     C                     Z-ADD0         BCHATI           activatetime
+     C                     MOVEL*BLANK    BCHTXT           sms text
+     C                     MOVEL'N'       BCHSTS           status
+     C                     Z-ADDUSERNO    BCHCID           created by
+     C                     Z-ADDCUYYMD    BCHCDT           created yymd
+     C                     Z-ADDCUTIME    BCHCTI           created time
+     C                     Z-ADDUSERNO    BCHUID           updated by
+     C                     Z-ADDCUYYMD    BCHUDT           updated yymd
+     C                     Z-ADDCUTIME    BCHUTI           updated time
+     C                     WRITERBCPHDR                    write bcphdr
+     C                     ENDDO                           ki
+    C*
+    C** to validate batch no.
+    C*
+     C                     Z-ADD0         BCHADT
+     C                     Z-ADD0         BCHATI
+     C                     MOVEL*BLANK    BCHTXT
+     C           BATCHN    CHAINBCPHDR              N98
+     C   98                DO
+     C                     SETON                     21
+     C                     MOVELERR,1     ERROR
+     C                     GOTO SCR01
+     C                     ENDDO                           98
+    C*
+     C  N98                DO
+     C           BCHSTS    IFEQ 'C'
+     C                     SETON                     21
+     C                     MOVELERR,2     ERROR
+     C                     GOTO SCR01
+     C                     ENDIF                           bchsts=c
+    C*
+     C                     Z-ADD0         AVDMYY           activatedmyy
+     C                     CALL 'DAT507'
+     C                     PARM BCHADT    INDAT            in date
+     C                     PARM 'YMD'     INFORM           in format
+     C                     PARM 'DMY'     OTFORM           out format
+     C           AVDMYY    PARM 0         OUTDAT           out date
+    C*
+     C                     Z-ADDBCHATI    AVHHMM           activatehhmm
+     C                     MOVEL*BLANK    SMSTXT           sms text
+     C                     MOVELBCHTXT    SMSTXT           sms text
+     C                     ENDDO                           n98
+    C*
+    C           SCR02     TAG
+     C                     EXFMTSCRN2
+     C                     MOVEA'000'     *IN,22
+     C                     MOVEL*BLANK    ERROR
+    C*
+    C** cmd 01 = return
+    C*
+     C   KA                GOTO INISC1                     ka
+    C*
+    C** to validate activation date
+    C*
+     C           AVDMYY    IFEQ 0
+     C                     SETON                     22
+     C                     MOVELERR,3     ERROR
+     C                     GOTO SCR02
+    C*
+     C                     ELSE                            avdmyy<>0
+    C*
+     C                     CALL 'DAT514'
+     C                     PARM           AVDMYY           activatedmyy
+     C                     PARM *BLANK    ERRFLG  1        error flag
+     C           ERRFLG    IFEQ 'Y'
+     C                     SETON                     22
+     C                     MOVELERR,3     ERROR
+     C                     GOTO SCR02
+     C                     ELSE                            errflg<>'y'
+     C                     CALL 'DAT506'
+     C                     PARM           AVDMYY           activatedmyy
+     C                     PARM *BLANK    ERFLAG  1        error flag
+     C                     PARM *BLANK    ERRMSG 34        error msg
+     C           ERFLAG    IFEQ 'Y'
+     C                     SETON                     22
+     C                     MOVELERRMSG    ERROR
+     C                     GOTO SCR02
+     C                     ENDIF                           erflag='y'
+     C                     ENDIF                           errflg='y'
+    C*
+     C                     Z-ADD0         AVYYMD  80       activateyymd
+     C                     CALL 'DAT507'
+     C                     PARM AVDMYY    INDAT            in date
+     C                     PARM 'DMY'     INFORM           in format
+     C                     PARM 'YMD'     OTFORM           out format
+     C           AVYYMD    PARM 0         OUTDAT           out date
+    C*
+    C** to validate activation date must >= current date
+    C*
+     C           AVYYMD    IFLT CUYYMD
+     C                     SETON                     22
+     C                     MOVELERR,4     ERROR
+     C                     GOTO SCR02
+     C                     ENDIF                           avyymd>cuyymd
+     C                     ENDIF                           avdmyy=0
+    C*
+    C** to validate activation time
+    C*
+     C           AVHHMM    IFEQ 0
+     C                     SETON                     23
+     C                     MOVELERR,5     ERROR
+     C                     GOTO SCR02
+    C*
+     C                     ELSE                            avhhmm<>0
+    C*
+     C           AVHHMM    DIV  100       AVHH    20       activate hh
+     C                     MVR            AVMM    20       activate mm
+    C*
+     C           AVHH      IFGT 24
+     C                     SETON                     23
+     C                     MOVELERR,5     ERROR
+     C                     GOTO SCR02
+     C                     ENDIF                           avhh>24
+    C*
+     C           AVMM      IFGT 59
+     C                     SETON                     23
+     C                     MOVELERR,5     ERROR
+     C                     GOTO SCR02
+     C                     ENDIF                           avmm>59
+     C                     ENDIF                           avhhmm=0
+    C*
+    C** to validate sms text
+    C*
+     C           SMSTXT    IFEQ *BLANK
+     C                     SETON                     24
+     C                     MOVELERR,6     ERROR
+     C                     GOTO SCR02
+     C                     ENDIF                           smstxt=' '
+    C*
+     C  NKG                GOTO SCR02                      nkg
+    C*
+    C** cmd 07 = accept
+    C*
+     C   KG                DO
+    C*
+    C** to update bcphdr
+    C*
+     C           BATCHN    CHAINBCPHDR               96
+     C  N96                DO
+     C                     Z-ADDAVYYMD    BCHADT           activateyymd
+     C                     Z-ADDAVHHMM    BCHATI           activatehhmm
+     C                     MOVEL*BLANK    BCHTXT           sms text
+     C                     MOVELSMSTXT    BCHTXT           sms text
+     C                     Z-ADDUSERNO    BCHUID           updated by
+     C                     Z-ADDCUYYMD    BCHUDT           updated yymd
+     C                     TIME           BCHUTI           updated time
+     C                     UPDATRBCPHDR                    upd bcphdr
+     C                     ENDDO                           n96
+    C*
+    C** to select contacts
+    C*
+     C                     CALL 'BCP003'
+     C                     PARM           BATCHN           batch #
+     C                     ENDDO                           kg
+    C*
+    C           END       TAG
+     C                     SETON                     LR
+    C*
+    C*****************************************************************
+** ERR 8901234567890123456789012345678901234567890123456789012345
+                   Invalid Batch no. entered.                    01
+             Batch is already in Completed status.               02
+                Invalid Activation Date entered.                 03
+    Activation Date must be greater or equal to Current Date.    04
+                Invalid Activation Time entered.                 05
+                   SMS Text must be entered.                     06

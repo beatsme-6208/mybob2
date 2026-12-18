@@ -1,0 +1,697 @@
+    H*****************************************************************
+     H** Program Name : GTO515                                       **
+    H** Created On   : 27/08/2008                                   **
+    H** Created By   : Chua Ee Shan                                 **
+    H** Description  : GTO Transaction Inquiry                      **
+    H*****************************************************************
+    H** Modified On  : 18/11/2010                                   **
+    H** Modified By  : Chua Ee Shan                                 **
+    H** Modification : to read gtoctx to determine which programs   **
+    H**              : to branch to; to read gtohdx for amounts     **
+    H**              : inclusive gst                                **
+    H*****************************************************************
+    H** Modified On  : 28/04/2011                                   **
+    H** Modified By  : Chua Ee Shan                                 **
+    H** Modification : to display cmd 05 to print monthly report    **
+    H**              : for MS only                                  **
+    H*****************************************************************
+    H** Modified On  : 29/07/2011                                   **
+    H** Modified By  : Chua Ee Shan                                 **
+    H** Modification : to allow options 1011 to 1014 to print       **
+    H**              : monthly report for MS                        **
+    H*****************************************************************
+    H** Modified On  : 23/05/2014                                   **
+    H** Modified By  : Chua Ee Shan                                 **
+    H** Modification : to allow afd users to key machine id         **
+    H*****************************************************************
+    H** Modified On  : 24/01/2019                                   **
+    H** Modified By  : Chua Ee Shan                                 **
+    H** Modification : to cater for TM GTO                          **
+    H*****************************************************************
+     FGTO515FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN2
+     FGTOCTLL1IF  E           K        DISK
+     FGTOCTX  IF  E           K        DISK
+     FGTOHDRL3IF  E           K        DISK
+     FGTOHDX  IF  E           K        DISK
+     FMENUCTL IF  E                    DISK                           UC
+     FMENUPRF IF  E           K        DISK
+     FOPTIONE IF  E           K        DISK
+     FOPTIONS IF  E           K        DISK
+     FSLSCRG  IF  E           K        DISK
+     FSLSCTL  IF  E           K        DISK
+     FTBLSTR  IF  E           K        DISK
+    E*****************************************************************
+     E                    ERR     1   8 60               error messages
+     E                    RDS        99  3 0             reg/dist/str
+     E                    TYP     1   3 10               process type
+    I*****************************************************************
+     IROPTIONE
+     I              CTLQAL                          CTLQAS
+    I** subfile
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+    I** user id
+     I           SDS
+     I                                      254 263 USERID
+    C*****************************************************************
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+    C*
+    C** key lists
+    C*
+     C           KEYHDR    KLIST
+     C                     KFLD           GTHMID           machine id
+     C                     KFLD           TXYYMD           txn date
+     C                     KFLD           STORNO           store #
+     C                     KFLD           GTHTYP           process type
+    C*
+    C** to retrieve current date
+    C*
+     C                     CALL 'DATE10'
+     C                     PARM 0         SYSDAT           current date
+    C*
+     C                     Z-ADD0         CUYYMD  80       current date
+     C                     CALL 'DAT507'
+     C                     PARM SYSDAT    INDATE  80       in date
+     C                     PARM 'DMY'     INFORM  3        in format
+     C                     PARM 'YMD'     OTFORM  3        out format
+     C           CUYYMD    PARM 0         OTDATE  80       out date
+    C*
+     C                     Z-ADD0         CURCEN  10       current cent
+     C                     Z-ADD0         CURYMD  60       current date
+     C                     CALL 'DAT512'
+     C                     PARM 0         CURCEN           current cent
+     C                     PARM 0         CURYMD           current date
+     C                     PARM           CUYYMD           current date
+    C*
+    C** to retrieve default gst code
+    C*
+     C                     MOVEL*BLANK    DEFGSC  2        def gst code
+     C           7503      CHAINOPTIONS              99
+     C  N99                MOVELCTLQAL    DEFGSC           def gst code
+    C*
+    C** to retrieve user no.
+    C*
+     C                     Z-ADD0         USERNO  50       user #
+     C           USERID    CHAINMENUPRF              99
+     C  N99                Z-ADDMENUSR    USERNO           user #
+    C*
+    C** to seton indicator 10 if user=MS branch head staff no.
+    C*
+     C                     Z-ADD0         MSHEAD  50       ms head #
+     C           0205      CHAINOPTIONE              99
+     C  N99                Z-ADDCTLQNV    MSHEAD           ms head #
+    C*
+    C** to retrieve afd user
+    C*
+     C                     MOVEL*BLANK    USER01 10
+     C                     MOVEL*BLANK    USER02 10
+     C                     MOVEL*BLANK    USER03 10
+     C                     MOVEL*BLANK    USER04 10
+     C           1011      CHAINOPTIONS              99
+     C  N99                MOVELCTLQAL    USER01
+     C           1012      CHAINOPTIONS              99
+     C  N99                MOVELCTLQAL    USER02
+     C           1013      CHAINOPTIONS              99
+     C  N99                MOVELCTLQAL    USER03
+     C           1014      CHAINOPTIONS              99
+     C  N99                MOVELCTLQAL    USER04
+    C*
+     C                     SETOF                     10
+     C                     MOVEL*BLANK    MACHID 20        machine id
+     C           USERNO    IFEQ MSHEAD
+     C           USERID    OREQ USER01
+     C           USERID    OREQ USER02
+     C           USERID    OREQ USER03
+     C           USERID    OREQ USER04
+     C                     SETON                     10
+     C                     MOVEL'109'     MACHID           machine id
+     C                     ENDIF                           userno=mshead
+    C*
+     C                     SETOF                     11
+     C                     MOVEL*BLANK    MCHNID           machine id
+     C           USERID    IFEQ USER01
+     C           USERID    OREQ USER02
+     C           USERID    OREQ USER03
+     C           USERID    OREQ USER04
+     C                     SETON                     11
+     C                     ENDIF                           userno=user01
+    C*
+    C** to retrieve user's access level
+    C*
+     C           USERNO    CHAINSLSCTL               98
+     C  N98                DO
+     C           SLSCOM    IFEQ 'C'                        chain
+     C                     GOTO SKPCRG                     skip slscrg
+     C                     ENDIF                           slscom='c'
+    C*
+     C                     Z-ADD1         A       30       counter
+    C*
+    C** to write user's access region/district/store to array
+    C*
+     C           USERNO    SETLLSLSCRG
+     C           USERNO    READESLSCRG                   97
+     C           *IN97     DOWEQ'0'
+    C*
+     C           SLSCOM    IFEQ 'R'                        region
+     C                     Z-ADDSLSREG    RDS,A            reg/dist/str
+     C                     ELSE                            slscom<>'r'
+     C           SLSCOM    IFEQ 'D'                        district
+     C                     Z-ADDSLSDST    RDS,A            reg/dist/str
+     C                     ELSE                            slscom<>'d'
+     C           SLSCOM    IFEQ 'S'                        store
+     C                     Z-ADDSLSSTR    RDS,A            reg/dist/str
+     C                     ENDIF                           slscom='s'
+     C                     ENDIF                           slscom='d'
+     C                     ENDIF                           slscom='r'
+    C*
+     C                     ADD  1         A                counter
+    C*
+     C           USERNO    READESLSCRG                   97
+     C                     ENDDO                           *in97='0'
+     C                     ENDDO                           n98
+    C*
+    C** user not found in slsctl => not authorised to this program
+    C*
+     C   98                DO
+    C           SCR4      TAG
+    C*
+    C** cmd 01 = return
+    C*
+     C   KA                GOTO END                        ka
+    C*
+     C                     EXFMTSCRN4
+     C                     GOTO SCR4
+     C                     ENDDO                           98
+    C*
+    C           SKPCRG    TAG
+    C*
+    C** to initialise program variables
+    C*
+     C                     Z-ADDSYSDAT    FMDATE           from date
+     C                     Z-ADDCUYYMD    FMYYMD           from date
+     C                     Z-ADDSYSDAT    TODATE           to date
+     C                     Z-ADDCUYYMD    TOYYMD           to date
+     C                     Z-ADD12        SCRNSZ  50       screen size
+    C*
+     C                     EXSR NEWOPT                     new sel opt
+    C*
+    C           START     TAG
+     C                     WRITESCRN3
+     C                     EXFMTSCRN1
+     C                     MOVEA'000'     *IN,20
+     C                     MOVEL*BLANK    ERROR            error msg
+    C*
+     C                     Z-ADDSFLLOC    SFSTRT           sfl start
+    C*
+    C** cmd 01 = return
+    C*
+     C   KA                GOTO END                        ka
+    C*
+    C** cmd 05 = print monthly report (MS only)
+    C*
+     C   KE 10             DO
+     C                     CALL 'GTO525CL'
+     C                     PARM           MACHID           machine id
+     C                     ENDDO                           ke 10
+    C*
+    C** to validate from date
+    C*
+     C           FMDATE    IFEQ 0
+     C                     SETON                     20
+     C                     MOVELERR,1     ERROR
+     C                     GOTO START
+    C*
+     C                     ELSE                            fmdate<>0
+    C*
+     C                     Z-ADD0         FMYYMD  80       from date
+     C                     CALL 'DAT507'
+     C                     PARM FMDATE    INDATE  80       in date
+     C                     PARM 'DMY'     INFORM  3        in format
+     C                     PARM 'YMD'     OTFORM  3        out format
+     C           FMYYMD    PARM 0         OTDATE  80       out date
+    C*
+     C                     Z-ADD0         FMCENT  10       from century
+     C                     Z-ADD0         FMYMD   60       from date
+     C                     CALL 'DAT512'
+     C                     PARM 0         FMCENT           from century
+     C                     PARM 0         FMYMD            from date
+     C                     PARM           FMYYMD           from date
+    C*
+     C                     CALL 'IDATE'
+     C                     PARM           FMYMD            from date
+     C                     PARM *BLANK    ERRYN   1        error y/n?
+     C                     PARM 'YMD'     INFORM           in format
+     C           ERRYN     IFEQ 'Y'
+     C                     SETON                     20
+     C                     MOVELERR,2     ERROR
+     C                     GOTO START
+     C                     ENDIF                           erryn='y'
+    C*
+    C** to validate from date <= current date
+    C*
+     C                     CALL 'DATE08'
+     C                     PARM FMYMD     STRDAT  60       start date
+     C                     PARM CURYMD    ENDDAT  60       end date
+     C                     PARM *BLANK    ERRYN            error y/n?
+     C           ERRYN     IFEQ 'Y'
+     C                     SETON                     20
+     C                     MOVELERR,3     ERROR
+     C                     GOTO START
+     C                     ENDIF                           erryn='y'
+     C                     ENDIF                           fmdate=0
+    C*
+    C** to validate to date
+    C*
+     C           TODATE    IFEQ 0
+     C                     SETON                     21
+     C                     MOVELERR,4     ERROR
+     C                     GOTO START
+    C*
+     C                     ELSE                            todate<>0
+    C*
+     C                     Z-ADD0         TOYYMD  80       to date
+     C                     CALL 'DAT507'
+     C                     PARM TODATE    INDATE           in date
+     C                     PARM 'DMY'     INFORM           in format
+     C                     PARM 'YMD'     OTFORM           out format
+     C           TOYYMD    PARM 0         OTDATE           out date
+    C*
+     C                     Z-ADD0         TOCENT  10       to century
+     C                     Z-ADD0         TOYMD   60       to date
+     C                     CALL 'DAT512'
+     C                     PARM 0         TOCENT           to century
+     C                     PARM 0         TOYMD            to date
+     C                     PARM           TOYYMD           to date
+    C*
+     C                     CALL 'IDATE'
+     C                     PARM           TOYMD            from date
+     C                     PARM *BLANK    ERRYN            error y/n?
+     C                     PARM 'YMD'     INFORM           in format
+     C           ERRYN     IFEQ 'Y'
+     C                     SETON                     21
+     C                     MOVELERR,5     ERROR
+     C                     GOTO START
+     C                     ENDIF                           erryn='y'
+    C*
+    C** to validate to date <= current date
+    C*
+     C                     CALL 'DATE08'
+     C                     PARM TOYMD     STRDAT           start date
+     C                     PARM CURYMD    ENDDAT           end date
+     C                     PARM *BLANK    ERRYN            error y/n?
+     C           ERRYN     IFEQ 'Y'
+     C                     SETON                     21
+     C                     MOVELERR,6     ERROR
+     C                     GOTO START
+     C                     ENDIF                           erryn='y'
+     C                     ENDIF                           todate=0
+    C*
+    C** to validate from date <= to date
+    C*
+     C                     CALL 'DATE08'
+     C                     PARM FMYMD     STRDAT           start date
+     C                     PARM TOYMD     ENDDAT           end date
+     C                     PARM *BLANK    ERRYN            error y/n?
+     C           ERRYN     IFEQ 'Y'
+     C                     SETON                     2021
+     C                     MOVELERR,7     ERROR
+     C                     GOTO START
+     C                     ENDIF                           erryn='y'
+    C*
+    C** to validate machine id
+    C*
+     C   11                DO
+     C           MCHNID    IFNE *BLANK
+     C           MCHNID    CHAINGTOCTLL1             91
+     C   91                DO
+     C                     SETON                     22
+     C                     MOVELERR,8     ERROR
+     C                     GOTO START
+     C                     ENDDO                           91
+     C                     ENDIF                           mchnid<>' '
+     C                     ENDDO                           11
+    C*
+    C** new search field
+    C*
+     C   02                DO
+     C                     EXSR NEWOPT                     new sel opt
+     C                     GOTO START
+     C                     ENDDO                           02
+    C*
+    C** rollup key activated, load next page of subfile
+    C*
+     C   03                DO
+     C                     EXSR LDSFLE                     load subfile
+     C                     GOTO START
+     C                     ENDDO                           03
+    C*
+    C** to check if selection made
+    C*
+     C  N51                GOTO START                      n51
+    C*
+    C** to process detail records if selection made
+    C*
+     C                     SETOF                     92
+     C                     READCSCRN2                    92
+     C           *IN92     DOWEQ'0'
+    C*
+    C** gto txn type detail inquiry
+    C*
+     C           SEL       IFEQ 'D'                        txn type
+     C           GCXPGM    IFEQ 'GTO506JQ'
+     C                     CALL 'GTO516'
+     C                     PARM           TXNDTE           txn date
+     C                     PARM           TXYYMD           txn date
+     C                     PARM           GTHMID           machine id
+     C                     PARM           STORNO           store #
+     C                     PARM           GTHTYP           process type
+     C                     PARM           TXNAMT           txn amt
+     C                     PARM           GTHAMT           daily acc $
+    C*
+     C                     ELSE                            gcxpgm<>gto506jq
+    C*
+     C           GCXPGM    IFEQ 'GTO506J3'
+     C           GCXPGM    OREQ 'GTO506J4'
+     C           GCXPGM    OREQ 'GTO506J5'
+     C                     CALL 'GTO516'
+     C                     PARM           TXNDTE           txn date
+     C                     PARM           TXYYMD           txn date
+     C                     PARM           GTHMID           machine id
+     C                     PARM           STORNO           store #
+     C                     PARM           GTHTYP           process type
+     C                     PARM           TXNAMT           txn amt
+     C                     PARM           GTHAMT           daily acc $
+    C*
+     C                     ELSE                            gcxpgm<>gto506j3
+    C*
+     C           GCXPGM    IFEQ 'GTO506J1'
+     C                     CALL 'GTO522'
+     C                     PARM           TXNDTE           txn date
+     C                     PARM           TXYYMD           txn date
+     C                     PARM           GTHMID           machine id
+     C                     PARM           STORNO           store #
+     C                     PARM           GTHTYP           process type
+     C                     PARM           GHXGRI           gross incGST
+     C                     PARM           GHXDSI           disc inc GST
+     C                     PARM           GHXGSA           gst amount
+     C                     PARM           TNETTI           nett inc GST
+     C                     ENDIF                           gcxpgm=gto506j1
+     C                     ENDIF                           gcxpgm=gto506j3
+     C                     ENDIF                           gcxpgm=gto506jq
+    C*
+     C                     ELSE                            sel<>'d'
+    C*
+    C** gto submission detail inquiry
+    C*
+     C           SEL       IFEQ 'S'                        submission
+     C           GCXPGM    IFEQ 'GTO506JQ'
+     C                     CALL 'GTO517'
+     C                     PARM           TXNDTE           txn date
+     C                     PARM           TXYYMD           txn date
+     C                     PARM           GTHMID           machine id
+     C                     PARM           STORNO           store #
+     C                     PARM           GTHTYP           process type
+     C                     PARM           TXNAMT           txn amt
+     C                     PARM           GTHAMT           daily acc $
+    C*
+     C                     ELSE                            gcxpgm<>gto506jq
+    C*
+     C           GCXPGM    IFEQ 'GTO506J1'
+     C                     CALL 'GTO523'
+     C                     PARM           TXNDTE           txn date
+     C                     PARM           TXYYMD           txn date
+     C                     PARM           GTHMID           machine id
+     C                     PARM           STORNO           store #
+     C                     PARM           GTHTYP           process type
+     C                     PARM           GHXGRI           gross incGST
+     C                     PARM           GHXDSI           disc inc GST
+     C                     PARM           GHXGSA           gst amount
+     C                     PARM           TNETTI           nett inc GST
+     C                     ENDIF                           gcxpgm=gto506j1
+     C                     ENDIF                           gcxpgm=gto506jq
+    C*
+     C                     ELSE                            sel<>'s'
+    C*
+     C           SEL       IFEQ 'P'                        prt sbm rpt
+     C                     MOVEL*BLANK    SEL              sel field
+     C                     UPDATSCRN2
+     C                     EXSR PRTRPT                     prt sbm rpt
+    C*
+     C                     ELSE                            sel<>'p'
+    C*
+     C                     MOVEL*BLANK    SEL              sel field
+     C                     ENDIF                           sel='p'
+     C                     ENDIF                           sel='s'
+     C                     ENDIF                           sel='d'
+    C*
+     C                     MOVEL*BLANK    SEL              sel field
+     C                     UPDATSCRN2
+    C*
+     C                     READCSCRN2                    92
+     C                     ENDDO                           *in92='0'
+    C*
+     C                     GOTO START
+    C*
+    C           END       TAG
+     C                     SETON                     LR
+    C*
+    C*****************************************************************
+    C** ldsfle -- to load one page of subfile                       **
+    C*****************************************************************
+     C           LDSFLE    BEGSR
+    C*
+     C                     Z-ADDSAVRRN    RRN
+    C*
+     C           1         DO   SCRNSZ
+     C                     SETOF                     55
+    C           NXTHDR    TAG
+     C                     READ GTOHDRL3                 55
+     C  N55                DO
+    C*
+    C** to select records with machine id entered
+    C*
+     C   11      MCHNID    IFNE *BLANK
+     C           GTHMID    ANDNEMCHNID
+     C                     GOTO NXTHDR                     next gtohdr
+     C                     ENDIF                           mchnid<>' '
+    C*
+     C                     Z-ADDGTHDAT    TXYYMD           txn date
+    C*
+    C** to select records with txn date within date range
+    C*
+     C           GTHTYP    IFEQ 'T'                        monthly
+     C           GTHTYP    OREQ 'A'                        adjustment
+     C                     MOVE '01'      GTHDAT           gto txn date
+     C                     ENDIF                           gthtyp=t/a
+    C*
+     C           GTHDAT    IFLT FMYYMD
+     C           GTHDAT    ORGT TOYYMD
+     C                     GOTO NXTHDR                     next gtohdr
+     C                     ENDIF                           gthdat<fmyymd
+    C*
+    C** to select records with stores that user authorised to access
+    C*
+     C                     Z-ADDGTHSTR    STORNO           store #
+     C           STORNO    IFEQ 0
+     C           GTHMID    CHAINGTOCTLL1             96
+     C  N96                Z-ADDGCTSTR    STORNO           store #
+     C                     ENDIF                           storno=0
+    C*
+     C                     MOVEL*BLANK    STRNAM           store name
+     C           STORNO    CHAINTBLSTR               95
+     C  N95                DO
+     C           SLSCOM    IFEQ 'C'
+     C                     GOTO ENDCHK                     end check
+    C*
+     C                     ELSE                            slscom<>'c'
+    C*
+     C                     Z-ADD1         B       30       counter
+     C           SLSCOM    IFEQ 'R'                        region
+     C           REGNUM    LOKUPRDS,B                    94
+     C                     ELSE                            slscom<>'r'
+     C           SLSCOM    IFEQ 'D'                        district
+     C           STRDST    LOKUPRDS,B                    94
+     C                     ELSE                            slscom<>'d'
+     C           SLSCOM    IFEQ 'S'                        store
+     C           STORNO    LOKUPRDS,B                    94
+     C                     ENDIF                           slscom='s'
+     C                     ENDIF                           slscom='d'
+     C                     ENDIF                           slscom='r'
+    C*
+     C  N94                GOTO NXTHDR                     next gtohdr
+     C                     ENDIF                           slscom='c'
+     C                     ENDDO                           n95
+    C*
+    C           ENDCHK    TAG
+    C*
+    C** to display details
+    C*
+     C                     MOVEL*BLANK    STORNM           store name
+     C           GTHSTR    IFNE 0
+     C                     MOVELSTRNAM    STORNM           store name
+     C                     ENDIF                           gthstr<>0
+    C*
+     C                     Z-ADD0         TXNDTE           gto txn date
+     C                     CALL 'DAT507'
+     C                     PARM GTHDAT    INDATE           in date
+     C                     PARM 'YMD'     INFORM           in format
+     C                     PARM 'DMY'     OTFORM           out format
+     C           TXNDTE    PARM 0         OTDATE           out date
+    C*
+     C           TXNDTE    DIV  1000000   TXNDAY  20       gto txn day
+     C                     MVR            TXNMYY  60       gto txn mmyy
+    C*
+     C                     MOVEL*BLANK    PROTYP           process type
+     C           GTHTYP    IFEQ 'D'                        daily
+     C                     MOVELTYP,1     PROTYP           process type
+     C                     Z-ADDGTHAMT    TXNAMT           gto txn amt
+     C                     ELSE                            gthtyp<>'d'
+    C*
+     C           GTHTYP    IFEQ 'T'                        monthly
+     C                     Z-ADDTXNMYY    TXNDTE           gto txn date
+     C                     MOVELTYP,2     PROTYP           process type
+     C           GTHGLA    SUB  GTHADJ    TXNAMT           gto txn amt
+     C                     ELSE                            gthtyp<>'t'
+    C*
+     C           GTHTYP    IFEQ 'A'                        adjustment
+     C                     Z-ADDTXNMYY    TXNDTE           gto txn date
+     C                     MOVELTYP,3     PROTYP           process type
+     C                     Z-ADDGTHAMT    TXNAMT           gto txn amt
+     C                     ENDIF                           gthtyp='a'
+     C                     ENDIF                           gthtyp='t'
+     C                     ENDIF                           gthtyp='d'
+    C*
+    C** to read gtoctx for process program name
+    C*
+     C                     MOVEL*BLANK    GCXPGM           process pgm
+     C           STORNO    CHAINGTOCTX               93
+    C*
+    C** to read gtohdx for gross/discount/gst amount
+    C*
+     C                     Z-ADD0         GHXGRI           gross incGST
+     C                     Z-ADD0         GHXDSI           disc inc GST
+     C                     Z-ADD0         GHXGSA           gst amount
+     C                     Z-ADD0         TNETTI           nett inc GST
+     C           KEYHDR    CHAINGTOHDX               92
+    C*
+    C** monthly record for location like marina square
+    C**   => txn amount will be the difference between gl amount &
+    C**        daily accumulated amount
+    C*
+     C           GTHTYP    IFEQ 'T'                        monthly
+     C           GCXPGM    ANDEQ'GTO506J1'
+     C           GTHGLA    SUB  GTHAMT    TXNAMT           gto txn amt
+    C*
+     C           TXYYMD    DIV  1000000   TXNCN   20       txn century
+     C                     MVR            TXNYMD  60       txn ymd
+    C*
+     C           TXNCN     IFEQ 20
+     C                     Z-ADD1         TXNCEN  10       txn century
+     C                     ELSE                            txncn<>20
+     C                     Z-ADD0         TXNCEN           txn century
+     C                     ENDIF                           txncn=20
+    C*
+    C** to get transaction gst rate
+    C*
+     C                     Z-ADD0         GSRATE  52       gst rate
+     C                     CALL 'GETGST'
+     C                     PARM           DEFGSC           def gst code
+     C                     PARM           TXNCEN           to century
+     C                     PARM           TXNYMD           to date
+     C                     PARM           GSRATE           gst rate
+     C                     PARM *BLANK    IVALID  1        valid
+     C           GSRATE    DIV  100       GSTRAT  52       gst rate
+    C*
+     C           TXNAMT    MULT GSTRAT    GHXGSA    H      gst amount
+     C           TXNAMT    ADD  GHXGSA    GHXGRI           gross incGST
+     C                     Z-ADD0         GHXDSI           disc inc GST
+     C                     ENDIF                           gthtyp='t'
+    C*
+    C** to calculate total nett inclusive gst
+    C*
+     C           GHXGRI    SUB  GHXDSI    TNETTI           nett inc GST
+    C*
+     C  N51                SETON                     51
+     C                     MOVEL*BLANK    SEL              sel field
+    C*
+     C                     ADD  1         RRN
+     C                     WRITESCRN2
+     C                     ENDDO                           n55
+     C                     ENDDO                           1 do scrnsz
+    C*
+     C                     Z-ADDRRN       SFSTRT           sfl start
+     C                     Z-ADDRRN       SAVRRN
+    C*
+     C                     ENDSR                           ldsfle
+    C*****************************************************************
+    C** newopt -- new selection option specified                    **
+    C*****************************************************************
+     C           NEWOPT    BEGSR
+    C*
+     C           FMYYMD    SETLLGTOHDRL3
+    C*
+     C                     Z-ADD0         RRN     50
+     C                     Z-ADD0         SAVRRN  50
+     C                     SETON                     50
+     C                     WRITESCRN1
+     C                     SETOF                     505155
+    C*
+     C                     EXSR LDSFLE                     load subfile
+     C                     Z-ADD1         SFSTRT           sfl start
+    C*
+     C                     ENDSR                           newopt
+    C*****************************************************************
+    C** prtrpt -- print submission report                           **
+    C*****************************************************************
+     C           PRTRPT    BEGSR
+    C*
+    C           SCR5      TAG
+     C                     EXFMTSCRN5
+    C*
+    C** cmd 01 = return
+    C*
+     C   KA                GOTO START                      ka
+    C*
+     C  NKG                GOTO SCR5                       nkg
+    C*
+    C** cmd 07 = print
+    C*
+     C   KG                DO
+     C           GCXPGM    IFEQ 'GTO506JQ'
+     C           GCXPGM    OREQ 'GTO506J3'
+     C           GCXPGM    OREQ 'GTO506J4'
+     C           GCXPGM    OREQ 'GTO506J5'
+     C                     CALL 'GTO519'
+     C                     PARM           GTHMID           machine id
+     C                     PARM           TXYYMD           txn date
+    C*
+     C                     ELSE                            gcxpgm<>gto506jq
+    C*
+     C           GCXPGM    IFEQ 'GTO506J1'
+     C                     CALL 'GTO524'
+     C                     PARM           GTHMID           machine id
+     C                     PARM           TXYYMD           txn date
+     C                     ENDIF                           gcxpgm=gto506j1
+     C                     ENDIF                           gcxpgm=gto506jq
+    C*
+     C                     GOTO START
+     C                     ENDDO                           kg
+    C*
+     C                     ENDSR                           prtrpt
+    C*****************************************************************
+** ERR 89012345678901234567890123456789012345678901234567890
+                 From Date must be entered.                 01
+                 Invalid From Date entered.                 02
+       From Date cannot be greater than Today's Date.       03
+                  To Date must be entered.                  04
+                  Invalid To Date entered.                  05
+        To Date cannot be greater than Today's Date.        06
+                     Invalid Date Range.                    07
+                     Invalid Machine ID.                    08
+** TYP 890
+DAILY
+MONTHLY
+ADJUSTMENT

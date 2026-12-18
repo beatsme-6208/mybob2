@@ -1,0 +1,733 @@
+    H*****************************************************************
+     H** Program Name : GTO510                                       **
+    H** Created On   : 29/07/2008                                   **
+    H** Created By   : Chua Ee Shan                                 **
+    H** Description  : To read GL to write Monthly Txns to GTOHDR   **
+    H**              : & GTODTL                                     **
+    H*****************************************************************
+    H** Modified On  : 11/11/2010                                   **
+    H** Modified By  : Chua Ee Shan                                 **
+    H** Modification : to skip store with month processing required **
+    H**              : = 'n'o; to write gtohdx & gtodtx records     **
+    H*****************************************************************
+     FGLCNTL  IF  E           K        DISK
+     FGLMSTRL1IF  E           K        DISK
+     FGLMSTRL3IF  E           K        DISK
+     F            RGLMSTR                           KRENAMESTRL3
+     FGLSETD  IF  E           K        DISK
+     FGLSUMF  IF  E           K        DISK
+     FGLZREP  IF  E           K        DISK
+     FGTOCTL  UF  E           K        DISK
+     FGTOCTX  IF  E           K        DISK
+     FGTODTL  O   E           K        DISK                      A
+     FGTODTX  O   E           K        DISK                      A
+     FGTOHDR  O   E           K        DISK                      A
+     FGTOHDRL2IF  E           K        DISK
+     F            RGTOHDR                           KRENAMEHDRL2
+     FGTOHDX  IF  E           K        DISK                      A
+     FMENUPRF IF  E           K        DISK
+     FOPTIONS IF  E           K        DISK
+    E*****************************************************************
+     E                    P01        10 11 2             period 1 ary
+     E                    P02        10 11 2             period 2 ary
+     E                    P03        10 11 2             period 3 ary
+     E                    P04        10 11 2             period 4 ary
+     E                    P05        10 11 2             period 5 ary
+     E                    P06        10 11 2             period 6 ary
+     E                    P07        10 11 2             period 7 ary
+     E                    P08        10 11 2             period 8 ary
+     E                    P09        10 11 2             period 9 ary
+     E                    P10        10 11 2             period 10 ary
+     E                    P11        10 11 2             period 11 ary
+     E                    P12        10 11 2             period 12 ary
+     E                    PER        12 11 2             period array
+     E                    SUM        12 11 2             amount array
+     E                    TX         13 11 2             amount array
+    I*****************************************************************
+    I** period amount
+     I            DS
+     I                                        1  78 TY
+     I                                    P   1  78 TX
+    I** report format type 3
+     IFMT3        DS
+     I                                        1  35 DESC3
+     I                                       36  450FROM
+     I                                       36  390FROM1
+     I                                       40  420FROM2
+     I                                       43  450FROM3
+     I                                       48  48 ADDSUB
+     I                                       49  49 LEVEL3
+     I                                       50  50 SPBEF3
+     I                                       51  600TO
+     I                                       51  540TO1
+     I                                       55  570TO2
+     I                                       58  600TO3
+     I                                       61  620PCT1
+     I                                       61  62 PCT1X
+     I                                       63  63 SUPPRT
+     I                                       64  64 CRDR3
+     I                                       65  65 ABREL
+     I                                       66  77 LINSET
+     I                                       78  78 USEBEG
+    I** report format type 4
+     IFMT4        DS
+     I                                        1  35 DESC4
+     I                                       36  36 LEVEL4
+     I                                       37  37 CLEAR
+     I                                       38  38 SPBEF4
+     I                                       39  39 SPAFT4
+     I                                       40  40 CHBEF4
+     I                                       41  41 CHAFT4
+     I                                       42  430PCT2
+     I                                       42  43 PCT2X
+     I                                       44  44 CRDR4
+     I                                       45  45 SUPRT4
+    I** user id
+     I           SDS
+     I                                      254 263 USERID
+    C*****************************************************************
+    C*
+    C** key lists
+    C*
+     C           KEYHDR    KLIST
+     C                     KFLD           GCTMID           machine id
+     C                     KFLD           GCTSTR           store #
+     C                     KFLD           RUNSDT           run str date
+    C*
+     C           KEYHD1    KLIST
+     C                     KFLD           GCTMID           machine id
+     C                     KFLD           GCTSTR           store #
+    C*
+     C           KEYHD2    KLIST
+     C                     KFLD           GTHMID           machine id
+     C                     KFLD           GTHDAT           gto txn date
+     C                     KFLD           GTHSTR           store #
+     C                     KFLD           GTHTYP           daily/mthly
+    C*
+     C           KEYL1A    KLIST
+     C                     KFLD           GLCMP#           company #
+     C                     KFLD           FROM3            store #
+     C                     KFLD           FROM1            major #
+     C                     KFLD           FROM2            minor #
+    C*
+     C           KEYL1B    KLIST
+     C                     KFLD           GLCMP#           company #
+     C                     KFLD           FROM3            store #
+    C*
+     C           KEYL3A    KLIST
+     C                     KFLD           GLCMP#           company #
+     C                     KFLD           FROM3            store #
+     C                     KFLD           FROM2            minor #
+     C                     KFLD           FROM1            major #
+    C*
+     C           KEYL3B    KLIST
+     C                     KFLD           GLCMP#           company #
+     C                     KFLD           FROM3            store #
+     C                     KFLD           FROM2            minor #
+    C*
+     C           KEYSUM    KLIST
+     C                     KFLD           GLCMP#           company #
+     C                     KFLD           GLMAC1           major #
+     C                     KFLD           GLMAC2           minor #
+     C                     KFLD           GLMAC3           store #
+     C                     KFLD           RUNFCN           run fs cent
+     C                     KFLD           RUNFYY           run fs year
+    C*
+    C** to retrieve default gst code
+    C*
+     C                     MOVEL*BLANK    DEFGSC  2        def gst code
+     C           7503      CHAINOPTIONS              99
+     C  N99                MOVELCTLQAL    DEFGSC           def gst code
+    C*
+    C** to retrieve user no.
+    C*
+     C                     Z-ADD0         USERNO  50       user #
+     C           USERID    CHAINMENUPRF              99
+     C  N99                Z-ADDMENUSR    USERNO           user #
+    C*
+    C** to get current date
+    C*
+     C                     CALL 'DATE10'
+     C                     PARM           CURDMY  80       current date
+    C*
+     C                     Z-ADD0         CURYMD  80       current date
+     C                     CALL 'DAT507'
+     C                     PARM CURDMY    INDTE   80       in date
+     C                     PARM 'DMY'     INFORM  3        in format
+     C                     PARM 'YMD'     OTFORM  3        out format
+     C           CURYMD    PARM 0         OTDTE   80       out date
+    C*
+    C** to get company no., calendar century & date of current cycle
+    C*
+     C                     Z-ADD0         GLCMP#           company #
+     C                     Z-ADD0         GLCNCN           gl fs cent
+     C                     Z-ADD0         GLCNDT           gl fs date
+     C                     READ GLCNTL                   99
+    C*
+     C           GLCNDT    DIV  10000     GLCLYR  20       gl cal year
+     C                     MVR            GLCLMD  40       gl cal mmdd
+    C*
+     C                     Z-ADD0         GLCLYY  40       gl cal year
+     C                     CALL 'GETYR'
+     C                     PARM           GLCNCN           gl cal cent
+     C                     PARM           GLCLYR           gl cal year
+     C                     PARM 0         GLCLYY           gl cal year
+    C*
+     C           GLCLYY    MULT 10000     GLCYMD  80       gl cal ymd
+     C                     ADD  GLCLMD    GLCYMD           gl cal ymd
+    C*
+     C           GLCYMD    DIV  100       GLCLYM  60       gl cal yr/mm
+    C*
+    C** main processing
+    C*
+     C           *LOVAL    SETLLGTOCTL
+     C                     READ GTOCTL                   93
+     C           *IN93     DOWEQ'0'
+    C*
+    C** to select record status = 'a'ctive only
+    C*
+     C           GCTSTS    IFNE 'A'
+     C                     GOTO NXTCTL                     next gtoctl
+     C                     ENDIF                           gctsts<>'a'
+    C*
+    C** to skip record with month processing required = 'n'o
+    C*
+     C           GCTSTR    CHAINGTOCTX               92
+     C  N92                DO
+     C           GCXMTH    IFEQ 'N'
+     C                     GOTO NXTCTL                     next gtoctl
+     C                     ENDIF                           gcxmth='n'
+     C                     ENDDO                           n92
+    C*
+     C                     Z-ADDGCTNYM    NEXTYM  60       next yr/mth
+    C*
+    C** to compare next calendar year/month for monthly gto processing
+    C**   with current gl calendar year/month :-
+    C**   if equal => skip program;
+    C**   else (not equal) => run monthly gto processing until both
+    C**                       calendar year/month are equal
+    C*
+     C           NEXTYM    IFEQ GLCLYM
+     C                     GOTO NXTCTL                     next gtoctl
+    C*
+     C                     ELSE                            nextym<>glclym
+    C*
+    C** to calculate the no. of months to be processed
+    C*
+     C           GLCLYM    SUB  NEXTYM    NUMMTH  20       # of months
+     C           NUMMTH    IFGT 88
+     C                     SUB  88        NUMMTH           # of months
+     C                     ENDIF                           nummth>88
+    C*
+    C** to write monthly transactions
+    C*
+     C                     DO   NUMMTH
+    C*
+    C** to get run start date & its fiscal century, period & year
+    C*
+     C           NEXTYM    MULT 100       RUNSDT  80       run str date
+     C                     ADD  01        RUNSDT           run str date
+     C                     MOVE RUNSDT    RUNSDA  60       run str date
+    C*
+     C                     CALL 'GLPER'
+     C                     PARM           GLCMP#           company #
+     C                     PARM           RUNSDA           run date
+     C                     PARM 0         RUNFCN  10       run fs cent
+     C                     PARM 0         RUNFYR  20       run fs year
+     C                     PARM 0         RUNFPR  20       run period
+     C                     PARM *BLANK    RUNLIT  3        literal
+    C*
+     C                     Z-ADD0         RUNFYY  40       run fs year
+     C                     CALL 'GETYR'
+     C                     PARM           RUNFCN           run fs cent
+     C                     PARM           RUNFYR           run fs year
+     C                     PARM 0         RUNFYY           run fs year
+    C*
+    C** to get gl amount
+    C*
+     C                     MOVEA*ZEROS    P01              perd 1 array
+     C                     MOVEA*ZEROS    P02              perd 2 array
+     C                     MOVEA*ZEROS    P03              perd 3 array
+     C                     MOVEA*ZEROS    P04              perd 4 array
+     C                     MOVEA*ZEROS    P05              perd 5 array
+     C                     MOVEA*ZEROS    P06              perd 6 array
+     C                     MOVEA*ZEROS    P07              perd 7 array
+     C                     MOVEA*ZEROS    P08              perd 8 array
+     C                     MOVEA*ZEROS    P09              perd 9 array
+     C                     MOVEA*ZEROS    P10              perd 10 ary
+     C                     MOVEA*ZEROS    P11              perd 11 ary
+     C                     MOVEA*ZEROS    P12              perd 12 ary
+     C                     Z-ADD0         TOTGLA 112       tot gl amt
+     C           GCTRPT    SETLLGLZREP
+     C           GCTRPT    READEGLZREP                   98
+     C           *IN98     DOWEQ'0'
+    C*
+     C           RTYPE     CASEQ'3'       ACTDET           a/c dtl amt
+     C           RTYPE     CASEQ'4'       TOTDET           tot dtl amt
+     C                     ENDCS                           rtype
+    C*
+     C           GCTRPT    READEGLZREP                   98
+     C                     ENDDO                           *in98='0'
+    C*
+    C** to get run end date
+    C*
+     C           NEXTYM    MULT 100       RUNEDT  80       run end date
+     C                     ADD  31        RUNEDT           run end date
+    C*
+     C                     Z-ADD0         TOTTXN 112       tot txn amt
+     C                     Z-ADD0         TOTADJ 112       tot adj amt
+     C                     Z-ADD0         TGROSE 112       gross excGST
+     C                     Z-ADD0         TGROSI 112       gross incGST
+     C                     Z-ADD0         TDISCE 112       disc exc GST
+     C                     Z-ADD0         TDISCI 112       disc inc GST
+     C                     Z-ADD0         TGSTAM 112       gst amount
+     C           KEYHDR    SETLLGTOHDRL2
+     C           KEYHD1    READEGTOHDRL2                 94
+     C           *IN94     DOWEQ'0'
+    C*
+    C** to select gto txns within run date only
+    C*
+     C           GTHDAT    IFLT RUNSDT
+     C           GTHDAT    ORGT RUNEDT
+     C                     GOTO ENDADJ                     end adj
+     C                     ENDIF                           gthdat<runsdt
+    C*
+    C** to get txn & adjustment amounts
+    C*
+     C                     ADD  GTHAMT    TOTTXN           tot txn amt
+     C                     ADD  GTHADJ    TOTADJ           tot adj amt
+    C*
+    C** to get gross/discount/gst amounts
+    C*
+     C           KEYHD2    CHAINGTOHDX               91
+     C  N91                DO
+     C                     ADD  GHXGRE    TGROSE           gross excGST
+     C                     ADD  GHXGRI    TGROSI           gross incGST
+     C                     ADD  GHXDSE    TDISCE           disc exc GST
+     C                     ADD  GHXDSI    TDISCI           disc inc GST
+     C                     ADD  GHXGSA    TGSTAM           gst amount
+     C                     ENDDO                           n91
+    C*
+     C           KEYHD1    READEGTOHDRL2                 94
+     C                     ENDDO                           *in94='0'
+    C*
+    C           ENDADJ    TAG
+    C*
+    C** to write gtohdr record
+    C*
+     C                     MOVEL*BLANK    GTHMID           machine id
+     C                     MOVELGCTMID    GTHMID           machine id
+    C*
+     C           NEXTYM    MULT 100       GTHDAT           gto txn date
+     C                     ADD  99        GTHDAT           gto txn date
+    C*
+     C                     Z-ADDGCTSTR    GTHSTR           store #
+     C                     MOVEL*BLANK    GTHTYP           daily/mthly
+     C                     MOVEL'T'       GTHTYP           daily/mthly
+     C                     Z-ADDTOTTXN    GTHAMT           txn amount
+     C                     Z-ADDTOTADJ    GTHADJ           adj amount
+     C                     Z-ADDTOTGLA    GTHGLA           gl amount
+     C                     MOVEL*BLANK    GTHTFN           txn filename
+     C                     Z-ADDUSERNO    GTHPID           process by
+     C                     Z-ADDCURYMD    GTHPDT           process date
+     C                     TIME           GTHPTI           process time
+     C                     Z-ADD0         GTHSID           succ sbm by
+     C                     Z-ADD0         GTHSDT           succ sbm dte
+     C                     Z-ADD0         GTHSTI           succ sbm tme
+     C                     WRITERGTOHDR                    write gtohdr
+    C*
+    C** to write gtohdx record
+    C*
+     C                     MOVEL*BLANK    GHXMID           machine id
+     C                     MOVELGCTMID    GHXMID           machine id
+     C                     Z-ADDGTHDAT    GHXDAT           gto txn date
+     C                     Z-ADDGCTSTR    GHXSTR           store #
+     C                     MOVEL*BLANK    GHXTYP           daily/mthly
+     C                     MOVEL'T'       GHXTYP           daily/mthly
+     C                     Z-ADDTGROSE    GHXGRE           gross excGST
+     C                     Z-ADDTGROSI    GHXGRI           gross incGST
+     C                     Z-ADDTDISCE    GHXDSE           disc exc GST
+     C                     Z-ADDTDISCI    GHXDSI           disc exc GST
+     C                     Z-ADDTGSTAM    GHXGSA           gst amount
+     C                     WRITERGTOHDX                    write gtohdx
+    C*
+    C** to write gtodtl record
+    C*
+     C                     Z-ADDGTHSTR    GTDSTR           store #
+     C                     Z-ADDGTHDAT    GTDDAT           gto txn date
+     C                     MOVEL*BLANK    GTDTYP           daily/mthly
+     C                     MOVEL'T'       GTDTYP           daily/mthly
+     C                     MOVEL*BLANK    GTDTTY           gto txn type
+     C                     MOVEL'T'       GTDTTY           gto txn type
+     C                     Z-ADD00        GTDTXN           aud txn type
+     C                     Z-ADDGTHGLA    GTDAMT           txn amount
+     C                     Z-ADD0         GTDADJ           adj amount
+     C                     WRITERGTODTL                    write gtodtl
+    C*
+    C** to write gtodtx record
+    C*
+     C                     Z-ADDGTHSTR    GDXSTR           store #
+     C                     Z-ADDGTHDAT    GDXDAT           gto txn date
+     C                     MOVEL*BLANK    GDXTYP           daily/mthly
+     C                     MOVEL'T'       GDXTYP           daily/mthly
+     C                     MOVEL*BLANK    GDXTTY           gto txn type
+     C                     MOVEL'T'       GDXTTY           gto txn type
+     C                     Z-ADD00        GDXTXN           aud txn type
+     C                     Z-ADDGTHGLA    GDXGRE           gross excGST
+    C*
+    C** to get gst rate as at month-end
+    C*
+     C           GTHDAT    DIV  1000000   TXNCNT  20       txn century
+     C                     MVR            TXNYMD  60       txn ymd
+     C           TXNCNT    IFEQ 19
+     C                     Z-ADD0         TXNCEN  10       txn century
+     C                     ELSE                            txncnt<>19
+     C                     Z-ADD1         TXNCEN           txn century
+     C                     ENDIF                           txncnt=19
+    C*
+     C                     Z-ADD0         GSRATE  52       gst rate
+     C                     CALL 'GETGST'
+     C                     PARM           DEFGSC           def gst code
+     C                     PARM           TXNCEN           to century
+     C                     PARM           TXNYMD           to date
+     C                     PARM           GSRATE           gst rate
+     C                     PARM *BLANK    IVALID  1        valid
+     C           GSRATE    DIV  100       GSTRAT  52       gst rate
+    C*
+     C           GDXGRE    MULT GSTRAT    GDXGSA    H      gst amount
+    C*
+     C           GDXGRE    ADD  GDXGSA    GDXGRI           gross incGST
+     C                     Z-ADD0         GDXDSE           disc exc GST
+     C                     Z-ADD0         GDXDSI           disc inc GST
+     C                     WRITERGTODTX                    write gtodtx
+    C*
+    C** to get the next year/month
+    C*
+     C           NEXTYM    DIV  100       NEXTYY  40       next year
+     C                     MVR            NEXTMM  20       next month
+     C                     ADD  1         NEXTMM           next month
+    C*
+     C           NEXTMM    IFGT 12
+     C                     Z-ADD1         NEXTMM           next month
+     C                     ADD  1         NEXTYY           next year
+     C           NEXTYY    MULT 100       NEXTYM           next yr/mth
+     C                     ADD  NEXTMM    NEXTYM           next yr/mth
+    C*
+     C                     ELSE                            nextmm<=12
+    C*
+     C                     ADD  1         NEXTYM           next yr/mth
+     C                     ENDIF                           nextmm>12
+    C*
+     C                     ENDDO                           do nummth
+     C                     ENDIF                           nextym=glclym
+    C*
+     C           NEXTYM    IFNE GCTNYM
+     C                     Z-ADDNEXTYM    GCTNYM           next yr/mth
+     C                     UPDATRGTOCTL                    upd gtoctl
+     C                     ENDIF                           nextym<>gctnym
+    C*
+    C           NXTCTL    TAG
+     C                     READ GTOCTL                   93
+     C                     ENDDO                           *in93='0'
+    C*
+    C           END       TAG
+     C                     SETON                     LR
+    C*
+    C*****************************************************************
+    C** actdet -- to get account details                            **
+    C*****************************************************************
+     C           ACTDET    BEGSR
+    C*
+     C                     MOVEL*BLANK    FMT3             format 3
+     C                     MOVELDATA      FMT3             format 3
+    C*
+    C** to get account details
+    C*
+     C           LINSET    IFEQ *BLANK
+     C                     Z-ADDGCTSTR    FROM3            store #
+     C                     Z-ADDGCTSTR    TO3              store #
+     C                     EXSR GETAMT                     get amount
+    C*
+     C                     ELSE                            linset<>' '
+    C*
+     C           LINSET    SETLLGLSETD
+     C           LINSET    READEGLSETD                   97
+     C           *IN97     DOWEQ'0'
+     C                     Z-ADDGCTSTR    FRAC3            store #
+     C                     Z-ADDGCTSTR    TOAC3            store #
+    C*
+     C                     Z-ADDFRAC1     FROM1            major #
+     C                     Z-ADDFRAC2     FROM2            minor #
+     C                     Z-ADDFRAC3     FROM3            store #
+     C                     Z-ADDTOAC1     TO1              major #
+     C                     Z-ADDTOAC2     TO2              minor #
+     C                     Z-ADDTOAC3     TO3              store #
+     C                     MOVELSETAB     ABREL            abs/rel
+    C*
+     C                     EXSR GETAMT                     get amount
+    C*
+     C           LINSET    READEGLSETD                   97
+     C                     ENDDO                           *in97='0'
+     C                     ENDIF                           linset=' '
+    C*
+    C** to put amount into respective bucket
+    C*
+     C                     Z-ADDPER,1     PER01  112       period 1
+     C                     Z-ADDPER,2     PER02  112       period 2
+     C                     Z-ADDPER,3     PER03  112       period 3
+     C                     Z-ADDPER,4     PER04  112       period 4
+     C                     Z-ADDPER,5     PER05  112       period 5
+     C                     Z-ADDPER,6     PER06  112       period 6
+     C                     Z-ADDPER,7     PER07  112       period 7
+     C                     Z-ADDPER,8     PER08  112       period 8
+     C                     Z-ADDPER,9     PER09  112       period 9
+     C                     Z-ADDPER,10    PER10  112       period 10
+     C                     Z-ADDPER,11    PER11  112       period 11
+     C                     Z-ADDPER,12    PER12  112       period 12
+    C*
+     C           LEVEL3    IFNE 'X'
+     C                     MOVELLEVEL3    C2      10       counter 2
+     C                     DO   C2        C3      20       counter 3
+     C                     ADD  PER01     P01,C3           perd 1 ary
+     C                     ADD  PER02     P02,C3           perd 2 ary
+     C                     ADD  PER03     P03,C3           perd 3 ary
+     C                     ADD  PER04     P04,C3           perd 4 ary
+     C                     ADD  PER05     P05,C3           perd 5 ary
+     C                     ADD  PER06     P06,C3           perd 6 ary
+     C                     ADD  PER07     P07,C3           perd 7 ary
+     C                     ADD  PER08     P08,C3           perd 8 ary
+     C                     ADD  PER09     P09,C3           perd 9 ary
+     C                     ADD  PER10     P10,C3           perd 10 ary
+     C                     ADD  PER11     P11,C3           perd 11 ary
+     C                     ADD  PER12     P12,C3           perd 12 ary
+     C                     ENDDO                           do c2 c3
+     C                     ENDIF                           level3<>'x'
+    C*
+     C                     Z-ADD0         PER              period array
+    C*
+     C                     ENDSR                           actdet
+    C*****************************************************************
+    C** getamt -- to get amount                                     **
+    C*****************************************************************
+     C           GETAMT    BEGSR
+    C*
+    C** relative / absolute
+    C*
+     C           ABREL     IFEQ 'R'
+     C           KEYL3A    SETLLGLMSTRL3
+     C                     ELSE                            abrel<>'r'
+     C           KEYL1A    SETLLGLMSTRL1
+     C                     ENDIF                           abrel='r'
+    C*
+    C           NXTGLM    TAG
+     C                     SETOF                     96
+    C*
+    C** relative / absolute
+    C*
+     C           ABREL     IFEQ 'R'
+     C           KEYL3B    READEGLMSTRL3                 96
+     C                     ELSE                            abrel<>'r'
+     C           KEYL1B    READEGLMSTRL1                 96
+     C                     ENDIF                           abrel='r'
+    C*
+    C** gl account found in glmstr
+    C*
+     C  N96                DO
+     C           GLMAC1    CABLTFROM1     NXTGLM           next glmstr
+     C           GLMAC2    CABLTFROM2     NXTGLM           next glmstr
+    C*
+     C           GLMAC1    IFGT TO1
+     C           GLMAC2    ORGT TO2
+     C                     GOTO ENDGET                     end getamt
+     C                     ENDIF                           glmac1>to1
+    C*
+    C** to sum period amount
+    C*
+     C           KEYSUM    CHAINGLSUMF               95
+     C  N95                DO
+     C                     Z-ADD0         SUM              actual array
+     C           GLFORM    IFNE '1'
+     C           GLFORM    ANDNE'2'
+     C                     Z-ADDTX,1      SUM,1            amount 1
+     C                     Z-ADDTX,2      SUM,2            amount 2
+     C                     Z-ADDTX,3      SUM,3            amount 3
+     C                     Z-ADDTX,4      SUM,4            amount 4
+     C                     Z-ADDTX,5      SUM,5            amount 5
+     C                     Z-ADDTX,6      SUM,6            amount 6
+     C                     Z-ADDTX,7      SUM,7            amount 7
+     C                     Z-ADDTX,8      SUM,8            amount 8
+     C                     Z-ADDTX,9      SUM,9            amount 9
+     C                     Z-ADDTX,10     SUM,10           amount 10
+     C                     Z-ADDTX,11     SUM,11           amount 11
+     C                     Z-ADDTX,12     SUM,12           amount 12
+    C*
+     C                     ELSE                            glform=1/2
+    C*
+     C           GLDBEG    ADD  TX,1      SUM,1            actual 1
+     C           SUM,1     ADD  TX,2      SUM,2            actual 2
+     C           SUM,2     ADD  TX,3      SUM,3            actual 3
+     C           SUM,3     ADD  TX,4      SUM,4            actual 4
+     C           SUM,4     ADD  TX,5      SUM,5            actual 5
+     C           SUM,5     ADD  TX,6      SUM,6            actual 6
+     C           SUM,6     ADD  TX,7      SUM,7            actual 7
+     C           SUM,7     ADD  TX,8      SUM,8            actual 8
+     C           SUM,8     ADD  TX,9      SUM,9            actual 9
+     C           SUM,9     ADD  TX,10     SUM,10           actual 10
+     C           SUM,10    ADD  TX,11     SUM,11           actual 11
+     C           SUM,11    ADD  TX,12     SUM,12           actual 12
+     C                     ENDIF                           glform<>1/2
+    C*
+    C** to add or subtract amount from its respective bucket
+    C*
+     C                     DO   12        C1      20       counter 1
+     C           ADDSUB    IFEQ 'A'
+     C                     ADD  SUM,C1    PER,C1           period array
+     C                     ELSE                            addsub<>'a'
+     C                     SUB  SUM,C1    PER,C1           period array
+     C                     ENDIF                           addsub='a'
+     C                     ENDDO                           do 12 c1
+     C                     ENDDO                           n95
+    C*
+     C                     GOTO NXTGLM                     next glmstr
+     C                     ENDDO                           n96
+    C*
+     C           ENDGET    ENDSR                           getamt
+    C*****************************************************************
+    C** totdet -- to get total detail amount                        **
+    C*****************************************************************
+     C           TOTDET    BEGSR
+    C*
+     C                     MOVEL*BLANK    FMT4             format 4
+     C                     MOVELDATA      FMT4             format 4
+    C*
+     C           LEVEL4    IFNE 'X'
+     C                     MOVELLEVEL4    C4      10       counter 4
+     C                     Z-ADDP01,C4    TPER01 112       perd 1 tot
+     C                     Z-ADDP02,C4    TPER02 112       perd 2 tot
+     C                     Z-ADDP03,C4    TPER03 112       perd 3 tot
+     C                     Z-ADDP04,C4    TPER04 112       perd 4 tot
+     C                     Z-ADDP05,C4    TPER05 112       perd 5 tot
+     C                     Z-ADDP06,C4    TPER06 112       perd 6 tot
+     C                     Z-ADDP07,C4    TPER07 112       perd 7 tot
+     C                     Z-ADDP08,C4    TPER08 112       perd 8 tot
+     C                     Z-ADDP09,C4    TPER09 112       perd 9 tot
+     C                     Z-ADDP10,C4    TPER10 112       perd 10 tot
+     C                     Z-ADDP11,C4    TPER11 112       perd 11 tot
+     C                     Z-ADDP12,C4    TPER12 112       perd 12 tot
+     C                     ENDIF                           level4<>'x'
+    C*
+    C** to move period amount to its respective bucket
+    C*
+     C           CRDR4     IFEQ 'Y'
+     C                     Z-SUBTPER01    TPER01           perd 1 tot
+     C                     Z-SUBTPER02    TPER02           perd 2 tot
+     C                     Z-SUBTPER03    TPER03           perd 3 tot
+     C                     Z-SUBTPER04    TPER04           perd 4 tot
+     C                     Z-SUBTPER05    TPER05           perd 5 tot
+     C                     Z-SUBTPER06    TPER06           perd 6 tot
+     C                     Z-SUBTPER07    TPER07           perd 7 tot
+     C                     Z-SUBTPER08    TPER08           perd 8 tot
+     C                     Z-SUBTPER09    TPER09           perd 9 tot
+     C                     Z-SUBTPER10    TPER10           perd 10 tot
+     C                     Z-SUBTPER11    TPER11           perd 11 tot
+     C                     Z-SUBTPER12    TPER12           perd 12 tot
+     C                     ENDIF                           crdr4='y'
+    C*
+     C           CLEAR     IFEQ 'Y'
+     C                     DO   C4        C5      20       counter 5
+     C                     Z-ADD0         P01,C5           perd 1 ary
+     C                     Z-ADD0         P02,C5           perd 2 ary
+     C                     Z-ADD0         P03,C5           perd 3 ary
+     C                     Z-ADD0         P04,C5           perd 4 ary
+     C                     Z-ADD0         P05,C5           perd 5 ary
+     C                     Z-ADD0         P06,C5           perd 6 ary
+     C                     Z-ADD0         P07,C5           perd 7 ary
+     C                     Z-ADD0         P08,C5           perd 8 ary
+     C                     Z-ADD0         P09,C5           perd 9 ary
+     C                     Z-ADD0         P10,C5           perd 10 ary
+     C                     Z-ADD0         P11,C5           perd 11 ary
+     C                     Z-ADD0         P12,C5           perd 12 ary
+     C                     ENDDO                           do c4 c5
+     C                     ENDIF                           clear='y'
+    C*
+    C** to sum level 4 total only
+    C*
+     C           SUPRT4    IFNE 'Y'
+     C           CHBEF4    ANDEQ'='
+     C           CHAFT4    ANDEQ'='
+    C*
+    C** month txns for period 1
+    C*
+     C           RUNFPR    IFEQ 01
+     C                     ADD  TPER01    TOTGLA           tot gl amt
+     C                     ENDIF                           runfpr=01
+    C*
+    C** month txns for period 2
+    C*
+     C           RUNFPR    IFEQ 02
+     C                     ADD  TPER02    TOTGLA           tot gl amt
+     C                     ENDIF                           runfpr=02
+    C*
+    C** month txns for period 3
+    C*
+     C           RUNFPR    IFEQ 03
+     C                     ADD  TPER03    TOTGLA           tot gl amt
+     C                     ENDIF                           runfpr=03
+    C*
+    C** month txns for period 4
+    C*
+     C           RUNFPR    IFEQ 04
+     C                     ADD  TPER04    TOTGLA           tot gl amt
+     C                     ENDIF                           runfpr=04
+    C*
+    C** month txns for period 5
+    C*
+     C           RUNFPR    IFEQ 05
+     C                     ADD  TPER05    TOTGLA           tot gl amt
+     C                     ENDIF                           runfpr=05
+    C*
+    C** month txns for period 6
+    C*
+     C           RUNFPR    IFEQ 06
+     C                     ADD  TPER06    TOTGLA           tot gl amt
+     C                     ENDIF                           runfpr=06
+    C*
+    C** month txns for period 7
+    C*
+     C           RUNFPR    IFEQ 07
+     C                     ADD  TPER07    TOTGLA           tot gl amt
+     C                     ENDIF                           runfpr=07
+    C*
+    C** month txns for period 8
+    C*
+     C           RUNFPR    IFEQ 08
+     C                     ADD  TPER08    TOTGLA           tot gl amt
+     C                     ENDIF                           runfpr=08
+    C*
+    C** month txns for period 9
+    C*
+     C           RUNFPR    IFEQ 09
+     C                     ADD  TPER09    TOTGLA           tot gl amt
+     C                     ENDIF                           runfpr=09
+    C*
+    C** month txns for period 10
+    C*
+     C           RUNFPR    IFEQ 10
+     C                     ADD  TPER10    TOTGLA           tot gl amt
+     C                     ENDIF                           runfpr=10
+    C*
+    C** month txns for period 11
+    C*
+     C           RUNFPR    IFEQ 11
+     C                     ADD  TPER11    TOTGLA           tot gl amt
+     C                     ENDIF                           runfpr=11
+    C*
+    C** month txns for period 12
+    C*
+     C           RUNFPR    IFEQ 12
+     C                     ADD  TPER12    TOTGLA           tot gl amt
+     C                     ENDIF                           runfpr=12
+     C                     ENDIF                           suprt4<>'y'
+    C*
+     C                     ENDSR                           totdet
+    C*****************************************************************
