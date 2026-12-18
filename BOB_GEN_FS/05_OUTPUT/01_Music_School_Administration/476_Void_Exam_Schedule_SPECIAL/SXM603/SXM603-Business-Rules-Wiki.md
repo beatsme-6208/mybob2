@@ -137,11 +137,11 @@ Source: SXM603.RPG lines 320-327.
 
 ### BR-012: Batch search and view-only detail display
 Cmd 02 resets the batch number and calls SXM558 (Exam Schedule Batch Enquiry) to pick a
-batch. Cmd 03 performs the school access check and, when the batch header is not found, calls
-SXM542 in display-only mode (option '2') to show the schedule detail; when the header is
-found the program shows error 02. The branch/message pairing looks inverted and is flagged in
-the Functional Specification technical observations. The 08 Oct 2008 amendment added the
-call parameter indicating 'P' = Practical, 'W' = Written, blank = same as Practical.
+batch. Cmd 03 performs the school access check, requires a batch number (error 01) and, when
+the entered batch exists in the schedule header, calls SXM542 in display-only mode
+(option '2') to show the schedule detail; when it does not exist the program raises error 02.
+The 08 Oct 2008 amendment added the call parameter indicating 'P' = Practical, 'W' = Written,
+blank = same as Practical.
 Source: SXM603.RPG lines 93-149; SXM542 call parameters lines 131-139.
 
 ### BR-013: First/last batch scrolling
@@ -174,9 +174,9 @@ flowchart TD
     E --> C
     D -- Cmd03 --> F{SGM527 school access OK}
     F -- no --> C
-    F -- yes --> G{Batch header found}
-    G -- no --> H[Display-only view via SXM542]
-    G -- yes --> I[Error 02 batch not exist]
+    F -- yes --> G{Batch header exists}
+    G -- yes --> H[Display-only view via SXM542]
+    G -- no --> I[Error 02 batch not exist]
     H --> C
     I --> C
     D -- Enter without Cmd07 --> J{Access and status checks}
@@ -278,9 +278,6 @@ commented out (this is the SPECIAL behaviour -- see BR-005).
 
 - **SXM542 is not staged** (no folder, no README entry). The Cmd 03 display-only view is
   undocumented beyond its call parameters: "Unable to determine from source code."
-- **Cmd 03 branch looks inverted**: when the batch header IS found the program raises error
-  02 "not exist", and when it is NOT found it opens the display-only view. Documented
-  verbatim; flagged for review.
 - **Error 03 is unreachable** (commented-out rejection block, 09 Mar 2009 markers).
 - The SCHUAL chain in the access checks is commented out (09 Mar 2009 markers) and replaced
   by the SGM527 call.

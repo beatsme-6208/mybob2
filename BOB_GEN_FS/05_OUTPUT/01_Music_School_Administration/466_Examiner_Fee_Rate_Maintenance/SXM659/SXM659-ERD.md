@@ -217,7 +217,7 @@ provable from the staged sources.
 | Note | Detail |
 |---|---|
 | 2-part composite key | A fee rate is addressed by Grade Number + Effective Date; one grade can hold several rate records over time. |
-| Add vs change on one screen | Enter on SCRN1 requires an existing record (change); Cmd09 opens a blank Add form; save chains the key to decide UPDATE vs WRITE. |
+| Add vs change on one screen | Cmd07 on SCRN1 requires an existing record (change); Cmd09 opens a blank Add form; save chains the key to decide UPDATE vs WRITE. |
 | Clash protection is Add-mode only | The overlap/open-ended scan runs only when adding; editing dates does not re-run it. |
 | Open-ended dates stored as zero | End Date 0 means open-ended; the clash check substitutes 99999999 so the record blocks overlaps indefinitely. |
 | Delete guard | Cmd24 deletes only records whose stored Effective Date is after the system date. |

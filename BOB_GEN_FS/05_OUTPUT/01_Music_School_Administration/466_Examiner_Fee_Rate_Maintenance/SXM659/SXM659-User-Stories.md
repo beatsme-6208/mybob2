@@ -90,8 +90,7 @@ opens,
 
 #### Acceptance Criteria
 
-- Given I type an Exam Grade Code and a Rate Start Date on the search screen and press
-  Enter: the program validates the grade code (must not be blank, must exist), validates
+- Given I type an Exam Grade Code and a Rate Start Date on the search screen and press Cmd07 (Accept): the program validates the grade code (must not be blank, must exist), validates
   the date, and requires the fee-rate record to exist; on success the detail screen
   opens in change mode.
 - Given I press Cmd03: the Examiner Fee Rate search screen (SXM657, maintenance mode)

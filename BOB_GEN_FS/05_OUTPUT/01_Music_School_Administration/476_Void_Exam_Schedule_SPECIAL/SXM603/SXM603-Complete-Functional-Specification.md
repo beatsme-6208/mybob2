@@ -113,10 +113,9 @@ first / last record of the schedule header file.
 
 The program calls SGM527 with the signed-on user number and the entered school number; a
 result other than 'Y' raises error 05. A blank batch number raises error 01. The batch number
-is chained against the schedule header: when the header is NOT found the program calls SXM542
-in display-only mode (option '2', parameters: batch #, room time, from date, to date, base #,
-option, exam type) and returns; when the header IS found it raises error 02 "not exist".
-This branch/message pairing looks inverted and is flagged in section 23.
+is checked against the schedule header: when the batch exists the program calls SXM542 in
+display-only mode (option '2', parameters: batch #, room time, from date, to date, base #,
+option, exam type) and returns; when it does not exist it raises error 02 "not exist".
 
 ### 3.3 Display build (subroutine GETREC)
 
@@ -190,9 +189,9 @@ flowchart TD
     E --> C
     D -- Cmd03 --> F{SGM527 school access OK}
     F -- no --> C
-    F -- yes --> G{Batch header found}
-    G -- no --> H[Display-only view via SXM542]
-    G -- yes --> I[Error 02 batch not exist]
+    F -- yes --> G{Batch header exists}
+    G -- yes --> H[Display-only view via SXM542]
+    G -- no --> I[Error 02 batch not exist]
     H --> C
     I --> C
     D -- Enter without Cmd07 --> J{Access and status checks}
@@ -218,7 +217,7 @@ flowchart TD
 | CLP auth | CANCOD = 'OK' | else end without opening the screen |
 | School access (view + void) | SGM527 returns 'Y' | else error 05 |
 | Batch number | not zero | else error 01 |
-| Header resolves (GETREC) | SXMSDH chain hit | else clear display, error 02 |
+| Header resolves (GETREC) | SXMSDH record exists | else clear display, error 02 |
 | Completed-record scan | any detail status 'C' | found flag set; rejection block commented out (no effect) |
 | Already voided | header status = 'V' | error 04 |
 | Cmd 07 pressed | indicator KG set | else redisplay, no changes |
@@ -787,6 +786,10 @@ fundamental-exam scan is a nested read loop per detail row.
 ### 23.2 Notable Patterns
 - Named indicator KG = Cmd 07 (same family pattern as SXM563, whose source labels the
   following block "Cmd 07 - Accept Records").
+- Indicator convention: after CHAIN / SETLL+READE the FOUND path is the N-indicator branch
+  (N91 / N87 / N99) and the plain-indicator branch is the not-found path -- consistent
+  across this program family (the same convention underlies the validated SXM554 / 439
+  document set). Business behaviour is documented in normal terms accordingly.
 - KRENAMESDDLOG gives SXMSDD a second key path for the application-number scan.
 - Error line pattern: MOVELERR,n ERROR + SETON 21 + GOTO START.
 
@@ -794,8 +797,6 @@ fundamental-exam scan is a nested read loop per detail row.
 - SXM542: not staged, no README entry -- behaviour beyond call parameters is "Unable to
   determine from source code."
 - Physical file definitions for all SX*/GM* files not staged; layouts inferred from usage.
-- Cmd 03 branch/message pairing looks inverted (error 02 raised when the header IS found;
-  display-only view opened when it is NOT found) -- documented verbatim, flagged for review.
 
 ### 23.4 Commented-out / removed code
 - Lines 210-214: the FOUND-based rejection block raising error 03 "Schedule had been updated,
