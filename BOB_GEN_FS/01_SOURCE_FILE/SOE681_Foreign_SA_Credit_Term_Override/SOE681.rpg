@@ -1,0 +1,175 @@
+    šH*****************************************************************
+     H** Program Name : SOE681                                       **
+    šH** Created On   : 12/12/2007                                   **
+    šH** Created By   : Lim Swee Ann                                 **
+    šH** Description  : Customer FSO CREDIT TERM Override            **
+    šH*****************************************************************
+     FSOE681FMCF  E                    WORKSTN
+     FARCUST  IF  E           K        DISK
+     FINVDAT  IF  E                    DISK                           UC
+     FMENUCTL IF  E                    DISK                           UC
+     FOPTIONS IF  E           K        DISK                           UC
+     FSOEFOH  UF  E           K        DISK
+    šE*****************************************************************
+     E                    ERR     1   8 60               error messages
+    šI*****************************************************************
+    šI** user id
+     I           SDS
+     I                                      254 263 USERID
+    šC*****************************************************************
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+    šC*
+    šC** to retrieve current date
+    šC*
+     C                     Z-ADD0         SYSDAT           current date
+     C                     CALL 'DATE10'
+     C                     PARM 0         SYSDAT           current date
+    šC*
+     C                     OPEN INVDAT
+     C           1         CHAININVDAT               99
+     C                     CLOSEINVDAT
+    šC*
+    šC** to retrieve users accessible to this program
+    šC*
+     C                     MOVEL*BLANK    USER01 10        user 1
+     C                     MOVEL*BLANK    USER02 10        user 2
+     C                     MOVEL*BLANK    USER03 10        user 3
+     C                     MOVEL*BLANK    USER04 10        user 4
+     C                     OPEN OPTIONS
+     C           9517      CHAINOPTIONS              99
+     C  N99                MOVELCTLQAL    USER01           user 1
+     C           9518      CHAINOPTIONS              99
+     C  N99                MOVELCTLQAL    USER02           user 2
+     C           9519      CHAINOPTIONS              99
+     C  N99                MOVELCTLQAL    USER03           user 3
+     C           9520      CHAINOPTIONS              99
+     C  N99                MOVELCTLQAL    USER04           user 4
+     C                     CLOSEOPTIONS
+    šC*
+    ˜C           SCR0      TAG
+    šC*
+    šC** cmd 01 = return
+    šC*
+     C   KA                GOTO END                        ka
+    šC*
+    šC** to validate whether user can access to this program
+    šC*
+     C           USERID    IFNE USER01
+     C           USERID    ANDNEUSER02
+     C           USERID    ANDNEUSER03
+     C           USERID    ANDNEUSER04
+     C                     EXFMTSCRN2
+     C                     GOTO SCR0
+     C                     ENDIF                           userid<>user01
+    šC*
+    ˜C           START     TAG
+     C                     Z-ADD0         INCUST           customer #
+     C                     MOVEL*BLANK    NAME             cust name
+     C                     Z-ADD0         INFSO            PI#
+    šC*
+    ˜C           SCR1      TAG
+     C                     EXFMTSCRN1
+     C                     MOVEA'00'      *IN,20
+     C                     MOVEL*BLANK    ERROR
+    šC*
+    šC** cmd 01 = return
+    šC*
+     C   KA                GOTO END                        ka
+    šC*
+    šC*
+     C   KD                DO
+     C                     CALL 'SOE602'
+     C                     PARM           XFSA    80
+     C                     PARM           XCUS    90
+     C                     PARM 'Y'       ALLOW   1
+     C           XFSA      IFNE 0                           RESTORE
+     C                     Z-ADDXFSA      INFSO
+     C                     ENDIF
+     C                     ENDDO
+    šC** to validate if customer has any outstanding payment
+    šC*
+     C           INFSO     IFEQ 0
+     C                     SETON                     21
+     C                     MOVELERR,8     ERROR
+     C                     GOTO SCR1
+     C                     ENDIF
+    šC*
+     C           INFSO     CHAINSOEFOH              N95
+     C   95                DO
+     C                     SETON                     21
+     C                     MOVELERR,7     ERROR
+     C                     GOTO SCR1
+     C                     ENDDO
+    šC*
+     C  N95                DO
+     C*
+     C           FOHSTS    IFNE 'P'
+     C                     SETON                     21
+     C                     MOVELERR,6     ERROR
+     C                     GOTO SCR1
+     C                     ENDIF
+     C*
+     C           FOHREA    IFNE 'O'
+     C                     SETON                     21
+     C                     MOVELERR,4     ERROR
+     C                     GOTO SCR1
+     C                     ENDIF                           pihpst=' '
+     C*
+     C                     ENDDO                           *in95='0'
+    šC*
+     C                     Z-ADDFOHCUS    INCUST
+     C                     MOVEL*BLANK    NAME             cust name
+     C           INCUST    CHAINARCUST               98
+     C  N98                DO
+     C           CSBUSN    IFNE *BLANK
+     C                     MOVELCSBUSN    NAME             cust name
+     C                     ELSE                            csbusn=' '
+     C                     CALL 'ARR004'
+     C                     PARM           CSFRST           first name
+     C                     PARM           CSLAST           last name
+     C                     PARM           CSMAID           maiden name
+     C                     PARM *BLANK    NAME             cust name
+     C                     ENDIF                           csbusn<>' '
+     C                     ENDDO                           n98
+    šC*
+     C   KC                DO
+     C                     CALL 'SOE604'
+     C                     PARM INFSO     XFSA    80
+     C                     ENDDO
+    šC*
+     C   KB                DO
+     C                     CALL 'SOE699'
+     C                     PARM INCUST    YCUS    90
+     C                     ENDDO
+    šC*
+     C  NKG                GOTO SCR1                       nkg
+    šC*
+     C           INFSO     CHAINSOEFOH               92
+     C  N92                DO
+     C                     MOVEL'A'       FOHSTS
+     C                     MOVEL*BLANK    FOHREA
+     C                     MOVELUSERID    FOUPID
+     C                     Z-ADDDATCUR    FOUPDT
+     C                     Z-ADDDATCEN    FOUPCN
+     C                     MOVELUSERID    FOAPID
+     C                     Z-ADDDATCUR    FOAPDT
+     C                     Z-ADDDATCEN    FOAPCN
+     C                     TIME           FOAPTM
+     C                     UPDATRSOEFOH                    upd soepih
+     C                     ENDDO                           n92
+    šC*
+    ˜C           END       TAG
+     C                     SETON                     LR
+    šC*
+    šC*****************************************************************
+** ERR 89012345678901234567890123456789012345678901234567890
+              Customer no. must be entered.                 01
+              Invalid Customer no. entered.                 02
+           Local Currency Customer not allowed.             03
+   Customer does not have any outstanding PIs for payment.  04
+   Proforma Invoice had been override previously !          05
+   Foreign Sales Order not in pending status !              06
+   Foreign Sales Order not found !                          07
+   Foreign Sales Order must be entered !                    08

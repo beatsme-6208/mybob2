@@ -1,0 +1,305 @@
+    šH*****************************************************************
+     H** Program Name : ARR573                                       **
+    šH** Created On   : 14/03/2013                                   **
+    šH** Created By   : Chua Ee Shan                                 **
+    šH** Description  : Salesperson Department Setup File Maintenance**
+    šH*****************************************************************
+     FARR573FMCF  E                    WORKSTN
+     FARRUSR  IF  E           K        DISK
+     FARSLSP  IF  E           K        DISK
+     FARSLSY  UF  E           K        DISK                      A
+     FARSLDP  IF  E           K        DISK
+     FGLCNTL  IF  E           K        DISK
+     FMENUCTL IF  E                    DISK                           UC
+     FMENUPRF IF  E           K        DISK                           UC
+     FSYSEMX  IF  E           K        DISK
+    šE*****************************************************************
+     E                    ERR     1   9 65               error messages
+    šI*****************************************************************
+    šI** user id
+     I           SDS
+     I                                      254 263 USERID
+    šC*****************************************************************
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+    šC*
+    šC** to retrieve current date
+    šC*
+     C                     Z-ADD0         SYSDAT           current dmyy
+     C                     CALL 'DATE10'
+     C                     PARM 0         SYSDAT           current dmyy
+    šC*
+     C                     Z-ADD0         CUYYMD  80       current yymd
+     C                     CALL 'DAT507'
+     C                     PARM SYSDAT    INDAT   80       in date
+     C                     PARM 'DMY'     INFORM  3        in format
+     C                     PARM 'YMD'     OTFORM  3        out format
+     C           CUYYMD    PARM 0         OUTDAT  80       out date
+    šC*
+    šC** to retrieve user no.
+    šC*
+     C                     Z-ADD0         USERNO  50       user #
+     C                     OPEN MENUPRF
+     C           USERID    CHAINMENUPRF              99
+     C  N99                Z-ADDMENUSR    USERNO           user #
+     C                     CLOSEMENUPRF
+    šC*
+    šC** to retrieve company no.
+    šC*
+     C                     Z-ADD0         GLCMP#           company #
+     C                     READ GLCNTL                   99
+    šC*
+    šC** key lists
+    šC*
+     C           KEYLSY    KLIST
+     C                     KFLD           SLSPNO           salesperson#
+     C                     KFLD           EFYYMD           effect yymd
+    šC*
+     C           KEYSLP    KLIST
+     C                     KFLD           GLCMP#           company #
+     C                     KFLD           SLSPNO           salesperson#
+    šC*
+    šC** to validate whether user has the authority to access
+    šC*
+    ˜C           SCR0      TAG
+    šC*
+    šC** cmd 01 = return
+    šC*
+     C   KA                GOTO END                        ka
+    šC*
+     C           USERNO    CHAINARRUSR               98
+     C   98                DO
+     C                     EXFMTSCRN3
+     C                     GOTO SCR0
+     C                     ENDDO                           98
+    šC*
+    ˜C           START     TAG
+     C                     Z-ADD0         SLSPNO           salesperson#
+     C                     MOVEL*BLANK    EMXNAM           slsprsn name
+     C                     Z-ADD0         EFDMYY           effect dmyy
+     C                     SETOF                     11
+    šC*
+    šC** screen one
+    šC*
+    ˜C           SCR1      TAG
+     C                     EXFMTSCRN1
+     C                     MOVEL*BLANK    ERROR
+     C                     MOVEA'00'      *IN,21
+    šC*
+    šC** cmd 01 = return
+    šC*
+     C   KA                GOTO END                        ka
+    šC*
+    šC** cmd 03 = file search
+    šC*
+     C   KC                DO
+     C                     CALL 'ARR574'
+     C                     PARM 0         SLPNUM  50       salesperson#
+     C                     PARM 0         EFDATE  80       effect dmyy
+     C           SLPNUM    IFNE 0
+     C           EFDATE    ANDNE0
+     C                     Z-ADDSLPNUM    SLSPNO           salesperson#
+     C                     Z-ADDEFDATE    EFDMYY           effect dmyy
+     C                     MOVEL*BLANK    EMXNAM           slsprsn name
+     C           KEYSLP    CHAINSYSEMX               97
+     C                     ENDIF                           slpnum<>0
+     C                     ENDDO                           kc
+    šC*
+    šC** cmd 05 = print file
+    šC*
+     C   KE                CALL 'ARR575'                   ke
+    šC*
+    šC** to validate salesperson no.
+    šC*
+     C           SLSPNO    IFEQ 0
+     C                     SETON                     21
+     C                     MOVELERR,1     ERROR
+     C                     MOVEL*BLANK    EMXNAM           slsprsn name
+     C                     GOTO SCR1
+    šC*
+     C                     ELSE                            slspno<>0
+    šC*
+     C           SLSPNO    CHAINARSLSP               96
+     C   96                DO
+     C                     SETON                     21
+     C                     MOVELERR,2     ERROR
+     C                     MOVEL*BLANK    EMXNAM           slsprsn name
+     C                     GOTO SCR1
+     C                     ENDDO                           96
+    šC*
+     C                     MOVEL*BLANK    EMXNAM           slsprsn name
+     C           KEYSLP    CHAINSYSEMX               97
+     C                     ENDIF                           slspno=0
+    šC*
+    šC** to validate effective date
+    šC*
+     C           EFDMYY    IFEQ 0
+     C                     SETON                     22
+     C                     MOVELERR,3     ERROR
+     C                     GOTO SCR1
+    šC*
+     C                     ELSE                            efdmyy<>0
+    šC*
+     C                     CALL 'DAT514'
+     C                     PARM           EFDMYY           effect dmyy
+     C                     PARM *BLANK    ERRFLG  1        error flag
+     C           ERRFLG    IFEQ 'Y'
+     C                     SETON                     22
+     C                     MOVELERR,4     ERROR
+     C                     GOTO SCR1
+     C                     ELSE                            errflg<>'y'
+     C                     CALL 'DAT506'
+     C                     PARM           EFDMYY           effect dmyy
+     C                     PARM *BLANK    ERFLAG  1        error flag
+     C                     PARM *BLANK    ERRMSG 34        error msg
+     C           ERFLAG    IFEQ 'Y'
+     C                     SETON                     22
+     C                     MOVELERRMSG    ERROR
+     C                     GOTO SCR1
+     C                     ENDIF                           erflag='y'
+     C                     ENDIF                           errflg='y'
+    šC*
+     C                     Z-ADD0         EFYYMD  80       effect yymd
+     C                     CALL 'DAT507'
+     C                     PARM EFDMYY    INDAT            in date
+     C                     PARM 'DMY'     INFORM           in format
+     C                     PARM 'YMD'     OTFORM           out format
+     C           EFYYMD    PARM 0         OUTDAT           out date
+     C                     ENDIF                           efdmyy=0
+    šC*
+     C  NKG                GOTO SCR1                       nkg
+    šC*
+    šC** to retrieve record if exists
+    šC*
+     C                     SETON                     10
+     C                     MOVEL*BLANK    DPTCOD           dept code
+     C                     MOVEL*BLANK    ADPDSC           dept desc
+     C           KEYLSY    CHAINARSLSY              N95
+     C   95                SETOF                     10
+     C  N95                DO
+     C                     MOVEL*BLANK    DPTCOD           dept code
+     C                     MOVELASYSDP    DPTCOD           dept code
+     C                     MOVEL*BLANK    ADPDSC           dept desc
+     C           DPTCOD    CHAINARSLDP               94
+    šC*
+     C           EFYYMD    IFLE CUYYMD
+     C                     SETOF                     10
+     C                     ENDIF                           efyymd<=cuyymd
+     C                     ENDDO                           n95
+    šC*
+    šC** screen two
+    šC*
+    ˜C           SCR2      TAG
+     C                     EXFMTSCRN2
+     C                     MOVEL*BLANK    ERROR
+     C                     MOVEA'0'       *IN,23
+    šC*
+    šC** cmd 01 = return
+    šC*
+     C   KA                GOTO START                      ka
+    šC*
+    šC** cmd 03 = salesperson department code search
+    šC*
+     C   KC                DO
+     C                     CALL 'ARR571'
+     C                     PARM *BLANK    DEPCDE 20        dept code
+     C           DEPCDE    IFNE *BLANK
+     C                     MOVEL*BLANK    DPTCOD           dept code
+     C                     MOVELDEPCDE    DPTCOD           dept code
+     C                     MOVEL*BLANK    ADPDSC           dept desc
+     C           DPTCOD    CHAINARSLDP               94
+     C                     ENDIF                           depcde<>' '
+     C                     ENDDO                           kc
+    šC*
+    šC** cmd 24 = delete
+    šC*
+     C   KY 10             DO
+     C           *IN11     IFEQ '0'
+     C                     MOVELERR,8     ERROR
+     C                     SETON                     11
+     C                     GOTO SCR2
+    šC*
+     C                     ELSE                            *in11<>'0'
+    šC*
+     C           KEYLSY    CHAINARSLSY               93
+     C  N93                DELETRARSLSY                    del arslsy
+    šC*
+     C                     GOTO START
+     C                     ENDIF                           *in11='0'
+     C                     ENDDO                           ky 10
+    šC*
+     C                     SETOF                     11
+    šC*
+    šC** to validate department code
+    šC*
+     C           DPTCOD    IFEQ *BLANK
+     C                     SETON                     23
+     C                     MOVELERR,5     ERROR
+     C                     MOVEL*BLANK    ADPDSC           dept desc
+     C                     GOTO SCR2
+    šC*
+     C                     ELSE                            dptcod<>' '
+    šC*
+     C                     MOVEL*BLANK    ADPDSC           dept desc
+     C           DPTCOD    CHAINARSLDP               92
+     C   92                DO
+     C                     SETON                     23
+     C                     MOVELERR,6     ERROR
+     C                     MOVEL*BLANK    ADPDSC           dept desc
+     C                     GOTO SCR2
+     C                     ENDDO                           92
+    šC*
+     C  N92                DO
+     C           ADPSTS    IFNE 'A'
+     C                     SETON                     23
+     C                     MOVELERR,7     ERROR
+     C                     GOTO SCR2
+     C                     ENDIF                           adpsts<>'a'
+     C                     ENDDO                           n92
+     C                     ENDIF                           dptcod=' '
+    šC*
+     C  NKG                GOTO SCR2                       nkg
+    šC*
+    šC** cmd 07 = accept (at screen two)
+    šC*
+     C   KG                DO
+     C                     TIME           TTIME   60       current time
+    šC*
+    šC** to write/update arslsy
+    šC*
+     C           KEYLSY    CHAINARSLSY               91
+    šC*
+     C                     Z-ADDSLSPNO    ASYSLP           salesperson#
+     C                     Z-ADDEFYYMD    ASYEFD           effect yymd
+     C                     MOVEL*BLANK    ASYSDP           dept code
+     C                     MOVELDPTCOD    ASYSDP           dept code
+     C                     Z-ADDUSERNO    ASYLUB           updated by
+     C                     Z-ADDCUYYMD    ASYLUD           updated date
+     C                     Z-ADDTTIME     ASYLUT           updated time
+    šC*
+     C  N91                UPDATRARSLSY                    upd arslsy
+    šC*
+     C   91                DO
+     C                     Z-ADDUSERNO    ASYCBY           created by
+     C                     Z-ADDCUYYMD    ASYCDT           created date
+     C                     Z-ADDTTIME     ASYCTI           created time
+     C                     WRITERARSLSY                    write arslsy
+     C                     ENDDO                           91
+    šC*
+     C                     GOTO START
+     C                     ENDDO                           kg
+    šC*
+    ˜C           END       TAG
+     C                     SETON                     LR
+    šC*
+    šC*****************************************************************
+** ERR 8901234567890123456789012345678901234567890123456789012345
+                 Salesperson no. must be entered.                01
+                 Invalid Salesperson no. entered.                02
+                 Effective Date must be entered.                 03
+                 Invalid Effective Date entered.                 04
+          Salesperson Department Code must be entered.           05
+          Invalid Salesperson Department Code entered.           06
+          Salesperson Department Code is not 'A'ctive.           07
+Press CMD 24 again to confirm deletion of Salesperson Dept Code. 08

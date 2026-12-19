@@ -1,0 +1,529 @@
+    H*****************************************************************
+    H*  MODIFIED ON :  04/08/93                                      *
+    H*  PROGRAMMER  :  NG YEN HING                                   *
+    H*  YAMAHA REQ  :  Y10001                                        *
+    H*  NOTES       :  TO ALLOW CHANGING ALL THE CASHIERING          *
+    H*              :  TRANSACTION DETAILS TO THE DATE SPECIFIED     *
+    H*****************************************************************
+    H*  DATE MODIFIED :  5th September 1995                          *
+    H*  MODIFIED BY   :  Jacinta Kong                                *
+    H*  YAMAHA REQ#   :  960067                                      *
+    H*  NOTES         :  Include calling of MSGJOBQ to inform users  *
+    H*                   that the job has been submitted to Batch    *
+    H*****************************************************************
+    F* Modified On  : 02/10/1998                                     *
+    F* Modified By  : Chua Ee Shan                                   *
+    F* Modification : display/input dates in dd/mm/yyyy format       *
+    H*****************************************************************
+    F* Modified On  : 08/01/1999                                     *
+    F* Modified By  : Chua Ee Shan                                   *
+    F* Modification : upon accept, prompt second screen for user     *
+    F*              : to select bank registers to update BNKDPH file *
+    H*****************************************************************
+    H** Modified On  : 09/07/2007                                   **
+    H** Modified By  : Chua Ee Shan                                 **
+    H** Modification : to extend bank-in payment mode length        **
+    H*****************************************************************
+    H** Modified On  : 02/07/2010                                   **
+    H** Modified By  : Chua Ee Shan                                 **
+    H** Modification : to check Change Txn Date must be less than   **
+    H**              : Cashiering Txn Date                          **
+    H*****************************************************************
+    H** Modified On  : 06/05/2015                                   **
+    H** Modified By  : Chua Ee Shan                                 **
+    H** Modification : to check Change Txn Date can only be         **
+    H**              : backdated 1 month from current month         **
+    H*****************************************************************
+ces  FARR903FMCF  E                    WORKSTN      KINFDS INFDS
+ces  F                                        RRN   KSFILE SCRN3
+     FARCSHR  IF  E           K        DISK
+     FARDETLL2IF  E           K        DISK
+     FINVDAT  IF  E                    DISK                           UC
+     FMENUCTL IF  E                    DISK                           UC
+     FTBLSTR  IF  E           K        DISK
+ces--FGLCNTL  IF  E           K        DISK
+ |   FBNKDPH  UF  E           K        DISK
+ |   FBNKDPHL4IF  E           K        DISK
+ |   F            RBNKDPH                           KRENAMEDPHL4
+ces--FSYSEMPL2IF  E           K        DISK
+    E*****  Array Specifications  ************************************
+ces  E                    ERR     1  14 65               Error Messages
+    I**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+ces-I** bank g/l a/c no.
+ |   I            DS
+ |   I                                        1  100XBKACT
+ |   I                                        1   40BNKMAJ
+ |   I                                        5   70BNKMIN
+ |   I                                        8  100BNKSTR
+ |   I            DS
+ |   I                                        1   60CSYMD
+ |   I                                        1   40CSYM
+ |   I                                        1   20CSYY
+ |   I                                        3   40CSMM
+ |   I                                        5   60CSDD
+ |   I            DS
+ |   I                                        1   40PVYM
+ |   I                                        1   20PVYY
+ |   I                                        3   40PVMM
+ |   I            DS
+ |   I                                        1   60CGYMD
+ |   I                                        1   40CGYM
+ |  I** subfile location
+ |   IINFDS       DS
+ |   I                                    B 378 3790SFLLOC
+ |  I** user id
+ |   I           SDS
+ces- I                                      254 263 USERID
+    C*****  Calculation Specifications  ******************************
+     C           *LIKE     DEFN DATCEN    CSHCEN
+     C           *LIKE     DEFN DATCEN    CHGCEN
+     C           *LIKE     DEFN DATCUR    CSHYMD
+     C           *LIKE     DEFN DATCUR    CHGYMD
+     C           *LIKE     DEFN DATCUR    QDATE
+     C           *LIKE     DEFN CHRTYP    XHRTYP
+     C           *LIKE     DEFN DRWSTS    XRWSTS
+     C*
+ces  C                     Z-ADD11        SCRNSZ  50       screen size
+     C*
+     C           KEYDTL    KLIST
+     C                     KFLD           INCSH#
+     C                     KFLD           XRWSTS
+     C                     KFLD           INDRW#
+     C                     KFLD           INSTR#
+     C                     KFLD           CSHCEN
+     C                     KFLD           CSHYMD
+     C                     KFLD           XHRTYP
+    C*
+ces- C           KEYDPH    KLIST
+ |   C                     KFLD           XCMP#            company #
+ |   C                     KFLD           XBKMAJ           major #
+ |   C                     KFLD           XBKMIN           minor #
+ |   C                     KFLD           XBKSTR           store #
+ |   C                     KFLD           BKREG#           register #
+ |  C*
+ |   C           KEYDP4    KLIST
+ |   C                     KFLD           CSHCEN           collect cent
+ |   C                     KFLD           CSHYMD           collect date
+ces- C                     KFLD           XCSHR#           cashier #
+     C*
+ces  C                     READ GLCNTL                   99
+ces  C  N99                Z-ADDGLCMP#    XCMP#   30       company #
+     C*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+     C*
+     C                     OPEN INVDAT
+     C           1         CHAININVDAT               99
+     C                     CLOSEINVDAT
+     C*
+ces--C                     Z-ADD0         SYSDAT
+ |   C                     CALL 'DATE10'
+ces--C                     PARM 0         SYSDAT
+     C*
+     C                     CALL 'DATCHG'
+     C                     PARM DATCUR    INDATE  60
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'SYS'     OTFORM  3
+     C           QDATE     PARM           OTDATE  60
+     C                     PARM           OTCENT  10
+     C*
+ces--C                     Z-ADD0         XQDATE  80
+ |   C                     CALL 'DAT505'
+ |   C                     PARM           DATCEN
+ |   C                     PARM           QDATE
+ces--C                     PARM 0         XQDATE
+     C*
+     C                     CALL 'ARR829'
+     C                     PARM 'S'       LEVEL   1
+     C                     PARM           NAME   30
+     C                     PARM           USRNBR  50
+     C                     PARM           CMDKEY  1
+     C                     PARM           VALUSR  1
+     C*
+    -C           CMDKEY    IFNE '7'
+   | C           VALUSR    ORNE 'Y'
+   | C                     GOTO END
+    -C                     ENDIF                           CMDKEY/VALUSR
+     C*
+     C*================================================================
+     C* DISPLAY SCREEN 1
+     C*----- Initialize Variables
+ces  C***                  Z-ADDQDATE     CSHDAT
+ces  C***                  Z-ADDQDATE     CHGDAT
+ces  C                     Z-ADDXQDATE    XCSHDT
+ces  C                     Z-ADDXQDATE    XCHGDT
+     C*
+    C           START     TAG
+     C                     EXFMTSCRN1
+     C                     MOVEL*BLANKS   ERROR
+     C                     SETOF                     212223
+ces  C                     SETOF                     242526
+     C*
+    C*---- Cmd 01 = Return
+     C   KA                GOTO END
+     C*
+    C*---- Cmd 03 = Store Search
+   --C   KC                DO
+  |  C                     CALL 'TBL009'
+  |  C                     PARM           INNUMB  30
+  |  C*
+  | -C           INNUMB    IFEQ 0
+  || C                     GOTO START
+  | -C                     ENDIF                           INNUMB = 0
+  |  C*
+  | -C           INSTR#    IFNE 0
+  || C                     Z-ADDINNUMB    INSTR#
+  | -C                     ENDIF                           INSTR# <> 0
+   --C                     ENDDO                           KC
+     C*
+     C*---Validate cashiering transaction date
+     C*---- The Date entered must be entered
+ces  C***        CSHDAT    IFEQ 0
+ces  C           XCSHDT    IFEQ 0
+   | C                     SETON                     21
+   | C                     MOVELERR,1     ERROR
+   | C                     GOTO START
+     C*
+ces  C                     ELSE                            xcshdt<>0
+     C*
+ces--C                     Z-ADD0         CSHCEN
+ |   C                     Z-ADD0         CSHDAT  60
+ |   C                     CALL 'DAT505'
+ |   C                     PARM 0         CSHCEN
+ |   C                     PARM 0         CSHDAT
+ces--C                     PARM           XCSHDT
+     C*
+     C*---- Invalid Date entered
+     C                     CALL 'DATCHG'
+     C                     PARM           CSHDAT           In Date
+     C                     PARM 'SYS'     INFORM  3        Format In
+     C                     PARM 'MDY'     OTFORM  3        Format Out
+     C           CSHMDY    PARM           OUTDAT  60       Out Date
+     C                     PARM           OTCENT  10       Out CENTRY
+     C*
+     C                     CALL 'IDATE '
+     C                     PARM           CSHMDY  60
+     C                     PARM           ERRYN   1
+     C*
+    -C           ERRYN     IFEQ 'Y'
+   | C                     SETON                     21
+   | C                     MOVELERR,2     ERROR
+   | C                     GOTO START
+    -C                     ENDIF                           ERRYN = 'Y'
+    -C                     ENDIF                           CSHDAT = 0
+     C*
+     C*-----The date entered must not be greater than the current date
+     C                     CALL 'DATCHG'
+     C                     PARM           CSHDAT           In Date
+     C                     PARM 'SYS'     INFORM  3        Format In
+     C                     PARM 'YMD'     OTFORM  3        Format Out
+     C           CSHYMD    PARM           OUTDAT  60       Out Date
+     C           CSHCEN    PARM           OTCENT  10       Out CENTRY
+     C*
+    -C           DATCEN    IFLT OTCENT
+   | C                     MOVELERR,3     ERROR
+   | C                     SETON                     21
+   | C                     GOTO START
+    -C                     ENDIF                           DATCEN<OTCENT
+     C*
+    -C           DATCEN    IFEQ OTCENT
+   | C           CSHYMD    ANDGTDATCUR
+   | C                     MOVELERR,3     ERROR
+   | C                     SETON                     21
+   | C                     GOTO START
+    -C                     ENDIF                           DATCEN/CSHYMD
+     C*
+     C*---Validate the store entered and get description
+     C           INSTR#    CHAINTBLSTR               99
+    -C           *IN99     IFEQ '1'
+   | C                     MOVELERR,4     ERROR
+   | C                     SETON                     22
+   | C                     GOTO START
+    -C                     ENDIF                           *IN99
+     C*
+     C*---Validate cashier no. entered and get description
+     C           INCSH#    CHAINARCSHR               99
+    -C           *IN99     IFEQ '1'
+   | C                     MOVELERR,8     ERROR
+   | C                     SETON                     24
+   | C                     GOTO START
+    -C                     ENDIF                           *IN99
+     C*
+     C*---Validate cashier drawer no. entered
+    -C           INDRW#    IFEQ 0
+   | C                     MOVELERR,9     ERROR
+   | C                     SETON                     25
+   | C                     GOTO START
+    -C                     ENDIF                           INDRW# = 0
+     C*
+    C** Read ARDETL CHRTYP '2' records
+     C                     MOVEL'O'       XRWSTS
+     C                     MOVEL'2'       XHRTYP
+     C                     SETOF                     20
+     C           KEYDTL    CHAINARDETLL2             91
+   --C           *IN91     DOWEQ'0'
+  | -C           CHTRAN    IFNE 4
+  || C           CHTRAN    ANDNE8
+  || C           CHTRAN    ANDNE9
+  || C           CHTRAN    ANDNE10
+  || C                     SETON                     212224
+  || C                     SETON                     25
+  || C                     MOVELERR,10    ERROR
+  || C                     GOTO START
+  | -C                     ENDIF                           CHTRAN <> 4/8/9/10
+  |  C*
+  |  C                     SETON                     20
+  |  C           KEYDTL    READEARDETLL2                 91
+   --C                     ENDDO                           *IN91
+     C*
+    C** No ARDETL records found
+    -C  N20                DO
+   | C                     SETON                     212224
+   | C                     SETON                     25
+   | C                     MOVELERR,11    ERROR
+   | C                     GOTO START
+    -C                     ENDDO                           N20
+     C*
+ces--C** check if drawer has been closed
+ |   C*
+ |   C                     MOVEL'C'       XRWSTS           drawer sts
+ |   C                     MOVEL'0'       XHRTYP           record type
+ |   C           KEYDTL    CHAINARDETLL2             99
+ |   C   99                DO
+ |   C                     SETON                     212224
+ |   C                     SETON                     25
+ |   C                     MOVELERR,12    ERROR
+ |   C                     GOTO START
+ |   C                     ENDDO                           99
+ces--C*
+     C*---Validate change transaction date
+     C*----- Date entered must be entered
+ces  C***        CHGDAT    IFEQ 0
+ces  C           XCHGDT    IFEQ 0
+   | C                     SETON                     23
+   | C                     MOVELERR,5     ERROR
+   | C                     GOTO START
+     C*
+ces  C                     ELSE                            xchgdt<>0
+     C*
+     C*----- Date entered must be valid
+     C*
+ces--C                     Z-ADD0         CHGCEN
+ |   C                     Z-ADD0         CHGDAT  60
+ |   C                     CALL 'DAT505'
+ |   C                     PARM 0         CHGCEN
+ |   C                     PARM 0         CHGDAT
+ces--C                     PARM           XCHGDT
+     C*
+     C                     CALL 'DATCHG'
+     C                     PARM           CHGDAT           In Date
+     C                     PARM 'SYS'     INFORM  3        Format In
+     C                     PARM 'MDY'     OTFORM  3        Format Out
+     C           CHGMDY    PARM           OUTDAT  60       Out Date
+     C                     PARM           OTCENT  10       Out CENTRY
+     C*
+     C                     CALL 'IDATE '
+     C                     PARM           CHGMDY  60
+     C                     PARM           ERRYN   1
+     C*
+    -C           ERRYN     IFEQ 'Y'
+   | C                     SETON                     23
+   | C                     MOVELERR,6     ERROR
+   | C                     GOTO START
+    -C                     ENDIF                           ERRYN = 'Y'
+    -C                     ENDIF                           CHGDAT = 0
+     C*
+     C*-----The date entered must not be greater than the current date
+     C                     CALL 'DATCHG'
+     C                     PARM           CHGDAT           In Date
+     C                     PARM 'SYS'     INFORM  3        Format In
+     C                     PARM 'YMD'     OTFORM  3        Format Out
+     C           CHGYMD    PARM           OUTDAT  60       Out Date
+     C           CHGCEN    PARM           OTCENT  10       Out CENTRY
+     C*
+    -C           DATCEN    IFLT OTCENT
+   | C                     MOVELERR,7     ERROR
+   | C                     SETON                     23
+   | C                     GOTO START
+    -C                     ENDIF                           DATCEN<OTCENT
+     C*
+    -C           DATCEN    IFEQ OTCENT
+   | C           CHGYMD    ANDGTDATCUR
+   | C                     MOVELERR,7     ERROR
+   | C                     SETON                     23
+   | C                     GOTO START
+    -C                     ENDIF                           DATCEN/CHGYMD
+    C*
+ces-C** to validate change txn date must < cashiering txn date
+ |  C*
+ |   C           CHGCEN    MULT 1000000   CHCYMD  70
+ |   C                     ADD  CHGYMD    CHCYMD
+ |  C*
+ |   C           CSHCEN    MULT 1000000   CSCYMD  70
+ |   C                     ADD  CSHYMD    CSCYMD
+ |  C*
+ |   C           CHCYMD    IFGE CSCYMD
+ |   C                     SETON                     23
+ |   C                     MOVELERR,13    ERROR
+ |   C                     GOTO START
+ces- C                     ENDIF                           chcymd>=cscymd
+     C*
+ces--C                     Z-ADD0         CSYY
+ |   C                     Z-ADD0         CSMM
+ |   C                     Z-ADD0         CSDD
+ |   C                     Z-ADD0         CSYM
+ |   C                     Z-ADD0         PVYM
+ |   C                     Z-ADDCSHYMD    CSYMD
+ |   C                     Z-ADDCSYY      PVYY    20
+ |   C           CSMM      SUB  1         PVMM    20
+ |   C           PVMM      IFLE 0
+ |   C                     Z-ADD12        PVMM
+ |   C           CSYY      SUB  1         PVYY
+ |   C                     ENDIF                           pvmm<=0
+ |   C*
+ |   C                     Z-ADD0         CGYM
+ |   C                     Z-ADDCHGYMD    CGYMD
+ |   C           CGYM      IFNE PVYM
+ |   C                     SETON                     23
+ |   C                     MOVELERR,14    ERROR
+ |   C                     GOTO START
+ces- C                     ENDIF                           cgym<>pvym
+     C*
+     C  NKG                GOTO START
+    C*
+ces-C** screen 2 **
+ |  C*
+ |   C                     MOVE INCSH#    CASHER  5        cashier #
+ |   C                     MOVEL*BLANK    XCSHR# 10        cashier #
+ |   C                     MOVE CASHER    XCSHR#           cashier #
+ |  C*
+ |  C** retrieve cashier name
+ |  C*
+ |   C                     MOVEL*BLANK    EMPNAM           cashier name
+ |   C           INCSH#    CHAINSYSEMPL2             99
+ |  C*
+ |   C                     EXSR NEWOPT                     new sel opt
+ |  C*
+ |  C           SCR2      TAG
+ |   C                     WRITESCRN4
+ |   C                     EXFMTSCRN2
+ |  C*
+ |   C                     Z-ADDSFLLOC    SFSTRT           sfl start
+ |  C*
+ |  C** cmd 01 = return
+ |  C*
+ |   C   KA                GOTO START                      ka
+ |  C*
+ |  C** rollup key activated, load next page
+ |  C*
+ |   C   03                DO
+ |   C                     EXSR LDSFLE                     load subfile
+ |   C                     GOTO SCR2
+ |   C                     ENDDO                           03
+ |  C*
+ces- C  NKG                GOTO SCR2                       nkg
+    C*
+    C*---- Cmd 07 = Accept
+    C*
+    -C   KG                DO
+    C*
+ces-C** update bnkdph
+ |  C*
+ |   C           1         DO   SAVRRN    RRN
+ |   C           RRN       CHAINSCRN3                9898
+ |   C           *IN98     IFEQ '0'
+ |   C           SEL       ANDEQ'X'
+ |  C*
+ |   C           KEYDPH    CHAINBNKDPH               97
+ |   C  N97                DO
+ |   C                     Z-ADDCHGCEN    BKCOCN           collect cent
+ |   C                     Z-ADDCHGYMD    BKCODT           collect date
+ |  C*
+ |   C                     Z-ADDDATCEN    BKHUCN           upd century
+ |   C                     Z-ADDDATCUR    BKHUDT           upd date
+ |   C                     MOVEL*BLANK    BKHUNM           upd by
+ |   C                     MOVELUSERID    BKHUNM           upd by
+ |  C*
+ |   C                     UPDATRBNKDPH                    upd bnkdph
+ |   C                     ENDDO                           n97
+ |  C*
+ |   C                     ENDIF                           *in98='0'
+ |   C                     ENDDO                           1 do savrrn
+ces-C*
+    C** update files & print report
+    C*
+     C                     CALL 'ARR904'
+   | C                     PARM           CSHYMD
+   | C                     PARM           CHGYMD
+   | C                     PARM           USRNBR
+   | C                     PARM           INSTR#
+   | C                     PARM           INCSH#
+   | C                     PARM           INDRW#
+    -C                     ENDDO                           KG
+     C*
+    C           END       TAG
+     C                     SETON                     LR
+     C                     RETRN
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+ces-C** ldsfle -- load one page of subfile                          **
+ |  C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+ |   C           LDSFLE    BEGSR
+ |  C*
+ |   C                     Z-ADDSAVRRN    RRN
+ |   C           1         DO   SCRNSZ
+ |  C*
+ |   C                     SETOF                     55
+ |   C           KEYDP4    READEBNKDPHL4                 55
+ |   C  N55                DO
+ |  C*
+ |   C                     Z-ADDBNKMAJ    XBKMAJ           major #
+ |   C                     Z-ADDBNKMIN    XBKMIN           minor #
+ |   C                     Z-ADDBNKSTR    XBKSTR           store #
+ |  C*
+ |   C  N51                SETON                     51
+ |   C                     ADD  1         RRN
+ |  C*
+ |   C                     MOVEL*BLANK    SEL              sel field
+ |   C                     WRITESCRN3
+ |  C*
+ |   C                     ENDDO                           n55
+ |   C  N55                ENDDO                           1 do scrnsz
+ |  C*
+ |   C                     Z-ADDRRN       SFSTRT           sfl start
+ |   C                     Z-ADDRRN       SAVRRN
+ |  C*
+ |   C                     ENDSR
+ |  C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+ |  C** newopt -- new selection option                              **
+ |  C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+ |   C           NEWOPT    BEGSR
+ |  C*
+ |   C           KEYDP4    SETLLBNKDPHL4
+ |  C*
+ |   C                     Z-ADD0         RRN     50
+ |   C                     Z-ADD0         SAVRRN  50
+ |   C                     SETON                     50
+ |   C                     WRITESCRN2
+ |   C                     SETOF                     505155
+ |  C*
+ |   C                     EXSR LDSFLE                     load subfile
+ |   C                     Z-ADD1         SFSTRT           sfl start
+ |  C*
+ces- C                     ENDSR                           ldsfle
+    *****************************************************************
+** ERR
+          Cashiering Transaction Date must be entered.               01
+          Invalid Cashiering Transaction Date entered.               02
+    Cashiering Txn Date must NOT be greater than today's date.       03
+                   Store No. must be entered.                        04
+           Change Transaction Date must be entered.                 05
+           Invalid Change Transaction Date entered.                 06
+ Change Transaction Date must NOT be greater than today's date.     07
+                 Invalid Cashier No. entered.                       08
+             Cashier Drawer No. must be entered.                    09
+Batch must ONLY have Credit Card Paymt/Petty Cash/Cash Loan recs.    10
+       No Records found by this Date/Store/Cashier/Drawer.           11
+             Drawer has NOT been closed yet.                        12
+Change Transaction Date must be less than Cashiering Txn Date.       13
+Change Txn Date can only be backdated 1 month from current month.    14

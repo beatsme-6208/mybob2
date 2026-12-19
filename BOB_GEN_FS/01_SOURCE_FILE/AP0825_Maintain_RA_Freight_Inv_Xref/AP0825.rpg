@@ -1,0 +1,292 @@
+     F****************************************************************
+     F*                 JDA SOFTWARE SERVICES                        *
+     F*--------------------------------------------------------------*
+     F* DATE: 25 SEPT, 1993      AUTHOR: CATHERINE KONG C K          *
+     F*--------------------------------------------------------------*
+     F* AP INVOICE / PO RECEIVER CROSS REFERENCE UPDATE (APFHST)     *
+     F* (MODIFIED FROM AP0821)                                       *
+     F****************************************************************
+    cF****************************************************************
+    cF* MODIFIED ON  : 09/11/93                                      *
+    cF* MODIFIED BY  : CATHERINE KONG CK                             *
+    cF* MODIFICATION : To enable user to change receiver number.     *
+    cF****************************************************************
+    cH* Modified On  : 10 Oct 96                                     *
+    cH* Modified By  : Lee Lay Eng                                   *
+    cH* Modification : Change to Sub-file display as there may be    *
+    cH*                more than 1 record in APFHSt under the same   *
+    cH*                Vendor & Invoice #.                           *
+    cH****************************************************************
+    cH* Modified On  : 23/02/1999                                    *
+    cH* Modified By  : Chua Ee Shan                                  *
+    cH* Modification : to display dates in dd/mm/yyyy format         *
+    cH****************************************************************
+    cF*===  File Specifications  =====================================*
+     FAP0825FMCF  E                    WORKSTN
+     F                                        RRN   KSFILE SCRN2
+     FAPFHST  UF  E           K        DISK                      A
+     FAPSUPP  IF  E           K        DISK
+     FPOMRCH  IF  E           K        DISK
+     FMENUCTL IF  E                    DISK                           UC
+    cE*===  Array Specifications  ====================================*
+ ck  E                    ERR     1   5 70               ERROR MESSAGES
+    cI*===  Input Specifications  ====================================*
+     I            DS
+     I                                        1   80PO#
+     I                                        1   60PONUMB
+     I                                        7   80POBO#
+    cC*===  Calculation Specifications  ==============================*
+    cC* Initialisation
+    cC* Key Lists
+     C           INVKEY    KLIST
+     C                     KFLD           CMP#
+     C                     KFLD           VND#
+     C                     KFLD           INV#
+     C*
+    cC* Get default company number
+     C                     CALL 'GETCMP'
+     C                     PARM           CMP#    30
+     C*
+ces--C                     Z-ADD0         SYSDAT
+ |   C                     CALL 'DATE10'
+ces--C                     PARM 0         SYSDAT
+     C*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+     C                     Z-ADD0         PO#
+     C*
+     C                     MOVEL'3'       TYPE
+     C                     MOVEL'ASTYPE'  TBLNAM            INSERT
+     C                     MOVE *BLANK    TBLVAL            RESET
+     C                     MOVELTYPE      TBLVAL            VALUES
+     C*
+     C                     CALL 'TBLF04'                    SEE IF
+     C                     PARM           TBLNAM  6          VALUE IS
+     C                     PARM           TBLVAL  6          GOOD
+     C                     PARM           TBLDSC 35
+     C                     PARM           TBGOOD  1
+     C*
+     C                     MOVEL*BLANKS   VENDSC
+     C                     MOVELTBLDSC    VENDSC
+     C*
+    cC*--------------------------------------------------------------*
+    cC*  Main Processing
+    cC*--------------------------------------------------------------*
+    cC           START     TAG
+     C                     WRITESCRN3
+     C                     EXFMTSCRN1                      SCRN1
+     C                     MOVE *BLANKS   ERROR
+     C                     SETOF                     212223
+     C*
+    cC*--------------  Cmd 01 = Return  ------------------------------*
+     C   KA                GOTO END
+     C*
+    cC*--------------  Cmd 03 = Alpha Search  ------------------------*
+    -C           *INKC     IFEQ '1'
+   | C                     CALL 'AP0002CL'
+   | C                     PARM           TYPE
+   | C                     PARM           VND#
+   | C*
+   | C                     MOVEL*BLANKS   INV#
+   | C                     GOTO START
+    -C                     ENDIF
+     C*
+    cC*--------------  Cmd 05 = Refresh  -----------------------------*
+     C           *INKE     IFEQ '1'
+     C                     Z-ADD0         RCV#
+     C                     Z-ADD0         VND#
+     C                     MOVE *BLANKS   INV#
+     C                     GOTO START
+     C                     ENDIF
+     C*
+    cC* V A L I D A T I O N S
+    cC* Vendor & Invoice Number must not be blanks
+    -C           VND#      IFEQ *ZEROS
+   | C           INV#      ANDEQ*BLANKS
+   | C                     SETON                     50
+   | C                     WRITESCRN1
+   | C                     SETOF                     505155
+   | C                     SETON                     2122
+   | C                     MOVELERR,1     ERROR
+   | C                     GOTO START
+    -C                     ENDIF
+     C*
+    cC* Check whether vendor exist in the master file
+     C                     MOVEL*BLANKS   ASNAME
+     C           VND#      CHAINAPSUPP               99
+    -C           *IN99     IFEQ '1'
+   | C           ASTYPE    ORNE '3'
+   | C                     SETON                     50
+   | C                     WRITESCRN1
+   | C                     SETOF                     505155
+   | C                     SETON                     21
+   | C                     MOVELERR,2     ERROR
+   | C                     GOTO START
+    -C                     ENDIF
+     C*
+    -C           INVKEY    CHAINAPFHST               98
+   | C           *IN98     IFEQ '1'
+   | C                     SETON                     50
+   | C                     WRITESCRN1
+   | C                     SETOF                     505155
+   | C                     SETON                     22
+   | C                     MOVELERR,3     ERROR
+   | C                     GOTO START
+    -C                     ENDIF
+     C*
+    cC* New Search Field entered?
+    -C           *IN02     IFEQ '1'                        02 = CHG ON SCR
+   | C*
+   |cC* Set to first record
+   | C           INVKEY    SETLLAPFHST
+   | C                     Z-ADD0         RRN     50
+   | C                     Z-ADD0         SAVRRN  50
+   | C                     SETON                     50
+   | C                     WRITESCRN1
+   | C                     SETOF                     505155
+   | C                     EXSR LDSFLE
+   | C*
+    -C                     ENDIF
+     C*
+    cC* Check whether Vendor & Invoice exist in the history file
+     C                     Z-ADD0         CHKRRN  50
+   --C           1         DO   SAVRRN    CHKRRN
+  |  C           CHKRRN    CHAINSCRN2                95
+  |  C           *IN95     IFEQ '0'
+  |  C*
+  | cC* Check whether Receiver exist in the master file
+ ck -C           RCV#      IFNE *ZEROS
+  || C           RCV#      CHAINPOMRCH               97
+  || C           *IN97     IFEQ '1'
+  || C                     SETON                     23
+  || C                     MOVELERR,4     ERROR
+  || C                     Z-ADDRRN       SFSTRT
+  || C                     UPDATSCRN2
+  || C                     GOTO START
+  || C                     ELSE
+  || C                     CALL 'DATCHG'
+  || C                     PARM PORDAT    INDATE  60
+  || C                     PARM 'YMD'     INFORM  3
+  || C                     PARM 'SYS'     OTFORM  3
+  || C           XORDAT    PARM           OTDATE  60
+  || C                     PARM           OTCENT  10
+     C*
+ces--C                     Z-ADD0         XXRDAT
+ |   C                     CALL 'DAT505'
+ |   C                     PARM           PORCEN
+ |   C                     PARM           XORDAT
+ces--C                     PARM 0         XXRDAT
+     C*
+  || C                     ENDIF                           ;*IN97
+  || C                     ELSE
+  || C                     EXSR CLEAR
+  | -C                     ENDIF                           ;RCV#<>0
+  |  C*
+  |  C                     ENDIF                           ;IN95
+  |  C                     UPDATSCRN2
+   --C                     ENDDO                           ;DO
+     C*
+     C  NKG                GOTO START
+     C*
+    cC*--------------  Cmd 07 = Accept  ------------------------------*
+  ---C   KG                DO
+ |   C           INVKEY    SETLLAPFHST
+ |   C           INVKEY    READEAPFHST                   91
+ |  -C           *IN91     DOWEQ'0'
+ | | C                     DELETRAPFHST
+ | | C           INVKEY    READEAPFHST                   91
+ |  -C                     ENDDO
+ |   C*
+ |   C                     Z-ADD0         CHKRRN
+ | --C           1         DO   SAVRRN    CHKRRN
+ ||  C           CHKRRN    CHAINSCRN2                95
+ || -C           *IN95     IFEQ '0'
+ ||| C                     Z-ADDRCV#      APTRDV
+ ||| C                     WRITERAPFHST
+ || -C                     ENDIF                           *IN95=0
+ ||  C*
+ | --C                     ENDDO                           DO SAVRRN
+ |   C*
+  ---C                     ENDDO                           KG DO
+     C*
+    cC*---------------------------------------------------------------*
+    cC* End Of Program                                                *
+    cC*---------------------------------------------------------------*
+    cC           END       TAG
+     C                     SETON                     LR
+     C                     RETRN
+     C*                                                                =====
+    cC*---------------------------------------------------------------*
+    cC* Subroutine  : CLEAR                                           *
+    cC* Description : To initailise Receiver Info in subfile.         *
+    cC*---------------------------------------------------------------*
+     C           CLEAR     BEGSR
+     C                     Z-ADD0         PO#
+     C                     Z-ADD0         PORETL
+     C                     Z-ADD0         XORDAT  60
+ces  C                     Z-ADD0         XXRDAT
+     C                     Z-ADD0         POCOST
+     C                     Z-ADD0         POCASE
+     C                     Z-ADD0         POUNTS
+     C                     MOVE *BLANKS   POTYPE
+     C                     MOVE *BLANKS   TYPDSC
+     C*
+     C                     ENDSR
+     C*
+    cC*---------------------------------------------------------------*
+    cC* Subroutine  : LDSFLE                                          *
+    cC* Description : Load 1 Page of subfile                          *
+    cC*---------------------------------------------------------------*
+     C           LDSFLE    BEGSR
+     C*
+    cC           READER    TAG
+     C                     EXSR CLEAR
+     C           INVKEY    READEAPFHST              N    55
+     C   55                GOTO SKIP
+     C*
+   --C           *IN55     IFEQ '0'
+  |  C                     Z-ADDAPTRDV    RCV#
+  |  C           RCV#      CHAINPOMRCH               97
+  | -C           *IN97     IFEQ '0'
+  || C                     CALL 'DATCHG'
+  || C                     PARM PORDAT    INDATE  60
+  || C                     PARM 'YMD'     INFORM  3
+  || C                     PARM 'SYS'     OTFORM  3
+  || C           XORDAT    PARM           OTDATE  60
+  || C                     PARM           OTCENT  10
+     C*
+ces--C                     Z-ADD0         XXRDAT
+ |   C                     CALL 'DAT505'
+ |   C                     PARM           PORCEN
+ |   C                     PARM           XORDAT
+ces--C                     PARM 0         XXRDAT
+     C*
+  || C                     CALL 'TBLF04'
+  || C                     PARM 'POTYPE'  TBLNAM  6
+  || C                     PARM POTYPE    TBLVAL  6
+  || C                     PARM *BLANKS   TBLDSC 35
+  || C                     PARM           TBGOOD  1
+  || C*
+  || C                     MOVELTBLDSC    TYPDSC
+  | -C                     ENDIF                           ;*IN97
+  |  C*
+  |  C                     ADD  1         RRN
+  |  C  N51                SETON                     51
+  |  C                     WRITESCRN2
+  |  C                     GOTO READER
+   --C                     ENDIF
+     C*
+    cC           SKIP      TAG
+     C                     Z-ADD1         SFSTRT
+     C                     Z-ADDRRN       SAVRRN
+     C*
+     C                     ENDSR
+     C*
+     C**********************************************************************
+** ERROR MESSAGES
+        Please enter Vendor Number and Invoice Number.
+    Vendor was not found or not belong to this Vendor Type.
+     Invoice was not found or not belong to this Vendor.
+          An Invalid Receiver Number was entered.
+You have changed the Receiver Number, press Cmd 07 to confirm.

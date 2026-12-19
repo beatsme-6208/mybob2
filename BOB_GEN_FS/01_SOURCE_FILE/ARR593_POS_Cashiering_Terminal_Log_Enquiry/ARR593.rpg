@@ -1,0 +1,222 @@
+    šH*****************************************************************
+     H** File Name    : ARR593                                       **
+    šH** Created On   : 02/10/2019                                   **
+    šH** Created By   : Chua Ee Shan                                 **
+    šH** Description  : POS/Cashiering Terminal Log Enquiry          **
+    šH*****************************************************************
+     FARR593FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN2
+     FARRLOG  IF  E           K        DISK
+     FGLCNTL  IF  E           K        DISK
+     FMENUCTL IF  E                    DISK                           UC
+     FSYSEMP  IF  E           K        DISK
+     FTBLSTR  IF  E           K        DISK
+    šE*****************************************************************
+     E                    ERR     1   3 60               error messages
+    šI*****************************************************************
+    šI** subfile location
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+    šC*****************************************************************
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+    šC*
+    šC** to retrieve current system date
+    šC*
+     C                     CALL 'DATE10'
+     C                     PARM 0         SCDATE           system date
+    šC*
+     C                     Z-ADD0         CUYYMD  80       current yymd
+     C                     CALL 'DAT507'
+     C                     PARM SCDATE    INDAT   80       in date
+     C                     PARM 'DMY'     INFORM  3        in format
+     C                     PARM 'YMD'     OTFORM  3        out format
+     C           CUYYMD    PARM 0         OUTDAT  80       out date
+    šC*
+    šC** to retrieve company no.
+    šC*
+     C                     Z-ADD0         GLCMP#           company #
+     C                     READ GLCNTL                   99
+    šC*
+    šC** key lists
+    šC*
+     C           KEYEMP    KLIST
+     C                     KFLD           GLCMP#           company #
+     C                     KFLD           ALGCSH           staff #
+    šC*
+    šC** to initialise program variables
+    šC*
+     C                     Z-ADD0         LGDMYY           log dmyy
+     C                     Z-ADD0         STORNO           store #
+    šC*
+    ˜C           START     TAG
+     C                     WRITESCRN3
+     C                     EXFMTSCRN1
+     C                     MOVEA'00'      *IN,20
+     C                     MOVEL*BLANK    ERROR
+    šC*
+     C                     Z-ADDSFLLOC    SFSTRT           sfl start
+    šC*
+    šC** cmd 01 = return
+    šC*
+     C   KA                GOTO END                        ka
+    šC*
+    šC** cmd 03 = store search
+    šC*
+     C   KC                DO
+     C                     CALL 'TBL009'
+     C                     PARM 0         STRNO   30       store #
+     C           STRNO     IFNE 0
+     C                     Z-ADDSTRNO     STORNO           store #
+     C           STORNO    CHAINTBLSTR               95
+     C  N95                MOVELSTRNAM    STNAME           store name
+     C                     ENDIF                           strno<>0
+     C                     SETON                     02
+     C                     ENDDO                           kc
+    šC*
+    šC** to validate log date
+    šC*
+     C           LGDMYY    IFEQ 0
+     C                     SETON                     20
+     C                     MOVELERR,1     ERROR
+     C                     Z-ADD0         LGYYMD           log yymd
+     C                     SETON                     02
+    šC*
+     C                     ELSE                            lgdmyy<>0
+    šC*
+     C                     CALL 'DAT514'
+     C                     PARM           LGDMYY           log dmyy
+     C                     PARM *BLANK    ERRFLG  1        error flag
+     C           ERRFLG    IFEQ 'Y'
+     C                     SETON                     20
+     C                     MOVELERR,1     ERROR
+     C                     SETON                     02
+     C                     ELSE                            errflg<>'y'
+     C                     CALL 'DAT506'
+     C                     PARM           LGDMYY           log dmyy
+     C                     PARM *BLANK    ERFLAG  1        error flag
+     C                     PARM *BLANK    ERRMSG 34        error msg
+     C           ERFLAG    IFEQ 'Y'
+     C                     SETON                     20
+     C                     MOVELERRMSG    ERROR
+     C                     SETON                     02
+     C                     ENDIF                           erflag='y'
+     C                     ENDIF                           errflg='y'
+    šC*
+     C                     Z-ADD0         LGYYMD  80       log yymd
+     C                     CALL 'DAT507'
+     C                     PARM LGDMYY    INDAT            in date
+     C                     PARM 'DMY'     INFORM           in format
+     C                     PARM 'YMD'     OTFORM           out format
+     C           LGYYMD    PARM 0         OUTDAT  80       out date
+    šC*
+     C           LGYYMD    IFGT CUYYMD
+     C                     SETON                     20
+     C                     MOVELERR,2     ERROR
+     C                     SETON                     20
+     C                     ENDIF                           lgyymd>cuyymd
+     C                     ENDIF                           lgdmyy=0
+    šC*
+    šC** to validate store no. (if applicable)
+    šC*
+     C                     MOVEL*BLANK    STNAME           store name
+     C           STORNO    IFNE 0
+     C           STORNO    CHAINTBLSTR               98
+     C   98                DO
+     C                     SETON                     21
+     C                     MOVELERR,3     ERROR
+     C                     GOTO START
+     C                     ENDDO                           98
+    šC*
+     C  N98                MOVELSTRNAM    STNAME           store name
+     C                     ENDIF                           storno<>0
+    šC*
+    šC** new search field entered
+    šC*
+     C   02                DO
+     C                     EXSR NEWOPT                     new sel opt
+     C                     GOTO START
+     C                     ENDDO                           02
+    šC*
+    šC** rollup key activated, load new page
+    šC*
+     C   03                DO
+     C                     EXSR LDSFLE                     load subfile
+     C                     GOTO START
+     C                     ENDDO                           03
+    šC*
+    šC** if subfile not empty
+    šC*
+     C  N51                GOTO START                      n51
+    šC*
+     C                     GOTO START
+    šC*
+    ˜C           END       TAG
+     C                     SETON                     LR
+    šC*
+    šC*****************************************************************
+    šC** ldsfle -- to load 1 page of subfile                         **
+    šC*****************************************************************
+     C           LDSFLE    BEGSR
+    šC*
+     C                     Z-ADDSAVRRN    RRN
+    šC*
+     C                     SETOF                     55
+     C           LGYYMD    READEARRLOG                   55
+     C           *IN55     DOWEQ'0'
+    šC*
+     C           STORNO    IFNE 0
+     C           ALGSTR    ANDNESTORNO
+     C                     GOTO NXTLOG                     next arrlog
+     C                     ENDIF                           storno<>0
+    šC*
+    šC** to retrieve staff name
+    šC*
+     C                     MOVEL*BLANK    STFNAM           staff name
+     C           KEYEMP    CHAINSYSEMP               97
+     C  N97                MOVELEMPNAM    STFNAM           staff name
+    šC*
+    šC** to retrieve store name
+    šC*
+     C                     MOVEL*BLANK    STRNME           store name
+     C           ALGSTR    CHAINTBLSTR               96
+     C  N96                MOVELSTRNAM    STRNME           store name
+    šC*
+     C  N51                SETON                     51
+     C                     ADD  1         RRN
+     C                     WRITESCRN2
+    šC*
+    ˜C           NXTLOG    TAG
+     C           LGYYMD    READEARRLOG                   55
+     C                     ENDDO                           n55
+    šC*
+     C                     Z-ADDRRN       SFSTRT           sfl start
+     C                     Z-ADDRRN       SAVRRN
+    šC*
+     C                     ENDSR                           ldsfle
+    šC*****************************************************************
+    šC** newopt -- new selection option                              **
+    šC*****************************************************************
+     C           NEWOPT    BEGSR
+    šC*
+     C           LGYYMD    SETLLARRLOG
+    šC*
+     C                     Z-ADD0         RRN     50
+     C                     Z-ADD0         SAVRRN  50
+     C                     SETON                     50
+    šC*
+     C                     WRITESCRN1
+     C                     SETOF                     505155
+    šC*
+    šC** to load 1 page of subfile
+    šC*
+     C                     EXSR LDSFLE                     load subfile
+     C                     Z-ADD1         SFSTRT           sfl start
+    šC*
+     C                     ENDSR                           newopt
+    šC*****************************************************************
+** ERR 89012345678901234567890123456789012345678901234567890
+                   Invalid Date entered.                     01
+         Date entered must be before Current Date.           02
+                   Invalid Store entered.                    03

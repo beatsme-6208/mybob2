@@ -1,0 +1,299 @@
+    šH*****************************************************************
+     H** Program Name : SVC605                                       **
+    šH** Created On   : 23/01/2008                                   **
+    šH** Created By   : Chua Ee Shan                                 **
+    šH** Description  : Service Job Credit Approval                  **
+    šH*****************************************************************
+    šH** Modified On  : 03/06/2010                                   **
+    šH** Modified By  : Chua Ee Shan                                 **
+    šH** Modification : to allow technical supervisors/managers to   **
+    šH**              : approve UG walk-in service jobs              **
+    šH*****************************************************************
+     FSVC605FMCF  E                    WORKSTN
+     FARCMGR  IF  E           K        DISK
+     FARCRDT  IF  E           K        DISK
+     FCUSINF  IF  E           K        DISK
+     FGLCNTL  IF  E           K        DISK
+     FSVCUSR  IF  E           K        DISK
+     FSVJHDR  UF  E           K        DISK
+     FSVJHDX  UF  E           K        DISK
+     FMENUCTL IF  E                    DISK                           UC
+     FMENUPRF IF  E           K        DISK
+    šE*****************************************************************
+     E                    ERR     1  13 60
+    šI*****************************************************************
+    šI** user id
+     I           SDS
+     I                                      254 263 USERID
+    šC*****************************************************************
+     C           *ENTRY    PLIST
+     C                     PARM           ACCGRP  1        access group
+    šC*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+    šC*
+    šC** to retrieve current date
+    šC*
+     C                     Z-ADD0         SYSDAT           current date
+     C                     CALL 'DATE10'
+     C                     PARM           SYSDAT           current date
+    šC*
+     C                     Z-ADD0         DATYMD  80       current date
+     C                     CALL 'DAT507'
+     C                     PARM SYSDAT    INDATE  80       in date
+     C                     PARM 'DMY'     INFORM  3        in format
+     C                     PARM 'YMD'     OTFORM  3        out format
+     C           DATYMD    PARM 0         OTDATE  80       out date
+    šC*
+    šC** to retrieve current company no.
+    šC*
+     C                     Z-ADD0         GLCMP#           company #
+     C                     READ GLCNTL                   99
+    šC*
+    šC** to retrieve current user no.
+    šC*
+     C                     Z-ADD0         USERNO  50       user #
+     C           USERID    CHAINMENUPRF              99
+     C  N99                Z-ADDMENUSR    USERNO           user #
+    šC*
+    šC** key list
+    šC*
+     C           KEYJOB    KLIST
+     C                     KFLD           GLCMP#           company #
+     C                     KFLD           JOBNUM           svc job #
+    šC*
+    šC** accgrp = 'a'fd -> seton 10
+    šC** accgrp = 's'vc -> setoff 10
+    šC*
+     C           ACCGRP    COMP 'A'                      10
+    šC*
+    šC** screen one - to enter credit manager no. & password
+    šC*
+    ˜C           SCR01     TAG
+     C                     EXFMTSCRN1
+     C                     MOVEA'00'      *IN,21
+     C                     MOVEL*BLANK    ERROR
+    šC*
+    šC** cmd 01 = return
+    šC*
+     C   KA                GOTO END                        ka
+    šC*
+    šC** to validate credit manager/technical user no.
+    šC*
+     C           APPUSR    IFEQ 0
+     C                     SETON                     21
+     C   10                MOVELERR,1     ERROR
+     C  N10                MOVELERR,10    ERROR
+     C                     GOTO SCR01
+    šC*
+     C                     ELSE                            appusr<>0
+    šC*
+     C                     MOVEL*BLANK    CMNAME
+     C                     MOVEL*BLANK    SVCNAM
+     C   10      APPUSR    CHAINARCMGR               98
+     C  N10      APPUSR    CHAINSVCUSR               98
+     C   98                DO
+     C                     SETON                     21
+     C   10                MOVELERR,2     ERROR
+     C  N10                MOVELERR,11    ERROR
+     C                     GOTO SCR01
+     C                     ENDDO                           98
+    šC*
+     C  N98N10             DO
+     C           SVCTYP    IFNE 'S'
+     C           SVCTYP    ANDNE'M'
+     C                     SETON                     21
+     C                     MOVELERR,12    ERROR
+     C                     GOTO SCR01
+     C                     ENDIF                           svctyp<>s&m
+     C                     ENDDO                           n98 n10
+    šC*
+     C                     MOVEL*BLANK    USRNAM           user name
+     C   10                MOVELCMNAME    USRNAM           user name
+     C  N10                MOVELSVCNAM    USRNAM           user name
+     C                     ENDIF                           appusr=0
+    šC*
+    šC** to validate password
+    šC*
+     C           PASWRD    IFEQ *BLANK
+     C                     SETON                     22
+     C                     MOVELERR,3     ERROR
+     C                     GOTO SCR01
+    šC*
+     C                     ELSE                            paswrd<>' '
+    šC*
+     C   10      PASWRD    IFNE CMPASS
+     C                     SETON                     22
+     C                     MOVELERR,4     ERROR
+     C                     MOVEL*BLANK    PASWRD           password
+     C                     GOTO SCR01
+     C                     ENDIF                           paswrd<>cmpass
+    šC*
+     C  N10      PASWRD    IFNE SVCPAS
+     C                     SETON                     22
+     C                     MOVELERR,4     ERROR
+     C                     MOVEL*BLANK    PASWRD           password
+     C                     GOTO SCR01
+     C                     ENDIF                           paswrd<>svcpas
+     C                     ENDIF                           paswrd=' '
+    šC*
+    šC** screen two - to enter service job no. for credit approval
+    šC*
+    ˜C           SCRN02    TAG
+     C                     SETOF                     30
+     C                     Z-ADD0         JOBNUM           svc job #
+     C                     Z-ADD0         SVJCUS           customer #
+     C                     MOVEL*BLANK    CUNAME           cust name
+     C                     Z-ADD0         CRLIMT           credit limit
+     C                     Z-ADD0         OSSPND           open 2 spend
+    šC*
+    ˜C           SCR02     TAG
+     C                     EXFMTSCRN2
+     C                     MOVEA'0'       *IN,23
+     C                     MOVEL*BLANK    ERROR
+    šC*
+    šC** cmd 01 = return
+    šC*
+     C   KA                GOTO END                        ka
+    šC*
+    šC** cmd 03 = service job search
+    šC*
+     C   KC                DO
+     C                     CALL 'SVC606'
+     C                     PARM 0         JOBNO   80       svc job #
+     C                     PARM 'X'       TYPE    1        sel/enquiry
+    šC*
+     C           JOBNO     IFNE 0
+     C                     Z-ADDJOBNO     JOBNUM           svc job #
+     C                     ELSE                            jobno=0
+     C                     GOTO SCR02
+     C                     ENDIF                           jobno<>0
+     C                     ENDDO                           kc
+    šC*
+    šC** cmd 05 = outstanding credit term inquiry
+    šC*
+     C   KE                DO
+     C                     CALL 'SOE560'
+     C                     PARM           SVJCUS           customer #
+     C                     PARM 'Y'       INQURY  1        inquiry y/n?
+     C                     GOTO SCR02
+     C                     ENDDO                           ke
+    šC*
+    šC** to validate service job no.
+    šC*
+     C           JOBNUM    IFEQ 0
+     C                     SETON                     23
+     C                     MOVELERR,5     ERROR
+     C                     SETOF                     30
+     C                     GOTO SCR02
+    šC*
+     C                     ELSE                            jobnum<>0
+    šC*
+     C           KEYJOB    CHAINSVJHDR              N97
+     C   97                DO
+     C                     SETON                     23
+     C                     MOVELERR,6     ERROR
+     C                     SETOF                     30
+     C                     GOTO SCR02
+     C                     ENDDO                           97
+    šC*
+    šC** job must be in work status
+    šC*
+     C           SVJFLG    IFNE 'W'
+     C                     SETON                     23
+     C                     MOVELERR,7     ERROR
+     C                     GOTO SCR02
+     C                     ENDIF                           svjflg<>'w'
+    šC*
+    šC** job must be in ug status code if approval done by technical
+    šC*
+     C  N10      SVJSTS    IFNE 'UG'
+     C                     SETON                     23
+     C                     MOVELERR,13    ERROR
+     C                     GOTO SCR02
+     C                     ENDIF                           svjsts<>'ug'
+    šC*
+    šC** job must be with credit approval status as not approved yet
+    šC*
+     C           JOBNUM    CHAINSVJHDX               96
+     C   96                DO
+     C                     SETON                     23
+     C                     MOVELERR,8     ERROR
+     C                     GOTO SCR02
+     C                     ENDDO                           96
+    šC*
+     C  N96      SHXAPS    IFNE 'N'
+     C                     SETON                     23
+     C                     MOVELERR,9     ERROR
+     C                     GOTO SCR02
+     C                     ENDIF                           shxaps<>'n'
+    šC*
+     C                     SETON                     30
+     C                     ENDIF                           jobnum=0
+    šC*
+    šC** to retrieve customer name
+    šC*
+     C                     MOVEL*BLANK    CUNAME           cust name
+     C           SVJCUS    CHAINCUSINF               95
+    šC*
+    šC** to retrieve customer credit limit
+    šC*
+     C                     Z-ADD0         CRLIMT           credit limit
+     C           SVJCUS    CHAINARCRDT               94
+    šC*
+    šC** to retrieve customer open to spend value
+    šC*
+     C                     CALL 'SOE530'
+     C                     PARM '2'       INTYPE  1        type
+     C                     PARM           SVJCUS           customer #
+     C                     PARM 0         INVNUM  80       invoice #
+     C                     PARM 0         OSSPND  92       open 2 spend
+     C                     PARM *BLANK    AUTOAP  1        auto approve
+    šC*
+     C  NKG                GOTO SCR02                      nkg
+    šC*
+    šC** cmd 07 = approve
+    šC*
+     C   KG                DO
+    šC*
+    šC** to update svjhdx record
+    šC*
+     C           JOBNUM    CHAINSVJHDX               93
+     C  N93                DO
+     C                     MOVEL'Y'       SHXAPS           cre appr sts
+     C                     Z-ADDUSERNO    SHXAID           approve by
+     C                     Z-ADDDATYMD    SHXADT           approve date
+     C                     TIME           SHXATM           approve time
+     C                     UPDATRSVJHDX                    upd svjhdx
+     C                     ENDDO                           n93
+    šC*
+    šC** to update svjhdr record
+    šC*
+     C           KEYJOB    CHAINSVJHDR               92
+     C  N92                DO
+     C                     MOVEL'A'       SVJFLG           record flag
+     C                     UPDATRSVJHDR                    upd svjhdr
+     C                     ENDDO                           n92
+    šC*
+     C                     GOTO SCRN02
+     C                     ENDDO                           kg
+    šC*
+    ˜C           END       TAG
+     C                     SETON                     LR
+    šC*
+    šC*****************************************************************
+** ERR 89012345678901234567890123456789012345678901234567890
+                Please enter Credit Manager no.                 01
+              Invalid Credit Manager no. entered.               02
+                    Please enter Password.                      03
+                   Invalid Password entered.                    04
+                 Please enter Service Job no.                   05
+               Invalid Service Job no. entered.                 06
+                 Job must be in 'W'ork status.                  07
+   Customer has no Credit Limit or Credit Term Days issue.      08
+                Job has already been approved.                  09
+         Please enter Technical Supervisor/Manager no.          10
+       Invalid Technical Supervisor/Manager no. entered.        11
+       Only Supervisor/Manager is allowed to do approval.       12
+       Sorry, you can only approve 'UG' service jobs.           13

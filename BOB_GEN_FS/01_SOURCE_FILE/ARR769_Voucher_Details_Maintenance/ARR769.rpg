@@ -1,0 +1,414 @@
+    šH*****************************************************************
+     H** Program Name : ARR769                                       **
+    šH** Created On   : 28/12/2009                                   **
+    šH** Created By   : Chua Ee Shan                                 **
+    šH** Description  : A/R Voucher Details Maintenance              **
+    šH*****************************************************************
+    šH** Created On   : 29/11/2014                                   **
+    šH** Created By   : LIM SWEE ANN                                 **
+    šH** Description  : INCREASED THE VOUCHER DISPLAY BY 1 CHAR      **
+    šH**                CHANGE FROM 8A TO 9A                         **
+    šH*****************************************************************
+     FARR769FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN2
+     FARRUSR  IF  E           K        DISK
+     FARDETLLBIF  E           K        DISK
+     FARTENDLEIF  E           K        DISK
+     FARTENV  UF  E           K        DISK                      A
+     FARTMST  IF  E           K        DISK
+     FCUSINF  IF  E           K        DISK
+     FECMMBR  IF  E           K        DISK
+     FMENUCTL IF  E                    DISK                           UC
+     FMENUPRF IF  E           K        DISK
+     FPOSHDRL1IF  E           K        DISK
+     FSSTMSX  IF  E           K        DISK
+     FTBLSTR  IF  E           K        DISK
+    šE*****************************************************************
+     E                    ERR     1   5 65               error messages
+    šI*****************************************************************
+    šI** customer id
+     I            DS
+     I                                        1  12 CUSTID
+     I                                        1   3 CUSTTY
+     I                                        4  120MEMSHP
+    šI** subfile location
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+    šI** user id
+     I           SDS
+     I                                      244 253 TERMID
+     I                                      254 263 USERID
+    šC*****************************************************************
+     C           *ENTRY    PLIST
+     C                     PARM           CASHER  50       cashier #
+     C                     PARM           DRAWNO  30       drawer #
+     C                     PARM           STORNO  30       store #
+     C                     PARM           TXNCEN  10       txn century
+     C                     PARM           TXNYMD  60       txn ymd
+    šC*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+    šC*
+    šC** to retrieve current date
+    šC*
+     C                     Z-ADD0         SYSDAT           current dmyy
+     C                     CALL 'DATE10'
+     C                     PARM 0         SYSDAT           current dmyy
+    šC*
+     C                     Z-ADD0         CUYYMD  80       current yymd
+     C                     CALL 'DAT507'
+     C                     PARM SYSDAT    INDATE  80       in date
+     C                     PARM 'DMY'     INFORM  3        in format
+     C                     PARM 'YMD'     OTFORM  3        out format
+     C           CUYYMD    PARM 0         OTDATE  80       out date
+    šC*
+    šC** to retrieve user no.
+    šC*
+     C                     Z-ADD0         MENUSR           user #
+     C           USERID    CHAINMENUPRF              99
+    šC*
+    šC** to check if user is AR user -> if yes, indicator 10 off
+    šC*
+     C                     SETON                     10
+     C           MENUSR    CHAINARRUSR               98
+     C  N98                SETOF                     10
+    šC*
+    šC** indicator 10 on -> signon user not AR user
+    šC*
+     C   10                DO
+     C                     Z-ADDSTORNO    STORE            store #
+     C                     MOVEL*BLANK    STRNAM           store name
+     C           STORE     CHAINTBLSTR               96
+    šC*
+     C                     Z-ADD0         TXNDMY  60       txn dmy
+     C                     CALL 'DATCHG'
+     C                     PARM TXNYMD    INDAT   60       in date
+     C                     PARM 'YMD'     INFORM           in format
+     C                     PARM 'DMY'     OTFORM           out format
+     C           TXNDMY    PARM 0         OTDAT   60       out date
+     C                     PARM 0         OTCENT  10       out century
+    šC*
+     C                     Z-ADD0         TXDMYY           txn dmyy
+     C                     CALL 'DAT505'
+     C                     PARM           TXNCEN           txn century
+     C                     PARM           TXNDMY           txn dmy
+     C                     PARM 0         TXDMYY           txn dmyy
+     C                     ENDDO                           10
+    šC*
+    šC** to get txn date
+    šC*
+     C  N10                Z-ADDSYSDAT    TXDMYY           txn dmyy
+    šC*
+     C                     Z-ADD0         TXYYMD  80       txn yymd
+     C                     CALL 'DAT507'
+     C                     PARM TXDMYY    INDATE           in date
+     C                     PARM 'DMY'     INFORM           in format
+     C                     PARM 'YMD'     OTFORM           out format
+     C           TXYYMD    PARM 0         OTDATE           out date
+    šC*
+    šC** key lists
+    šC*
+     C           KEYTEN    KLIST
+     C                     KFLD           STORE            store #
+     C                     KFLD           TXCENT           txn century
+     C                     KFLD           TXYMD            txn ymd
+    šC*
+     C           KEYTNV    KLIST
+     C                     KFLD           TDTCNT           receipt #
+     C                     KFLD           TDSEQ            sequence #
+    šC*
+     C                     Z-ADD14        SCRNSZ  30       screen size
+     C                     EXSR NEWOPT
+    šC*
+    ˜C           START     TAG
+     C                     WRITESCRN3
+     C                     EXFMTSCRN1
+     C                     MOVEA'00'      *IN,21
+     C                     MOVEL*BLANK    ERROR
+    šC*
+     C                     Z-ADDSFLLOC    SFSTRT           sfl start
+    šC*
+    šC** cmd 01 = return
+    šC*
+     C   KA                GOTO END                        ka
+    šC*
+    šC** cmd 05 = default customer name from member profile
+    šC*
+     C   KE                DO
+     C           1         DO   99        RRN
+     C           RRN       CHAINSCRN2                86
+     C           *IN86     IFEQ '0'
+     C           CUSNAM    IFEQ *BLANK
+    šC*
+    šC** to retrieve customer name if applicable
+    šC*
+    šC** pos
+    šC*
+     C           TDTRAN    IFEQ 1                          pos
+     C                     MOVEL*BLANK    CUSTID           customer id
+     C                     MOVEL*BLANK    PSHCID           customer id
+     C           TDTCNT    CHAINPOSHDRL1             93
+     C  N93                DO
+     C                     MOVELPSHCID    CUSTID           customer id
+     C                     Z-ADDMEMSHP    MBRSHP  90       membership #
+     C                     MOVEL*BLANK    EMBNAM           mbrship name
+     C           MBRSHP    CHAINECMMBR               92
+     C  N92                MOVELEMBNAM    CUSNAM           cust name
+     C                     ENDDO                           n93
+    šC*
+     C                     ELSE                            tdtran<>1
+    šC*
+    šC** soe
+    šC*
+     C           TDTRAN    IFEQ 2
+     C           TDTRAN    OREQ 3
+     C           TDCUST    CHAINCUSINF               91
+     C  N91                MOVELCUNAME    CUSNAM           cust name
+     C                     ENDIF                           tdtran=2/3
+    šC*
+    šC** school
+    šC*
+     C           TDTRAN    IFGE 31
+     C           TDTRAN    ANDLE36
+     C                     Z-ADDTDCUST    STUDNO  80       student #
+     C           STUDNO    CHAINSSTMSX               90
+     C  N90                MOVELSSNAME    CUSNAM           cust name
+     C                     ENDIF                           tdtran>=31
+     C                     ENDIF                           tdtran=1
+    šC*
+     C                     UPDATSCRN2
+     C                     ENDIF                           cusnam=' '
+     C                     ENDIF                           *in86='0'
+     C                     ENDDO                           1 do 99
+     C                     ENDDO                           ke
+    šC*
+    šC** new search key entered
+    šC*
+     C   02                DO
+     C                     EXSR NEWOPT                     new sel optn
+     C                     GOTO START
+     C                     ENDDO                           02
+    šC*
+    šC** roll key activated, load next page
+    šC*
+     C   03                DO
+     C                     EXSR LDSFLE                     load subfile
+     C                     GOTO START
+     C                     ENDDO                           03
+    šC*
+    šC** any selection (ie. subfile not empty)
+    šC*
+     C  N51                GOTO START                      n51
+    šC*
+     C  NKG                GOTO START                      nkg
+    šC*
+    šC** cmd 07 = accept
+    šC*
+     C   KG                DO
+     C                     TIME           CUTIME  60       current time
+    šC*
+    šC** to write/update artenv records
+    šC*
+     C           1         DO   SAVRRN    RRN
+     C           RRN       CHAINSCRN2                89
+     C           *IN89     IFEQ '0'
+    šC*
+     C           KEYTNV    CHAINARTENV               88
+    šC*
+     C           CUSNAM    IFNE *BLANK
+     C                     Z-ADDTDTCNT    TNVRCP           receipt #
+     C                     Z-ADDTDSEQ     TNVSEQ           sequence #
+     C                     MOVEL*BLANK    TNVNAM           cust name
+     C                     MOVELCUSNAM    TNVNAM           cust name
+     C                     Z-ADDTDTEND    TNVTND           tender type
+     C                     Z-ADDTDTRAN    TNVTRN           txn type
+    šC*
+    šC** to format transaction date in yyyymmdd
+    šC*
+     C           TDCENT    IFEQ 0
+     C                     Z-ADD19        TXNYR   20       txn year
+     C                     ELSE                            tdcent<>0
+     C                     Z-ADD20        TXNYR            txn year
+     C                     ENDIF                           tdcent=0
+    šC*
+     C           TXNYR     MULT 1000000   TNVTDT           txn yymd
+     C                     ADD  TDDATE    TNVTDT           txn yymd
+    šC*
+     C                     MOVEL*BLANK    TNVVCH           voucher #
+     C                     MOVELVCHRNO    TNVVCH           voucher #
+     C                     Z-ADDCUYYMD    TNVUDT           updated yymd
+     C                     Z-ADDCUTIME    TNVUTI           updated time
+     C                     Z-ADDMENUSR    TNVUID           updated by
+    šC*
+     C   88                WRITERARTENV                    write artenv
+     C  N88                UPDATRARTENV                    upd artenv
+    šC*
+     C                     ELSE                            cusnam=' '
+    šC*
+     C  N88                DELETRARTENV                    del artenv
+     C                     ENDIF                           cusnam<>' '
+     C                     ENDIF                           *in89='0'
+     C                     ENDDO                           1 do savrrn
+    šC*
+     C                     GOTO END
+     C                     ENDDO                           kg
+    šC*
+    ˜C           END       TAG
+     C                     SETON                     LR
+     C                     RETRN
+    šC*
+    šC****************************************************************
+    šC** ldsfle -- to load one page of subfile                      **
+    šC****************************************************************
+     C           LDSFLE    BEGSR
+    šC*
+     C                     SETOF                     55
+     C                     Z-ADDSAVRRN    RRN
+     C           1         DO   99
+    ˜C           NXTTEN    TAG
+     C                     SETOF                     55
+     C           KEYTEN    READEARTENDLE                 55
+     C  N55                DO
+    šC*
+    šC** to select voucher tender type only
+    šC*
+     C           TDTEND    CHAINARTMST               94
+     C  N94      TMCODE    IFNE 'VCHR'
+     C                     GOTO NXTTEN                     next artend
+     C                     ENDIF                           tmcode<>vchr
+    šC*
+    šC** to select vouchers belonging to this particular cashier/
+    šC**   drawer/store/transaction date only for non-AR user
+    šC*
+     C   10                DO
+     C           TDTCNT    CHAINARDETLLB             85
+     C  N85      CASHER    IFNE CHRNBR
+     C           DRAWNO    ORNE CHRDRW
+     C           STORNO    ORNE ARDSTR
+     C           TXNCEN    ORNE ARTCNT
+     C           TXNYMD    ORNE ARTDAT
+     C                     GOTO NXTTEN                     next artend
+     C                     ENDIF                           casher<>chrnbr
+     C                     ENDDO                           10
+    šC*
+    šC** to display voucher no.
+    šC*
+     C                     MOVEL*BLANK    VCHRNO           voucher #
+     C                     MOVELTDREF#    VCHRNO           voucher #
+    šC*
+    šC** to retrieve customer name if applicable
+    šC*
+     C                     MOVEL*BLANK    CUSNAM           cust name
+     C           KEYTNV    CHAINARTENV              N87
+     C  N87                MOVELTNVNAM    CUSNAM           cust name
+    šC*
+     C  N51                SETON                     51
+    šC*
+     C                     ADD  1         RRN
+     C                     WRITESCRN2
+     C                     ENDDO                           n55
+     C                     ENDDO                           1 do 99
+    šC*
+     C                     Z-ADDRRN       SFSTRT
+     C                     Z-ADDRRN       SAVRRN
+    šC*
+     C                     ENDSR                           ldsfle
+    šC****************************************************************
+    šC** newopt -- new selection option specified                   **
+    šC****************************************************************
+     C           NEWOPT    BEGSR
+    šC*
+     C  N10                DO
+    šC*
+    šC** to validate store no.
+    šC*
+     C                     MOVEL*BLANK    STRNAM           store name
+     C           STORE     IFEQ 0
+     C                     SETON                     21
+     C                     MOVELERR,1     ERROR
+     C                     GOTO START
+    šC*
+     C                     ELSE                            store<>0
+    šC*
+     C           STORE     CHAINTBLSTR               95
+     C   95                DO
+     C                     SETON                     21
+     C                     MOVELERR,2     ERROR
+     C                     GOTO START
+     C                     ENDDO                           95
+     C                     ENDIF                           store=0
+    šC*
+    šC** to validate transaction date
+    šC*
+     C           TXDMYY    IFEQ 0
+     C                     SETON                     22
+     C                     MOVELERR,3     ERROR
+     C                     GOTO START
+    šC*
+     C                     ELSE                            txdmyy<>0
+    šC*
+     C                     Z-ADD0         TXCENT  10       txn century
+     C                     Z-ADD0         TXDMY   60       txn dmy
+     C                     CALL 'DAT505'
+     C                     PARM 0         TXCENT           txn century
+     C                     PARM 0         TXDMY            txn dmy
+     C                     PARM           TXDMYY           txn dmyy
+    šC*
+     C                     CALL 'IDATE'
+     C                     PARM TXDMY     INDAT   60       in date
+     C                     PARM *BLANK    ERRYN   1        error y/n?
+     C                     PARM 'DMY'     INFORM           in format
+     C           ERRYN     IFEQ 'Y'
+     C                     SETON                     22
+     C                     MOVELERR,4     ERROR
+     C                     GOTO START
+     C                     ENDIF                           erryn='y'
+    šC*
+     C                     Z-ADD0         TXYYMD           txn yymd
+     C                     CALL 'DAT507'
+     C                     PARM TXDMYY    INDATE           in date
+     C                     PARM 'DMY'     INFORM           in format
+     C                     PARM 'YMD'     OTFORM           out format
+     C           TXYYMD    PARM 0         OTDATE           out date
+    šC*
+    šC** to validate txn date cannot > current date
+    šC*
+     C           TXYYMD    IFGT CUYYMD
+     C                     SETON                     22
+     C                     MOVELERR,5     ERROR
+     C                     GOTO START
+     C                     ENDIF                           txyymd>cuyymd
+     C                     ENDIF                           txdmyy=0
+     C                     ENDDO                           n10
+    šC*
+     C           TXYYMD    DIV  1000000   TXYEAR  20       txn year
+     C                     MVR            TXYMD   60       txn ymd
+    šC*
+     C           TXYEAR    IFEQ 20
+     C                     Z-ADD1         TXCENT           txn century
+     C                     ELSE                            txyear<>20
+     C                     Z-ADD0         TXCENT           txn century
+     C                     ENDIF                           txyear=20
+    šC*
+     C           KEYTEN    SETLLARTENDLE
+    šC*
+     C                     Z-ADD0         RRN     50
+     C                     Z-ADD0         SAVRRN  50
+    šC*
+     C                     SETON                     50
+     C                     WRITESCRN1
+     C                     SETOF                     5055
+     C                     SETOF                     51
+    šC*
+     C                     EXSR LDSFLE                     load subfile
+     C                     Z-ADD1         SFSTRT           sfl start
+    šC*
+     C                     ENDSR                           newopt
+    šC*****************************************************************
+** ERR 8901234567890123456789012345678901234567890123456789012345
+                    Store no. must be entered.                   01
+                    Invalid Store no. entered.                   02
+                Transaction Date must be entered.                03
+                Invalid Transaction Date entered.                04
+      Transaction Date cannot be greater than Current Date.      05

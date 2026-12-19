@@ -1,0 +1,272 @@
+    F**************************************************************
+    F* PROGRAM     : SOE779                                       *
+    F* CREATED ON  : 23/02/2017                                   *
+    F* PROGRAMMER  : LIM SWEE ANN                                 *
+    F* YAMAHA REQ  :                                              *
+    F* NOTES       : TO PROVIDE LC TEXT PRINTING IN DI            *
+    F**************************************************************
+     FSOE779FMCF  E                    WORKSTN
+     FMENUCTL IF  E                    DISK                           UC
+     FINVDAT  IF  E                    DISK                           UC
+     FARCMGR  IF  E           K        DISK
+     FARCUST  IF  E           K        DISK
+     FARCNTR  UF  E           K        DISK
+     FARCNTX  UF  E           K        DISK
+     E*****************************************************************
+     E                    ERR     1  10 60
+     C*****************************************************************
+     C*
+     C                     OPEN MENUCTL                    Open and
+     C           1         CHAINMENUCTL              99    read once
+     C                     CLOSEMENUCTL                    only-Titles
+     C*
+     C                     OPEN INVDAT                     Open and
+     C           1         CHAININVDAT               99    read once
+     C                     CLOSEINVDAT                     only-Date
+     C*
+    C* Get the screen system date with the century inclusive
+     C                     CALL 'DATE10'
+     C                     PARM           SCDATE           With Century
+     C*
+     C** Main Program Routine...
+     C*
+     C           TAG01     TAG
+     C                     MOVEA'000'     *IN,21
+     C*
+     C*----- Screen one - Password Verification...
+     C*
+     C           START     TAG
+     C                     EXFMTSCRN1
+     C                     MOVEA'000'     *IN,21
+     C                     MOVE *BLANKS   ERROR
+     C*
+     C** Cmd 01 - Exit
+     C*
+     C   KA                DO
+     C                     GOTO END
+     C                     END
+     C*
+     C** Validate Credit Manager Number...
+     C*
+     C           CMGRNO    IFEQ *ZEROS
+     C                     MOVE ERR,4     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     END
+     C*
+     C           CMGRNO    CHAINARCMGR               99
+     C   99                DO
+     C                     MOVE ERR,1     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     END
+     C*
+     C           *IN19     IFEQ '0'
+     C           PASWRD    IFEQ *BLANKS
+     C                     MOVE ERR,2     ERROR
+     C                     SETON                     22
+     C                     GOTO START
+     C                     END
+     C*
+     C** Validate Password
+     C*
+     C           PASWRD    IFNE CMPASS
+     C                     MOVE *BLANKS   PASWRD
+     C                     MOVE ERR,3     ERROR
+     C                     SETON                     22
+     C                     GOTO START
+     C                     END
+     C                     END
+     C*
+     C*----- Screen two - Input Invoice Header Information
+     C*
+     C                     MOVEA'000'     *IN,21
+     C                     MOVEL*BLANK    LCOPT
+     C                     MOVEL*BLANK    LCOPT1
+     C                     MOVEL*BLANKS   NEWTXT
+     C                     MOVEL*BLANKS   OLDTXT
+     C*
+     C           TAG02     TAG
+     C                     EXFMTSCRN2
+     C                     MOVEA'000'     *IN,21
+     C                     MOVEL*BLANKS   ERROR
+     C*
+     C** Cmd 01 - Return...
+     C*
+     C   KA                DO
+     C                     GOTO END
+     C                     END
+     C*
+     C** Cmd 03 - Invoice Search...
+     C*
+     C   KC                DO
+     C                     CALL 'SOE004'
+     C                     PARM           CTNUMB
+     C                     PARM           CSNUMB
+     C                     PARM 'Y'       ALLOWX  1
+     C                     PARM           CUSTYP
+     C           CTNUMB    CABEQ0         TAG02
+     C                     END
+     C*
+     C** Validate the Invoice entered...
+     C*
+     C           CTNUMB    CHAINARCNTR               55
+     C   55                DO
+     C                     MOVE ERR,5     ERROR
+     C                     SETON                     21
+     C                     GOTO TAG02
+     C                     END
+     C*
+     C** Check contract status:
+     C*
+     C           CTSTAT    IFNE '4'
+     C                     MOVELERR,7     ERROR
+     C                     SETON                     21
+ LSA C                     EXCPTRELSA
+     C                     GOTO TAG02
+     C                     ENDIF
+ LSA C                     EXCPTRELSA
+     C*
+     C           LDUNLV    IFEQ 0
+     C                     MOVEL*BLANK    OLDTXT
+     C                     ELSE
+     C*
+     C                     MOVE LDUNLV    LCOPT1  1
+     C*
+     C                     MOVEL*BLANK    TBLVAL
+     C                     MOVEL'LCTEXT'  TBLNAM            INSERT
+     C                     MOVELLCOPT1    TBLVAL            VALUES
+     C                     MOVEL*BLANKS   OLDTXT
+     C*
+     C                     CALL 'TBLF04'                    SEE IF
+     C                     PARM           TBLNAM  6          VALUE IS
+     C                     PARM           TBLVAL  6          GOOD
+     C                     PARM           TBLDSC 35
+     C                     PARM           TBGOOD  1
+     C*
+     C                     MOVELTBLVAL    LCOPT1
+     C                     MOVEL*BLANKS   OLDTXT
+     C                     MOVELTBLDSC    OLDTXT
+     C*
+     C                     ENDIF
+     C*
+     C                     SETON                     22
+     C*
+     C** Retrieve Customer Name from ARCUST...
+     C*
+     C                     MOVE *BLANKS   NAME1
+     C                     MOVE *BLANKS   NAME2
+  LE C                     MOVE *BLANKS   CSBUSN
+     C           CSNUMB    CHAINARCUST               99
+     C                     CALL 'ARR004'
+     C                     PARM           CSFRST
+     C                     PARM           CSLAST
+     C                     PARM           CSMAID
+     C                     PARM           NAME1
+     C*
+     C                     CALL 'ARR004'
+     C                     PARM           CSFRS2
+     C                     PARM           CSLST2
+     C                     PARM           CSMAD2
+     C                     PARM           NAME2
+     C*
+     C                     MOVEL*BLANKS   NEWTXT
+     C*
+     C           LCOPT     IFEQ *BLANK
+     C                     SETON                         23
+     C                     MOVELERR,8     ERROR
+     C                     GOTO TAG02
+     C                     ENDIF
+     C*
+     C           LCOPT     IFEQ '?'                         SEARCH
+     C                     MOVEL*BLANK    TBLVAL
+     C                     MOVEL*BLANK    TBLNAM
+     C                     MOVEL'LCTEXT'  TBLNAM
+     C                     CALL 'TBLF03'  TBLF03
+     C                     MOVELTBLVAL    LCOPT
+     C                     ENDIF
+     C*
+     C                     MOVEL*BLANK    TBLVAL
+     C                     MOVEL'LCTEXT'  TBLNAM            INSERT
+     C                     MOVELLCOPT     TBLVAL            VALUES
+     C                     MOVEL*BLANKS   NEWTXT
+     C*
+     C                     CALL 'TBLF04'                    SEE IF
+     C                     PARM           TBLNAM  6          VALUE IS
+     C                     PARM           TBLVAL  6          GOOD
+     C                     PARM           TBLDSC 35
+     C                     PARM           TBGOOD  1
+     C*
+     C                     MOVELTBLVAL    LCOPT
+     C                     MOVEL*BLANKS   NEWTXT
+     C                     MOVELTBLDSC    NEWTXT
+     C*
+     C           TBGOOD    IFNE 'Y'
+     C                     SETON                         23
+     C                     MOVELERR,10    ERROR
+     C                     GOTO TAG02
+     C                     END
+     C*
+     C           TBLF03    PLIST
+     C                     PARM           TBLNAM  6
+     C                     PARM           TBLVAL  6
+     C*
+     C           TBLF04    PLIST
+     C                     PARM           TBLNAM
+     C                     PARM           TBLVAL
+     C                     PARM           TBLDSC 35
+     C                     PARM           TBLYN   1
+     C*
+     C  NKG                GOTO TAG02
+     C*
+     C**  Cmd 07 = Accept - Update fields in ARCNTR...
+     C*
+     C   KG                DO
+     C*
+     C           CTNUMB    CHAINARCNTR               99
+     C  N99                DO
+     C                     Z-ADDDATCEN    LDUNCN
+     C                     Z-ADDDATCUR    LDUNDT
+     C                     MOVE LCOPT     LDUNLV
+     C                     UPDATRARCNTR
+     C                     ENDDO
+     C*
+     C           CTNUMB    CHAINARCNTX               98
+     C  N98                DO
+     C                     Z-ADDCMGRNO    ARXCRE
+     C                     UPDATRARCNTX
+     C                     END
+     C*
+     C** Initialise indicator and fields...
+     C                     SETOF                     22
+     C                     Z-ADD*ZERO     CTNUMB
+     C                     Z-ADD*ZERO     CSNUMB
+     C                     MOVEL*BLANK    LCOPT
+     C                     Z-ADD*ZERO     LDUNLV
+     C                     Z-ADD*ZERO     CTAM99
+     C                     Z-ADD*ZERO     CTAM03
+     C                     MOVE *BLANKS   NAME1
+     C                     MOVE *BLANKS   NAME2
+     C                     GOTO TAG02
+     C*
+     C                     END
+     C*
+     C** End Program
+     C*
+     C           END       TAG
+     C                     SETON                     LR
+     C*
+     C*****************************************************************
+     ORARCNTR E                RELSA
+     O*****************************************************************
+** ERROR MESSAGES
+               Credit Manager number is invalid.                01
+                  Please enter your password.                   02
+             Password is Invalid, please try again.             03
+            Please enter your Credit Manager number.            04
+                 This invoice is not valid.                     05
+          This invoice does not belong to wholesale.            06
+          This SA must be approved first !                      07
+     LC Text selection cannot be blank                          08
+ Invoice must be due to credit term or credit limit exceeded    09
+     LC Text Invalid !                                          10

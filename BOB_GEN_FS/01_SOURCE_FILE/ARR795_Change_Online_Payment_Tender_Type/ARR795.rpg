@@ -1,0 +1,687 @@
+    šH*****************************************************************
+     H** Program Name : ARR795                                       **
+    šH** Created On   : 31/07/2023                                   **
+    šH** Created By   : Chua Ee Shan                                 **
+    šH** Description  : Change Online Payment Tender Type-by AFD only**
+    šH*****************************************************************
+     FARR795FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN3
+     FARDETLLBIF  E           K        DISK
+     FARRUSR  IF  E           K        DISK
+     FARTLOG  O   E           K        DISK                      A
+     FARTENDL6UF  E           K        DISK
+     FARTMST  IF  E           K        DISK
+     FARTMSV  IF  E           K        DISK
+     FGLCNTL  IF  E           K        DISK
+     FINVDAT  IF  E                    DISK                           UC
+     FMENUCTL IF  E                    DISK                           UC
+     FMENUPRF IF  E           K        DISK
+     FOPTIONS IF  E           K        DISK                           UC
+     FSVDTXNL2UF  E           K        DISK
+     FTBLSTR  IF  E           K        DISK
+     FREPORT  O   F     132     OF     PRINTER
+    šE*****************************************************************
+     E                    ERR     1   6 65               error messages
+     E                    MSG     1   2 40               updating msgs
+    šI*****************************************************************
+    šI** subfile location
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+    šI** user id
+     I           SDS
+     I                                      254 263 XUSRID
+    šC*****************************************************************
+     C                     EXSR INIT                       initialise
+     C                     EXSR CHKUSR                     check user
+    šC*
+    šC**+++++++++++++++    s  c  r  e  e  n      1    +++++++++++++++**
+    šC*
+    ˜C           SCR1      TAG
+     C                     EXFMTSCRN1
+     C                     MOVEA'0'       *IN,20
+     C                     MOVEL*BLANK    ERROR1           error msg
+    šC*
+    šC** cmd 01 = return
+    šC*
+     C   KA                GOTO END                        ka
+    šC*
+    šC** validate receipt no.
+    šC*
+     C           INREC#    IFEQ 0
+     C                     SETON                     20
+     C                     MOVELERR,1     ERROR1           error msg
+     C                     GOTO SCR1
+    šC*
+     C                     ELSE                            inrec#<>0
+    šC*
+     C           INREC#    CHAINARDETLLB             99
+     C   99                DO
+     C                     SETON                     20
+     C                     MOVELERR,2     ERROR1           error msg
+     C                     GOTO SCR1
+     C                     ENDDO                           99
+     C                     ENDIF                           inrec#=0
+    šC*
+    šC** to allow only e-store txns to be changed
+    šC*
+     C           ARDSTR    IFNE ESTORE
+     C                     SETON                     20
+     C                     MOVELERR,3     ERROR1           error msg
+     C                     GOTO SCR1
+     C                     ENDIF                           ardstr<>estore
+    šC*
+     C           KEYTEN    CHAINARTENDL6            N99
+     C  N99                DO
+    šC*
+    šC** do not allow posted transaction to be changed
+    šC*
+     C           TDEODF    IFEQ 'P'
+     C                     SETON                     20
+     C                     MOVELERR,4     ERROR1           error msg
+     C                     GOTO SCR1
+     C                     ENDIF                           tdeodf='p'
+    šC*
+    šC** only 1300 and 1301 tender types are allowed
+    šC*
+     C           TDTEND    IFNE 1300
+     C           TDTEND    ANDNE1301
+     C                     SETON                     20
+     C                     MOVELERR,5     ERROR1           error msg
+     C                     GOTO SCR1
+     C                     ENDIF                           tdeodf='p'
+     C                     ENDDO                           n99
+    šC*
+     C  NKG                GOTO SCR1                       nkg
+    šC*
+    šC**+++++++++++++++    s  c  r  e  e  n      2    +++++++++++++++**
+    šC*
+    šC** set pointer back to the receipt record
+    šC*
+     C           INREC#    CHAINARDETLLB             99
+    šC*
+     C                     Z-ADD0         XXTDAT  60       txn date
+     C                     Z-ADD0         XXTCEN  10       txn century
+     C                     CALL 'DATCHG'
+     C                     PARM ARTDAT    INDATE           in date
+     C                     PARM 'YMD'     INFORM           in format
+     C                     PARM 'SYS'     OTFORM           out format
+     C           XXTDAT    PARM 0         OTDATE           out date
+     C           XXTCEN    PARM 0         OTCENT           out century
+    šC*
+    šC** convert transaction date from ddmmyy to ddmmyyyy
+    šC*
+     C                     CALL 'DAT505'
+     C                     PARM           XXTCEN           txn century
+     C                     PARM           XXTDAT           txn date
+     C                     PARM 0         XRTDAT           txn date
+    šC*
+    šC** payment txn date
+    šC*
+     C                     Z-ADD0         TXYYMD  80       txn yymd
+     C                     CALL 'DAT512'
+     C                     PARM           ARTCNT           txn century
+     C                     PARM           ARTDAT           txn ymd
+     C                     PARM 0         TXYYMD           txn yymd
+    šC*
+    ˜C           START2    TAG
+     C                     EXSR NEWOPT                     new sel opt
+    šC*
+    ˜C           SCR2      TAG
+     C                     WRITESCRN4
+     C                     EXFMTSCRN2
+    šC*
+     C                     Z-ADDSFLLOC    SFSTRT           sfl start
+    šC*
+    šC** cmd 01 = return
+    šC*
+     C   KA                DO
+     C                     Z-ADD0         INREC#           receipt #
+     C                     SETOF                     10
+     C                     GOTO SCR1
+     C                     ENDDO                           ka
+    šC*
+    šC** rollup key activated, load next page
+    šC*
+     C   03                DO
+     C                     EXSR LDSFLE                     load subfile
+     C                     GOTO SCR2
+     C                     ENDDO                           03
+    šC*
+     C  N51                GOTO SCR2                       n51
+    šC*
+    šC** process detail records -- find out if any selection made
+    šC*
+     C                     SETOF                     98
+     C                     READCSCRN3                    98
+     C           *IN98     DOWEQ'0'
+    šC*
+    šC** sel <> 'x'
+    šC*
+     C           SEL       IFNE 'X'
+     C                     MOVEL*BLANK    SEL              sel field
+     C                     UPDATSCRN3
+     C                     ELSE                            sel='x'
+    šC*
+    šC** sel = 'x'
+    šC*
+     C                     Z-ADDTDTEND    ORTEND           orig tender
+     C                     Z-ADDTDBAT#    ORBAT#           orig batch #
+     C                     Z-ADDTXNAMT    ORTAMT           orig txn amt
+     C                     MOVEL*BLANK    ORREF#           orig ref #
+     C                     MOVELREFNUM    ORREF#           orig ref #
+     C                     MOVEL*BLANK    ORIRF# 16        orig ref #
+     C                     MOVELTDREF#    ORIRF#           orig ref #
+     C                     Z-ADDTDTRAN    ORTRAN  20       orig txn typ
+    šC*
+     C                     Z-ADDTDTCNT    ORTCNT  80       orig invoice
+     C                     Z-ADDTDSEQ     ORSEQ   20       orig seq #
+     C                     MOVELTMDESC    ORDESC 20        orig desc
+    šC*
+     C                     MOVEL*BLANK    ORTCDE  4        tender code
+     C                     MOVELTMCODE    ORTCDE           tender code
+    šC*
+     C                     MOVEL*BLANK    SEL              sel field
+     C                     UPDATSCRN3
+    šC*
+     C                     GOTO SCR3A
+     C                     ENDIF                           sel<>'x'
+    šC*
+     C                     READCSCRN3                    98
+     C                     ENDDO                           *in98='0'
+    šC*
+     C                     GOTO SCR2
+    šC*
+    šC**+++++++++++++++    s  c  r  e  e  n      3    +++++++++++++++**
+    šC*
+    ˜C           SCR3A     TAG
+    šC*
+     C                     Z-ADD0         NWBACH  60       new batch #
+     C                     Z-ADD0         NWTEND           new tender
+     C                     MOVEL*BLANK    NWTDSC           new tend dsc
+     C                     MOVEL*BLANK    NWREF#           new ref #
+     C                     MOVEL*BLANK    NWTCDE  4        new tend cde
+    šC*
+    ˜C           SCR3      TAG
+     C                     EXFMTSCRN5
+     C                     MOVEA'0000'    *IN,21
+     C                     MOVEL*BLANK    ERROR2           error msg
+    šC*
+    šC** cmd 01 = return
+    šC*
+     C   KA                GOTO START2                     ka
+    šC*
+    šC** cmd 03 = tender type search
+    šC*
+     C   KC                DO
+     C                     CALL 'ARR804'
+     C                     PARM 0         XTEND#  40       tender type
+     C                     PARM CHTRAN    XHTRAN  20       txn type
+     C                     PARM 'X'       XXTYPE  1        type
+    šC*
+     C           XTEND#    IFNE 0
+     C                     Z-ADDXTEND#    NWTEND           new tender
+    šC*
+     C                     MOVEL*BLANK    TMDESC           tender desc
+     C                     MOVEL*BLANK    NWTDSC           new tend dsc
+     C           KEYNEW    CHAINARTMST               99
+     C  N99                MOVELTMDESC    NWTDSC           new tend dsc
+    šC*
+     C                     GOTO SCR3
+     C                     ENDIF                           xtend#<>0
+     C                     ENDDO                           kc
+    šC*
+    šC** validate new tender type
+    šC*
+     C           NWTEND    IFEQ 0
+     C                     SETON                     21
+     C                     MOVELERR,1     ERROR2           error msg
+     C                     MOVEL*BLANK    NWTDSC           new tend dsc
+     C                     GOTO SCR3
+    šC*
+     C                     ELSE                            nwtend<>0
+    šC*
+     C                     MOVEL*BLANK    TMDESC           tender desc
+     C                     MOVEL*BLANK    NWTDSC           new tend dsc
+     C                     MOVEL*BLANK    NWDESC 20        new tend dsc
+     C                     MOVEL*BLANK    NWTCDE           new tend cde
+     C           KEYNEW    CHAINARTMST               99
+     C   99                DO
+     C                     SETON                     21
+     C                     MOVELERR,2     ERROR2           error msg
+     C                     GOTO SCR3
+     C                     ENDDO                           99
+    šC*
+     C  N99                DO
+     C                     MOVELTMDESC    NWTDSC           new tend dsc
+     C                     MOVELTMDESC    NWDESC           new tend dsc
+     C                     MOVELTMCODE    NWTCDE           new tend cde
+     C                     ENDDO                           n99
+     C                     ENDIF                           nwtend=0
+    šC*
+    šC** original & new tender type cannot be the same
+    šC*
+     C           NWTEND    IFEQ ORTEND
+     C                     SETON                     21
+     C                     MOVELERR,6     ERROR2           error msg
+     C                     GOTO SCR3
+     C                     ENDIF                           nwtend=ortend
+    šC*
+    šC** can only change between 1300 and 1301
+    šC*
+     C           NWTEND    IFNE 1300
+     C           NWTEND    ANDNE1301
+     C                     SETON                     21
+     C                     MOVELERR,5     ERROR2           error msg
+     C                     GOTO SCR3
+     C                     ENDIF                           nwtend<>1300
+    šC*
+    šC** validate new reference no.
+    šC*
+     C           NWREF#    IFEQ *BLANK
+     C                     SETON                     22
+     C                     MOVELERR,1     ERROR2           error msg
+     C                     GOTO SCR3
+     C                     ENDIF                           nwref#=' '
+    šC*
+     C  NKG                GOTO SCR3                       nkg
+    šC*
+    šC** cmd 07 = accept
+    šC*
+     C   KG                DO
+     C                     MOVELMSG,2     CHRNAM 44
+    šC*
+     C                     MOVEL*BLANK    ORIREF 16
+     C                     MOVELORREF#    ORIREF
+     C                     MOVEL*BLANK    NEWREF 16
+     C                     MOVELNWREF#    NEWREF
+    šC*
+     C                     MOVEL*BLANK    DESCR  40        upd desc
+     C                     MOVELMSG,1     DESCR            upd desc
+    šC*
+     C                     MOVEL*BLANK    STRNAM
+     C           ARDSTR    CHAINTBLSTR               99
+    šC*
+     C                     EXCPTHEADER                     wrt header
+    šC*
+     C                     EXSR UPDSVD                     upd svdtxn
+     C                     EXSR UPDTEN                     upd artend
+    šC*
+     C                     MOVEL*BLANK    DESCR            upd desc
+     C                     MOVELMSG,1     DESCR            upd desc
+     C                     EXCPTDETTEN                     wrt details
+    šC*
+    šC** to write log file
+    šC*
+     C                     Z-ADDARDSTR    ATLSTR           store #
+     C                     Z-ADDCUYYMD    ATLCDT           changed date
+     C                     TIME           ATLCTI           changed time
+     C                     Z-ADDMENUSR    ATLCID           changed by
+     C                     Z-ADDINREC#    ATLRCP           receipt #
+     C                     Z-ADDORTRAN    ATLTTY           txn type
+     C                     Z-ADDORTAMT    ATLAMT           txn amount
+     C                     Z-ADDORTEND    ATLOTN           orig tender
+     C                     MOVEL*BLANK    ATLORF           orig ref #
+     C                     MOVELORIRF#    ATLORF           orig ref #
+     C                     Z-ADDORBAT#    ATLOBH           orig batch #
+     C                     Z-ADDNWTEND    ATLCTN           chg tender
+     C                     MOVEL*BLANK    ATLCRF           chg ref #
+     C                     MOVELCHGREF    ATLCRF           chg ref #
+     C                     Z-ADDNWBACH    ATLCBH           chg batch #
+     C                     WRITERARTLOG                    write artlog
+    šC*
+     C                     GOTO END                        end of pgm
+     C                     ENDDO                           kg
+    šC*
+    šC** end of program
+    šC*
+    ˜C           END       TAG
+     C                     SETON                     LR
+    šC*
+    šC*****************************************************************
+    šC** chkusr -- check user access level                           **
+    šC*****************************************************************
+     C           CHKUSR    BEGSR
+    šC*
+    ˜C           SCR0      TAG
+    šC*
+    šC** cmd 01 = return
+    šC*
+     C   KA                GOTO END                        ka
+    šC*
+     C           MENUSR    CHAINARRUSR               85
+     C   85                DO
+     C                     EXFMTSCRN0
+     C                     GOTO SCR0
+     C                     ENDDO                           85
+    šC*
+     C  N85                DO
+     C           ARTYPE    IFNE 'S'
+     C           ARTYPE    ANDNE'M'
+     C                     EXFMTSCRN0
+     C                     GOTO SCR0
+     C                     ENDIF                           artype<>s&m
+     C                     ENDDO                           n85
+    šC*
+     C                     ENDSR                           chkusr
+    šC*****************************************************************
+    šC** init -- initialise program variables                        **
+    šC*****************************************************************
+     C           INIT      BEGSR
+    šC*
+    šC** menu control file
+    šC*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+    šC*
+    šC** retrieve current inventory date
+    šC*
+     C                     OPEN INVDAT
+     C           1         CHAININVDAT               99
+     C                     CLOSEINVDAT
+    šC*
+     C                     Z-ADD0         SYSDAT
+     C                     CALL 'DATE10'
+     C                     PARM 0         SYSDAT
+    šC*
+     C                     Z-ADD0         CUYYMD  80       current date
+     C                     CALL 'DAT507'
+     C                     PARM SYSDAT    INDAT   80       in date
+     C                     PARM 'DMY'     INFORM           in format
+     C                     PARM 'YMD'     OTFORM           out format
+     C           CUYYMD    PARM 0         OUTDAT  80       out date
+    šC*
+    šC** initialise variables
+    šC*
+     C                     Z-ADD0         CURDAT  80       current date
+     C                     Z-ADD0         INREC#           receipt #
+     C                     Z-ADD0         SCRNSZ  50       screen size
+    šC*
+     C                     Z-ADD10        SCRNSZ           screen size
+     C                     MOVEL'C'       DRAWST  1        drawer sts
+     C                     MOVEL'0'       RECTYP  1        record type
+     C                     MOVEL*ALL'-'   DASH  132        dash line
+    šC*
+     C           KEYDET    KLIST
+     C                     KFLD           CHRNBR           cashier #
+     C                     KFLD           DRAWST           drawer sts
+     C                     KFLD           CHRDRW           drawer #
+     C                     KFLD           ARDSTR           store #
+     C                     KFLD           ARTCNT           txn century
+     C                     KFLD           ARTDAT           txn date
+     C                     KFLD           RECTYP           record type
+    šC*
+     C           KEYMST    KLIST
+     C                     KFLD           TDTEND           orig tender
+     C                     KFLD           CHTRAN           txn type
+    šC*
+     C           KEYNEW    KLIST
+     C                     KFLD           NWTEND           new tender
+     C                     KFLD           CHTRAN           txn type
+    šC*
+     C           KEYTEN    KLIST
+     C                     KFLD           CNTNBR           invoice #
+     C                     KFLD           INREC#           receipt #
+    šC*
+    šC** get the default company no.
+    šC*
+     C                     READ GLCNTL                   99
+     C  N99                Z-ADDGLCMP#    XCMP#   30       company #
+    šC*
+    šC** get the current system date
+    šC*
+     C                     Z-ADD0         XCURCN  10       current cent
+     C                     Z-ADD0         XXCURD  60       current date
+    šC*
+     C                     CALL 'DATGET'
+     C                     PARM 0         XCURDT  60       current date
+    šC*
+     C                     CALL 'DATCHG'
+     C                     PARM XCURDT    INDATE  60       in date
+     C                     PARM 'SYS'     INFORM  3        in format
+     C                     PARM 'YMD'     OTFORM  3        out format
+     C           XXCURD    PARM 0         OTDATE  60       out date
+     C           XCURCN    PARM 0         OTCENT  10       out century
+    šC*
+     C                     CALL 'DAT505'
+     C                     PARM           XCURCN           current cent
+     C                     PARM           XCURDT           current date
+     C                     PARM 0         CURDAT           current date
+    šC*
+     C                     TIME           XTIME   60       current time
+    šC*
+     C                     Z-ADD0         ESTORE  30       e-store #
+     C                     OPEN OPTIONS
+    šC*
+    šC** to get e-store no.
+    šC*
+     C           9384      CHAINOPTIONS              99
+     C  N99                MOVE CTLQNV    ESTORE           e-store #
+     C                     CLOSEOPTIONS
+    šC*
+    šC** retrieve user staff no.
+    šC*
+     C                     Z-ADD0         MENUSR           staff #
+     C           XUSRID    CHAINMENUPRF              99
+    šC*
+     C                     ENDSR                           init
+    šC*****************************************************************
+    šC** ldsfle -- load one page of subfile                          **
+    šC*****************************************************************
+     C           LDSFLE    BEGSR
+    šC*
+     C                     Z-ADDSAVRRN    RRN
+     C           1         DO   SCRNSZ
+    šC*
+     C                     SETOF                     55
+     C           KEYTEN    READEARTENDL6            N    55
+     C  N55                DO
+    šC*
+     C                     MOVEL*BLANK    TMDESC           orig ten dsc
+     C           KEYMST    CHAINARTMST               99
+    šC*
+    šC** compute total transaction amount
+    šC*
+     C                     ADD  TXNAMT    TOTAMT           tot txn amt
+    šC*
+    šC** to protect select field for system used & foreign tenders
+    šC*
+     C                     SETOF                     13
+     C           TMCODE    IFEQ 'FUSD'
+     C                     SETON                     13
+     C                     ENDIF                           tmcode='sys'
+    šC*
+    šC** do not allow discount/free voucher tender types to be changed
+    šC*
+     C           TMCODE    IFEQ 'VCHR'
+     C           KEYMST    CHAINARTMSV               79
+     C  N79                DO
+     C           TMTTYP    IFEQ 'D'
+     C           TMTTYP    OREQ 'F'
+     C           TMTTYP    OREQ 'V'
+     C                     SETON                     13
+     C                     ENDIF                           tmttyp=d/f/v
+     C                     ENDDO                           n79
+     C                     ENDIF                           tmcode=vchr
+    šC*
+     C                     MOVEL*BLANK    REFNUM
+     C                     MOVELTDREF#    REFNUM
+    šC*
+     C  N51                SETON                     51
+     C                     ADD  1         RRN
+    šC*
+     C                     MOVEL*BLANK    SEL              sel field
+     C                     WRITESCRN3
+    šC*
+     C                     ENDDO                           n55
+     C  N55                ENDDO                           1 do scrnsz
+    šC*
+     C                     Z-ADDRRN       SFSTRT           sfl start
+     C                     Z-ADDRRN       SAVRRN
+    šC*
+     C                     ENDSR                           ldsfle
+    šC*****************************************************************
+    šC** newopt -- new selection option                              **
+    šC*****************************************************************
+     C           NEWOPT    BEGSR
+    šC*
+     C           KEYTEN    SETLLARTENDL6
+    šC*
+     C                     Z-ADD0         TOTAMT           tot txn amt
+     C                     Z-ADD0         RRN     50
+     C                     Z-ADD0         SAVRRN  50
+     C                     SETON                     50
+     C                     WRITESCRN2
+     C                     SETOF                     505155
+    šC*
+     C                     EXSR LDSFLE                     load subfile
+     C                     Z-ADD1         SFSTRT           sfl start
+    šC*
+     C                     ENDSR                           newopt
+    šC*****************************************************************
+    šC** updsvd -- update svdtxn record                              **
+    šC*****************************************************************
+     C           UPDSVD    BEGSR
+    šC*
+     C           INREC#    CHAINARDETLLB             99
+    šC*
+     C           ORTCNT    SETLLSVDTXNL2
+     C           ORTCNT    READESVDTXNL2                 94
+     C           *IN94     DOWEQ'0'
+    šC*
+     C           CHTRAN    IFEQ SVDTRN
+     C           ORTEND    ANDEQSVDTND
+     C           ARTCNT    ANDEQSVDCEN
+     C           ARTDAT    ANDEQSVDDAT
+     C           ORREF#    ANDEQSVDREF
+     C           ORTAMT    ANDEQSVDAMT
+    šC*
+     C                     Z-ADDNWTEND    SVDTND           tender type
+     C                     MOVEL*BLANK    SVDREF           reference #
+     C                     MOVELNWREF#    SVDREF           reference #
+     C                     UPDATRSVDTXN                    upd svdtxn
+    šC*
+     C                     ELSE                            chtran<>svdtrn
+     C                     UNLCKSVDTXNL2                   unlck svdtxn
+     C                     ENDIF                           chtran=svdtrn
+    šC*
+     C           ORTCNT    READESVDTXNL2                 94
+     C                     ENDDO                           *in94='0'
+    šC*
+     C                     ENDSR                           updsvd
+    šC*****************************************************************
+    šC** updten -- update artend record                              **
+    šC*****************************************************************
+     C           UPDTEN    BEGSR
+    šC*
+     C           INREC#    CHAINARDETLLB             99
+    šC*
+     C                     SETOF                     14
+    šC*
+     C           KEYTEN    SETLLARTENDL6
+     C           KEYTEN    READEARTENDL6                 93
+     C           *IN93     DOWEQ'0'
+    šC*
+     C           TDSEQ     IFNE ORSEQ
+     C                     GOTO NXTTEN                     next artend
+     C                     ENDIF                           tdseq<>orseq
+    šC*
+     C                     Z-ADDNWTEND    TDTEND           tender type
+     C                     Z-ADDNWBACH    TDBAT#           batch #
+    šC*
+     C                     MOVEL*BLANK    TDREF#           reference #
+     C                     MOVELNWREF#    TDREF#           reference #
+    šC*
+     C                     MOVEL*BLANK    CHGREF 16        reference #
+     C                     MOVELTDREF#    CHGREF           reference #
+    šC*
+     C                     UPDATRARTEND                    upd artend
+     C                     SETON                     14
+    šC*
+    ˜C           NXTTEN    TAG
+     C           KEYTEN    READEARTENDL6                 93
+     C                     ENDDO                           *in93='0'
+    šC*
+     C                     ENDSR                           updten
+    šO*****************************************************************
+     OREPORT  E   01           HEADER
+     O                                    6 'ARR795'
+     O                         CTLCTR    86
+     O                                  121 'Date:'
+     O                         CURDAT   132 '  /  /    '
+    šO*
+     OREPORT  E   02           HEADER
+     O                         XUSRID    10
+     O                                   69 'Tender Type Change'
+     O                                   81 'Audit Trail'
+     O                                  121 'Time:'
+     O                         XTIME    130 '  :  :  '
+    šO*
+     OREPORT  E   03           HEADER
+     O                                   12 'Receipt No.:'
+     O                         INREC#Z   22
+     O                                  121 'Page:'
+     O                         PAGE  Z  126
+    šO*
+     OREPORT  E   04           HEADER
+     O                         DASH     132
+    šO*
+     OREPORT  E   05           HEADER
+     O                                    7 'Cashier'
+     O                                   13 'Name'
+     O                                   61 'Drawer'
+     O                                   72 'Txn Date'
+     O                                   80 'Store'
+     O                                   86 'Name'
+     O                                  132 'Changed Txn Amount'
+    šO*
+     OREPORT  E   06           HEADER
+     O                         DASH     132
+    šO*
+     OREPORT  E   07           HEADER
+     O                         CHRNBRZ    6
+     O                         CHRNAM    53
+     O                         CHRDRWZ   60
+     O                         XRTDAT    73 '  /  /    '
+     O                         ARDSTRZ   79
+     O                         STRNAM   112
+     O                         TXNAMTJ  129
+    šO*
+     OREPORT  E 3              DETTEN
+     O                                   11 'Original :-'
+     O                                   80 'Changed :-'
+    šO*
+     OREPORT  E 1              DETTEN
+     O                                   23 'Tender Type..:'
+     O                         ORTENDZ   29
+     O                         ORDESC    51
+     O                                   96 'Tender Type..:'
+     O                         NWTENDZ  102
+     O                         NWDESC   124
+    šO*
+     OREPORT  E 1              DETTEN
+     O                                   23 'Batch No.....:'
+     O                         ORBAT#Z   31
+     O                                   96 'Batch No.....:'
+     O                         NWBACHZ  104
+    šO*
+     OREPORT  E 12             DETTEN
+     O                                   23 'Reference No.:'
+     O                         ORIREF    41
+     O                                   96 'Reference No.:'
+     O                         NEWREF   114
+    šO*
+     OREPORT  E 3              DETTEN
+     O                                   77 '**** END OF REPORT ****'
+    šO*
+    šO*****************************************************************
+** ERR 8901234567890123456789012345678901234567890123456789012345
+                   This field MUST be entered.                     01
+                          Invalid entry.                           02
+         Only E-Store transaction can be changed here.             03
+              Posted transaction canNOT be changed.                04
+       Tender Type can only be changed to 1300 or 1301.            05
+   New Tender Type canNOT be the same as Original Tender Type.     06
+** MSG 890123456789012345678901234567890
+     Tender Type Change Audit Trail                                01
+E-COMMERCE SALESPERSON                                             02

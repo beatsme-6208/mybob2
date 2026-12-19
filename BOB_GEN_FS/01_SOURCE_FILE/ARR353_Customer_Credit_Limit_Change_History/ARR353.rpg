@@ -1,0 +1,210 @@
+     F**************************************************************
+     F*  JDA SOFTWARE SERVICES                                     *
+     F*                                                            *
+     F*  PROGRAM NAME : ARR353                                     *
+     F*  PROGRAM USE  : Customer Credit Limit History Search       *
+     F*  WRITTEN BY   : Stacey Robinson                            *
+     F*  DATE WRITTEN : JUNE 6, 1990                               *
+     F*                                                            *
+    šH*****************************************************************
+    šH* Modified On : 29/09/2016                                      *
+    šH* Modified By : Chua Ee Shan                                    *
+    šH* Modification: to modify layout                                *
+    šH*****************************************************************
+    šH* Modified On : 07/10/2019                                      *
+    šH* Modified By : Chua Ee Shan                                    *
+    šH* Modification: to display the latest credit limit record from  *
+    šH*             : ARCRDT as well                                  *
+    šH*****************************************************************
+     FARR353FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN2
+     FMENUCTL IF  E                    DISK                           UC
+     FARCRDH  IF  E           K        DISK
+     FARCRDT  IF  E           K        DISK
+     FCUSINF  IF  E           K        DISK
+     E*****************************************************************
+     E                    MSG     1   1 60
+     I*****************************************************************
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+     C*****************************************************************
+     C           *ENTRY    PLIST
+     C                     PARM           CUSTX
+     C*
+     C           *LIKE     DEFN CUCUSN    CUSTX
+     C*
+    šC* Get the screen system date with the century inclusive
+     C                     CALL 'DATE10'
+     C                     PARM           SCDATE           With Century
+     C*
+     C                     Z-ADDCUSTX     INCUST
+     C*
+     C                     Z-ADD14        SCRNSZ  30
+     C*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+     C*
+     C                     EXSR NEWOPT
+     C*
+     C           START     TAG
+     C                     WRITESCRN3
+     C                     EXFMTSCRN1                      SCRN1
+     C                     MOVEA'0'       *IN,20
+     C                     MOVEL*BLANK    ERROR
+    šC*
+     C   KA                GOTO END
+     C*
+     C                     Z-ADDSFLLOC    SFSTRT
+    šC*
+    šC** cmd 03 = customer search
+    šC*
+     C   KC                DO
+     C                     CALL 'ARR830'
+     C                     PARM           XCUST   90
+     C                     PARM 'Y'       ALLOW   1
+     C                     PARM           OUTINV  80
+     C           XCUST     IFNE 0
+     C                     Z-ADDXCUST     INCUST
+     C           INCUST    CHAINCUSINF               95
+     C  N95                MOVELCUNAME    CUSTNM
+     C                     ENDIF
+     C                     SETON                     02
+     C                     ENDDO                           kc
+    šC*
+    šC** to validate customer no.
+    šC*
+     C                     MOVEL*BLANK    CUSTNM           cust name
+     C           INCUST    CHAINCUSINF               98
+     C   98                DO
+     C                     SETON                     20
+     C                     MOVELMSG,1     ERROR
+     C                     SETON                     02
+     C                     ENDDO                           98
+    šC*
+     C  N98                MOVELCUNAME    CUSTNM
+     C*
+     C*-------------------------------------------------------
+     C* NEW SEARCH FIELD ENTERED?
+     C*
+     C   02                DO                              02 = CHG ON SCR
+     C                     EXSR NEWOPT
+     C                     GOTO START
+     C                     END
+     C*
+     C*-------------------------------------------------------
+     C* ROLLUP KEY ACTIVATED, LOAD NEXT PAGE
+     C*
+     C   03                DO
+     C                     EXSR LDSFLE
+     C                     GOTO START
+     C                     END
+     C*
+     C*-------------------------------------------------------
+     C* SEE IF THERE WAS A SELECTION (IF SUBFILE NOT EMPTY)
+     C*
+     C  N51                GOTO START                       NO DETAIL
+     C*
+     C*-------------------------------------------------------
+     C*
+     C                     GOTO START
+     C*
+     C           END       TAG
+     C                     SETON                     LR
+     C*****************************************************************
+     C* A NEW SELECTION OPTION WAS SPECIFIED SO GO AND REDISPLAY THE
+     C* SUBFILE
+     C*
+     C           NEWOPT    BEGSR
+     C*
+     C           INCUST    SETLLARCRDH
+     C*
+     C                     MOVE *ZEROS    RRN     50
+     C                     MOVE *ZEROS    SAVRRN  50
+     C                     SETON                     50
+     C                     WRITESCRN1
+     C                     SETOF                     505155
+     C                     EXSR LDSFLE
+     C*
+     C                     ENDSR
+     C********************************************************************
+     C* LDSFLE - LOAD ONE PAGE OF SUBFILE.                               *
+     C********************************************************************
+     C           LDSFLE    BEGSR
+     C*
+     C                     Z-ADDSAVRRN    RRN
+     C*
+     C           INCUST    READEARCRDH                   55
+     C           *IN55     DOWEQ'0'
+     C*
+     C  N51                SETON                     51
+     C                     ADD  1         RRN
+     C*
+     C                     CALL 'DATCHG'
+     C                     PARM CRDATE    INDATE  60
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'SYS'     OTFORM  3
+     C           CRDATE    PARM           OTDATE  60
+     C                     PARM           OTCENT  10
+     C*
+     C                     Z-ADD0         CGDMYY
+     C                     CALL 'DAT505'
+     C                     PARM           CRCENT
+     C                     PARM           CRDATE
+     C                     PARM 0         CGDMYY
+    šC*
+    šC** to get reason description
+    šC*
+     C                     MOVEL*BLANK    TBLVAL  6         table value
+     C                     MOVELCRNSFR    TBLVAL            table value
+     C                     CALL 'TBLF04'
+     C                     PARM 'CRNSFR'  TBLNAM  6         table name
+     C                     PARM           TBLVAL            table value
+     C                     PARM *BLANK    TBLDSC 35         table desc
+     C                     PARM *BLANK    TBGOOD  1         error y/n?
+     C                     MOVELTBLDSC    RSNDSC
+     C*
+     C                     WRITESCRN2
+     C*
+     C           INCUST    READEARCRDH                   55
+     C                     ENDDO                           *in55='0'
+     C*
+     C           INCUST    CHAINARCRDT               97
+     C  N97                DO
+     C  N51                SETON                     51
+     C                     ADD  1         RRN
+     C*
+     C                     CALL 'DATCHG'
+     C                     PARM CRDATE    INDATE  60
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'SYS'     OTFORM  3
+     C           CRDATE    PARM           OTDATE  60
+     C                     PARM           OTCENT  10
+     C*
+     C                     Z-ADD0         CGDMYY
+     C                     CALL 'DAT505'
+     C                     PARM           CRCENT
+     C                     PARM           CRDATE
+     C                     PARM 0         CGDMYY
+    šC*
+    šC** to get reason description
+    šC*
+     C                     MOVEL*BLANK    TBLVAL            table value
+     C                     MOVELCRNSFR    TBLVAL            table value
+     C                     CALL 'TBLF04'
+     C                     PARM 'CRNSFR'  TBLNAM            table name
+     C                     PARM           TBLVAL            table value
+     C                     PARM *BLANK    TBLDSC            table desc
+     C                     PARM *BLANK    TBGOOD            error y/n?
+     C                     MOVELTBLDSC    RSNDSC
+     C*
+     C                     WRITESCRN2
+     C                     ENDDO                           n97
+     C*
+     C                     Z-ADDRRN       SFSTRT
+     C                     Z-ADDRRN       SAVRRN
+     C*
+     C                     ENDSR
+     C*****************************************************************
+** MSG 89012345678901234567890123456789012345678901234567890
+                Invalid Customer No. entered.

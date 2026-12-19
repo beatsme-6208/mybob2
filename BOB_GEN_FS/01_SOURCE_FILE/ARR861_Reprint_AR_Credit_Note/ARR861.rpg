@@ -1,0 +1,192 @@
+    šF**************************************************************
+    šF* CREATED  ON : 29/06/93                                     *
+    šF* PROGRAMMER  : NG YEN HING                                  *
+    šF* YAMAHA REQ  : E09009                                       *
+    šF* NOTES       : REPRINT CONFIRMED CREDIT NOTE                *
+    šF**************************************************************
+    šH** Modified On  : 13/10/1998                                   **
+    šH** Modified By  : Chua Ee Shan                                 **
+    šH** Modification : display dates in dd/mm/yyyy format           **
+    šH*****************************************************************
+    šH** Modified On  : 16/05/2003                                   **
+    šH** Modified By  : Chua Ee Shan                                 **
+    šH** Modification : arr845 added a new parameter                 **
+    šH*****************************************************************
+    šH** Modified On  : 05/04/2004                                   **
+    šH** Modified By  : Chua Ee Shan                                 **
+    šH** Modification : to call ARR977 (to replace ARR844) & ARR978  **
+    šH**              : (to replace ARR876) to print in Infoprint    **
+    šH**              : format; option 9392 to determine new report  **
+    šH**              : format or old report format                  **
+    šH*****************************************************************
+    šH** Modified On  : 25/04/2005                                   **
+    šH** Modified By  : Chua Ee Shan                                 **
+    šH** Modification : to reprint foreign credit note               **
+    šH*****************************************************************
+    šH** Modified On  : 12/09/2006                                   **
+    šH** Modified By  : Chua Ee Shan                                 **
+    šH** Modification : to call ARR978CL instead of ARR978 for return**
+    šH**              : type '0'-Normal Return & '2'-Special Return  **
+    šH*****************************************************************
+    šH** Modified On  : 02/04/2009                                   **
+    šH** Modified By  : Chua Ee Shan                                 **
+    šH** Modification : to prompt user whether to print Unit & Total **
+    šH**              : Price columns, but it must be 'Y'es for non- **
+    šH**              : stock credit notes                           **
+    šH*****************************************************************
+     FARR861FMCF  E                    WORKSTN
+     FMENUCTL IF  E                    DISK                           UC
+     FINVDAT  IF  E                    DISK
+     FARRETH  IF  E           K        DISK
+ces  FARRETX  IF  E           K        DISK
+ces  FOPTIONS IF  E           K        DISK                           UC
+     E**************************************************************
+ces  E                    MSG     1   6 60
+     C**************************************************************
+     C*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+     C*
+     C           1         CHAININVDAT               99
+     C*
+ces--C                     Z-ADD0         SYSDAT
+ |   C                     CALL 'DATE10'
+ces--C                     PARM 0         SYSDAT
+     C*
+ces--C                     OPEN OPTIONS
+ |   C           9392      CHAINOPTIONS              99
+ |   C  N99                MOVE CTLQNV    FORMAT  10
+ |   C                     CLOSEOPTIONS
+ |   C*
+ |   C                     SETOF                     88
+ |   C           FORMAT    IFEQ 1
+ |   C                     SETON                     88
+ |   C                     ELSE
+ |   C                     SETOF                     88
+ces--C                     ENDIF                           format=1
+     C*
+ces  C                     MOVEL'Y'       PRTPRC           prt price?
+     C*
+     C*----- Show the prompt screen
+     C           TAG01     TAG
+     C                     EXFMTSCRN1
+     C                     MOVEL*BLANKS   ERROR
+ces  C                     SETOF                     2122
+     C*
+     C* CMD 01 = END
+     C   KA                DO
+     C                     GOTO END
+     C                     ENDDO
+     C*
+     C* CMD 02 = COMMENT
+     C   KB                DO
+     C                     CALL 'ARR845'
+     C                     PARM           INCRED
+ces  C                     PARM 'N'       CHKYN   1
+     C                     ENDDO
+     C*
+     C* CMD 03 = SEARCH CREDIT NOTE
+     C   KC                DO
+     C                     CALL 'INV804'
+     C                     PARM           INCRED
+     C                     ENDDO
+     C*
+     C*-----VALIDATE ENTRY
+     C*-----Credit note no. can not be zero
+     C           INCRED    IFEQ 0
+     C                     MOVELMSG,1     ERROR
+     C                     SETON                     21
+     C                     GOTO TAG01
+     C                     ENDIF
+     C*
+     C*-----Credit note no. is invalid
+     C           INCRED    CHAINARRETH               98
+     C           *IN98     IFEQ '1'
+     C                     MOVELMSG,2     ERROR
+     C                     SETON                     21
+     C                     GOTO TAG01
+     C                     ENDIF
+     C*
+     C*-----If the credit note has not been confirmed......
+     C           RTHSTS    IFNE 'I'                        ;Confirmed
+     C           RTHSTS    ANDNE'C'                        ;Confirmed
+     C                     MOVELMSG,3     ERROR
+     C                     SETON                     21
+     C                     GOTO TAG01
+     C                     ENDIF
+     C*
+ces- C** to validate print price y/n
+ |   C*
+ |   C           PRTPRC    IFNE 'Y'
+ |   C           PRTPRC    ANDNE'N'
+ |   C                     SETON                     22
+ |   C                     MOVELMSG,4     ERROR
+ |   C                     GOTO TAG01
+ |   C                     ENDIF                           prtprc<>y&n
+ |   C*
+ |   C           RTHTYP    IFEQ '9'
+ |   C           PRTPRC    ANDEQ'N'
+ |   C                     SETON                     22
+ |   C                     MOVELMSG,5     ERROR
+ |   C                     GOTO TAG01
+ |   C                     ENDIF                           rthtyp='9'
+ |   C*
+ |   C           RTHTYP    IFEQ '1'
+ |   C           PRTPRC    ANDEQ'N'
+ |   C                     SETON                     22
+ |   C                     MOVELMSG,6     ERROR
+ |   C                     GOTO TAG01
+ces- C                     ENDIF                           rthtyp='1'
+     C*
+ces  C           INCRED    CHAINARRETX               97
+     C*
+     C  NKG                GOTO TAG01
+     C*
+     C* CMD 07 = Accept
+     C   KG                DO
+     C           RTHTYP    IFEQ '9'
+ces--C  N88                DO
+ |   C                     CALL 'ARR844'
+ |   C                     PARM           INCRED
+ |   C                     ENDDO
+ |   C   88 97             DO
+ |   C                     CALL 'ARR977'
+ |   C                     PARM           INCRED
+ |   C                     ENDDO
+ |   C   88N97             DO
+ |   C                     CALL 'ARR756'
+ |   C                     PARM           INCRED
+ |   C                     ENDDO
+ |   C*
+ |   C                     ELSE
+ |   C  N88                DO
+ |   C                     CALL 'ARR876'
+ |   C                     PARM           INCRED
+ |   C                     PARM           PRTPRC
+ |   C                     ENDDO
+ |   C   88                DO
+ |   C           RTHTYP    IFEQ '1'
+ |   C                     CALL 'ARR978'
+ |   C                     PARM           INCRED
+ |   C                     PARM           PRTPRC
+ |   C                     ELSE                            rthtyp<>'1'
+ |   C                     CALL 'ARR978CL'
+ |   C                     PARM           INCRED
+ |   C                     PARM           PRTPRC
+ |   C                     ENDIF                           rthtyp='1'
+ces--C                     ENDDO
+     C                     ENDIF
+     C                     ENDDO
+     C*
+     C           END       TAG
+     C                     SETON                     LR
+     C                     RETRN
+     O*****************************************************************
+** 4567890123456789012345678901234567899012345678901234567890
+               The Credit Note cannot be zero.               01
+               The Credit Note No. is invalid.               02
+          The Credit Note has not been confirmed yet.        03
+               Please enter 'Y'es or 'N'o only.              04
+    Print Price must be 'Y'es for Non-Stock Credit Note.     05
+     Print Price must be 'Y'es for Trade-In Credit Note.     06

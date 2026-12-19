@@ -1,0 +1,188 @@
+    šH*****************************************************************
+     H** Program Name : SOE875                                       **
+    šH** Created On   : 26/02/2024                                   **
+    šH** Created By   : Chua Ee Shan                                 **
+    šH** Description  : Foreign Proforma Invoice Override Approval   **
+    šH*****************************************************************
+     FSOE875FMCF  E                    WORKSTN
+     FCUSINF  IF  E           K        DISK
+     FMENUCTL IF  E                    DISK                           UC
+     FMENUPRF IF  E           K        DISK                           UC
+     FOPTIONS IF  E           K        DISK                           UC
+     FSOEPAH  IF  E           K        DISK
+     FTBLFLD  IF  E           K        DISK
+    šE*****************************************************************
+     E                    ERR     1   3 65               error messages
+    šI*****************************************************************
+    šI** user id
+     I           SDS
+     I                                      254 263 USERID
+    šC*****************************************************************
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+    šC*
+    šC** to retrieve current system date
+    šC*
+     C                     Z-ADD0         SYSDAT           current date
+     C                     CALL 'DATE10'
+     C                     PARM 0         SYSDAT           current date
+    šC*
+     C                     Z-ADD0         CUYYMD  80       current yymd
+     C                     CALL 'DAT507'
+     C                     PARM SYSDAT    INDATE  80       in date
+     C                     PARM 'DMY'     INFORM  3        in format
+     C                     PARM 'YMD'     OTFORM  3        out format
+     C           CUYYMD    PARM 0         OTDATE  80       out date
+    šC*
+    šC** to retrieve user no.
+    šC*
+     C                     Z-ADD0         USERNO  50       user #
+     C                     OPEN MENUPRF
+     C           USERID    CHAINMENUPRF              99
+     C  N99                Z-ADDMENUSR    USERNO           user #
+     C                     CLOSEMENUPRF
+    šC*
+    šC** to retrieve users accessible to this program
+    šC*
+     C                     MOVEL*BLANK    USER01 10        user 1
+     C                     MOVEL*BLANK    USER02 10        user 2
+     C                     MOVEL*BLANK    USER03 10        user 3
+     C                     MOVEL*BLANK    USER04 10        user 4
+     C                     OPEN OPTIONS
+     C           9517      CHAINOPTIONS              99
+     C  N99                MOVELCTLQAL    USER01           user 1
+     C           9518      CHAINOPTIONS              99
+     C  N99                MOVELCTLQAL    USER02           user 2
+     C           9519      CHAINOPTIONS              99
+     C  N99                MOVELCTLQAL    USER03           user 3
+     C           9520      CHAINOPTIONS              99
+     C  N99                MOVELCTLQAL    USER04           user 4
+     C                     CLOSEOPTIONS
+    šC*
+    šC** key list
+    šC*
+     C           KEYFLD    KLIST
+     C                     KFLD           XTBNAM           table name
+     C                     KFLD           XTBVAL           table value
+    šC*
+    šC** to initialise program variables
+    šC*
+     C                     Z-ADD0         REQNO            request #
+     C                     MOVEL*BLANK    CUNAME           cust name
+     C                     MOVEL*BLANK    PTMDSC           pyt term dsc
+     C                     MOVEL'FOHPTM'  XTBNAM  6        table name
+    šC*
+    ˜C           SCR0      TAG
+    šC*
+    šC** cmd 01 = return
+    šC*
+     C   KA                GOTO END                        ka
+    šC*
+    šC** to validate whether user can access to this program
+    šC*
+     C           USERID    IFNE USER01
+     C           USERID    ANDNEUSER02
+     C           USERID    ANDNEUSER03
+     C           USERID    ANDNEUSER04
+     C                     EXFMTSCRN3
+     C                     GOTO SCR0
+     C                     ENDIF                           userid<>user01
+    šC*
+    ˜C           START     TAG
+     C                     Z-ADD0         REQNO            request #
+    šC*
+    šC***  s c r e e n   1  ***
+    šC*
+    ˜C           SCR1      TAG
+     C                     EXFMTSCRN1
+     C                     MOVEA'0'       *IN,20
+     C                     MOVEL*BLANK    ERROR
+    šC*
+    šC** cmd 01 = return
+    šC*
+     C   KA                GOTO END
+    šC*
+    šC** cmd 03 = request search
+    šC*
+     C   KC                DO
+     C                     CALL 'SOE873'
+     C                     PARM 0         REQNUM  80       request #
+     C           REQNUM    IFNE 0
+     C                     Z-ADDREQNUM    REQNO            request #
+     C                     ENDIF                           reqnum<>0
+     C                     ENDDO                           kc
+    šC*
+    šC** to validate override request no.
+    šC*
+     C           REQNO     IFEQ 0
+     C                     SETON                     20
+     C                     MOVELERR,1     ERROR
+     C                     GOTO SCR1
+    šC*
+     C                     ELSE                            reqno<>0
+    šC*
+     C           REQNO     CHAINSOEPAH               97
+     C   97                DO
+     C                     SETON                     20
+     C                     MOVELERR,2     ERROR
+     C                     GOTO SCR1
+     C                     ENDDO                           97
+    šC*
+     C  N97                DO
+     C           PAHSTS    IFNE 'S'
+     C                     SETON                     20
+     C                     MOVELERR,3     ERROR
+     C                     GOTO SCR1
+     C                     ENDIF                           pahsts<>'s'
+    šC*
+    šC** to get override request details
+    šC*
+     C                     MOVEL*BLANK    CUNAME           cust name
+     C           PAHCUS    CHAINCUSINF               96
+    šC*
+     C                     MOVEL*BLANK    PTMDSC           pyt term dsc
+     C                     MOVEL*BLANK    XTBVAL  6        table value
+     C                     MOVELPAHPTM    XTBVAL           table value
+     C           XTBVAL    IFNE *BLANK
+     C           KEYFLD    CHAINTBLFLD               95
+     C  N95                MOVELTBLDSC    PTMDSC           pyt term dsc
+     C                     ENDIF                           xtbval<>' '
+     C                     ENDDO                           n97
+     C                     ENDIF                           reqno=0
+    šC*
+     C  NKG                GOTO SCR1                       nkg
+    šC*
+    šC***  s c r e e n   2  ***
+    šC*
+    ˜C           SCR2      TAG
+     C                     EXFMTSCRN2
+    šC*
+    šC** cmd 01 = return
+    šC*
+     C   KA                GOTO START                      ka
+    šC*
+     C  NKG                GOTO SCR2                       nkg
+    šC*
+    šC** cmd 07 = accept
+    šC*
+     C   KG                DO
+    šC*
+    šC** to call approval review
+    šC*
+     C                     CALL 'SOE876'
+     C                     PARM           REQNO            request #
+     C                     PARM           PAHCUS           customer #
+     C                     PARM           PAHPTM           payment term
+    šC*
+     C                     GOTO START
+     C                     ENDDO                           kg
+    šC*
+    ˜C           END       TAG
+     C                     SETON                     LR
+    šC*
+    šC*****************************************************************
+** ERR 8901234567890123456789012345678901234567890123456789012345
+                    Please enter Request No.                     01
+                    Request No. does not exist.                  02
+     Status of Request No. must be 'S'ubmitted for Approval.     03

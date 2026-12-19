@@ -1,0 +1,256 @@
+     F****************************************************************
+     F*                 JDA SOFTWARE SERVICES                        *
+     F*--------------------------------------------------------------*
+     F* DATE: 14 OCT 93    AUTHOR:  CATHERINE KONG C K               *
+     F*--------------------------------------------------------------*
+     F*                                                              *
+     F*          FINANCIAL APPLICATIONS SYSTEM                       *
+     F*                                                              *
+     F* THIS PROGRAM DOES THE FOLLOWING:                             *
+     F*                                                              *
+     F*      PROMPT FOR CASH OVER/SHORTAGE REPORT                    *
+     F*                                                              *
+     F*                                                              *
+     F****************************************************************
+     F** Modified On  : 02/10/1998                                   *
+     F** Modified By  : Chua Ee Shan                                 *
+     F** Modification : display/input dates in dd/mm/yyyy format;    *
+     F**              : to validate year range                       *
+     F****************************************************************
+     F*--------------------------------------------------------------*
+     F*           F I L E              S P E C I F I C A T I O N S
+     F*--------------------------------------------------------------*
+     FARR908FMCF  E                    WORKSTN
+     FARCSHR  IF  E           K        DISK
+     FTBLSTR  IF  E           K        DISK
+     FMENUCTL IF  E                    DISK
+     E*--------------------------------------------------------------*
+     E*           A R R A Y            S P E C I F I C A T I O N S
+     E*--------------------------------------------------------------*
+     E                    ERR     1   5 70
+     I*--------------------------------------------------------------*
+     I*           I N P U T            S P E C I F I C A T I O N S
+     I*--------------------------------------------------------------*
+     I           UDS
+     I                                        1   60FRDT
+     I                                        7  120TODT
+     I                                       13  150LOC#
+     I                                       16  200CHR#
+     I                                       21  230DRW#
+     C*--------------------------------------------------------------*
+     C* PASSED PARMATER LIST
+     C*--------------------------------------------------------------*
+     C           *ENTRY    PLIST
+     C                     PARM           CANCOD  6
+     C*--------------------------------------------------------------*
+     C* INITIALIZATION
+     C*--------------------------------------------------------------*
+     C* Define non-referenceable work field sizes for like defines.    =====
+     C*
+     C           *LIKE     DEFN FRDAT     INDATE
+     C           *LIKE     DEFN FRDAT     OTDATE
+     C           *LIKE     DEFN FRDAT     FROM
+     C           *LIKE     DEFN FRDAT     TO
+     C*
+     C                     Z-ADD0         LOCTN
+     C                     Z-ADD0         FRDAT
+     C                     Z-ADD0         TODAT
+     C                     Z-ADD0         CASHR
+     C                     Z-ADD0         DRAWR
+     C*
+     C                     MOVE *BLANKS   ERROR
+     C           1         CHAINMENUCTL              99
+      *
+     C                     CALL 'DATGET'
+     C                     PARM           QDATE   60
+     C*
+ces--C                     Z-ADD0         SYSDAT
+ |   C                     CALL 'DATE10'
+ces--C                     PARM 0         SYSDAT
+     C*
+     C*==============================================================*
+     C* MAIN PROGRAM LOGIC
+     C*==============================================================*
+     C           START     TAG
+     C                     EXFMTSCRN1
+     C                     SETOF                     88
+     C                     MOVEA'0000'    *IN,21
+     C                     MOVE *BLANKS   ERROR
+     C*--------------------------------------------------------------*
+     C* Cmd 01 = Exit
+     C*--------------------------------------------------------------*
+     C   KA                DO
+     C                     MOVEL'CANCEL'  CANCOD
+     C                     GOTO END
+     C                     END
+     C*--------------------------------------------------------------*
+     C* Cmd 03 = Cashier Search
+     C*--------------------------------------------------------------*
+     C   KC                DO
+     C                     Z-ADD0         XCASH   50
+     C                     CALL 'ARR088'
+     C                     PARM           XCASH
+     C           XCASH     IFNE 0
+     C                     Z-ADDXCASH     CASHR
+     C                     END
+     C                     GOTO START
+     C                     END
+     C*--------------------------------------------------------------*
+     C* Cmd 05 = Store Search
+     C*--------------------------------------------------------------*
+     C   KE                DO
+     C                     CALL 'TBL009'
+     C                     PARM           INLOC   30
+     C           INLOC     IFNE 0
+     C                     Z-ADDINLOC     LOCTN
+     C                     END
+     C                     GOTO START
+     C                     END
+     C*--------------------------------------------------------------*
+     C* Cmd 07 = Process Selection
+     C*--------------------------------------------------------------*
+     C   KG                DO
+     C           SELECT    IFEQ 'Y'
+     C                     Z-ADDFRDAT     FRDT
+     C                     Z-ADDTODAT     TODT
+     C                     Z-ADDLOCTN     LOC#
+     C                     Z-ADDCASHR     CHR#
+     C                     Z-ADDDRAWR     DRW#
+     C                     GOTO END
+     C                     ELSE
+     C                     MOVE ERR,5     ERROR
+     C                     GOTO START
+     C                     END
+     C                     END
+     C*--------------------------------------------------------------*
+     C* Validation Check
+     C*--------------------------------------------------------------*
+     C*----- Date
+     C*
+ces--C           XFRDAT    IFEQ 0
+ |   C                     MOVE ERR,1     ERROR
+ |   C                     SETON                     21
+ |   C                     GOTO START
+ |   C                     ELSE                            xfrdat<>0
+ |   C*
+ |   C                     Z-ADD0         FRCEN   10
+ |   C                     Z-ADD0         FRDAT   60
+ |   C                     CALL 'DAT505'
+ |   C                     PARM 0         FRCEN
+ |   C                     PARM 0         FRDAT
+ces--C                     PARM           XFRDAT
+     C*
+     C                     CALL 'IDATE'
+     C                     PARM FRDAT     INDATE
+     C                     PARM           ERRYN   1
+     C                     PARM 'SYS'     INFORM
+     C           ERRYN     IFEQ 'Y'
+     C                     MOVE ERR,1     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     END
+ces  C                     ENDIF                           xfrdat=0
+     C*
+ces--C                     CALL 'DAT506'
+ |   C                     PARM           XFRDAT
+ |   C                     PARM *BLANK    XERROR  1
+ |   C                     PARM *BLANK    ERRMSG 34
+ |   C           XERROR    IFEQ 'Y'
+ |   C                     MOVELERRMSG    ERROR
+ |   C                     SETON                     21
+ |   C                     GOTO START
+ces--C                     ENDIF
+     C*
+ces  C           XTODAT    IFEQ 0
+ces  C                     Z-ADDXFRDAT    XTODAT
+     C                     END
+     C*
+ces--C                     Z-ADD0         TOCEN   10
+ |   C                     Z-ADD0         TODAT   60
+ |   C                     CALL 'DAT505'
+ |   C                     PARM 0         TOCEN
+ |   C                     PARM 0         TODAT
+ces--C                     PARM           XTODAT
+     C*
+     C                     CALL 'IDATE'
+     C                     PARM TODAT     INDATE
+     C                     PARM           ERRYN
+     C                     PARM 'SYS'     INFORM
+     C           ERRYN     IFEQ 'Y'
+     C                     MOVE ERR,1     ERROR
+     C                     SETON                     22
+     C                     GOTO START
+     C                     END
+     C*
+ces--C                     CALL 'DAT506'
+ |   C                     PARM           XTODAT
+ |   C                     PARM *BLANK    XERROR
+ |   C                     PARM *BLANK    ERRMSG
+ |   C           XERROR    IFEQ 'Y'
+ |   C                     MOVELERRMSG    ERROR
+ |   C                     SETON                     22
+ |   C                     GOTO START
+ces--C                     ENDIF
+     C*
+     C                     CALL 'DATCHG'
+     C                     PARM FRDAT     INDATE
+     C                     PARM 'SYS'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C           FROM      PARM           OTDATE
+     C                     PARM           OTCENT  10
+     C*
+     C                     CALL 'DATCHG'
+     C                     PARM TODAT     INDATE
+     C                     PARM 'SYS'     INFORM
+     C                     PARM 'YMD'     OTFORM
+     C           TO        PARM           OTDATE
+     C                     PARM           OTCENT
+     C*
+     C                     CALL 'DATE08'
+     C                     PARM           FROM
+     C                     PARM           TO
+     C                     PARM           ERRYN   1
+     C           ERRYN     IFEQ 'Y'
+     C                     SETON                     2122
+     C                     MOVE ERR,2     ERROR
+     C                     GOTO START
+     C                     END
+     C*
+     C*----- Store
+     C           LOCTN     IFNE 0
+     C           LOCTN     CHAINTBLSTR               88
+     C   88                DO
+     C                     MOVE ERR,3     ERROR
+     C                     SETON                     23
+     C                     GOTO START
+     C                     END
+     C                     END
+     C*
+     C*----- Cashier Number
+     C           CASHR     IFNE 0
+     C           CASHR     CHAINARCSHR               88
+     C   88                DO
+     C                     MOVE ERR,4     ERROR
+     C                     SETON                     24
+     C                     GOTO START
+     C                     END
+     C                     END
+     C*
+     C                     MOVE 'Y'       SELECT  1
+     C                     GOTO START
+     C*--------------------------------------------------------------*
+     C* DO NOT ACCEPT TO PROCESS
+     C*--------------------------------------------------------------*
+     C  NKG                GOTO START
+     C*--------------------------------------------------------------*
+     C* EXIT PROGRAM
+     C*--------------------------------------------------------------*
+     C           END       TAG
+     C                     SETON                     LR
+     C****************************************************************
+** ERROR MESSAGES
+                     Invalid Date Format.
+          'From Date' Cannot be Greater than 'To Date'.
+                 Location Number is Invalid.
+                  Cashier Number is Invalid.
+              Selection is not ready for process.

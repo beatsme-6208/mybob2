@@ -1,0 +1,369 @@
+     F**************************************************************
+     F*  JDA SOFTWARE SERVICES                                     *
+     F*                                                            *
+    šF**************************************************************
+     F* MODIFIED ON : 26/04/2005                                   *
+    šF* PROGRAMMER  : Tee Chong Hong                               *
+    šF* YAMAHA REQ  :                                              *
+    šF* NOTES       : ENQUIRY BY EITHER SHIPPING INVOICE#/PI#      *
+    šF**************************************************************
+     F* MODIFIED ON : 06/03/2024                                   *
+    šF* PROGRAMMER  : LIM SWEE ANN                                 *
+    šF* YAMAHA REQ  :                                              *
+    šF* NOTES       : ADD POSTED AND ETA DATE                      *
+    šF**************************************************************
+     FSOE640FMCF  E                    WORKSTN
+     FSOESPH  IF  E           K        DISK
+     FSOESPDL3IF  E           K        DISK
+     F*BLCUR  IF  E           K        DISK
+     FTBLPOT  IF  E           K        DISK
+     FARCUST  IF  E           K        DISK
+     FMENUCTL IF  E                    DISK                           UC
+     E****************************************************************
+     E                    ERR     1  13 60               ERROR MSG
+     C****************************************************************
+     C           *ENTRY    PLIST
+     C                     PARM           SINV#
+     C                     PARM           PI#
+     C                     PARM           CANCOD  2
+     C*
+    ˜C** Get Current Date and Time
+     C*
+     C                     CALL 'DATGET'
+     C                     PARM           QDATE   60
+    šC*
+     C                     Z-ADD0         XCENT   10       system cent
+     C                     Z-ADD0         XDATE   60       system date
+     C                     Z-ADD0         SINV#
+     C                     Z-ADD0         PI#
+    šC*
+     C                     EXSR INIT
+    šC*
+     C                     CALL 'DATCHG'
+     C                     PARM QDATE     XNDATE  60       in date
+     C                     PARM 'SYS'     XNFORM  3        in format
+     C                     PARM 'YMD'     OTFORX  3        out format
+     C           XDATE     PARM 0         OTDATX  60       out date
+     C           XCENT     PARM 0         OTCENT  10       out century
+    šC* Get the screen system date with the century inclusive
+     C                     CALL 'DATE10'
+     C                     PARM           SCDATE           With Century
+     C*
+     C           *LIKE     DEFN QDATE     INDATE
+     C           *LIKE     DEFN QDATE     SYSDAT
+     C           *LIKE     DEFN QDATE     OTDATE
+     C*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+     C*
+     C                     MOVEA'0000000' *IN,21
+     C                     MOVE *BLANKS   ERROR
+    ˜C*
+    šC*** Screen 1 ***
+    ˜C*
+     C           START     TAG
+     C                     EXFMTSCRN1
+     C                     MOVE *BLANKS   ERROR
+     C                     MOVEA'00000000'*IN,21
+     C                     MOVEA'00'      *IN,51
+     C*
+     C***** Cmd 01 = Return
+     C   KA                DO
+     C                     MOVE 'KA'      CANCOD
+     C                     GOTO END
+     C                     ENDDO
+     C*
+     C*---- Cmd 02 = Search FOREIGN SI
+     C*Search by SINV#
+     C   KB                DO
+    šC*
+     C                     CALL 'SOE637'
+     C                     PARM           XSINV#  80
+    šC*
+     C           XSINV#    IFNE 0
+     C                     Z-ADDXSINV#    SINV#
+     C           SINV#     CHAINSOESPH               92
+     C           *IN92     IFEQ '1'
+     C                     MOVELERR,2     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDIF                           *IN28='1'
+     C*
+     C                     GOTO RTRSP
+ ˆ   C*
+     C                     ELSE                            xcntl#=0
+     C                     Z-ADD0         SINV#
+     C                     ENDIF                           xcntl#<>0
+    šC*
+     C                     GOTO START
+     C                     ENDDO
+     C*
+     C*---- Cmd 03 = Search FOREIGN PI
+     C*Search by PI#
+     C   KC                DO
+    šC*
+     C                     Z-ADD0         CUST#   90
+     C                     MOVEL'Y'       ALLOW   1
+     C                     CALL 'SOE614'
+     C                     PARM           PI#     80
+     C                     PARM           CUST#
+     C                     PARM           ALLOW
+     C*
+     C           PI#       IFEQ 0
+     C                     GOTO START
+     C                     ELSE
+     C                     Z-ADD0         SINV#
+     C                     GOTO NEXT
+     C                     ENDIF
+    šC*
+     C                     ENDDO
+     C*
+     C           SINV#     IFEQ 0
+     C           PI#       ANDEQ0
+     C                     MOVELERR,3     ERROR
+     C                     SETON                     2122
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C           SINV#     IFNE 0
+     C           PI#       ANDNE0
+     C                     MOVELERR,3     ERROR
+     C                     SETON                     2122
+     C                     GOTO START
+     C                     ENDIF
+ ˆ   C*
+     C           NEXT      TAG
+     C           SINV#     IFNE *ZERO
+     C           SINV#     CHAINSOESPH               92
+     C   92                DO
+     C                     EXSR INIT
+     C                     MOVELERR,2     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDDO                           *IN28='1'
+     C                     ELSE
+     C           PI#       CHAINSOESPDL3             93
+     C   93                DO
+     C                     EXSR INIT
+     C                     MOVELERR,4     ERROR
+     C                     SETON                     22
+     C                     GOTO START
+     C                     ENDDO
+     C  N93      SPDNUM    CHAINSOESPH               95
+     C                     ENDIF
+     C*
+     C           RTRSP     TAG
+     C                     Z-ADDSPHCUS    CUSNO
+     C                     MOVELSPHCUR    CURR
+     C*
+     C                     MOVEL*BLANKS   CUSNAM
+     C           CUSNO     CHAINARCUST               98
+     C  N98                MOVELCSBUSN    CUSNAM
+     C*
+     C                     Z-ADDSPHSI#    SI#
+     C                     MOVELSPHVSP    VENDOR
+     C*
+     C*Retrieve SI Payment Term
+     C*
+     C           SPHPTM    IFNE *BLANK
+     C                     MOVELSPHPTM    PAYTRM  1
+     C                     MOVEL*BLANK    PAYTEM
+     C*
+     C                     MOVEL'FOHPTM'  TBLNAM
+     C                     MOVE *BLANKS   TBLVAL
+     C                     MOVELPAYTRM    TBLVAL
+     C                     CALL 'TBLF04'  TBLF04
+     C                     MOVELTBLDSC    PAYTEM
+     C                     ENDIF
+     C*
+     C*Delivery Mode
+     C*
+     C           SPHDEL    IFNE *BLANK
+     C                     MOVELSPHDEL    DELMOD  1
+     C                     MOVEL*BLANK    MODDES 35
+     C*
+     C                     MOVEL'ASFPCD'  TBLNAM
+     C                     MOVE *BLANKS   TBLVAL
+     C                     MOVELDELMOD    TBLVAL
+     C                     CALL 'TBLF04'  TBLF04
+     C                     MOVELTBLDSC    DLMODE
+     C                     ENDIF
+     C*Shipment Term
+     C*
+     C           SPHTRM    IFNE *BLANK
+     C                     MOVELSPHTRM    SHPTRM  1
+     C                     MOVEL*BLANK    SPTERM
+     C*
+     C                     MOVEL'ASFOBC'  TBLNAM
+     C                     MOVE *BLANKS   TBLVAL
+     C                     MOVELSPHTRM    TBLVAL
+     C                     CALL 'TBLF04'  TBLF04
+     C                     MOVELTBLDSC    SPTERM
+     C                     ENDIF
+     C*
+     C*Retrieve Prot From
+     C*
+     C           SPHDSP    CHAINTBLPOT               90
+     C   90                MOVEL*BLANKS   PFROM  40
+     C  N90                MOVELPOTDES    PFROM  40
+     C*
+     C*Retrieve Destination Port
+     C*
+     C           SPHESP    CHAINTBLPOT               90
+     C   90                MOVEL*BLANKS   DPORT  40
+     C  N90                MOVELPOTDES    DPORT  40
+     C*
+     C*LC Application Date
+     C*
+     C                     Z-ADD0         LCDATE
+     C*
+     C                     CALL 'DATCHG'                               Y
+     C                     PARM SPHLCD    INDATE
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'SYS'     OTFORM  3
+     C           XDATE1    PARM           OTDATE
+     C           SPHLCC    PARM           OTCENT
+     C*
+     C           SPHLCD    IFNE 0
+     C                     CALL 'DAT505'
+     C                     PARM           SPHDCN
+     C                     PARM           XDATE1  60
+     C                     PARM 0         XIEDAT  80
+     C                     Z-ADDXIEDAT    LCDATE
+     C                     ENDIF
+     C*SP Departure Date
+     C                     Z-ADD0         DPDATE
+     C*
+     C                     CALL 'DATCHG'                               Y
+     C                     PARM SPHDDT    INDATE
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'SYS'     OTFORM  3
+     C           XDATE1    PARM           OTDATE
+     C           SPHDDC    PARM           OTCENT
+     C*
+     C           SPHDDT    IFNE 0
+     C                     CALL 'DAT505'
+     C                     PARM           SPHDCN
+     C                     PARM           XDATE1  60
+     C                     PARM 0         XIEDAT  80
+     C                     Z-ADDXIEDAT    DPDATE
+     C                     ENDIF
+     C*
+     C*SP ETA DATE
+     C                     Z-ADD0         ARDATE
+     C           SPHART    IFNE 0
+     C                     CALL 'DATCHG'                               Y
+     C                     PARM SPHART    INDATE
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'SYS'     OTFORM  3
+     C           XDATE1    PARM           OTDATE
+     C           XCENT1    PARM           OTCENT
+     C*
+     C                     CALL 'DAT505'
+     C                     PARM           XCENT1  10
+     C                     PARM           XDATE1  60
+     C                     PARM 0         XARDAT  80
+     C                     Z-ADDXARDAT    ARDATE
+     C                     ENDIF
+     C*
+     C*SP POST DATE
+     C                     Z-ADD0         PPDATE
+     C           SPHSTS    IFEQ 'P'
+     C           SPHUDT    IFNE 0
+     C                     CALL 'DATCHG'                               Y
+     C                     PARM SPHUDT    INDATE
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'SYS'     OTFORM  3
+     C           XDATE2    PARM           OTDATE
+     C           XCENT2    PARM           OTCENT
+     C*
+     C                     CALL 'DAT505'
+     C                     PARM           XCENT2  10
+     C                     PARM           XDATE2  60
+     C                     PARM 0         XPPDAT  80
+     C                     Z-ADDXPPDAT    PPDATE
+     C                     ENDIF
+     C                     ENDIF
+     C*
+     C*Date Entered
+     C                     Z-ADD0         SENTER
+     C*
+     C                     CALL 'DATCHG'                               Y
+     C                     PARM SPHDAT    INDATE
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'SYS'     OTFORM  3
+     C           XDATE1    PARM           OTDATE
+     C           SPHDCN    PARM           OTCENT
+     C*
+     C           SPHDAT    IFNE 0
+     C                     CALL 'DAT505'
+     C                     PARM           SPHDCN
+     C                     PARM           XDATE1  60
+     C                     PARM 0         XIEDAT  80
+     C                     Z-ADDXIEDAT    SENTER  80
+     C                     ENDIF
+    šC*
+     C           SPHNUM    IFNE 0
+     C   KE                DO
+     C                     CALL 'SOE680'
+     C                     PARM SPHNUM    SP#     80
+     C                     ENDDO
+     C                     ENDIF
+    šC*
+ ˆ   C*
+     C  NKG                GOTO START
+     C*
+     C   KG                DO
+     C                     CALL 'SOE641'
+     C                     PARM           SINV#
+     C                     PARM           PI#
+     C                     GOTO START
+     C                     ENDDO
+    ˜C*---Exit Program
+     C           END       TAG
+     C                     SETON                     LR
+     C                     RETRN
+      *================================================================
+     C           INIT      BEGSR
+     C*By Shipping Invocie #
+     C                     Z-ADD0         SI#
+     C                     MOVEL*BLANKS   SPHSTS
+     C                     MOVEL*BLANKS   VENDOR
+     C                     Z-ADD0         CUSNO
+     C                     MOVEL*BLANKS   CUSNAM
+     C                     MOVEL*BLANKS   CURR
+     C                     Z-ADD0         SENTER
+     C                     MOVEL*BLANKS   SPHPTM
+     C                     MOVEL*BLANKS   PAYTEM
+     C                     MOVEL*BLANKS   SPHDEL
+     C                     MOVEL*BLANKS   DLMODE
+     C                     MOVEL*BLANKS   SPHTRM
+     C                     MOVEL*BLANKS   SPTERM
+     C                     MOVEL*BLANKS   PFROM
+     C                     MOVEL*BLANKS   DPORT
+     C                     MOVEL*BLANKS   SPHLC#
+     C                     Z-ADD0         LCDATE
+     C                     Z-ADD0         DPDATE
+     C                     Z-ADD0         SPHF$$
+     C                     Z-ADD0         SPHRAT
+     C                     Z-ADD0         SPHL$$
+     C*
+     C           TBLF03    PLIST
+     C                     PARM           TBLNAM  6
+     C                     PARM           TBLVAL  6
+     C*
+     C           TBLF04    PLIST
+     C                     PARM           TBLNAM
+     C                     PARM           TBLVAL
+     C                     PARM           TBLDSC 35
+     C                     PARM           TBLYN   1
+     C*
+     C                     ENDSR
+      *================================================================
+     C*
+** ERR 8901234567890123456789012345678990123456789012345678901234567890
+             Shipping Invoice# must not blank !             01
+         Shipping Invoice# not exist, please check !        02
+          Please specify either one, SP# or PI# !           03
+          PI has not been shipped yet, please check !       04

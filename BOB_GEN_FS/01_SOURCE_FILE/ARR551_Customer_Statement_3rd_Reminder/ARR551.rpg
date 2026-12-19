@@ -1,0 +1,320 @@
+    šH*****************************************************************
+     H** Program Name : ARR551                                       **
+    šH** Created On   : 31/01/2018                                   **
+    šH** Created By   : Chua Ee Shan                                 **
+    šH** Description  : Maintain Customer Statement 3rd Reminder     **
+    šH**              : by Customer                                  **
+    šH*****************************************************************
+     FARR551FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN2
+     FARLGLT  UF  E           K        DISK                      A
+     FCUSINF  IF  E           K        DISK
+     FMENUCTL IF  E                    DISK                           UC
+     FMENUPRF IF  E           K        DISK
+    šE*****************************************************************
+     E                    ERR     1   2 60
+    šI*****************************************************************
+    šI** subfile location
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+    šI** user id
+     I           SDS
+     I                                      254 263 USERID
+    šC*****************************************************************
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+    šC*
+    šC** to get current system date
+    šC*
+     C                     Z-ADD0         SYSDAT           current dmyy
+     C                     CALL 'DATE10'
+     C                     PARM 0         SYSDAT           current dmyy
+    šC*
+     C                     CALL 'DATGET'
+     C                     PARM           QDATE   60
+    šC*
+     C                     Z-ADD0         CUCENT  10
+     C                     Z-ADD0         CUYMD   60
+     C                     CALL 'DATCHG'
+     C                     PARM QDATE     INDATE  60
+     C                     PARM 'SYS'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C           CUYMD     PARM           OTDATE  60
+     C           CUCENT    PARM           OTCENT  10
+    šC*
+    šC** to retrieve user no.
+    šC*
+     C                     Z-ADD0         USERNO  50       user #
+     C           USERID    CHAINMENUPRF              99
+     C  N99                Z-ADDMENUSR    USERNO           user #
+    šC*
+     C                     Z-ADD13        SCRNSZ  30
+     C                     Z-ADD0         INSEQ   30
+    šC*
+    ˜C           START     TAG
+     C                     EXFMTSCRN4
+     C                     MOVE *BLANKS   ERROR
+     C                     SETOF                     21
+    šC*
+     C   KA                DO
+     C                     GOTO ENDTAG
+     C                     END
+    šC*
+    šC** cmd 03 = customer search
+    šC*
+     C   KC                DO
+     C                     CALL 'ARR830'
+     C                     PARM           INCUST  90
+     C                     PARM 'N'       ALLOW   1
+     C                     PARM           OUTINV  80
+     C           INCUST    IFNE 0
+     C                     Z-ADDINCUST    CUSTNO
+     C                     MOVEL*BLANK    CUNAME
+     C           CUSTNO    CHAINCUSINF               99
+     C                     ENDIF                           incust<>0
+     C                     ENDDO                           kc
+    šC*
+    šC** cmd 05 = copy reminder
+    šC*
+     C   KE                EXSR COPY
+    šC*
+    šC** to validate customer no.
+    šC*
+     C                     MOVEL*BLANK    CUNAME
+     C           CUSTNO    CHAINCUSINF               98
+     C   98                DO
+     C                     SETON                     21
+     C                     MOVELERR,2     ERROR
+     C                     GOTO START
+     C                     ENDDO                           98
+    šC*
+     C  NKG                GOTO START
+    šC*
+     C           KEYGLT    KLIST
+     C                     KFLD           CUSTNO
+     C                     KFLD           INSEQ
+    šC*
+     C                     Z-ADD*ZERO     RRN     50
+     C                     Z-ADD*ZERO     SAVRRN  50
+     C                     MOVE '1'       *IN50
+     C                     WRITESCRN1
+     C                     SETOF                     505155
+    šC*
+     C                     Z-ADD1         INSEQ
+    šC*
+     C                     EXSR LSF01
+    šC*
+    ˜C           TAG2      TAG
+     C                     WRITESCRN3
+     C                     EXFMTSCRN1
+    šC*
+     C                     Z-ADDSFLLOC    SFSTRT
+    šC*
+     C*  CMD 1 RETURN:
+    šC*
+     C           *INKA     IFEQ '1'
+     C                     GOTO START
+     C                     END
+    šC*
+     C*  CMD 7 ACCEPT:
+    šC*
+     C           *INKG     IFEQ '1'
+     C                     EXSR ACCEPT
+     C                     GOTO ENDTAG
+     C                     END
+     C*
+     C* ROLLUP KEY (03)
+     C* CPF PERFORMS MULTIPLE PAGE ROLLS AND RETURNS *IN03
+     C* WHEN THE ROLL REACHES THE END OF THE SUBFILE PAGES.
+     C*
+     C           *IN03     IFEQ '1'
+     C                     EXSR LSF01
+     C                     END
+     C*
+     C                     GOTO TAG2
+     C*
+     C           ENDTAG    TAG
+     C                     SETON                     LR
+     C* ------------------------------------------------------------------
+     C*   SUBROUTINES
+     C* ------------------------------------------------------------------
+     C           LSF01     BEGSR
+     C*
+     C                     Z-ADDSAVRRN    RRN
+     C                     Z-ADD1         X       20
+     C*
+     C           X         DOWLESCRNSZ
+     C           SEQ       ANDLE999
+     C                     MOVE '1'       *IN51
+     C                     ADD  1         RRN
+     C                     ADD  1         X
+     C                     Z-ADDRRN       INSEQ
+     C                     Z-ADDRRN       SEQ
+     C                     MOVEL*BLANKS   LINE
+     C*
+     C           KEYGLT    CHAINARLGLT               88
+     C           *IN88     IFEQ '0'
+     C                     MOVELLTTXT     LINE
+     C                     EXCPTRELREC
+     C                     END
+     C*
+     C                     WRITESCRN2
+     C*
+     C                     END
+     C*
+     C* SAVE RRN FOR NEXT INVOCATION OF SUB-ROUTINE
+     C*
+     C                     Z-ADDRRN       SFSTRT
+     C                     Z-ADDRRN       SAVRRN
+     C*
+     C                     ENDSR
+     C* ------------------------------------------------------------------
+     C* ACCEPT SUBROUTINE
+     C* ------------------------------------------------------------------
+     C           ACCEPT    BEGSR
+     C*
+     C           GLTKEY    KLIST
+     C                     KFLD           CUSTNO
+     C                     KFLD           SEQ
+     C*
+     C                     SETON                     20
+     C                     Z-ADD1         Z       30
+     C*
+     C           Z         CHAINSCRN2                99
+     C*
+     C           *IN99     DOWNE'1'
+     C*
+     C           GLTKEY    CHAINARLGLT               77
+     C           *IN77     IFEQ '1'
+     C           LINE      IFNE *BLANKS
+     C                     Z-ADDCUSTNO    LTCUST           customer #
+     C                     Z-ADDSEQ       LTSEQ            seq #
+     C                     Z-ADDSEQ       LTTSEQ           text seq #
+     C                     Z-ADDUSERNO    LTUSR            user #
+     C                     Z-ADDCUYMD     LTDAT            date
+     C                     Z-ADDCUCENT    LTCEN            century
+     C                     MOVEL*BLANK    LTTXT            text
+     C                     MOVELLINE      LTTXT            text
+     C                     WRITERARLGLT                    write arlglt
+     C                     END
+     C                     ELSE
+     C           LINE      IFNE *BLANKS
+     C                     Z-ADDCUSTNO    LTCUST           customer #
+     C                     Z-ADDSEQ       LTSEQ            seq #
+     C                     Z-ADDSEQ       LTTSEQ           text seq #
+     C                     Z-ADDUSERNO    LTUSR            user #
+     C                     Z-ADDCUYMD     LTDAT            date
+     C                     Z-ADDCUCENT    LTCEN            century
+     C                     MOVEL*BLANK    LTTXT            text
+     C                     MOVELLINE      LTTXT            text
+     C                     UPDATRARLGLT
+     C                     ELSE
+     C                     DELETRARLGLT
+     C                     END
+     C                     END
+     C*
+     C                     ADD  1         Z
+     C           Z         CHAINSCRN2                99
+     C                     END
+     C*
+     C                     ENDSR
+    šC*****************************************************************
+    šC** copy - to copy reminder from customer a to customer b       **
+    šC*****************************************************************
+     C           COPY      BEGSR
+    šC*
+    ˜C           SCRCPY    TAG
+     C                     EXFMTSCRN5
+     C                     MOVE *BLANKS   ERROR
+     C                     SETOF                     2223
+    šC*
+     C   KA                GOTO START
+    šC*
+    šC** cmd 03 = copy from customer search
+    šC*
+     C   KC                DO
+     C                     CALL 'ARR830'
+     C                     PARM           INCUST
+     C                     PARM 'N'       ALLOW
+     C                     PARM           OUTINV
+     C           INCUST    IFNE 0
+     C                     Z-ADDINCUST    COPYFM
+     C                     MOVEL*BLANK    CFMNAM
+     C           COPYFM    CHAINCUSINF               99
+     C  N99                MOVELCUNAME    CFMNAM
+     C                     ENDIF                           incust<>0
+     C                     ENDDO                           kc
+    šC*
+    šC** cmd 04 = copy to customer search
+    šC*
+     C   KD                DO
+     C                     CALL 'ARR830'
+     C                     PARM           INCUST
+     C                     PARM 'N'       ALLOW
+     C                     PARM           OUTINV
+     C           INCUST    IFNE 0
+     C                     Z-ADDINCUST    COPYTO
+     C                     MOVEL*BLANK    CTONAM
+     C           COPYTO    CHAINCUSINF               99
+     C  N99                MOVELCUNAME    CTONAM
+     C                     ENDIF                           incust<>0
+     C                     ENDDO                           kd
+    šC*
+    šC** to validate copy from customer no.
+    šC*
+     C                     MOVEL*BLANK    CFMNAM
+     C           COPYFM    CHAINCUSINF               98
+     C   98                DO
+     C                     SETON                     22
+     C                     MOVELERR,2     ERROR
+     C                     GOTO SCRCPY
+     C                     ENDDO                           98
+     C  N98                MOVELCUNAME    CFMNAM
+    šC*
+    šC** to validate copy to customer no.
+    šC*
+     C                     MOVEL*BLANK    CTONAM
+     C           COPYTO    CHAINCUSINF               98
+     C   98                DO
+     C                     SETON                     23
+     C                     MOVELERR,2     ERROR
+     C                     GOTO SCRCPY
+     C                     ENDDO                           98
+     C  N98                MOVELCUNAME    CTONAM
+    šC*
+     C  NKG                GOTO SCRCPY
+    šC*
+     C   KG                DO
+     C           COPYTO    SETLLARLGLT
+     C           COPYTO    READEARLGLT                   96
+     C           *IN96     DOWEQ'0'
+     C                     DELETRARLGLT
+     C           COPYTO    READEARLGLT                   96
+     C                     ENDDO
+    šC*
+     C           COPYFM    SETLLARLGLT
+     C           COPYFM    READEARLGLT                   97
+     C           *IN97     DOWEQ'0'
+    šC*
+     C                     Z-ADDCOPYTO    LTCUST
+     C                     Z-ADDUSERNO    LTUSR            user #
+     C                     Z-ADDCUYMD     LTDAT            date
+     C                     Z-ADDCUCENT    LTCEN            century
+     C                     WRITERARLGLT
+    šC*
+     C           COPYFM    READEARLGLT                   97
+     C                     ENDDO                           *in97='0'
+    šC*
+     C                     Z-ADD0         CUSTNO
+     C                     MOVEL*BLANK    CUNAME
+     C                     GOTO START
+     C                     ENDDO                           kg
+    šC*
+     C                     ENDSR
+    šC*****************************************************************
+     ORARLGLT E                RELREC
+    šC*****************************************************************
+** ERR 89012345678901234567890123456789012345678901234567890
+                    Text must be entered.
+                Invalid Customer no. entered.

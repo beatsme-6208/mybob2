@@ -1,0 +1,455 @@
+    šH*****************************************************************
+     H** Program Name : ARR538                                       **
+    šH** Created On   : 25/08/2008                                   **
+    šH** Created By   : Chua Ee Shan                                 **
+    šH** Description  : A/R CONREF Account Creation                  **
+    šH*****************************************************************
+    šH** Modified On  : 26/02/2010                                   **
+    šH** Modified By  : Chua Ee Shan                                 **
+    šH** Modification : to call ecm605cl instead of ecm605           **
+    šH*****************************************************************
+    šH** Modified On  : 04/10/2010                                   **
+    šH** Modified By  : Chua Ee Shan                                 **
+    šH** Modification : to pass wcs reference no. to ecm605          **
+    šH*****************************************************************
+     FARR538FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN2
+     FARCUST  UF  E           K        DISK                      A
+     FARCUSX  IF  E           K        DISK                      A
+     FCUSINF  IF  E           K        DISK                      A
+     FECMMBR  IF  E           K        DISK
+     FGLCNTL  IF  E           K        DISK
+     FMENUCTL IF  E                    DISK                           UC
+     FMENUPRF IF  E           K        DISK                           UC
+     FMKTCIDL1IF  E           K        DISK
+    šE*****************************************************************
+     E                    CUS        99  9 0             customer #
+     E                    ERR     1   6 60               error messages
+    šI*****************************************************************
+    šI** subfile location
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+    šI** user id
+     I           SDS
+     I                                      254 263 USERID
+    šC*****************************************************************
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+    šC*
+    šC** to retrieve current date
+    šC*
+     C                     Z-ADD0         SYSDAT           current date
+     C                     CALL 'DATE10'
+     C                     PARM 0         SYSDAT           current date
+    šC*
+     C                     CALL 'DATGET'
+     C                     PARM           QDATE   60       current date
+    šC*
+     C                     Z-ADD0         CURCEN  10       current cent
+     C                     Z-ADD0         CURDAT  60       current date
+     C                     CALL 'DATCHG'
+     C                     PARM QDATE     INDATE  60       in date
+     C                     PARM 'DMY'     INFORM  3        in format
+     C                     PARM 'YMD'     OTFORM  3        out format
+     C           CURDAT    PARM 0         OTDATE  60       out date
+     C           CURCEN    PARM 0         OTCENT  10       out century
+    šC*
+    šC** to retrieve user no.
+    šC*
+     C                     Z-ADD0         USERNO  50       user #
+     C                     OPEN MENUPRF
+     C           USERID    CHAINMENUPRF              99
+     C  N99                Z-ADDMENUSR    USERNO           user #
+     C                     CLOSEMENUPRF
+    šC*
+    šC** to retrieve company no.
+    šC*
+     C                     Z-ADD0         GLCMP#           company #
+     C                     READ GLCNTL                   99
+    šC*
+    šC** key list
+    šC*
+     C           KEYCID    KLIST
+     C                     KFLD           SRCETP           source type
+     C                     KFLD           CUSTNO           customer #
+    šC*
+     C                     MOVEL'B'       SRCETP  1        source type
+     C                     Z-ADD4         SCRNSZ  30       screen size
+     C                     EXSR NEWOPT                     new sel optn
+    šC*
+    ˜C           START     TAG
+     C                     WRITESCRN3
+     C                     EXFMTSCRN1
+     C                     MOVEA'00'      *IN,20
+     C                     MOVEL*BLANK    ERROR
+    šC*
+     C                     Z-ADDSFLLOC    SFSTRT           sfl start
+    šC*
+    šC** cmd 01 = return
+    šC*
+     C   KA                GOTO END                        ka
+    šC*
+    šC** cmd 03 = customer search
+    šC*
+     C   KC                DO
+     C                     CALL 'ARR830'
+     C                     PARM 0         CUSNUM  90       customer #
+     C                     PARM 'N'       ALLOW   1        allow y/n?
+     C                     PARM 0         OUTINV  80       sa #
+     C           CUSNUM    IFNE 0
+     C           XRRN      CHAINSCRN2                99
+     C  N99                DO
+     C                     Z-ADDCUSNUM    CUSTNO           customer #
+     C                     UPDATSCRN2
+     C                     ENDDO                           n99
+     C                     ENDIF                           cusnum<>0
+     C                     ENDDO                           kc
+    šC*
+    šC** roll key activated, load next page
+    šC*
+     C   03                DO
+     C                     EXSR LDBLNK                     load blanks
+     C                     GOTO START
+     C                     ENDDO                           03
+    šC*
+    šC** any selection (ie. subfile not empty)
+    šC*
+     C  N51                GOTO START                      n51
+    šC*
+    šC** to process detail records
+    šC*
+     C                     MOVEA*ZEROS    CUS              cust array
+     C                     Z-ADD0         B       30       counter
+     C                     Z-ADD0         CUSCNT  30       cust counter
+     C                     Z-ADD0         SELCNT  30       sel counter
+    šC*
+     C           1         DO   SAVRRN    CHKRRN
+     C           CHKRRN    CHAINSCRN2                98
+     C  N98                DO
+    šC*
+    šC** to validate customer no.
+    šC*
+     C           CUSTNO    IFNE 0
+     C           CUSTNO    CHAINCUSINF               97
+     C   97                DO
+     C                     SETON                     20
+     C                     MOVELERR,1     ERROR
+     C                     EXSR INIDET                     init details
+     C                     Z-ADDCHKRRN    SFSTRT           sfl start
+     C                     UPDATSCRN2
+     C                     GOTO START
+     C                     ENDDO                           97
+    šC*
+     C  N97                DO
+    šC*
+    šC** to validate customer cannot be a conref account
+    šC*
+     C                     CALL 'ARR022'
+     C                     PARM           CUSTNO           customer #
+     C                     PARM *BLANK    CNRFYN  1        conref y/n?
+     C           CNRFYN    IFEQ 'Y'
+     C                     SETON                     20
+     C                     MOVELERR,2     ERROR
+     C                     EXSR INIDET                     init details
+     C                     Z-ADDCHKRRN    SFSTRT           sfl start
+     C                     UPDATSCRN2
+     C                     GOTO START
+     C                     ENDIF                           cnrfyn='y'
+    šC*
+    šC** to check for duplicate customer no.
+    šC*
+     C                     EXSR CHKDUP                     chk dup cust
+     C           DUPERR    IFEQ 'Y'
+     C                     SETON                     20
+     C                     MOVELERR,3     ERROR
+     C                     Z-ADDCHKRRN    SFSTRT           sfl start
+     C                     UPDATSCRN2
+     C                     GOTO START
+     C                     ENDIF                           duperr='y'
+    šC*
+    šC** to retrieve customer details
+    šC*
+     C                     MOVELCUNAME    CUSNAM           cust name
+     C                     MOVELCUTYPE    CUSTPE           cust type
+     C                     Z-ADDCUDTYP    DSCGRP           disc group
+    šC*
+     C                     MOVEL*BLANK    CURRCD           curr code
+     C           CUSTNO    CHAINARCUSX               88
+     C  N88                MOVELARCURC    CURRCD           curr code
+    šC*
+     C                     MOVEL*BLANK    ADDR01           address 1
+     C                     MOVEL*BLANK    ADDR02           address 2
+     C                     MOVEL*BLANK    ADDR03           address 3
+     C                     MOVEL*BLANK    CONTRY           country code
+     C                     MOVEL*BLANK    POSTCD           postal code
+     C                     MOVEL*BLANK    TELPNO           telephone #
+     C                     MOVEL*BLANK    MOBILE           mobile #
+     C           KEYCID    CHAINMKTCIDL1             96
+     C  N96                DO
+     C           CIDNUM    CHAINECMMBR               95
+     C  N95                DO
+     C                     MOVELEMBAD1    ADDR01           address 1
+     C                     MOVELEMBAD2    ADDR02           address 2
+     C                     MOVELEMBAD3    ADDR03           address 3
+     C                     MOVELEMBCTY    CONTRY           country code
+     C                     MOVELEMBPST    POSTCD           postal code
+     C                     MOVELEMBTLH    TELPNO           telephone #
+     C                     MOVELEMBPGR    MOBILE           mobile #
+     C                     ENDDO                           n95
+     C                     ENDDO                           n96
+    šC*
+     C   96                DO
+     C                     MOVELCUADD1    ADDR01           address 1
+     C                     MOVELCUADD2    ADDR02           address 2
+     C                     MOVELCUADD3    ADDR03           address 3
+     C                     MOVELCUSTAT    CONTRY           country code
+     C                     MOVELCUPOST    POSTCD           postal code
+     C                     MOVELCUTELN    TELPNO           telephone #
+     C                     MOVELCUPAGN    MOBILE           mobile #
+     C                     ENDDO                           96
+     C                     ENDDO                           n97
+    šC*
+     C                     ADD  1         CUSCNT           cust counter
+    šC*
+     C                     ELSE                            custno=0
+    šC*
+     C                     EXSR INIDET                     init details
+     C                     ENDIF                           custno<>0
+    šC*
+    šC** to validate selection field
+    šC*
+     C           SEL       IFNE 'X'
+     C                     MOVEL*BLANK    SEL              sel field
+    šC*
+     C                     ELSE                            sel='x'
+    šC*
+     C           SEL       IFEQ 'X'
+     C                     ADD  1         SELCNT           sel counter
+     C                     Z-ADDCUSTNO    CUSNUM  90       customer #
+     C                     ENDIF                           sel='x'
+     C                     ENDIF                           sel<>'x'
+    šC*
+     C                     UPDATSCRN2
+     C                     ENDDO                           n98
+     C                     ENDDO                           1 do savrrn
+    šC*
+    šC** to validate at least 1 customer must be entered
+    šC*
+     C           CUSCNT    IFEQ 0
+     C                     MOVELERR,4     ERROR
+     C                     GOTO START
+     C                     ENDIF                           cuscnt=0
+    šC*
+    šC** to validate selection field
+    šC*
+     C           SELCNT    IFEQ 0
+     C                     MOVELERR,5     ERROR
+     C                     GOTO START
+    šC*
+     C                     ELSE                            selcnt<>0
+    šC*
+     C           SELCNT    IFGT 1
+     C                     MOVELERR,6     ERROR
+     C                     GOTO START
+     C                     ENDIF                           selcnt>1
+     C                     ENDIF                           selcnt=0
+    šC*
+     C  NKG                GOTO START                      nkg
+    šC*
+    šC** cmd 07 = accept
+    šC*
+     C   KG                DO
+     C           CUSNUM    CHAINARCUST              N93
+     C           CUSNUM    CHAINARCUSX               92
+     C           CUSNUM    CHAINCUSINF               91
+    šC*
+    šC** to write arcust record
+    šC*
+     C                     CALL 'ARR010'
+     C                     PARM           CUST#   90       customer #
+     C                     Z-ADDCUST#     CSNUMB           customer #
+    šC*
+     C                     Z-ADD0         CSPTD            purch to dte
+     C                     Z-ADD0         CSPREV           highest bal
+     C                     Z-ADDCURCEN    CSSDCN           acc str cent
+     C                     Z-ADDCURDAT    CSSDAT           acc str date
+     C                     Z-ADDCURCEN    CSCDCN           last chg cnt
+     C                     Z-ADDCURDAT    CSCDAT           last chg dte
+     C                     MOVEL'D'       CACTIV           status
+     C                     Z-ADDCURCEN    CDEDCN           deactive cnt
+     C                     Z-ADDCURDAT    CDEDAT           deactive dte
+     C                     Z-ADDUSERNO    CDEUSR           deactive by
+     C                     MOVEL'3'       CDERSN           deactive rsn
+     C                     MOVEL'N'       CS2PTY           2nd finance
+     C                     MOVEL*BLANK    CONREF           conref #
+     C                     MOVEL*BLANK    CSTYPE           cust type
+     C                     MOVEL'WIC'     CSTYPE           cust type
+     C                     WRITERARCUST                    write arcust
+    šC*
+    šC** to write arcusx record
+    šC*
+     C                     Z-ADD99        ARDTYP           disc group
+     C                     WRITERARCUSX                    write arcusx
+    šC*
+    šC** to write cusinf record
+    šC*
+     C                     Z-ADDCUST#     CUCUSN           customer #
+     C                     MOVEL*BLANK    CUTYPE           cust type
+     C                     MOVELCSTYPE    CUTYPE           cust type
+     C                     Z-ADDARDTYP    CUDTYP           disc group
+     C                     Z-ADDGLCMP#    CUCM01           company 1
+     C                     Z-ADD0         CUCM02           company 2
+     C                     Z-ADD0         CUCM03           company 3
+     C                     Z-ADD0         CUCM04           company 4
+     C                     Z-ADD0         CUCM05           company 5
+     C                     Z-ADD0         CUCM06           company 6
+     C                     Z-ADD0         CUCM07           company 7
+     C                     Z-ADD0         CUCM08           company 8
+     C                     Z-ADD0         CUCM09           company 9
+     C                     Z-ADD0         CUCM10           company 10
+     C                     Z-ADD0         CUCM11           company 11
+     C                     Z-ADD0         CUCM12           company 12
+     C                     Z-ADD0         CUCM13           company 13
+     C                     Z-ADD0         CUCM14           company 14
+     C                     Z-ADD0         CUCM15           company 15
+     C                     MOVEL*BLANK    CUCNAM           created by
+     C                     MOVELUSERID    CUCNAM           created by
+     C                     Z-ADDCURCEN    CUCTCN           created cent
+     C                     Z-ADDCURDAT    CUCTDT           created date
+     C                     MOVEL*BLANK    CUUNAM           created by
+     C                     MOVELUSERID    CUUNAM           updated by
+     C                     Z-ADDCURCEN    CUUPCN           updated cent
+     C                     Z-ADDCURDAT    CUUPDT           updated date
+     C                     WRITERCUSINF                    write cusinf
+    šC*
+    šC** to write ecmmbr & mktcid records
+    šC*
+     C                     Z-ADD0         WCSRFN  80       wcs ref #
+     C****                 CALL 'ECM605'
+     C                     CALL 'ECM605CL'
+     C                     PARM 0         MEMSHP  90       membership #
+     C                     PARM           SRCETP           source type
+     C                     PARM           CUTYPE           cust type
+     C                     PARM           CUCUSN           customer #
+     C                     PARM *BLANK    CUSAD1 40        address 1
+     C                     PARM *BLANK    CUSAD2 40        address 2
+     C                     PARM *BLANK    CUSAD3 40        address 3
+     C                     PARM           WCSRFN           wcs ref #
+    šC*
+    šC** to update related customers with new conref no.
+    šC*
+     C                     Z-ADDCUST#     NUMRIC           numeric
+     C                     CALL 'GETALP'
+     C                     PARM           NUMRIC 284       numeric
+     C                     PARM *BLANK    ALPHA  30        alpha
+     C                     PARM 'L'       JUSIFY  1        left/right?
+     C                     MOVEL*BLANK    CUSTN  12        conref #
+     C                     MOVELALPHA     CUSTN            conref #
+    šC*
+     C           1         DO   SAVRRN    CHKRRN
+     C           CHKRRN    CHAINSCRN2                90
+     C           *IN90     IFEQ '0'
+     C           CUSTNO    ANDNE0
+    šC*
+     C           CUSTNO    CHAINARCUST               89
+     C  N89                DO
+     C                     MOVEL*BLANK    CONREF           conref #
+     C                     MOVELCUSTN     CONREF           conref #
+     C                     UPDATRARCUST                    upd arcust
+     C                     ENDDO                           n89
+    šC*
+     C                     ENDIF                           *in90='0'
+     C                     ENDDO                           1 do savrrn
+    šC*
+     C                     GOTO END
+     C                     ENDDO                           kg
+    šC*
+    ˜C           END       TAG
+     C                     SETON                     LR
+     C                     RETRN
+    šC*
+    šC****************************************************************
+    šC** chkdup -- to check for duplicate customer no.              **
+    šC****************************************************************
+     C           CHKDUP    BEGSR
+    šC*
+     C                     Z-ADD1         A       30       counter
+     C                     MOVEL'N'       DUPERR  1        duplicate?
+    šC*
+     C                     SETOF                     94
+     C           CUSTNO    LOKUPCUS,A                    94
+     C   94                MOVE 'Y'       DUPERR           duplicate?
+     C  N94                DO
+     C                     ADD  1         B                counter
+     C                     Z-ADDCUSTNO    CUS,B            cust array
+     C                     ENDDO                           n94
+    šC*
+     C                     ENDSR                           chkdup
+    šC****************************************************************
+    šC** inidet -- to initialise customer details                   **
+    šC****************************************************************
+     C           INIDET    BEGSR
+    šC*
+     C                     MOVEL*BLANK    CUSNAM           cust name
+     C                     MOVEL*BLANK    CUSTPE           cust type
+     C                     Z-ADD0         DSCGRP           disc group
+     C                     MOVEL*BLANK    CURRCD           curr code
+     C                     MOVEL*BLANK    ADDR01           address 1
+     C                     MOVEL*BLANK    ADDR02           address 2
+     C                     MOVEL*BLANK    ADDR03           address 3
+     C                     MOVEL*BLANK    CONTRY           country code
+     C                     MOVEL*BLANK    POSTCD           postal code
+     C                     MOVEL*BLANK    TELPNO           telephone #
+     C                     MOVEL*BLANK    MOBILE           mobile #
+     C                     MOVEL*BLANK    SEL              sel field
+    šC*
+     C                     ENDSR                           inidet
+    šC****************************************************************
+    šC** ldblnk -- to load blank entries to subfile                 **
+    šC****************************************************************
+     C           LDBLNK    BEGSR
+    šC*
+     C                     Z-ADDSAVRRN    RRN
+     C           SAVRRN    DIV  4         CHKRRN
+     C                     MVR            HLDRRN  50
+     C                     ADD  1         HLDRRN
+    šC*
+     C           HLDRRN    DO   SCRNSZ
+     C                     Z-ADD0         CUSTNO           customer #
+     C                     EXSR INIDET                     init details
+     C  N51                SETON                     51
+     C                     ADD  1         RRN
+     C                     WRITESCRN2
+     C                     ENDDO                           hldrrn
+    šC*
+     C                     Z-ADDRRN       SFSTRT           sfl start
+     C                     Z-ADDRRN       SAVRRN
+    šC*
+     C                     ENDSR                           ldblnk
+    šC****************************************************************
+    šC** newopt -- new selection option specified                   **
+    šC****************************************************************
+     C           NEWOPT    BEGSR
+    šC*
+     C                     Z-ADD0         RRN     50
+     C                     Z-ADD0         SAVRRN  50
+     C                     Z-ADD0         CHKRRN  50
+    šC*
+     C                     SETON                     50
+     C                     WRITESCRN1
+     C                     SETOF                     5055
+     C                     SETOF                     51
+    šC*
+     C                     EXSR LDBLNK                     load blanks
+     C                     Z-ADD1         SFSTRT           sfl start
+    šC*
+     C                     ENDSR                           newopt
+    šC*****************************************************************
+** ERR 89012345678901234567890123456789012345678901234567890
+                Invalid Customer no. entered.                01
+         Customer no. entered is a CONREF account.           02
+               Duplicate Customer no. entered.               03
+          At least 1 Customer no. must be entered.           04
+ Pls select the Customer's details to be used in new CONREF. 05
+        Only 1 Customer's details is to be selected.         06

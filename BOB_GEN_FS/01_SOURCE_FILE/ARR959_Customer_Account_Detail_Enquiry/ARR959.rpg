@@ -1,0 +1,2645 @@
+    šH*****************************************************************
+     H** Program Name :  ARR959                                      **
+    šH** Created On   :  01/10/2002                                  **
+    šH** Created By   :  Chua Ee Shan                                **
+    šH** Description  :  Customer Account Detail Enquiry             **
+    šH*****************************************************************
+    šH** Modified On  :  13/08/2003                                  **
+    šH** Modified By  :  Chua Ee Shan                                **
+    šH** Modification :  to pass 1 new parameter CALPGM to ARR973,   **
+    šH**              :  this program is not to be affected by these **
+    šH**              :  changes                                     **
+    šH*****************************************************************
+    šH** Modified On  :  16/12/2003                                  **
+    šH** Modified By  :  Chua Ee Shan                                **
+    šH** Modification :  to pass 1 new parameter INCMTH (include     **
+    šH**              :  current month closed transactions) to       **
+    šH**              :  ARR973, if 'Y', closed SA bring to open,    **
+    šH**              :  if 'N', closed SA remain closed             **
+    šH*****************************************************************
+    šH** Modified On  :  15/04/2004                                  **
+    šH** Modified By  :  Chua Ee Shan                                **
+    šH** Modification :  to display salesperson no.                  **
+    šH*****************************************************************
+    šH** Modified On  :  02/04/2005                                  **
+    šH** Modified By  :  Chua Ee Shan                                **
+    šH** Modification :  to display the word 'LOCAL' on screen       **
+    šH*****************************************************************
+    šH** Modified On  :  04/03/2008                                  **
+    šH** Modified By  :  Chua Ee Shan                                **
+    šH** Modification :  to initialise TOTRBH field for each ARHOLD  **
+    šH**              :  record                                      **
+    šH*****************************************************************
+    šH** Modified On  :  06/01/2009                                  **
+    šH** Modified By  :  Chua Ee Shan                                **
+    šH** Modification :  to skip sa once its entry date > as at date **
+    šH*****************************************************************
+    šH** Modified On  :  13/07/2009                                  **
+    šH** Modified By  :  Chua Ee Shan                                **
+    šH** Modification :  to display service contract payment & void  **
+    šH**              :  service contract credit balance/bounced chq **
+    šH**              :  transactions                                **
+    šH*****************************************************************
+    šH** Modified On  :  18/10/2012                                  **
+    šH** Modified By  :  Chua Ee Shan                                **
+    šH** Modification :  to add svc contract amount to balance for   **
+    šH**              :  approved e-invoice                          **
+    šH*****************************************************************
+     FARR959FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN2
+     F***ARCNTR  IF  E           K        DISK
+     FARCNTRL3IF  E           K        DISK
+     F            RARCNTR                           KRENAMECNTRL3
+     FARCRBHL3IF  E           K        DISK
+     FARCRBHL2IF  E           K        DISK
+     F            RARCRBH                           KRENAMECRBHL2
+     FARCUST  IF  E           K        DISK
+     FARCUSTLBIF  E           K        DISK
+     F            RARCUST                           KRENAMECUSTLB
+     FARCUSTLCIF  E           K        DISK
+     F            RARCUST                           KRENAMECUSTLC
+     FARDETLLCIF  E           K        DISK
+     FARGHDR  IF  E           K        DISK
+     FARHOLDL5IF  E           K        DISK
+     FARJRNHL1IF  E           K        DISK
+     FARRETH  IF  E           K        DISK
+     FARTENDL6IF  E           K        DISK
+     FARTENDL9IF  E           K        DISK
+     F            RARTEND                           KRENAMETENDL9
+     FCUSINF  IF  E           K        DISK
+     FDELRECL1IF  E           K        DISK
+     FMENUCTL IF  E                    DISK                           UC
+     FOPTIONS IF  E           K        DISK                           UC
+     FSVCNTRL7IF  E           K        DISK
+     FSVCNTX  IF  E           K        DISK
+     FSVDTXN  IF  E           K        DISK
+     FSVSPLA  IF  E           K        DISK
+    šE*****************************************************************
+     E                    ERR     1   6 60
+     E                    MSG     1  28 25
+     E                    DI          5 10 2
+     E                    PY          5 10 2
+     E                    INV         5 10 2
+     E                    CST         5 10 2
+     E                    CON        12  1
+     E                    REF         9  1 0
+    šI*****************************************************************
+    šI** rename conref field of arcust file
+     I**RARCUST
+     I**              CONREF                          CONRF#
+    šI** rename txnamt field of artendl6 file
+     IRARTEND
+     I              TXNAMT                          TNDAMT
+    šI** rename txnamt field of artendl9 file
+     ITENDL9
+     I              TXNAMT                          TENAMT
+    šI** conref no.
+     I            DS
+     I                                        1  12 CONREF
+     I                                        1  12 CON
+    šI** customer no.
+     I            DS
+     I                                        1   90REF
+     I                                        1   90CUST#
+    šI** subfile location
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+    šC*****************************************************************
+     C           *ENTRY    PLIST
+     C                     PARM           INCUST  90       customer #
+     C                     PARM           XSELCT  1        allow sel?
+    šC*
+     C                     Z-ADDINCUST    CUST#   90       customer #
+    šC*
+     C                     EXSR HSEKPG                     housekeep
+    šC*
+    šC** to load subfile
+    šC*
+     C                     EXSR NEWOPT                     new sel opt
+    šC*
+˜    C           TAG01     TAG
+     C                     WRITESCRN3
+     C                     EXFMTSCRN1
+     C                     MOVEA'00'      *IN,20
+     C                     MOVEL*BLANK    ERROR
+    šC*
+     C                     Z-ADDSFLLOC    SFSTRT           sfl start
+    šC*
+    šC** cmd 01 = return
+    šC*
+     C   KA                GOTO END                        ka
+    šC*
+    šC** cmd 03 = contract status search
+    šC*
+     C   KC                DO
+     C                     CALL 'SOE043'
+     C                     PARM ' '       XSTAT   1        status
+    šC*
+     C                     GOTO TAG01
+     C                     ENDDO                           kc
+    šC*
+    šC** to validate as at date
+    šC*
+     C           ASATDT    IFEQ 0
+     C                     SETON                     21
+     C                     MOVELERR,2     ERROR
+     C                     GOTO TAG01
+     C                     ELSE                            asatdt<>0
+    šC*
+    šC** to get century & date in sys format of as at date (ddmmyyyy)
+    šC*
+     C                     Z-ADD0         ASCENT  10       as at cent
+     C                     Z-ADD0         ASSYS   60       as at date
+     C                     CALL 'DAT505'
+     C                     PARM 0         ASCENT           as at cent
+     C                     PARM 0         ASSYS            as at date
+     C                     PARM           ASATDT           as at date
+    šC*
+     C                     CALL 'IDATE'
+     C                     PARM           ASSYS            as at date
+     C                     PARM *BLANK    ERRYN   1        error y/n?
+     C                     PARM 'SYS'     INFORM           in format
+     C           ERRYN     IFEQ 'Y'
+     C                     SETON                     21
+     C                     MOVELERR,1     ERROR
+     C                     GOTO TAG01
+     C                     ENDIF                           erryn='y'
+    šC*
+    šC** to convert as at date from sys to ymd format
+    šC*
+     C                     Z-ADD0         ASCEN   10       as at cent
+     C                     Z-ADD0         ASYMD   60       as at date
+     C                     CALL 'DATCHG'
+     C                     PARM ASSYS     INDATE           in date
+     C                     PARM 'SYS'     INFORM           in format
+     C                     PARM 'YMD'     OTFORM           out format
+     C           ASYMD     PARM 0         OTDATE           out date
+     C           ASCEN     PARM 0         OTCENT           out century
+    šC*
+     C           ASCEN     MULT 1000000   ASCYMD  70       as at date
+     C                     ADD  ASYMD     ASCYMD           as at date
+    šC*
+    šC** to validate as at date must not be > than current date
+    šC*
+     C           ASCEN     IFGT SYSCEN
+     C                     SETON                     21
+     C                     MOVELERR,5     ERROR
+     C                     GOTO TAG01
+     C                     ENDIF                           ascen>syscen
+    šC*
+     C           ASCEN     IFEQ SYSCEN
+     C           ASYMD     ANDGTSYSYMD
+     C                     SETON                     21
+     C                     MOVELERR,5     ERROR
+     C                     GOTO TAG01
+     C                     ENDIF                           ascen=syscen
+     C                     ENDIF                           asatdt=0
+    šC*
+    šC** to validate display status field
+    šC*
+     C           DSPSTS    IFEQ *BLANK
+     C                     SETON                     20
+     C                     MOVELERR,3     ERROR
+     C                     GOTO TAG01
+     C                     ELSE                            dspsts<>' '
+    šC*
+     C           DSPSTS    IFNE 'O'
+     C           DSPSTS    ANDNE'C'
+     C                     SETON                     20
+     C                     MOVELERR,4     ERROR
+     C                     GOTO TAG01
+     C                     ENDIF                           dspsts<>o/c
+     C                     ENDIF                           dspsts=' '
+    šC*
+    šC** to get the starting date where subfile should be loaded
+    šC*
+     C                     MOVE ASATDT    ASATYR  40       as at year
+     C           ASATYR    SUB  YRSALW    STRYR   40       start year
+     C           STRYR     MULT 10000     STR6D   60       start date
+     C                     ADD  0101      STR6D            start date
+    šC*
+     C                     Z-ADD0         STRCEN  10       start cent
+     C                     CALL 'GETCEN'
+     C                     PARM           STR6D            start date
+     C                     PARM 'YMD'     INFORM           in format
+     C                     PARM 0         STRCEN           start cent
+    šC*
+     C           STRCEN    MULT 1000000   STRDTE  70       start date
+     C                     ADD  STR6D     STRDTE           start date
+    šC*
+    šC** to display start date
+    šC*
+     C                     Z-ADD0         STRSYS  60       start date
+     C                     CALL 'DATCHG'
+     C                     PARM STR6D     INDATE           in date
+     C                     PARM 'YMD'     INFORM           in format
+     C                     PARM 'SYS'     OTFORM           out format
+     C           STRSYS    PARM 0         OTDATE           out date
+     C                     PARM 0         OTCENT           out century
+    šC*
+     C                     Z-ADD0         STRDAT           start date
+     C                     CALL 'DAT505'
+     C                     PARM           STRCEN           start cent
+     C                     PARM           STRSYS           start date
+     C                     PARM 0         STRDAT           start date
+    šC*
+    šC** cmd 05 = printed analysis
+    šC*
+     C   KE 17             DO
+     C                     MOVEL*BLANK    AGEDTE           ageing date
+     C                     MOVE ASYMD     AGEDTE           ageing date
+     C                     MOVEL*BLANK    XCSNUM           customer #
+     C                     MOVE INCUST    XCSNUM           customer #
+     C                     MOVEL*BLANK    XCONRF 12        conref #
+     C                     MOVELCONREF    XCONRF           conref #
+    šC*
+     C                     CALL 'ARR959JQ'
+     C                     PARM           AGEDTE  6        ageing date
+     C                     PARM           XCSNUM  9        customer #
+     C                     PARM           XCONRF 12        conref #
+    šC*
+     C                     GOTO TAG01
+     C                     ENDDO                           ke 17
+    šC*
+    šC** new search field entered
+    šC*
+     C   02                DO
+     C                     EXSR NEWOPT                     new sel opt
+     C                     GOTO TAG01
+     C                     ENDDO                           02
+    šC*
+    šC** 17 on --> display open status invoices
+    šC** 17 off --> display closed status invoices
+    šC*
+     C           DSPSTS    COMP 'O'                      17
+    šC*
+    šC** to check any selection is being made
+    šC*
+     C  N51                GOTO TAG01                       no detail
+    šC*
+     C   08                GOTO TAG01                       no detail
+    šC*
+    šC** to process detail records
+    šC*
+     C                     SETOF                     55
+     C                     READCSCRN2                    55
+     C           *IN55     DOWEQ'0'
+     C           SEL       IFEQ 'I'
+    šC*
+    šC** display type = 'i' - invoice
+    šC*
+     C           DSPTYP    IFEQ 'I'
+     C                     CALL 'ARR875'
+     C                     PARM           TMPDOC           document #
+     C                     ENDIF                           dsptyp='i'
+    šC*
+    šC** display type = '9' - credit note
+    šC*
+     C           DSPTYP    IFEQ '9'
+     C                     CALL 'ARR842'
+     C                     PARM           TMPDOC           document #
+     C                     PARM 'Y'       INSTAT  1        disply/maint
+     C                     PARM *BLANK    CMDKEY  2        command key
+     C                     PARM           GSTYN            gst y/n?
+     C                     ENDIF                           dsptyp='9'
+    šC*
+    šC** display type = '0' - normal return; '2' - special return
+    šC*
+     C           DSPTYP    IFEQ '0'
+     C           DSPTYP    OREQ '2'
+     C                     CALL 'INV806'
+     C                     PARM           TMPDOC           document #
+     C                     PARM *BLANK    P0TYPE  1        type
+     C                     PARM *BLANK    CMDKEY           command key
+     C                     ENDIF                           dsptyp=0/2
+    šC*
+    šC** display type = '1' - trade in
+    šC*
+     C           DSPTYP    IFEQ '1'
+     C                     CALL 'INV813'
+     C                     PARM           TMPDOC           document #
+     C                     PARM *BLANK    P0TYPE           type
+     C                     PARM *BLANK    CMDKEY           command key
+     C                     ENDIF                           dsptyp='1'
+    šC*
+    šC** display type = 'p' - payment
+    šC*
+     C           DSPTYP    IFEQ 'P'
+     C                     CALL 'ARR905'
+     C                     PARM           TMPDOC           document #
+     C                     ENDIF                           dsptyp='p'
+    šC*
+    šC** display type = 'j' - journal
+    šC*
+     C           DSPTYP    IFEQ 'J'
+     C                     CALL 'ARR850'
+     C                     PARM           TMPDOC           document #
+     C                     PARM 'Y'       INSTAT           disply/maint
+     C                     ENDIF                           dsptyp='j'
+    šC*
+    šC** display type = 'c' - service contract
+    šC*
+     C           DSPTYP    IFEQ 'C'
+     C                     Z-ADDTMPRWN    TMPREW           renewal #
+     C                     CALL 'SVC704'
+     C                     PARM           TMPDOC           contract #
+     C                     PARM           TMPREW           renewal #
+     C                     ENDIF                           dsptyp='c'
+    šC*
+    šC** display type = 's' - void service contract
+    šC*
+     C           DSPTYP    IFEQ 'S'
+     C           DSPTYP    OREQ 'V'
+     C           DSPTYP    IFEQ 'S'
+     C                     Z-ADD0         TMPCTR  80       contract #
+     C                     Z-ADD0         TMPREW  20       renewal #
+     C                     Z-ADDTMPDOC    TMPREC  80       receipt #
+     C                     ELSE                            dsptyp<>'s'
+     C                     Z-ADDTMPDOC    TMPCTR           contract #
+     C                     Z-ADDTMPRWN    TMPREW           renewal #
+     C                     Z-ADD0         TMPREC           receipt #
+     C                     ENDIF                           dsptyp='s'
+    šC*
+     C                     CALL 'SVC717'
+     C                     PARM           DOCTYP           documt type
+     C                     PARM           TMPCTR           contract #
+     C                     PARM           TMPREW           renewal #
+     C                     PARM           TMPREC           receipt #
+     C                     ENDIF                           dsptyp=s/v
+    šC*
+     C                     MOVE ' '       SEL              sel field
+     C                     UPDATSCRN2
+    šC*
+     C                     ELSE                            sel<>'i'
+    šC*
+    šC** sel = 'd' - delivery note / invoice detail inquiry
+    šC*
+     C           SEL       IFEQ 'D'
+     C           DSPTYP    ANDEQ'I'
+     C                     Z-ADDDIREF     XDIREF  80       di #
+     C                     CALL 'DEL507'
+     C                     PARM           XDIREF           di #
+     C                     ENDIF                           sel='d'
+    šC*
+    šC** sel = 'c' - invoice comments inquiry
+    šC*
+     C           SEL       IFEQ 'C'
+     C           DSPTYP    ANDEQ'I'
+     C                     Z-ADDCUST#     XCUST#  90       customer #
+     C                     CALL 'SOE133'                   inv comments
+     C                     PARM           DOC#             document #
+     C                     PARM           XCUST#           customer #
+     C                     ENDIF                           sel='c'
+    šC*
+    šC** sel = 's' - contract detail inquiry
+    šC*
+     C           SEL       IFEQ 'S'
+     C           DSPTYP    ANDEQ'I'
+    šC*
+     C                     CALL 'SOE563'
+     C                     PARM           CTSTR#           store #
+     C                     PARM           SPNUMB           salesperson#
+     C                     PARM *BLANK    ACCESS  1        access y/n ?
+     C           ACCESS    IFEQ 'N'
+     C                     MOVELERR,6     ERROR            error msg
+     C                     ELSE                            access<>'n'
+    šC*
+     C                     CALL 'SOE007'
+     C                     PARM           DOC#             sa #
+     C                     ENDIF                           access='n'
+     C                     ENDIF                           sel='s'
+    šC*
+     C                     MOVE ' '       SEL              sel field
+     C                     UPDATSCRN2
+     C                     ENDIF                           sel='i'
+    šC*
+     C                     READCSCRN2                    55
+     C                     ENDDO
+    šC*
+     C                     GOTO TAG01
+    šC*
+˜    C           END       TAG
+     C                     SETON                     LR
+    šC*
+    šC****************************************************************
+    šC** chkvod -- to check void records                            **
+    šC****************************************************************
+     C           CHKVOD    BEGSR
+    šC*
+     C                     MOVEL'Y'       DATSTS  1        doc status
+     C                     SETOF                     98
+    šC*
+    šC** to check contract creation date against void date
+    šC*
+     C           KEYVOD    CHAINARHOLDL5             99
+     C   99                SETON                     98
+     C           *IN99     DOWEQ'0'
+    šC*
+     C           HVCENT    IFGT ASCEN
+     C                     MOVEL'N'       DATSTS           doc status
+     C                     GOTO ENDVOD
+     C                     ENDIF                           hvcent>ascen
+    šC*
+     C           HVCENT    IFEQ ASCEN
+     C           HVDATE    ANDGTASYMD
+     C                     MOVEL'N'       DATSTS           doc status
+     C                     GOTO ENDVOD
+     C                     ENDIF                           hvcent=ascen
+    šC*
+     C           KEYVOD    READEARHOLDL5                 99
+     C                     ENDDO                           *in99='0'
+    šC*
+     C   98                DO
+     C           KEYPVD    CHAINARHOLDL5             99
+     C           *IN99     DOWEQ'0'
+    šC*
+     C           HVCENT    IFGT ASCEN
+     C                     MOVEL'N'       DATSTS           doc status
+     C                     GOTO ENDVOD
+     C                     ENDIF                           hvcent>ascen
+    šC*
+     C           HVCENT    IFEQ ASCEN
+     C           HVDATE    ANDGTASYMD
+     C                     MOVEL'N'       DATSTS           doc status
+     C                     GOTO ENDVOD
+     C                     ENDIF                           hvcent=ascen
+    šC*
+     C           KEYPVD    READEARHOLDL5                 99
+     C                     ENDDO                           *in99='0'
+     C                     ENDDO                           98
+    šC*
+     C           ENDVOD    ENDSR                           chkvod
+    šC****************************************************************
+    šC** cnage -- to put credit note amount into ageing buckets     **
+    šC****************************************************************
+     C           CNAGE     BEGSR
+    šC*
+     C           DUECEN    MULT 1000000   DUEDTE           due date
+     C                     ADD  DUEYMD    DUEDTE           due date
+    šC*
+     C                     Z-ADD0         CONDUE  60       due date
+     C                     CALL 'DATCHG'
+     C                     PARM DUEYMD    INDATE           in date
+     C                     PARM 'YMD'     INFORM           in format
+     C                     PARM 'MDY'     OTFORM           out format
+     C           CONDUE    PARM 0         OTDATE           out date
+     C                     PARM 0         OTCENT           out century
+    šC*
+     C           DUEDTE    IFLT ASCYMD
+    šC*
+    šC** to compute aged days between credit note date and as at date
+    šC*
+     C                     CALL 'DATE02'
+     C                     PARM CONDUE    BEGDAT  60       begin date
+     C                     PARM AGEDAT    ENDDAT  60       end date
+     C                     PARM 0         DIFDAT  60       date diff
+     C                     PARM 0         DIFMON  40       months diff
+     C                     PARM 0         DIFDAY  60       days diff
+    šC*
+    šC** to put credit note amount into respective buckets
+    šC*
+     C           DIFDAY    IFGT 90
+     C                     ADD  AMOUNT    CST,5            >90 days
+     C                     ELSE                            difday<=90
+     C           DIFDAY    IFGT 60
+     C                     ADD  AMOUNT    CST,4            61-90 days
+     C                     ELSE                            difday<=60
+     C           DIFDAY    IFGT 30
+     C                     ADD  AMOUNT    CST,3            31-60 days
+     C                     ELSE                            difday<=30
+     C                     ADD  AMOUNT    CST,2            1-30 days
+     C                     ENDIF                           difday>30
+     C                     ENDIF                           difday>60
+     C                     ENDIF                           difday>90
+    šC*
+     C                     ELSE                            duedte=ascymd
+    šC*
+    šC** current bucket
+    šC*
+     C                     ADD  AMOUNT    CST,1            current
+     C                     ENDIF                           duedte<ascymd
+    šC*
+     C                     ENDSR                           cnage
+    šC****************************************************************
+    šC** diage -- to put di amount into ageing buckets              **
+    šC****************************************************************
+     C           DIAGE     BEGSR
+    šC*
+     C           DUECEN    MULT 1000000   DUEDTE  70       due date
+     C                     ADD  DUEYMD    DUEDTE           due date
+    šC*
+     C                     Z-ADD0         CONDUE           due date
+     C                     CALL 'DATCHG'
+     C                     PARM DUEYMD    INDATE           in date
+     C                     PARM 'YMD'     INFORM           in format
+     C                     PARM 'MDY'     OTFORM           out format
+     C           CONDUE    PARM 0         OTDATE           out date
+     C                     PARM 0         OTCENT           out century
+    šC*
+     C           DUEDTE    IFLT ASCYMD
+    šC*
+    šC** to compute aged days between di confirmed date and as at date
+    šC*
+     C                     CALL 'DATE02'
+     C                     PARM CONDUE    BEGDAT           begin date
+     C                     PARM AGEDAT    ENDDAT           end date
+     C                     PARM 0         DIFDAT           date diff
+     C                     PARM 0         DIFMON           months diff
+     C                     PARM 0         DIFDAY           days diff
+    šC*
+    šC** to put di amount into respective buckets
+    šC*
+     C           DIFDAY    IFGT 90
+     C                     ADD  TXNAMT    DI,5             >90 days
+     C                     ELSE                            difday<=90
+     C           DIFDAY    IFGT 60
+     C                     ADD  TXNAMT    DI,4             61-90 days
+     C                     ELSE                            difday<=60
+     C           DIFDAY    IFGT 30
+     C                     ADD  TXNAMT    DI,3             31-60 days
+     C                     ELSE                            difday<=30
+     C                     ADD  TXNAMT    DI,2             1-30 days
+     C                     ENDIF                           difday>30
+     C                     ENDIF                           difday>60
+     C                     ENDIF                           difday>90
+    šC*
+     C                     ELSE                            duedte=ascymd
+    šC*
+    šC** current bucket
+    šC*
+     C                     ADD  TXNAMT    DI,1             current
+     C                     ENDIF                           duedte<ascymd
+    šC*
+     C                     ADD  TXNAMT    DITOT            tot di amt
+    šC*
+     C                     ENDSR                           diage
+    šC****************************************************************
+    šC** getcon -- to convert customer no. (numeric) to             **
+    šC**           conref (alpha)                                   **
+    šC****************************************************************
+     C           GETCON    BEGSR
+    šC*
+     C                     SETOF                     19
+     C                     MOVEL*BLANK    CON              conref #
+     C                     Z-ADD0         Z       20       counter
+     C                     Z-ADD0         Y       20       counter
+    šC*
+     C           1         DO   9         Z
+    šC*
+     C   19                DO
+     C                     ADD  1         Y                counter
+     C                     MOVE REF,Z     CON,Y
+     C                     ENDDO                           19
+    šC*
+     C  N19      REF,Z     IFNE 0
+     C                     ADD  1         Y                counter
+     C                     MOVE REF,Z     CON,Y
+     C                     SETON                     19
+     C                     ENDIF                           n19/ref,z<>0
+    šC*
+     C                     ENDDO                           1 do 9 z
+    šC*
+     C                     MOVEL*BLANK    TPCON            conref #
+     C                     MOVELCONREF    TPCON  12        conref #
+    šC*
+     C                     ENDSR                           getcon
+    šC****************************************************************
+    šC** hsekpg -- to declare variables used in the program         **
+    šC****************************************************************
+     C           HSEKPG    BEGSR
+    šC*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+    šC*
+    šC** to initialise as at date as current system date
+    šC*
+     C                     Z-ADD0         SYSDAT           system date
+     C                     CALL 'DATE10'
+     C                     PARM 0         SYSDAT           system date
+    šC*
+     C                     CALL 'DATGET'
+     C                     PARM           SYSSYS  60       system date
+    šC*
+     C                     Z-ADD0         SYSCEN  10       system cent
+     C                     Z-ADD0         SYSYMD  60       system date
+     C                     CALL 'DATCHG'
+     C                     PARM SYSSYS    INDATE  60       in date
+     C                     PARM 'SYS'     INFORM  3        in format
+     C                     PARM 'YMD'     OTFORM  3        out format
+     C           SYSYMD    PARM 0         OTDATE  60       out date
+     C           SYSCEN    PARM 0         OTCENT  10       out century
+    šC*
+     C                     Z-ADDSYSDAT    ASATDT           as at date
+     C                     Z-ADDSYSCEN    ASCEN            as at cent
+     C                     Z-ADDSYSYMD    ASYMD            as at date
+    šC*
+     C           ASCEN     MULT 1000000   ASCYMD           as at date
+     C                     ADD  ASYMD     ASCYMD           as at date
+    šC*
+     C                     OPEN OPTIONS
+    šC*
+    šC** to check if gst is used in system
+    šC*
+     C           7502      CHAINOPTIONS              31
+     C  N31                DO
+     C           CTLQAL    IFEQ 'Y'
+     C                     SETON                     10
+     C                     MOVEL'Y'       GSTYN   1        gst y/n?
+     C                     ELSE                            ctlqal<>'y'
+     C                     SETOF                     10
+     C                     MOVEL'N'       GSTYN            gst y/n?
+     C                     ENDIF                           ctlqal='y'
+     C                     ENDDO                           n31
+    šC*
+    šC** to get the no. of years of records to be displayed
+    šC**   for closed status enquiry
+    šC*
+     C           9197      CHAINOPTIONS              32
+     C  N32                MOVE CTLQNV    YRSALW  10       #yrs allowed
+    šC*
+    šC** to get the date where service contract payment appears in ar
+    šC**   for closed status enquiry
+    šC*
+     C           9553      CHAINOPTIONS              32
+     C  N32                MOVE CTLQNV    SVCYMD  70       start date
+     C                     CLOSEOPTIONS
+    šC*
+    šC** key lists
+    šC*
+     C           KEYARG    KLIST
+     C                     KFLD           ARGTYP           docu type
+     C                     KFLD           SVCTNO           contract #
+     C                     KFLD           SREWNO           renewal #
+    šC*
+     C           KEYCON    KLIST
+     C                     KFLD           CCCYCL           curr cycle
+     C                     KFLD           CONREF           conref #
+    šC*
+     C           KEYCRB    KLIST
+     C                     KFLD           CSNUMB           customer #
+     C                     KFLD           CNTNBR           sa #
+     C                     KFLD           ARLOG#           receipt #
+    šC*
+     C           KEYCTR    KLIST
+     C                     KFLD           SVCTNO           contract #
+     C                     KFLD           SVREWN           renewal #
+    šC*
+     C           KEYCUS    KLIST
+     C                     KFLD           CCCYCL           curr cycle
+     C                     KFLD           CONREF           conref #
+     C                     KFLD           CUST#            customer #
+    šC*
+     C           KEYOVR    KLIST
+     C                     KFLD           CSNUMB           customer #
+     C                     KFLD           CTNUMB           sa #
+     C                     KFLD           OVRTYP           doc type
+    šC*
+     C           KEYPVD    KLIST
+     C                     KFLD           CSNUMB           customer #
+     C                     KFLD           CTNUMB           sa #
+     C                     KFLD           PVDTYP           doc type
+    šC*
+     C           KEYSVD    KLIST
+     C                     KFLD           DOCTYP           documt type
+     C                     KFLD           RECTYP           record type
+     C                     KFLD           SVCTNO           contract #
+     C                     KFLD           SVREWN           renewal #
+    šC*
+     C           KEYTND    KLIST
+     C                     KFLD           CTNUMB           sa #
+     C                     KFLD           CTNUMB           sa #
+    šC*
+     C           KEYVOD    KLIST
+     C                     KFLD           CSNUMB           customer #
+     C                     KFLD           CTNUMB           sa #
+     C                     KFLD           VODTYP           doc type
+    šC*
+    šC** to check if customer no. entered is conref no.
+    šC** 70 on --> conref no.
+    šC*
+     C                     EXSR GETCON                     get conref #
+     C           CONREF    CHAINARCUSTLB             97
+     C   97                SETOF                     70
+     C   97                MOVEL*BLANK    CONREF           conref #
+    šC*
+     C  N97                SETON                     70
+    šC*
+    šC** to retrieve customer name & telephone no.
+    šC*
+     C                     MOVEL*BLANK    XSTELF           telephone #
+     C           CUST#     CHAINARCUST               98
+     C                     MOVEL*BLANK    NAME1            cust name
+     C  N98                DO
+     C           CUST#     CHAINCUSINF               88
+     C           CSBUSN    IFNE *BLANK
+     C                     MOVELCSBUSN    NAME1            cust name
+     C                     MOVELCUNAME    NAME1            cust name
+     C                     ELSE                            csbusn=' '
+     C                     CALL 'ARR004'
+     C                     PARM           CSFRST           first name
+     C                     PARM           CSLAST           last name
+     C                     PARM           CSMAID           maiden name
+     C                     PARM           NAME1            cust name
+     C                     MOVELCUNAME    NAME1            cust name
+     C                     ENDIF                           csbusn<>' '
+    šC*
+     C                     MOVELCSTELF    XSTELF           telephone #
+     C                     ENDDO                           n98
+    šC*
+     C  N97                MOVELTPCON     CONREF
+    šC*
+    šC** to initialise program variables
+    šC*
+     C                     Z-ADD10        SCRNSZ  30       screen size
+    šC*
+     C                     MOVEL'O'       OVRTYP  1        doc type
+     C                     MOVEL'V'       VODTYP  1        doc type
+     C                     MOVEL'P'       PVDTYP  1        doc type
+     C                     MOVEL'C'       DOCTYP  1        documt type
+     C                     MOVEL'S'       RECTYP  1        record type
+     C                     Z-ADD0         SREWNO  30       renewal #
+     C                     MOVEL'3'       ARGTYP  1        docu type
+    šC*
+    šC** to initialise display status as 'o'pen & seton 17
+    šC*
+     C                     MOVE 'O'       DSPSTS           display sts
+     C                     SETON                     17
+    šC*
+     C                     SETOF                     08
+     C           XSELCT    COMP 'N'                      08
+    šC*
+     C                     ENDSR                           hsekpg
+    šC****************************************************************
+    šC** ldsfle -- to load entire subfile                           **
+    šC****************************************************************
+     C           LDSFLE    BEGSR
+    šC*
+     C                     SETOF                     27
+     C                     Z-ADDSAVRRN    RRN
+    šC*
+     C  N70      KEYCUS    CHAINARCUSTLC             61
+     C   70      KEYCON    CHAINARCUSTLC             61
+     C           *IN61     IFEQ '0'
+    ˜C           READ70    TAG
+     C                     SETOF                     1362
+     C                     Z-ADD0         BALAMT           bal amount
+     C                     Z-ADD0         CST              ageing bckts
+    šC*
+    šC** if customer is a credit card company
+    šC*
+     C                     SETOF                     27
+     C           CSTYPE    IFEQ 'CRE'
+     C                     SETON                     27
+     C                     ENDIF                           cstype='cre'
+    šC*
+     C                     EXSR PRINT
+    šC*
+    šC** to allow display of subfile if at least 1 record read
+    šC*
+     C           RRN       COMP 0                    51
+    šC*
+     C                     Z-ADDCST,1     CST1             current
+     C                     Z-ADDCST,2     CST2             1-30 days
+     C                     Z-ADDCST,3     CST3             31-60 days
+     C                     Z-ADDCST,4     CST4             61-90 days
+     C                     Z-ADDCST,5     CST5             >90 days
+    šC*
+     C   70      KEYCON    READEARCUSTLC                 61
+     C   70N61             GOTO READ70
+     C                     ENDIF                           *in61='0'
+    šC*
+     C                     Z-ADDBALAMT    TOTBAL           tot bal amt
+     C                     XFOOTCST       CSTTOT 112       bucket tot
+    šC*
+     C                     Z-ADDRRN       SAVRRN
+    šC*
+     C                     ENDSR                           ldsfle
+    šC****************************************************************
+    šC** newopt -- to specify new selection option to redisplay     **
+    šC**           the subfile                                      **
+    šC****************************************************************
+     C           NEWOPT    BEGSR
+    šC*
+     C                     Z-ADD0         RRN     50
+     C                     Z-ADD0         SAVRRN  50
+     C                     SETON                     50
+     C                     WRITESCRN1
+     C                     SETOF                     505155
+     C                     SETOF                     56
+    šC*
+    šC** if system date is 0, do not load subfile
+    šC*
+     C           ASYMD     IFEQ 0
+     C                     GOTO SKIP
+     C                     ENDIF                           sysymd=0
+    šC*
+    šC** to initialise ageing buckets
+    šC*
+     C                     Z-ADD0         CST1   102       current
+     C                     Z-ADD0         CST2   102       1-30 days
+     C                     Z-ADD0         CST3   102       31-60 days
+     C                     Z-ADD0         CST4   102       61-90 days
+     C                     Z-ADD0         CST5   102       >90 days
+     C                     Z-ADD0         CSTTOT           age total
+     C                     Z-ADD0         TOTBAL           bal total
+    šC*
+    šC** 17 on --> display open status invoices
+    šC** 17 off --> display closed status invoices
+    šC*
+     C           DSPSTS    COMP 'O'                      17
+    šC*
+    šC** to load subfile
+    šC*
+     C                     EXSR LDSFLE                     load subfile
+     C                     Z-ADD1         SFSTRT           sfl start
+    šC*
+     C           SKIP      ENDSR                           newopt
+    šC****************************************************************
+    šC** print -- to display details on screen                      **
+    šC****************************************************************
+     C           PRINT     BEGSR
+    šC*
+     C                     Z-ADD0         AGEDAT  60       ageing date
+     C                     CALL 'DATCHG'
+     C                     PARM ASYMD     INDATE           in date
+     C                     PARM 'YMD'     INFORM           in format
+     C                     PARM 'MDY'     OTFORM           out format
+     C           AGEDAT    PARM 0         OTDATE           out date
+     C                     PARM 0         OTCENT           out century
+    šC*
+     C           *IN62     DOWEQ'0'
+    šC*
+     C           CSNUMB    CHAINARCNTRL3             65
+     C           *IN65     DOWEQ'0'
+    šC*
+     C                     Z-ADD0         DOC#             document #
+     C                     Z-ADD0         DIREF            reference #
+     C                     Z-ADD0         TMPRWN           renewal #
+     C                     Z-ADD0         DI               di buckets
+     C                     Z-ADD0         PY               pymt buckets
+     C                     Z-ADD0         INV              ageing bckts
+     C                     Z-ADD0         DITOT  112       tot di amt
+     C                     Z-ADD0         PYTOT  112       tot pymt amt
+    šC*
+    šC** to skip contracts with creation date > than as at date
+    šC*
+     C           CTEDCN    IFGT ASCEN
+     C                     GOTO NXTCNT                     next arcntr
+     C                     ENDIF                           ctedcn>ascen
+    šC*
+     C           CTEDCN    IFEQ ASCEN
+     C           CTEDAT    ANDGTASYMD
+     C                     GOTO NXTCNT                     next arcntr
+     C                     ENDIF                           ctedcn=ascen
+    šC*
+    šC** closed contract status inquiry
+    šC*
+     C  N17                DO
+     C           CTEDCN    MULT 1000000   XCTEDT  70       entry date
+     C                     ADD  CTEDAT    XCTEDT           entry date
+    šC*
+    šC** to display contracts with entry date >= starting date
+    šC**   (option no. 9197)
+    šC*
+     C           XCTEDT    IFLT STRDTE
+     C                     GOTO NXTCNT                     next arcntr
+     C                     ENDIF                           xctedt<strdte
+    šC*
+    šC** to display contracts with status '8'-fully paid & prior
+    šC**   status 'y'-fully delivered
+    šC*
+     C           CTSTAT    IFEQ '8'
+     C           CTPRST    ANDEQ'Y'
+     C                     ELSE                            ctstat<>'8'
+     C                     GOTO NXTCNT                     next arcntr
+     C                     ENDIF                           ctstat='8'
+    šC*
+    šC** to display contracts with closed status before at as at date
+    šC*
+     C                     CALL 'ARR973'
+     C                     PARM *BLANK    DATSTS  1        doc status
+ces  C                     PARM 'ARR959'  CALPGM  6        calling pgm
+ces  C                     PARM 'N'       INCMTH  1        inc.curr mth
+     C                     PARM CTNUMB    INNUMB  80       sa #
+     C                     PARM           ASCEN            as at cent
+     C                     PARM           ASYMD            as at date
+     C           DATSTS    IFEQ 'N'
+     C                     GOTO NXTCNT                     next arcntr
+     C                     ENDIF                           datsts='n'
+     C                     ENDDO                           n17
+    šC*
+    šC** open contract status inquiry
+    šC*
+     C   17                DO
+    šC*
+    šC** to retrieve contracts with status 2,4,5,6,8 only
+    šC**   contract status : 2 - pending
+    šC**                   : 4 - approved
+    šC**                   : 5 - partial delivered
+    šC**                   : 6 - fully delivered
+    šC**                   : 8 - fully paid
+    šC**                   : v - void
+    šC*
+     C           CTSTAT    IFNE '2'
+     C           CTSTAT    ANDNE'4'
+     C           CTSTAT    ANDNE'5'
+     C           CTSTAT    ANDNE'6'
+     C           CTSTAT    ANDNE'8'
+     C           CTSTAT    ANDNE'V'
+     C                     GOTO NXTCNT                     next arcntr
+     C                     ENDIF                           ctstat<>'2'
+    šC*
+    šC** to skip contracts with void date < than as at date
+    šC*
+     C           CTSTAT    IFEQ 'V'
+     C                     EXSR CHKVOD                     check void
+    šC*
+     C           DATSTS    IFEQ 'Y'
+     C                     GOTO NXTCNT                     next arcntr
+     C                     ENDIF                           datsts='y'
+     C                     ENDIF                           ctstat='v'
+    šC*
+     C                     SETOF                     13
+     C           CTSTAT    IFEQ '2'
+     C           CTSTAT    OREQ '4'
+    šC*
+    šC** to skip contracts with creation date > than as at date
+    šC*
+     C           CTEDCN    IFGT ASCEN
+     C                     GOTO NXTCNT                     next arcntr
+     C                     ENDIF                           ctedcn>ascen
+    šC*
+     C           CTEDCN    IFEQ ASCEN
+     C           CTEDAT    ANDGTASYMD
+     C                     GOTO NXTCNT                     next arcntr
+     C                     ENDIF                           ctedcn=ascen
+    šC*
+     C                     SETON                     13
+     C                     ENDIF                           ctstat=2/4
+    šC*
+     C           CTSTAT    IFEQ '8'
+     C           CTPRST    ANDEQ'Y'
+    šC*
+    šC** to skip contracts with closed status < than as at date
+    šC*
+     C                     CALL 'ARR973'
+     C                     PARM *BLANK    DATSTS           doc status
+ces  C                     PARM 'ARR959'  CALPGM           calling pgm
+ces  C                     PARM 'N'       INCMTH           inc.curr mth
+     C                     PARM CTNUMB    INNUMB           sa #
+     C                     PARM           ASCEN            as at cent
+     C                     PARM           ASYMD            as at date
+     C           DATSTS    IFEQ 'Y'
+     C                     GOTO NXTCNT                     next arcntr
+     C                     ENDIF                           datsts='y'
+     C                     ENDIF                           ctstat='8'
+     C                     ENDDO                           17
+    šC*
+    šC** to read di file
+    šC*
+     C           CTNUMB    CHAINDELRECL1             66
+    šC*
+    šC** if no di found, display sa record without adding amount to age
+    šC*
+     C   66      CTSTAT    IFEQ 'V'
+    šC*
+    šC** to skip contracts with entry date > than as at date
+    šC*
+     C           CTEDCN    IFGT ASCEN
+     C                     GOTO NXTCNT                     next arcntr
+     C                     ENDIF                           ctedcn>ascen
+    šC*
+     C           CTEDCN    IFEQ ASCEN
+     C           CTEDAT    ANDGTASYMD
+     C                     GOTO NXTCNT                     next arcntr
+     C                     ENDIF                           ctedcn=ascen
+    šC*
+     C                     SETON                     13
+    šC*
+     C                     ELSE                            ctstat<>'v'
+     C                     SETON                     13
+     C                     ENDIF                           ctstat='v'
+    šC*
+    šC** to display di records
+    šC*
+     C                     MOVEL*BLANK    DISTAT           di status
+     C           *IN66     DOWEQ'0'
+    šC*
+    šC** to skip if di status = ' '
+    šC*
+     C   13      DRSTAT    IFEQ *BLANK
+     C                     GOTO NXTDEL                     next delrec
+     C                     ENDIF                           drstat=' '
+    šC*
+    šC** to skip di with confirmed date > than as at date
+    šC*
+     C           DRTCCN    IFGT ASCEN
+     C                     GOTO NXTDEL                     next delrec
+     C                     ENDIF                           drtccn>ascen
+    šC*
+     C           DRTCCN    IFEQ ASCEN
+     C           DRTCDT    ANDGTASYMD
+     C                     GOTO NXTDEL                     next delrec
+     C                     ENDIF                           drtccn=ascen
+    šC*
+     C                     Z-ADDCTNUMB    DOC#             sa #
+     C                     Z-ADDCTNUMB    TMPDOC           document #
+     C                     MOVELCTSTAT    CNSTAT           sa status
+     C                     Z-ADDCSTERM    TERMCD           terms code
+     C                     Z-ADDDRNUMB    DIREF            di #
+     C                     Z-ADD0         TMPRWN           renewal #
+     C                     MOVEL'I'       DSPTYP           doc type
+    šC*
+     C                     MOVEL*BLANK    DISTAT           di status
+     C           DRSTAT    IFEQ 'V'
+     C                     MOVELDRSTAT    DISTAT           di status
+     C                     ENDIF                           drstat='v'
+    šC*
+    šC** to get description
+    šC*
+     C                     MOVEL*BLANK    DESC             description
+     C                     MOVEL*BLANK    XDESC            description
+     C                     SELEC
+     C           CTTYPE    WHEQ 'Y'
+     C                     MOVELEXTREF    DESC             description
+     C                     MOVELEXTREF    XDESC            description
+    šC*
+     C           CTTYPE    WHEQ 'T'                        tech inv
+     C                     Z-ADDDOCREF    XNUMBR           tech inv #
+     C                     MOVEL*BLANK    XALPHA           tech inv #
+     C                     CALL 'GETALP'
+     C                     PARM           XNUMBR 284       input
+     C                     PARM           XALPHA 30        output
+     C                     PARM 'R'       JUST    1        l/r justify
+    šC*
+     C                     MOVEL*BLANK    XXDESC 18        description
+    šC*
+     C                     MOVELMSG,17    DESC             description
+     C**                   MOVELMSG,17    XDESC            description
+     C                     MOVELMSG,17    XXDESC           description
+     C                     MOVEL*BLANK    XMSG17  8        tech inv #
+     C                     MOVE XALPHA    XMSG17           tech inv #
+     C                     MOVE XMSG17    DESC             description
+     C**                   MOVE XMSG17    XDESC            description
+     C                     MOVE XMSG17    XXDESC           description
+     C                     MOVELXXDESC    XDESC            description
+    šC*
+     C                     OTHER                           cttype<>y/t
+     C                     MOVELMSG,1     DESC             description
+     C                     MOVELMSG,1     XDESC            description
+     C                     ENDSL
+    šC*
+     C                     SETON                     33
+     C                     Z-ADDSPNUMB    SLSPER           salesperson#
+    šC*
+     C   10      DRGSTA    ADD  DRTAMT    TXNAMT           txn amount
+     C  N10                Z-ADDDRTAMT    TXNAMT           txn amount
+    šC*
+     C                     ADD  TXNAMT    BALAMT           bal amount
+    šC*
+     C                     Z-ADD0         DETDAT  60       di date
+     C                     CALL 'DATCHG'
+     C                     PARM DRTCDT    INDATE           in date
+     C                     PARM 'YMD'     INFORM           in format
+     C                     PARM 'SYS'     OTFORM           out format
+     C           DETDAT    PARM 0         OTDATE           out date
+     C                     PARM 0         OTCENT           out century
+    šC*
+     C                     Z-ADD0         XDETDT           di date
+     C                     CALL 'DAT505'
+     C                     PARM           DRTCCN           di century
+     C                     PARM           DETDAT           di date
+     C                     PARM 0         XDETDT           di date
+    šC*
+     C                     ADD  1         RRN
+     C                     WRITESCRN2
+    šC*
+    šC** to put di amount into respective di ageing buckets
+    šC*
+     C   17                DO
+     C                     Z-ADDDRTCCN    DUECEN  10       due century
+    šC*
+     C           CSTERM    IFEQ 0
+     C                     Z-ADDDRTCDT    DUEYMD  60       due date
+     C                     ELSE                            csterm<>0
+    šC*
+     C                     Z-ADD0         DLVDAT  60       conf date
+     C                     CALL 'DATCHG'
+     C                     PARM DRTCDT    INDATE           in date
+     C                     PARM 'YMD'     INFORM           in format
+     C                     PARM 'MDY'     OTFORM           out format
+     C           DLVDAT    PARM 0         OTDATE           out date
+     C                     PARM 0         OTCENT           out century
+    šC*
+     C                     Z-ADD0         DUEMDY  60       due date
+     C                     CALL 'DATE02'
+     C                     PARM DLVDAT    BEGDAT           begin date
+     C           DUEMDY    PARM           ENDDAT           end date
+     C                     PARM 0         DIFDAT           date diff
+     C                     PARM 0         DIFMON           months diff
+     C                     PARM CSTERM    DIFDAY           days diff
+    šC*
+     C                     CALL 'DATCHG'
+     C                     PARM DUEMDY    INDATE           in date
+     C                     PARM 'MDY'     INFORM           in format
+     C                     PARM 'YMD'     OTFORM           out format
+     C           DUEYMD    PARM 0         OTDATE           out date
+     C                     PARM 0         OTCENT           out century
+     C                     ENDIF                           csterm=0
+    šC*
+     C                     EXSR DIAGE                      di age bckt
+     C                     ENDDO                           17
+    šC*
+˜    C           NXTDEL    TAG
+     C           CTNUMB    READEDELRECL1                 66
+     C                     ENDDO                           *in66='0'
+    šC*
+    šC** contracts with no di
+    šC*
+     C   13                DO
+     C                     MOVEL'I'       DSPTYP           doc type
+     C                     Z-ADDCTNUMB    DOC#             sa #
+     C                     Z-ADDCTNUMB    TMPDOC           document #
+     C                     MOVELCTSTAT    CNSTAT           sa status
+     C                     Z-ADDCTAM03    TXNAMT           txn amount
+     C                     Z-ADDCSTERM    TERMCD           terms code
+    šC*
+    šC** to get description
+    šC*
+     C                     MOVEL*BLANK    DESC             description
+     C                     MOVEL*BLANK    XDESC            description
+     C                     SELEC
+     C           CTTYPE    WHEQ 'Y'
+     C                     MOVELEXTREF    DESC             description
+     C                     MOVELEXTREF    XDESC            description
+    šC*
+     C           CTTYPE    WHEQ 'T'                        tech inv
+     C                     Z-ADDDOCREF    XNUMBR           tech inv #
+     C                     MOVEL*BLANK    XALPHA           tech inv #
+     C                     CALL 'GETALP'
+     C                     PARM           XNUMBR           input
+     C                     PARM           XALPHA           output
+     C                     PARM 'R'       JUST             l/r justify
+    šC*
+     C                     MOVEL*BLANK    XXDESC           description
+    šC*
+     C                     MOVELMSG,17    DESC             description
+     C**                   MOVELMSG,17    XDESC            description
+     C                     MOVELMSG,17    XXDESC           description
+     C                     MOVEL*BLANK    XMSG17           tech inv #
+     C                     MOVE XALPHA    XMSG17           tech inv #
+     C                     MOVE XMSG17    DESC             description
+     C**                   MOVE XMSG17    XDESC            description
+     C                     MOVE XMSG17    XXDESC           description
+     C                     MOVELXXDESC    XDESC            description
+    šC*
+     C                     OTHER                           cttype<>y/t
+     C                     MOVELMSG,1     DESC             description
+     C                     MOVELMSG,1     XDESC            description
+     C                     ENDSL
+    šC*
+     C                     CALL 'DATCHG'
+     C                     PARM CTEDAT    INDATE           in date
+     C                     PARM 'YMD'     INFORM           in format
+     C                     PARM 'SYS'     OTFORM           out format
+     C           DETDAT    PARM 0         OTDATE           out date
+     C                     PARM 0         OTCENT           out century
+    šC*
+     C                     Z-ADD0         XDETDT           sa date
+     C                     CALL 'DAT505'
+     C                     PARM           CTEDCN           sa century
+     C                     PARM           DETDAT           sa date
+     C                     PARM 0         XDETDT           sa date
+    šC*
+     C                     SETON                     33
+     C                     Z-ADDSPNUMB    SLSPER           salesperson#
+    šC*
+     C                     ADD  1         RRN
+     C                     WRITESCRN2
+     C                     ENDDO                           13
+    šC*
+    šC** to display payment records
+    šC*
+     C           CTNUMB    CHAINARDETLLC             68
+     C           *IN68     DOWEQ'0'
+    šC*
+    šC** to skip payments with txn date > as at date
+    šC*
+     C           ARTCNT    IFGT ASCEN
+     C                     GOTO NXTDTL                     next ardetl
+     C                     ENDIF                           artcnt>ascen
+    šC*
+     C           ARTCNT    IFEQ ASCEN
+     C           ARTDAT    ANDGTASYMD
+     C                     GOTO NXTDTL                     next ardetl
+     C                     ENDIF                           artcnt=ascen
+    šC*
+     C                     EXSR PRNDET                     prt pymt dtl
+    šC*
+    ˜C           NXTDTL    TAG
+     C           CTNUMB    READEARDETLLC                 68
+     C                     ENDDO                           *in68='0'
+    šC*
+    šC** to display unapplied overpayment/void (closed status)
+    šC*
+     C  N17                DO
+    šC*
+     C           KEYOVR    SETLLARHOLDL5
+     C           KEYOVR    READEARHOLDL5                 92
+     C           *IN92     DOWEQ'0'
+    šC*
+    šC** to skip records with void date > as at date
+    šC*
+     C           HVCENT    IFGT ASCEN
+     C                     GOTO NXTHOL                     next arhold
+     C                     ENDIF                           hvcent>ascen
+    šC*
+     C           HVCENT    IFEQ ASCEN
+     C           HVDATE    ANDGTASYMD
+     C                     GOTO NXTHOL                     next arhold
+     C                     ENDIF                           hvcent=ascen
+    šC*
+ces  C**         HTRANS    IFEQ 'Y'
+ces  C**                   GOTO NXTHOL                     next arhold
+ces  C**                   ENDIF                           htrans='y'
+    šC*
+     C           HVBAL     ADD  HVGSTA    TXNAMT           tot arhold $
+    šC*
+     C                     CALL 'DATCHG'
+     C                     PARM HVDATE    INDATE           in date
+     C                     PARM 'YMD'     INFORM           in format
+     C                     PARM 'SYS'     OTFORM           out format
+     C           DETDAT    PARM 0         OTDATE           out date
+     C                     PARM 0         OTCENT           out century
+    šC*
+     C                     Z-ADD0         XDETDT           void date
+     C                     CALL 'DAT505'
+     C                     PARM           HVCENT           void century
+     C                     PARM           DETDAT           void date
+     C                     PARM 0         XDETDT           void date
+    šC*
+     C                     Z-ADDARLOG#    DIREF            credit note#
+     C                     Z-ADD0         TMPRWN           renewal #
+     C                     Z-ADDHVCONT    TMPDOC           document #
+     C                     Z-ADDHVCONT    DOC#             document #
+     C                     Z-ADD0         TERMCD           terms code
+     C                     MOVEL*BLANK    DISTAT           di status
+     C                     MOVEL*BLANK    CNSTAT           sa status
+    šC*
+     C                     MOVEL'I'       DSPTYP           doc type
+    šC*
+     C                     MOVEL*BLANK    DESC             description
+     C                     MOVEL*BLANK    XDESC            description
+     C                     MOVELMSG,23    DESC             description
+     C                     MOVELMSG,23    XDESC            description
+    šC*
+     C                     SETOF                     33
+     C                     Z-ADD0         SLSPER           salesperson#
+    šC*
+     C                     ADD  TXNAMT    BALAMT           bal amount
+    šC*
+     C                     ADD  1         RRN
+     C                     WRITESCRN2
+    šC*
+˜    C           NXTHOL    TAG
+     C           KEYOVR    READEARHOLDL5                 92
+     C                     ENDDO                           *in92='0'
+    šC*
+    šC** partial void
+    šC*
+     C           KEYPVD    SETLLARHOLDL5
+     C           KEYPVD    READEARHOLDL5                 91
+     C           *IN91     DOWEQ'0'
+    šC*
+    šC** to skip records with void date > as at date
+    šC*
+     C           HVCENT    IFGT ASCEN
+     C                     GOTO NXTHOD                     next arhold
+     C                     ENDIF                           hvcent>ascen
+    šC*
+     C           HVCENT    IFEQ ASCEN
+     C           HVDATE    ANDGTASYMD
+     C                     GOTO NXTHOD                     next arhold
+     C                     ENDIF                           hvcent=ascen
+    šC*
+ces  C**         HTRANS    IFEQ 'Y'
+ces  C**                   GOTO NXTHOD                     next arhold
+ces  C**                   ENDIF                           htrans='y'
+    šC*
+     C           HVBAL     ADD  HVGSTA    TXNAMT           tot arhold $
+    šC*
+     C                     CALL 'DATCHG'
+     C                     PARM HVDATE    INDATE           in date
+     C                     PARM 'YMD'     INFORM           in format
+     C                     PARM 'SYS'     OTFORM           out format
+     C           DETDAT    PARM 0         OTDATE           out date
+     C                     PARM 0         OTCENT           out century
+    šC*
+     C                     Z-ADD0         XDETDT           void date
+     C                     CALL 'DAT505'
+     C                     PARM           HVCENT           void century
+     C                     PARM           DETDAT           void date
+     C                     PARM 0         XDETDT           void date
+    šC*
+     C                     Z-ADDARLOG#    DIREF            credit note#
+     C                     Z-ADD0         TMPRWN           renewal #
+     C                     Z-ADDHVCONT    TMPDOC           document #
+     C                     Z-ADDHVCONT    DOC#             document #
+     C                     Z-ADD0         TERMCD           terms code
+     C                     MOVEL*BLANK    DISTAT           di status
+     C                     MOVEL*BLANK    CNSTAT           sa status
+    šC*
+     C                     MOVEL'I'       DSPTYP           doc type
+    šC*
+     C                     MOVEL*BLANK    DESC             description
+     C                     MOVEL*BLANK    XDESC            description
+     C                     MOVELMSG,23    DESC             description
+     C                     MOVELMSG,23    XDESC            description
+    šC*
+     C                     ADD  TXNAMT    BALAMT           bal amount
+    šC*
+     C                     SETOF                     33
+     C                     Z-ADD0         SLSPER           salesperson#
+    šC*
+     C                     ADD  1         RRN
+     C                     WRITESCRN2
+    šC*
+˜    C           NXTHOD    TAG
+     C           KEYPVD    READEARHOLDL5                 91
+     C                     ENDDO                           *in91='0'
+    šC*
+     C                     ENDDO                           n17
+    šC*
+    šC** to display rounding adjustment details
+    šC*
+     C           CTNUMB    CHAINARTENDL9             71
+     C           *IN71     DOWEQ'0'
+    šC*
+    šC** to skip payments with txn date > as at date
+    šC*
+     C           TDCENT    IFGT ASCEN
+     C                     GOTO NXTTEN                     next artend
+     C                     ENDIF                           tdcent>ascen
+    šC*
+     C           TDCENT    IFEQ ASCEN
+     C           TDDATE    ANDGTASYMD
+     C                     GOTO NXTTEN                     next artend
+     C                     ENDIF                           tdcent=ascen
+    šC*
+     C                     Z-ADDCTNUMB    DOC#             sa #
+     C                     Z-ADDTDTCNT    TMPDOC           document #
+     C                     Z-ADD0         TERMCD           terms code
+     C                     Z-ADDTDTCNT    DIREF            di #
+     C                     Z-ADD0         TMPRWN           renewal #
+     C                     MOVEL*BLANK    DISTAT           di status
+     C                     MOVEL*BLANK    CNSTAT           sa status
+     C                     MOVEL'P'       DSPTYP           doc type
+    šC*
+     C                     MOVEL*BLANK    DESC             description
+     C                     MOVEL*BLANK    XDESC            description
+     C                     MOVELMSG,22    DESC             description
+     C                     MOVELMSG,22    XDESC            description
+    šC*
+     C                     Z-SUBTENAMT    TXNAMT           txn amount
+     C                     ADD  TXNAMT    BALAMT           bal amount
+    šC*
+     C                     CALL 'DATCHG'
+     C                     PARM TDDATE    INDATE           in date
+     C                     PARM 'YMD'     INFORM           in format
+     C                     PARM 'SYS'     OTFORM           out format
+     C           DETDAT    PARM 0         OTDATE           out date
+     C                     PARM 0         OTCENT           out century
+    šC*
+     C                     Z-ADD0         XDETDT           payment date
+     C                     CALL 'DAT505'
+     C                     PARM           TDCENT           payment cent
+     C                     PARM           DETDAT           payment date
+     C                     PARM 0         XDETDT           payment date
+    šC*
+     C                     SETOF                     33
+     C                     Z-ADD0         SLSPER           salesperson#
+    šC*
+     C                     ADD  1         RRN
+     C                     WRITESCRN2
+    šC*
+    šC** to put payment amount into respective payment ageing buckets
+    šC*
+     C   17                DO
+     C                     Z-ADDTDCENT    DUECEN           due century
+     C                     Z-ADDTDDATE    DUEYMD           due date
+     C                     Z-ADDTENAMT    PYAMT            payment amt
+    šC*
+     C                     EXSR PYAGE                      pyt age bckt
+     C                     ENDDO                           17
+    šC*
+    ˜C           NXTTEN    TAG
+     C           CTNUMB    READEARTENDL9                 71
+     C                     ENDDO                           *in71='0'
+    šC*
+    šC** to display credit card commission & interest details if
+    šC**   customer is a credit card company
+    šC*
+     C   27                DO
+     C           KEYTND    CHAINARTENDL6             69
+     C           *IN69     DOWEQ'0'
+    šC*
+    šC** to skip payments with tender type <> 82 (commission)
+    šC**                                   or 83 (interest)
+    šC*
+     C           TDTEND    IFNE 82
+     C           TDTEND    ANDNE83
+     C                     GOTO NXTTND                     next artend
+     C                     ENDIF                           tdtend<>82
+    šC*
+    šC** to skip payments with txn date > as at date
+    šC*
+     C           TDCENT    IFGT ASCEN
+     C                     GOTO NXTTND                     next artend
+     C                     ENDIF                           tdcent>ascen
+    šC*
+     C           TDCENT    IFEQ ASCEN
+     C           TDDATE    ANDGTASYMD
+     C                     GOTO NXTTND                     next artend
+     C                     ENDIF                           tdcent=ascen
+    šC*
+     C                     Z-ADDCTNUMB    DOC#             sa #
+     C                     Z-ADD0         TMPDOC           document #
+     C                     Z-ADD0         TERMCD           terms code
+     C                     Z-ADD0         DIREF            di #
+     C                     Z-ADD0         TMPRWN           renewal #
+     C                     MOVEL*BLANK    DISTAT           di status
+     C                     MOVEL*BLANK    CNSTAT           sa status
+     C                     MOVEL'P'       DSPTYP           doc type
+    šC*
+     C                     MOVEL*BLANK    DESC             description
+     C                     MOVEL*BLANK    XDESC            description
+     C           TDTEND    IFEQ 82                         commission
+     C                     MOVELMSG,11    DESC             description
+     C                     MOVELMSG,11    XDESC            description
+     C                     ELSE                            tdtend<>82
+     C                     MOVELMSG,21    DESC             description
+     C                     MOVELMSG,21    XDESC            description
+     C                     ENDIF                           tdtend=82
+    šC*
+     C                     Z-SUBTNDAMT    TXNAMT           txn amount
+     C                     ADD  TXNAMT    BALAMT           bal amount
+    šC*
+     C                     CALL 'DATCHG'
+     C                     PARM TDDATE    INDATE           in date
+     C                     PARM 'YMD'     INFORM           in format
+     C                     PARM 'SYS'     OTFORM           out format
+     C           DETDAT    PARM 0         OTDATE           out date
+     C                     PARM 0         OTCENT           out century
+    šC*
+     C                     Z-ADD0         XDETDT           payment date
+     C                     CALL 'DAT505'
+     C                     PARM           TDCENT           payment cent
+     C                     PARM           DETDAT           payment date
+     C                     PARM 0         XDETDT           payment date
+    šC*
+     C                     SETOF                     33
+     C                     Z-ADD0         SLSPER           salesperson#
+    šC*
+     C                     ADD  1         RRN
+     C                     WRITESCRN2
+    šC*
+    šC** to put payment amount into respective payment ageing buckets
+    šC*
+     C   17                DO
+     C                     Z-ADDTDCENT    DUECEN           due century
+     C                     Z-ADDTDDATE    DUEYMD           due date
+     C                     Z-ADDTNDAMT    PYAMT            payment amt
+    šC*
+     C                     EXSR PYAGE                      pyt age bckt
+     C                     ENDDO                           17
+    šC*
+    ˜C           NXTTND    TAG
+     C           KEYTND    READEARTENDL6                 69
+     C                     ENDDO                           *in69='0'
+     C                     ENDDO                           27
+    šC*
+    šC** to knock off payment amount with di amount in the respective
+    šC**   ageing buckets & put to the actual ageing buckets
+    šC*
+    šC** contracts with di but no payment => age according to di amount
+    šC*
+     C           DITOT     IFNE 0
+     C           PYTOT     ANDEQ0
+     C                     ADD  DI        CST              ageing bckts
+     C                     GOTO OUTLOP
+     C                     ENDIF                           ditot<>0
+    šC*
+    šC** contracts with payment but no di => age according to payment
+    šC*
+     C           DITOT     IFEQ 0
+     C           PYTOT     ANDNE0
+     C                     Z-SUBPY        PY               pymt buckets
+     C                     ADD  PY        CST              ageing bckts
+     C                     GOTO OUTLOP
+     C                     ENDIF                           ditot=0
+    šC*
+    šC** contracts with di & payment, but both amount equal
+    šC**   => no age
+    šC*
+     C           DITOT     IFEQ PYTOT
+     C                     GOTO OUTLOP
+     C                     ENDIF                           ditot=pytot
+    šC*
+    šC** contracts with di & payment
+    šC*
+     C           DITOT     IFGT PYTOT
+    šC*
+    šC** total di amount > total payment amount
+    šC*
+     C                     SETON                     11
+     C                     Z-ADDPYTOT     BAL    112       balance
+     C                     Z-ADDDI        INV
+    šC*
+     C                     ELSE                            ditot<pytot
+    šC*
+    šC** total di amount < total payment amount
+    šC*
+     C                     SETOF                     11
+     C                     Z-ADDDITOT     BAL              balance
+     C                     Z-ADDPY        INV
+     C                     ENDIF                           ditot>pytot
+    šC*
+     C                     Z-ADD5         X       10       counter
+     C           X         DOUEQ0
+     C           INV,X     IFNE 0
+    šC*
+     C                     SUB  INV,X     BAL              balance
+    šC*
+     C           BAL       IFGT 0
+     C                     Z-ADD0         INV,X            ageing bckts
+     C                     SUB  1         X                counter
+    šC*
+     C                     ELSE                            bal<0
+    šC*
+     C                     Z-SUBBAL       INV,X            ageing bckts
+     C                     GOTO OUTLOP
+     C                     ENDIF                           bal>0
+    šC*
+     C                     ELSE                            inv,x=0
+     C                     SUB  1         X                counter
+     C                     ENDIF                           inv,x<>0
+     C                     ENDDO                           x doueq 0
+    šC*
+    ˜C           OUTLOP    TAG
+    šC*
+     C  N11                Z-SUBINV       INV              ageing bckts
+     C                     ADD  INV       CST              ageing bckts
+    šC*
+    šC** to display applied records for overpayment/partial void type
+    šC*
+     C                     SETOF                     12
+    šC*
+     C                     Z-ADD0         TOTRBH 102       tot apply $
+     C           KEYOVR    SETLLARHOLDL5
+     C           KEYOVR    READEARHOLDL5                 94
+     C           *IN94     DOWEQ'0'
+    šC*
+     C                     SETON                     12
+ces  C***                  EXSR WRTCRB                     write arcrbh
+ces  C   17                EXSR WRTCRB                     write arcrbh
+    šC*
+     C   17                DO
+     C                     Z-ADDTOTRBH    AMOUNT           tot bal amt
+    šC*
+    šC** to put credit note amount into respective credit note
+    šC**   ageing buckets
+    šC*
+     C                     Z-ADDHVCENT    DUECEN           due century
+     C                     Z-ADDHVDATE    DUEYMD           due date
+    šC*
+     C                     EXSR CNAGE                      cn age bckts
+     C                     ENDDO                           17
+    šC*
+     C           KEYOVR    READEARHOLDL5                 94
+     C                     ENDDO                           *in94='0'
+    šC*
+     C                     SETOF                     12
+    šC*
+     C                     Z-ADD0         TOTRBH           tot apply $
+     C           KEYPVD    SETLLARHOLDL5
+     C           KEYPVD    READEARHOLDL5                 93
+     C           *IN93     DOWEQ'0'
+    šC*
+     C                     SETON                     12
+ces  C***                  EXSR WRTCRB                     write arcrbh
+ces  C   17                EXSR WRTCRB                     write arcrbh
+    šC*
+     C   17                DO
+     C                     Z-ADDTOTRBH    AMOUNT           tot bal amt
+    šC*
+    šC** to put credit note amount into respective credit note
+    šC**   ageing buckets
+    šC*
+     C                     Z-ADDHVCENT    DUECEN           due century
+     C                     Z-ADDHVDATE    DUEYMD           due date
+    šC*
+     C                     EXSR CNAGE                      cn age bckts
+     C                     ENDDO                           17
+    šC*
+     C           KEYPVD    READEARHOLDL5                 93
+     C                     ENDDO                           *in93='0'
+    šC*
+˜    C           NXTCNT    TAG
+     C           CSNUMB    READEARCNTRL3                 65
+     C                     ENDDO                           *in65='0'
+    šC*
+    šC** to display other arhold types
+    šC*
+     C           CSNUMB    SETLLARHOLDL5
+     C           CSNUMB    READEARHOLDL5                 96
+     C           *IN96     DOWEQ'0'
+    šC*
+     C                     Z-ADD0         HLDAMT 102       tot arhold $
+     C                     Z-ADD0         TOTHLD 102       tot void $
+     C                     Z-ADD0         TOTCRB 102       tot apply $
+    šC*
+    šC** to skip records that are 'o'verpayment/'p'artial void
+    šC*
+     C           HVTYPE    IFEQ 'O'
+ces  C           HVTYPE    OREQ 'P'
+ces  C***        HVTYPE    OREQ 'P'
+    šC*
+ces  C***17                GOTO NXTHLD
+    šC*
+ces  C   17                DO
+     C                     CALL 'ARR973'
+     C                     PARM *BLANK    DATSTS           doc status
+ces  C                     PARM 'ARR959'  CALPGM           calling pgm
+ces  C                     PARM 'N'       INCMTH           inc.curr mth
+     C                     PARM HVCONT    INNUMB           sa #
+     C                     PARM           ASCEN            as at cent
+     C                     PARM           ASYMD            as at date
+     C           DATSTS    IFEQ 'N'
+     C                     GOTO NXTHLD                     next arhold
+     C                     ENDIF                           datsts='n'
+ces  C                     ENDDO                           17
+    šC*
+     C*          HVCONT    CHAINARCNTR               88
+     C* N88      CTSTAT    IFNE 'V'
+     C*                    GOTO NXTHLD                     next arhold
+     C*                    ENDIF                           ctstat<>'v'
+    šC*
+     C                     ENDIF                           hvtype=o/p
+    šC*
+    šC** to display contracts with void date >= starting date
+    šC**   (option no. 9197)
+    šC*
+     C           HVCENT    MULT 1000000   HVDTE   70       void date
+     C                     ADD  HVDATE    HVDTE            void date
+    šC*
+     C  N17      HVDTE     IFLT STRDTE
+     C                     GOTO NXTHLD                     next arhold
+     C                     ENDIF                           hvdte<strdte
+    šC*
+    šC** to skip records with void date > as at date
+    šC*
+     C           HVCENT    IFGT ASCEN
+     C                     GOTO NXTHLD                     next arhold
+     C                     ENDIF                           hvcent>ascen
+    šC*
+     C           HVCENT    IFEQ ASCEN
+     C           HVDATE    ANDGTASYMD
+     C                     GOTO NXTHLD                     next arhold
+     C                     ENDIF                           hvcent=ascen
+    šC*
+     C           HVBAL     ADD  HVGSTA    HLDAMT           tot arhold $
+     C                     Z-SUBHLDAMT    TXNAMT           txn amount
+    šC*
+     C                     CALL 'DATCHG'
+     C                     PARM HVDATE    INDATE           in date
+     C                     PARM 'YMD'     INFORM           in format
+     C                     PARM 'SYS'     OTFORM           out format
+     C           DETDAT    PARM 0         OTDATE           out date
+     C                     PARM 0         OTCENT           out century
+    šC*
+     C                     Z-ADD0         XDETDT           void date
+     C                     CALL 'DAT505'
+     C                     PARM           HVCENT           void century
+     C                     PARM           DETDAT           void date
+     C                     PARM 0         XDETDT           void date
+    šC*
+     C                     Z-ADDHVCONT    DIREF            credit note#
+     C                     Z-ADD0         TMPRWN           renewal #
+     C                     Z-ADDHVCONT    TMPDOC           document #
+     C                     Z-ADD0         DOC#             document #
+     C                     Z-ADD0         TERMCD           terms code
+     C                     MOVEL*BLANK    DISTAT           di status
+     C                     MOVEL*BLANK    CNSTAT           sa status
+    šC*
+     C                     MOVEL*BLANK    DESC             description
+     C                     MOVEL*BLANK    XDESC            description
+    šC*
+    šC** credit note
+    šC*
+     C           HVTYPE    IFEQ 'C'
+     C                     MOVEL'9'       DSPTYP           doc type
+     C                     MOVELMSG,2     DESC             description
+     C                     MOVELMSG,2     XDESC            description
+     C                     ENDIF                           hvtype='c'
+    šC*
+    šC** journal
+    šC*
+     C           HVTYPE    IFEQ 'J'
+     C                     MOVEL'J'       DSPTYP           doc type
+     C                     MOVELMSG,3     DESC             description
+     C                     MOVELMSG,3     XDESC            description
+     C                     ENDIF                           hvtype='j'
+    šC*
+    šC** overpayment
+    šC*
+     C           HVTYPE    IFEQ 'O'
+     C                     Z-ADDHVCONT    DOC#             document #
+     C                     Z-ADD0         DIREF            credit note#
+     C                     Z-ADD0         TMPRWN           renewal #
+     C                     MOVEL'I'       DSPTYP           doc type
+     C                     MOVELMSG,7     DESC             description
+     C                     MOVELMSG,7     XDESC            description
+     C                     ENDIF                           hvtype='o'
+    šC*
+    šC** partial void
+    šC*
+     C           HVTYPE    IFEQ 'P'
+     C                     MOVEL'I'       DSPTYP           doc type
+     C                     MOVELMSG,15    DESC             description
+     C                     MOVELMSG,15    XDESC            description
+     C                     ENDIF                           hvtype='p'
+    šC*
+     C           HVTYPE    IFEQ 'R'
+     C           HVCONT    CHAINARRETH               74
+     C  N74                DO
+    šC*
+    šC** normal return
+    šC*
+     C           RTHTYP    IFEQ '0'
+     C                     MOVEL'0'       DSPTYP           doc type
+     C                     MOVELMSG,4     DESC             description
+     C                     MOVELMSG,4     XDESC            description
+     C                     ENDIF                           rthtyp='0'
+    šC*
+    šC** special return
+    šC*
+     C           RTHTYP    IFEQ '2'
+     C                     MOVEL'2'       DSPTYP           doc type
+     C                     MOVELMSG,19    DESC             description
+     C                     MOVELMSG,19    XDESC            description
+     C                     ENDIF                           rthtyp='2'
+     C                     ENDDO                           n74
+     C                     ENDIF                           hvtype='r'
+    šC*
+    šC** void service contract
+    šC*
+     C           HVTYPE    IFEQ 'S'
+     C                     MOVEL'S'       DSPTYP           doc type
+     C                     MOVELMSG,24    DESC             description
+     C                     MOVELMSG,24    XDESC            description
+     C                     ENDIF                           hvtype='s'
+    šC*
+    šC** trade-in
+    šC*
+     C           HVTYPE    IFEQ 'T'
+     C                     MOVEL'1'       DSPTYP           doc type
+     C                     MOVELMSG,5     DESC             description
+     C                     MOVELMSG,5     XDESC            description
+     C                     ENDIF                           hvtype='t'
+    šC*
+    šC** void invoice
+    šC*
+     C           HVTYPE    IFEQ 'V'
+     C                     MOVEL'I'       DSPTYP           doc type
+     C                     MOVELMSG,6     DESC             description
+     C                     MOVELMSG,6     XDESC            description
+     C                     ENDIF                           hvtype='v'
+    šC*
+    šC** credit balance
+    šC*
+     C           HVTYPE    IFEQ 'Y'
+     C                     MOVEL*BLANK    DSPTYP           doc type
+     C                     MOVELMSG,8     DESC             description
+     C                     MOVELMSG,8     XDESC            description
+     C                     ENDIF                           hvtype='y'
+    šC*
+     C                     ADD  HLDAMT    TOTHLD           tot void $
+    šC*
+     C           HVNUMB    SETLLARCRBHL3
+     C           HVNUMB    READEARCRBHL3                 63
+     C           *IN63     DOWEQ'0'
+    šC*
+    šC** to skip records with applied date > as at date
+    šC*
+     C           CTCENT    IFGT ASCEN
+     C                     GOTO NXTRBH                     next arcrbh
+     C                     ENDIF                           ctcent>ascen
+    šC*
+     C           CTCENT    IFEQ ASCEN
+     C           CTDATE    ANDGTASYMD
+     C                     GOTO NXTRBH                     next arcrbh
+     C                     ENDIF                           ctcent=ascen
+    šC*
+     C                     ADD  CTAMT     TOTCRB           tot apply $
+    šC*
+˜    C           NXTRBH    TAG
+     C           HVNUMB    READEARCRBHL3                 63
+     C                     ENDDO                           *in63='0'
+    šC*
+     C           TOTCRB    SUB  TOTHLD    AMOUNT 102       tot bal amt
+    šC*
+    šC** closed status inquiry - to skip records that are not fully
+    šC**                       - applied
+    šC*
+     C  N17      AMOUNT    IFNE 0
+     C                     GOTO NXTHLD                     next arhold
+     C                     ENDIF                           amount<>0
+    šC*
+    šC** open status inquiry - to skip records that are fully applied
+    šC*
+     C   17      AMOUNT    IFEQ 0
+     C                     GOTO NXTHLD                     next arhold
+     C                     ENDIF                           amount=0
+    šC*
+     C                     ADD  TXNAMT    BALAMT           bal amount
+    šC*
+     C                     SETOF                     33
+     C                     Z-ADD0         SLSPER           salesperson#
+    šC*
+     C                     ADD  1         RRN
+     C                     WRITESCRN2
+    šC*
+     C                     SETOF                     12
+     C                     EXSR WRTCRB                     write arcrbh
+    šC*
+     C   17                DO
+    šC*
+    šC** to put credit note amount into respective credit note
+    šC**   ageing buckets
+    šC*
+     C                     Z-ADDHVCENT    DUECEN           due century
+     C                     Z-ADDHVDATE    DUEYMD           due date
+    šC*
+     C                     EXSR CNAGE                      cn age bckts
+     C                     ENDDO                           17
+    šC*
+˜    C           NXTHLD    TAG
+     C           CSNUMB    READEARHOLDL5                 96
+     C                     ENDDO                           *in96='0'
+    šC*
+    šC** to display service contract, its payment, void txns etc.
+    šC*
+     C           CSNUMB    SETLLSVCNTRL7
+     C           CSNUMB    READESVCNTRL7                 95
+     C           *IN95     DOWEQ'0'
+    šC*
+    šC** only 's'ervice contract to be selected
+    šC*
+     C           SVRTYP    IFNE 'S'
+     C                     GOTO NXTCTR                     next svcntr
+     C                     ENDIF                           svrtyp<>'s'
+    šC*
+    šC** to skip free plans
+    šC*
+     C           SVCPLN    CHAINSVSPLA               86
+     C  N86                DO
+     C           SVPGRP    IFEQ 'FG'
+     C           SVPGRP    OREQ 'FU'
+     C           SVPGRP    OREQ 'FGO'
+     C           SVPGRP    OREQ 'FUO'
+     C           SVPGRP    OREQ 'T'
+     C                     GOTO NXTCTR                     next svcntr
+     C                     ENDIF                           svpgrp='fg'
+     C                     ENDDO                           n86
+    šC*
+    šC** created date
+    šC*
+     C           SVCCCN    MULT 1000000   SVCRDT  70       created date
+     C                     ADD  SVCCDT    SVCRDT           created date
+    šC*
+    šC** updated date
+    šC*
+     C           SVCUCN    MULT 1000000   SVUPDT  70       updated date
+     C                     ADD  SVCUDT    SVUPDT           updated date
+    šC*
+     C                     Z-ADD0         SVCFDT  70       confirm date
+     C                     Z-ADD0         SVVDDT  70       voided date
+     C           KEYCTR    CHAINSVCNTX               64
+     C  N64                DO
+    šC*
+    šC** confirmed date
+    šC*
+     C           SCXCDT    DIV  1000000   CFMYR   20       confirm year
+     C                     MVR            CFMDAT  60       confirm date
+    šC*
+     C           CFMYR     IFEQ 20
+     C                     Z-ADD1         CFMCEN  10       confirm cent
+     C                     ELSE                            cfmyr<>20
+     C                     Z-ADD0         CFMCEN           confirm cent
+     C                     ENDIF                           cfmyr=20
+    šC*
+     C           CFMCEN    MULT 1000000   SVCFDT           confirm date
+     C                     ADD  CFMDAT    SVCFDT           confirm date
+    šC*
+    šC** voided date
+    šC*
+     C           SCXVDT    DIV  1000000   SVVYR   20       voided year
+     C                     MVR            SVVDAT  60       voided date
+    šC*
+     C           SVVYR     IFEQ 20
+     C                     Z-ADD1         SVVCEN  10       voided cent
+     C                     ELSE                            svvyr<>20
+     C                     Z-ADD0         SVVCEN           voided cent
+     C                     ENDIF                           svvyr=20
+    šC*
+     C           SVVCEN    MULT 1000000   SVVDDT  70       voided date
+     C                     ADD  SVVDAT    SVVDDT           voided date
+     C                     ENDDO                           n64
+    šC*
+     C                     Z-ADD0         CNTRDT  70       cntr date
+     C           SVCFDT    IFEQ 0
+     C                     Z-ADDSVCRDT    CNTRDT           cntr date
+     C                     ELSE                            svcfdt<>0
+     C                     Z-ADDSVCFDT    CNTRDT           cntr date
+     C                     ENDIF                           svcfdt=0
+    šC*
+     C           CNTRDT    DIV  1000000   CNTRCN  10       cntr cent
+     C                     MVR            CNTRDA  60       cntr date
+    šC*
+     C           CNTRDT    IFGT ASCYMD
+     C                     GOTO NXTCTR                     next svcntr
+     C                     ENDIF                           cntrdt>ascymd
+    šC*
+     C                     Z-ADD0         VOIDDT  70       voided date
+     C           SVVDDT    IFEQ 0
+     C                     Z-ADDSVUPDT    VOIDDT           voided date
+     C                     ELSE                            svvddt<>0
+     C                     Z-ADDSVVDDT    VOIDDT           voided date
+     C                     ENDIF                           svvddt=0
+    šC*
+     C                     MOVEL'C'       CTRSTS  1        ctr status
+    šC*
+     C           SVRFLG    IFEQ 'A'
+     C           SVRFLG    OREQ 'U'
+     C           SVPFLG    IFNE 'Y'
+     C                     MOVEL'O'       CTRSTS           ctr status
+     C                     GOTO SKPCHK
+     C                     ENDIF                           svpflg<>'y'
+     C                     ENDIF                           svrflg=a/u
+    šC*
+     C           SVRFLG    IFNE 'W'
+     C                     MOVEL'Y'       PYMCLS  1        paymt close?
+     C           KEYSVD    SETLLSVDTXN
+     C           KEYSVD    READESVDTXN                   87
+     C           *IN87     DOWEQ'0'
+    šC*
+     C           SVDCEN    MULT 1000000   SDCYMD  70       payment date
+     C                     ADD  SVDDAT    SDCYMD           payment date
+    šC*
+     C           SDCYMD    IFGE SVCYMD
+     C                     MOVEL'N'       PYMCLS           paymt close?
+     C                     ENDIF                           sdcymd>=svcymd
+    šC*
+     C           KEYSVD    READESVDTXN                   87
+     C                     ENDDO                           *in87='0'
+    šC*
+     C           PYMCLS    IFEQ 'Y'
+     C                     MOVEL'Y'       VODCLS  1        void close?
+     C           SVRFLG    IFEQ 'P'
+     C           SVRFLG    OREQ 'V'
+     C           VOIDDT    IFGE SVCYMD
+     C                     MOVEL'N'       VODCLS           void close?
+     C                     ENDIF                           voiddt>=svcymd
+     C                     ENDIF                           svrflg=p/v
+    šC*
+     C           VODCLS    IFEQ 'Y'
+     C                     GOTO NXTCTR                     next svcntr
+     C                     ENDIF                           vodcls='y'
+     C                     ENDIF                           pymcls='y'
+     C                     ENDIF                           svrflg<>'w'
+    šC*
+     C           SVCAMT    SUB  SVDISM    NETPRC  92       net price
+     C                     SUB  SVCSUB    NETPRC           net price
+     C                     SUB  SVIAMT    NETPRC           net price
+     C                     ADD  SVCGSA    NETPRC           net price
+    šC*
+     C                     Z-ADD0         TOTPAY 102       total paid
+     C           KEYSVD    SETLLSVDTXN
+     C           KEYSVD    READESVDTXN                   87
+     C           *IN87     DOWEQ'0'
+    šC*
+     C           SVDCEN    MULT 1000000   SDCYMD           payment date
+     C                     ADD  SVDDAT    SDCYMD           payment date
+    šC*
+     C           SDCYMD    IFLE ASCYMD
+     C                     ADD  SVDAMT    TOTPAY           total paid
+     C                     ENDIF                           sdcymd<=ascymd
+    šC*
+     C           KEYSVD    READESVDTXN                   87
+     C                     ENDDO                           *in87='0'
+    šC*
+     C           TOTPAY    IFEQ NETPRC
+     C                     MOVEL'C'       CTRSTS           ctr status
+     C                     ELSE                            totpay<>netprc
+     C                     MOVEL'O'       CTRSTS           ctr status
+    šC*
+     C           SVRFLG    IFEQ 'P'
+     C           SVRFLG    OREQ 'V'
+     C           VOIDDT    IFGT ASCYMD
+     C                     MOVEL'O'       CTRSTS           ctr status
+     C                     ELSE                            voiddt<=ascymd
+     C                     MOVEL'C'       CTRSTS           ctr status
+     C                     ENDIF                           voiddt>ascymd
+     C                     GOTO SKPCHK
+     C                     ENDIF                           svrflg=p/v
+     C                     ENDIF                           totpay=netprc
+    šC*
+˜    C           SKPCHK    TAG
+    šC*
+    šC** n17 - closed status
+    šC*
+     C  N17      CTRSTS    IFNE 'C'
+     C                     GOTO NXTCTR                     next svcntr
+     C                     ENDIF                           ctrsts<>'c'
+    šC*
+    šC** 17 - open status
+    šC*
+     C   17      CTRSTS    IFNE 'O'
+     C                     GOTO NXTCTR                     next svcntr
+     C                     ENDIF                           ctrsts<>'o'
+    šC*
+    šC** to display service contract
+    šC*
+     C                     Z-ADDSVCTNO    DOC#             sa #
+     C                     Z-ADDSVCTNO    TMPDOC           document #
+     C                     MOVEL*BLANK    CNSTAT           sa status
+     C                     Z-ADD0         TERMCD           terms code
+     C                     Z-ADD0         DIREF            di #
+     C                     Z-ADDSVREWN    TMPRWN           renewal #
+     C                     MOVEL'C'       DSPTYP           doc type
+     C                     MOVEL*BLANK    DISTAT           di status
+    šC*
+     C                     Z-ADDDOC#      XNUMBR           tech inv #
+     C                     MOVEL*BLANK    XALPHA           tech inv #
+     C                     CALL 'GETALP'
+     C                     PARM           XNUMBR           input
+     C                     PARM           XALPHA           output
+     C                     PARM 'L'       JUST             l/r justify
+    šC*
+     C                     MOVEL*BLANK    XDESC            description
+     C           MSG,25    CAT  XALPHA:1  XDESC            description
+     C           XDESC     CAT  '/':0     XDESC            description
+     C                     MOVEL*BLANK    RENWNO  2        renewal #
+     C                     MOVELSVREWN    RENWNO           renewal #
+     C           XDESC     CAT  RENWNO:0  XDESC            description
+     C                     MOVEL*BLANK    DESC             description
+     C                     MOVELXDESC     DESC             description
+    šC*
+     C           SVCAMT    SUB  SVDISM    TXNAMT           txn amount
+     C                     SUB  SVCSUB    TXNAMT           txn amount
+     C                     SUB  SVIAMT    TXNAMT           txn amount
+     C                     ADD  SVCGSA    TXNAMT           txn amount
+    šC*
+     C                     ADD  TXNAMT    BALAMT           bal amount
+    šC*
+     C   17                DO
+     C                     Z-ADDTXNAMT    SVAMT  102       txn amount
+    šC*
+     C           KEYSVD    CHAINSVDTXN               89
+     C   89                DO
+     C                     Z-ADDSVREWN    SREWNO           renewal #
+     C           KEYARG    CHAINARGHDR               85
+     C  N85                DO
+     C           AGHSTS    IFEQ 'A'
+     C           AGHSTS    OREQ 'S'
+     C           AGHSTS    OREQ 'C'
+     C                     GOTO SKPSUB
+     C                     ENDIF
+    šC*
+     C           AGHSTS    IFEQ 'F'
+     C                     Z-ADD0         APCENT  10
+     C                     Z-ADD0         APYMD   60
+     C                     Z-ADD0         APCYMD  70
+     C                     CALL 'DAT512'
+     C                     PARM           APCENT
+     C                     PARM           APYMD
+     C                     PARM           AGHADT
+     C           APCENT    MULT 1000000   APCYMD
+     C                     ADD  APYMD     APCYMD
+     C           APCYMD    IFLE ASCYMD
+     C                     GOTO SKPSUB
+     C                     ENDIF
+     C                     ENDIF
+     C                     ENDDO
+    šC*
+     C                     SUB  TXNAMT    BALAMT           bal amount
+     C                     Z-ADD0         SVAMT            txn amount
+    šC*
+˜    C           SKPSUB    TAG
+     C                     ENDDO                           89
+     C                     ENDDO                           17
+    šC*
+     C                     Z-ADD0         DETDAT           svc ctr date
+     C                     CALL 'DATCHG'
+     C                     PARM CNTRDA    INDATE           in date
+     C                     PARM 'YMD'     INFORM           in format
+     C                     PARM 'SYS'     OTFORM           out format
+     C           DETDAT    PARM 0         OTDATE           out date
+     C                     PARM 0         OTCENT           out century
+    šC*
+     C                     Z-ADD0         XDETDT           svc ctr date
+     C                     CALL 'DAT505'
+     C                     PARM           CNTRCN           svc ctr cent
+     C                     PARM           DETDAT           svc ctr date
+     C                     PARM 0         XDETDT           svc ctr date
+    šC*
+     C                     SETOF                     33
+     C                     Z-ADD0         SLSPER           salesperson#
+    šC*
+     C                     ADD  1         RRN
+     C                     WRITESCRN2
+    šC*
+    šC** to display service contract payment / bounced chq
+    šC*
+     C           KEYSVD    SETLLSVDTXN
+     C           KEYSVD    READESVDTXN                   90
+     C           *IN90     DOWEQ'0'
+    šC*
+     C           SVDCEN    MULT 1000000   SDCYMD           payment date
+     C                     ADD  SVDDAT    SDCYMD           payment date
+    šC*
+     C           SDCYMD    IFGT ASCYMD
+     C                     GOTO NXTSVD                     next svdtxn
+     C                     ENDIF                           sdcymd>ascymd
+    šC*
+     C           SVDAMT    IFLT 0
+     C           SVDTND    ANDEQ0
+     C                     GOTO NXTSVD                     next svdtxn
+     C                     ENDIF                           svdamt<0
+    šC*
+     C                     Z-ADDSVDDOC    DOC#             sa #
+     C                     MOVEL*BLANK    CNSTAT           sa status
+     C                     Z-ADD0         TERMCD           terms code
+     C                     Z-ADDSVDREW    TMPRWN           renewal #
+     C                     Z-ADDSVDRCP    DIREF            di #
+     C                     MOVEL*BLANK    DISTAT           di status
+     C                     MOVEL*BLANK    DESC             description
+     C                     MOVEL*BLANK    XDESC            description
+     C                     Z-SUBSVDAMT    TXNAMT           txn amount
+    šC*
+     C   17                ADD  TXNAMT    SVAMT            txn amount
+     C                     ADD  TXNAMT    BALAMT           bal amount
+    šC*
+     C                     Z-ADD0         DETDAT           payment date
+     C                     CALL 'DATCHG'
+     C                     PARM SVDDAT    INDATE           in date
+     C                     PARM 'YMD'     INFORM           in format
+     C                     PARM 'SYS'     OTFORM           out format
+     C           DETDAT    PARM 0         OTDATE           out date
+     C                     PARM 0         OTCENT           out century
+    šC*
+     C                     Z-ADD0         XDETDT           payment date
+     C                     CALL 'DAT505'
+     C                     PARM           SVDCEN           payment cent
+     C                     PARM           DETDAT           payment date
+     C                     PARM 0         XDETDT           payment date
+    šC*
+     C           SVDAMT    IFGT 0
+     C                     MOVELMSG,26    DESC             description
+     C                     MOVELMSG,26    XDESC            description
+     C                     Z-ADDSVDRCP    TMPDOC           document #
+     C                     MOVEL'P'       DSPTYP           doc type
+    šC*
+     C           SVDTND    IFEQ 84
+     C                     MOVEL*BLANK    DESC             description
+     C                     MOVELMSG,22    DESC             description
+     C                     MOVEL*BLANK    XDESC            description
+     C                     MOVELMSG,22    XDESC            description
+     C                     ENDIF                           svdtnd=84
+    šC*
+     C           SVDTND    IFEQ 72
+     C                     MOVEL*BLANK    DESC             description
+     C                     MOVELSVDREF    DESC             description
+     C                     MOVEL*BLANK    XDESC            description
+     C                     MOVELSVDREF    XDESC            description
+     C                     ENDIF                           svdtnd=72
+    šC*
+     C                     ELSE                            svdamt<=0
+    šC*
+     C                     Z-ADDSVDDOC    TMPDOC           document #
+     C                     MOVEL'V'       DSPTYP           doc type
+    šC*
+     C           SVDTND    IFNE 0
+     C                     MOVELMSG,27    DESC             description
+     C                     MOVELMSG,27    XDESC            description
+     C                     ENDIF                           svdtnd<>0
+     C                     ENDIF                           svdamt>0
+    šC*
+     C                     SETOF                     33
+     C                     Z-ADD0         SLSPER           salesperson#
+    šC*
+     C                     ADD  1         RRN
+     C                     WRITESCRN2
+    šC*
+˜    C           NXTSVD    TAG
+     C           KEYSVD    READESVDTXN                   90
+     C                     ENDDO                           *in90='0'
+    šC*
+     C  N17                DO
+     C           SVRFLG    IFEQ 'V'
+     C           SVPFLG    ANDEQ'N'
+     C                     Z-SUBTXNAMT    TXNAMT           txn amount
+     C                     ADD  TXNAMT    BALAMT           bal amount
+     C                     MOVEL*BLANK    DESC             description
+     C                     MOVELMSG,24    DESC             description
+     C                     MOVEL*BLANK    XDESC            description
+     C                     MOVELMSG,24    XDESC            description
+    šC*
+     C                     Z-ADD0         DETDAT           svc ctr date
+     C                     CALL 'DATCHG'
+     C                     PARM SVCUDT    INDATE           in date
+     C                     PARM 'YMD'     INFORM           in format
+     C                     PARM 'SYS'     OTFORM           out format
+     C           DETDAT    PARM 0         OTDATE           out date
+     C                     PARM 0         OTCENT           out century
+    šC*
+     C                     Z-ADD0         XDETDT           svc ctr date
+     C                     CALL 'DAT505'
+     C                     PARM           SVCCCN           svc ctr cent
+     C                     PARM           DETDAT           svc ctr date
+     C                     PARM 0         XDETDT           svc ctr date
+    šC*
+     C                     SETOF                     33
+     C                     Z-ADD0         SLSPER           salesperson#
+    šC*
+     C                     ADD  1         RRN
+     C                     WRITESCRN2
+     C                     ENDIF                           svrflg='v'
+     C                     ENDDO                           n17
+    šC*
+     C   17                Z-ADDCNTRCN    DUECEN           due century
+     C   17                Z-ADDCNTRDA    DUEYMD           due date
+     C   17                EXSR SVAGE                      ctr age bckt
+    šC*
+˜    C           NXTCTR    TAG
+     C           CSNUMB    READESVCNTRL7                 95
+     C                     ENDDO                           *in95='0'
+    šC*
+     C   70      KEYCON    READEARCUSTLC                 62
+     C  N70                GOTO ENDDTL
+     C                     ENDDO                           *in62='0'
+    šC*
+     C           ENDDTL    ENDSR                           print
+    šC****************************************************************
+    šC** prndet -- to display payment details                       **
+    šC****************************************************************
+     C           PRNDET    BEGSR
+    šC*
+     C                     Z-ADDARLOG#    DIREF            receipt #
+     C                     Z-ADD0         TMPRWN           renewal #
+     C                     Z-ADDCNTNBR    DOC#             sa #
+     C                     Z-ADD0         TERMCD           terms code
+     C                     MOVEL*BLANK    DISTAT           di status
+     C                     MOVEL*BLANK    CNSTAT           sa status
+     C                     MOVEL'P'       DSPTYP           doc type
+     C                     Z-ADDARLOG#    TMPDOC           document #
+    šC*
+    šC** a/r journal
+    šC*
+     C           CHTRAN    IFEQ 7
+     C                     MOVEL'J'       DSPTYP           doc type
+    šC*
+     C           ARLOG#    CHAINARJRNHL1             72
+     C  N72                Z-ADDJRNUMB    TMPDOC           document #
+     C                     Z-ADDTMPDOC    DIREF            journal #
+     C                     ENDIF                           chtran=7
+    šC*
+     C           KEYCRB    CHAINARCRBHL2             73
+     C  N73                DO
+     C                     Z-ADDCVCONT    TMPDOC           document #
+    šC*
+    šC** credit note
+    šC*
+     C           CVTYPE    IFEQ 'C'
+     C                     MOVEL'9'       DSPTYP           doc type
+     C                     ENDIF                           cvtype='c'
+    šC*
+    šC** journal
+    šC*
+     C           CVTYPE    IFEQ 'J'
+     C                     MOVEL'J'       DSPTYP           doc type
+     C                     ENDIF                           cvtype='j'
+    šC*
+    šC** overpayment / partial void / void invoice
+    šC*
+     C           CVTYPE    IFEQ 'O'
+     C           CVTYPE    OREQ 'P'
+     C           CVTYPE    OREQ 'V'
+     C                     MOVEL'I'       DSPTYP           doc type
+     C                     ENDIF                           cvtype=o/p
+    šC*
+     C           CVTYPE    IFEQ 'R'
+     C           CVCONT    CHAINARRETH               75
+     C  N75                DO
+    šC*
+    šC** normal return
+    šC*
+     C           RTHTYP    IFEQ '0'
+     C                     MOVEL'0'       DSPTYP           doc type
+     C                     ENDIF                           rthtyp='0'
+    šC*
+    šC** special return
+    šC*
+     C           RTHTYP    IFEQ '2'
+     C                     MOVEL'2'       DSPTYP           doc type
+     C                     ENDIF                           rthtyp='2'
+     C                     ENDDO                           n75
+     C                     ENDIF                           cvtype='r'
+    šC*
+    šC** trade-in
+    šC*
+     C           CVTYPE    IFEQ 'T'
+     C                     MOVEL'1'       DSPTYP           doc type
+     C                     ENDIF                           cvtype='t'
+    šC*
+    šC** credit balance
+    šC*
+     C           CVTYPE    IFEQ 'Y'
+     C                     MOVEL*BLANK    DSPTYP           doc type
+     C                     ENDIF                           cvtype='y'
+     C                     ENDDO                           n73
+    šC*
+     C                     MOVEL*BLANK    DESC             description
+     C                     MOVELARDESC    DESC             description
+     C                     MOVEL*BLANK    XDESC            description
+     C                     MOVELARDESC    XDESC            description
+    šC*
+     C                     Z-SUBCHAMT1    TXNAMT           txn amount
+     C                     ADD  TXNAMT    BALAMT           bal amount
+    šC*
+     C                     CALL 'DATCHG'
+     C                     PARM ARTDAT    INDATE           in date
+     C                     PARM 'YMD'     INFORM           in format
+     C                     PARM 'SYS'     OTFORM           out format
+     C           DETDAT    PARM 0         OTDATE           out date
+     C                     PARM 0         OTCENT           out century
+    šC*
+     C                     Z-ADD0         XDETDT           payment date
+     C                     CALL 'DAT505'
+     C                     PARM           ARTCNT           payment cent
+     C                     PARM           DETDAT           payment date
+     C                     PARM 0         XDETDT           payment date
+    šC*
+     C                     SETOF                     33
+     C                     Z-ADD0         SLSPER           salesperson#
+    šC*
+     C                     ADD  1         RRN
+     C                     WRITESCRN2
+    šC*
+    šC** to put payment amount into respective payment ageing buckets
+    šC*
+     C   17                DO
+     C                     Z-ADDARTCNT    DUECEN           due century
+     C                     Z-ADDARTDAT    DUEYMD           due date
+     C                     Z-ADDCHAMT1    PYAMT   92       payment amt
+    šC*
+     C                     EXSR PYAGE                      pyt age bckt
+     C                     ENDDO                           17
+    šC*
+     C                     ENDSR                           prndet
+    šC****************************************************************
+    šC** pyage -- to put payment amount into ageing buckets         **
+    šC****************************************************************
+     C           PYAGE     BEGSR
+    šC*
+     C           DUECEN    MULT 1000000   DUEDTE           due date
+     C                     ADD  DUEYMD    DUEDTE           due date
+    šC*
+     C                     Z-ADD0         CONDUE           due date
+     C                     CALL 'DATCHG'
+     C                     PARM DUEYMD    INDATE           in date
+     C                     PARM 'YMD'     INFORM           in format
+     C                     PARM 'MDY'     OTFORM           out format
+     C           CONDUE    PARM 0         OTDATE           out date
+     C                     PARM 0         OTCENT           out century
+    šC*
+     C           DUEDTE    IFLT ASCYMD
+    šC*
+    šC** to compute aged days between payment date and as at date
+    šC*
+     C                     CALL 'DATE02'
+     C                     PARM CONDUE    BEGDAT           begin date
+     C                     PARM AGEDAT    ENDDAT           end date
+     C                     PARM 0         DIFDAT           date diff
+     C                     PARM 0         DIFMON           months diff
+     C                     PARM 0         DIFDAY           days diff
+    šC*
+    šC** to put payment amount into respective buckets
+    šC*
+     C           DIFDAY    IFGT 90
+     C                     ADD  PYAMT     PY,5             >90 days
+     C                     ELSE                            difday<=90
+     C           DIFDAY    IFGT 60
+     C                     ADD  PYAMT     PY,4             61-90 days
+     C                     ELSE                            difday<=60
+     C           DIFDAY    IFGT 30
+     C                     ADD  PYAMT     PY,3             31-60 days
+     C                     ELSE                            difday<=30
+     C                     ADD  PYAMT     PY,2             1-30 days
+     C                     ENDIF                           difday>30
+     C                     ENDIF                           difday>60
+     C                     ENDIF                           difday>90
+    šC*
+     C                     ELSE                            duedte=ascymd
+    šC*
+    šC** current bucket
+    šC*
+     C                     ADD  PYAMT     PY,1             current
+     C                     ENDIF                           duedte<ascymd
+    šC*
+     C                     ADD  PYAMT     PYTOT            tot pymt amt
+    šC*
+     C                     ENDSR                           pyage
+    šC****************************************************************
+    šC** svage -- to put service contract amount into ageing buckets**
+    šC****************************************************************
+     C           SVAGE     BEGSR
+    šC*
+     C           DUECEN    MULT 1000000   DUEDTE           due date
+     C                     ADD  DUEYMD    DUEDTE           due date
+    šC*
+     C                     Z-ADD0         CONDUE           due date
+     C                     CALL 'DATCHG'
+     C                     PARM DUEYMD    INDATE           in date
+     C                     PARM 'YMD'     INFORM           in format
+     C                     PARM 'MDY'     OTFORM           out format
+     C           CONDUE    PARM 0         OTDATE           out date
+     C                     PARM 0         OTCENT           out century
+    šC*
+     C           DUEDTE    IFLT ASCYMD
+    šC*
+    šC** to compute aged days between svc contract date and as at date
+    šC*
+     C                     CALL 'DATE02'
+     C                     PARM CONDUE    BEGDAT           begin date
+     C                     PARM AGEDAT    ENDDAT           end date
+     C                     PARM 0         DIFDAT           date diff
+     C                     PARM 0         DIFMON           months diff
+     C                     PARM 0         DIFDAY           days diff
+    šC*
+    šC** to put svc contract amount into respective buckets
+    šC*
+     C           DIFDAY    IFGT 90
+     C                     ADD  SVAMT     CST,5            >90 days
+     C                     ELSE                            difday<=90
+     C           DIFDAY    IFGT 60
+     C                     ADD  SVAMT     CST,4            61-90 days
+     C                     ELSE                            difday<=60
+     C           DIFDAY    IFGT 30
+     C                     ADD  SVAMT     CST,3            31-60 days
+     C                     ELSE                            difday<=30
+     C                     ADD  SVAMT     CST,2            1-30 days
+     C                     ENDIF                           difday>30
+     C                     ENDIF                           difday>60
+     C                     ENDIF                           difday>90
+    šC*
+     C                     ELSE                            duedte=ascymd
+    šC*
+    šC** current bucket
+    šC*
+     C                     ADD  SVAMT     CST,1            current
+     C                     ENDIF                           duedte<ascymd
+    šC*
+     C                     ENDSR                           svage
+    šC****************************************************************
+    šC** wrtcrb -- to write arcrbh records                          **
+    šC****************************************************************
+     C           WRTCRB    BEGSR
+    šC*
+ces  C                     Z-ADD0         TOTRBH           tot apply $
+    šC*
+     C           HVNUMB    SETLLARCRBHL3
+     C           HVNUMB    READEARCRBHL3                 67
+     C           *IN67     DOWEQ'0'
+    šC*
+    šC** to skip records with applied date > as at date
+    šC*
+     C           CTCENT    IFGT ASCEN
+     C                     GOTO NXTCRB                     next arcrbh
+     C                     ENDIF                           ctcent>ascen
+    šC*
+     C           CTCENT    IFEQ ASCEN
+     C           CTDATE    ANDGTASYMD
+     C                     GOTO NXTCRB                     next arcrbh
+     C                     ENDIF                           ctcent=ascen
+    šC*
+     C                     Z-ADDCTAMT     TXNAMT           txn amount
+     C                     ADD  TXNAMT    BALAMT           bal amount
+    šC*
+     C                     CALL 'DATCHG'
+     C                     PARM CTDATE    INDATE           in date
+     C                     PARM 'YMD'     INFORM           in format
+     C                     PARM 'SYS'     OTFORM           out format
+     C           DETDAT    PARM 0         OTDATE           out date
+     C                     PARM 0         OTCENT           out century
+    šC*
+     C                     Z-ADD0         XDETDT           void date
+     C                     CALL 'DAT505'
+     C                     PARM           CTCENT           void century
+     C                     PARM           DETDAT           void date
+     C                     PARM 0         XDETDT           void date
+    šC*
+     C   12                DO
+     C                     Z-ADDCTCONT    DIREF            credit note#
+     C                     Z-ADDCTCONT    TMPDOC           document #
+     C                     Z-ADDCVCONT    DOC#             document #
+     C                     ADD  CTAMT     TOTRBH           tot apply $
+     C                     ENDDO                           12
+    šC*
+     C  N12                DO
+     C                     Z-ADDCVCONT    DIREF            credit note#
+     C                     Z-ADDCTCONT    TMPDOC           document #
+     C                     Z-ADDCTCONT    DOC#             document #
+     C                     ENDDO                           n12
+    šC*
+     C                     Z-ADD0         TMPRWN           renewal #
+     C                     Z-ADD0         TERMCD           terms code
+     C                     MOVEL*BLANK    DISTAT           di status
+     C                     MOVEL*BLANK    CNSTAT           sa status
+     C                     MOVEL'I'       DSPTYP           doc type
+    šC*
+     C                     MOVEL*BLANK    DESC             description
+     C                     MOVEL*BLANK    XDESC            description
+    šC*
+     C                     CALL 'GETALP'
+     C                     PARM CTCONT    NUMRIC 284       numeric fld
+     C                     PARM *BLANK    XALPHA 30        alpha
+     C                     PARM 'L'       XJUST   1        left justify
+    šC*
+     C                     MOVEL*BLANK    DESC1  15        description
+     C                     MOVELMSG,18    DESC1            description
+    šC*
+     C                     MOVEL*BLANK    XSA#    8        invoice #
+     C                     MOVELXALPHA    XSA#             invoice #
+     C                     MOVE XSA#      DESC1            description
+    šC*
+     C                     MOVELDESC1     DESC             description
+     C                     MOVELDESC      XDESC            description
+    šC*
+     C           CTTYPE    IFEQ 'J'
+     C                     MOVEL'J'       DSPTYP           doc type
+     C                     MOVEL*BLANK    DESC             description
+     C                     MOVEL*BLANK    XDESC            description
+     C                     MOVELMSG,9     DESC             description
+     C                     MOVELMSG,9     XDESC            description
+     C                     ENDIF                           cttype='j'
+    šC*
+     C                     SETOF                     33
+     C                     Z-ADD0         SLSPER           salesperson#
+    šC*
+     C                     ADD  1         RRN
+     C                     WRITESCRN2
+    šC*
+˜    C           NXTCRB    TAG
+     C           HVNUMB    READEARCRBHL3                 67
+     C                     ENDDO                           *in67='0'
+    šC*
+     C                     ENDSR                           wrtcrb
+    šC*****************************************************************
+** ERR
+              As at Date is invalid.                         01
+            As at Date must be entered.                      02
+              Status must be entered.                        03
+      Status must be either 'O'pen or 'C'losed only.         04
+ As at Date entered must not be greater than Current Date.   05
+You have NO authority to make inquiry on this Invoice no.    06
+** MSG Table
+Sales Invoice                                                01
+Credit Note                                                  02
+A/R Journal                                                  03
+Normal Return                                                04
+Trade In                                                     05
+Void Invoice                                                 06
+Overpaymt/Void Inv                                           07
+Credit Balance                                               08
+Relate A/R Journal                                           09
+Apply Credit Note                                            10
+Credit Card Commission                                       11
+Credit Note    ***                                           12
+Normal Return  ***                                           13
+Trade In       ***                                           14
+Void Item                                                    15
+Relate Journal ***                                           16
+Tech Inv-                                                    17
+TRF TO                                                       18
+Special Return                                               19
+Special Return ***                                           20
+Credit Card Interest                                         21
+Rounding Adjustment                                          22
+Overpaymt/Void Amt                                           23
+Void Service Contract                                        24
+Svc Cntr:                                                    25
+Svc Contract Payment                                         26
+Ctr Bounced/Invalid Chq                                      27
+Svc Cntr Refund/Transfer                                     28

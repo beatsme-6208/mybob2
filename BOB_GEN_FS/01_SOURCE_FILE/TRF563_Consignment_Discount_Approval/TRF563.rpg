@@ -1,0 +1,189 @@
+     F*****************************************************************
+    F* PROGRAM NAME : TRF563                                         *
+    F* DATE CREATED : 29 Jan 1999                                    *
+    F* SA           : Bin Abdullah                                   *
+    F* REMARKS      : DiscountLimit Approval for Pending Consignment *
+    F*              : Issue. Consignment goes into pending mode if   *
+    F*              : net consignment price of any SKU in the Csgn   *
+    F*              : list/dtl has exceeded the discount limit       *
+    F*****************************************************************
+     FTRF563FMCF  E                    WORKSTN
+     FMENUCTL IF  E                    DISK                           UC
+     FTRFHDR  UF  E           K        DISK
+     FARSLSP  IF  E           K        DISK
+     FOPTIONS IF  E           K        DISK                           UC
+     E********************************************************************
+     E                    TXT     1   6 60               MISC TEXT TABLE
+     I********************************************************************
+     I           SDS
+     I*           PROGRAM DATA STRUCTURE
+     I                                      254 263 QUSER                 System
+     C********************************************************************
+     C*
+    C* Will get standard screen header title
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+     C*
+    C* Get the consignment store
+     C                     MOVE *ZERO     CGNSTR  30
+     C                     OPEN OPTIONS
+     C           7532      CHAINOPTIONS              99
+     C  N99                MOVE CTLQNV    CGNSTR
+     C                     CLOSEOPTIONS
+     C*
+    C* Get the screen system date with the century inclusive
+     C                     CALL 'DATE10'
+     C                     PARM           SCDATE           With Century
+     C*
+    C* Check whether the user is set up to do consignment & is a
+    C* salesperson with at least a Supervisor authority. IN27 is seton
+    C* if the user is not a salesperson with a supervisor status
+     C                     SETOF                     27
+     C                     EXSR CHKUSR
+    C* User has no access if CANCOD is not 'OK'. CANCOD is set above
+     C           CANCOD    IFNE 'OK'
+     C           *IN27     ANDEQ'0'
+     C                     GOTO END
+     C                     ENDIF
+     C*
+     C           START     TAG
+     C*
+     C                     EXFMTSCRN1
+     C                     MOVEL*BLANKS   MSG
+     C                     SETOF                     10
+     C*
+    C* The user is not a salesperson with a supervisor status
+     C           *IN27     IFEQ '1'
+     C                     GOTO END
+     C                     ENDIF
+     C*
+     C*----- Cmd 01 = Return...
+     C*
+     C   KA                GOTO END
+     C*
+     C*----- Cmd 03 = Consignment Issue Search...
+     C*
+     C   KC                DO
+     C                     MOVELTXT,2     NAME   40
+     C                     MOVELCSGN#     TRF#    8
+     C*
+     C                     CALL 'TRF545'
+     C                     PARM 'C'       INTYPE  1        Consign Issue
+     C                     PARM 'P'       INSTS   1        Pending
+     C                     PARM           TRF#             Get this
+     C                     PARM 'N'       INCHNG  1        Don't allow Chg
+     C                     PARM           CGNSTR           Consign Store
+     C                     PARM 'D'       INFLAG  1        Search Type-Dis
+     C*
+     C           TRF#      IFNE *BLANKS
+     C                     MOVELTRF#      CSGN#
+     C                     ENDIF
+     C                     ENDDO
+     C*
+     C* Verify Consignment Issue #
+    C*
+     C           CSGN#     IFEQ *BLANK
+     C                     SETON                     10
+     C                     MOVELTXT,5     MSG
+     C                     GOTO START
+     C                     ENDIF
+    C*
+     C           CSGN#     CHAINRTRFHDR              10
+     C  N10                EXCPTRLEASE
+     C*
+    C* Consignment Issue # not found/invalid. IN10 is used on screen
+     C   10                DO
+     C                     MOVELTXT,1     MSG
+     C                     GOTO START
+     C                     ENDDO                           END DO (10)
+     C*
+     C  N10                DO
+     C*
+    C* Transfer type must be Consignment
+     C           TRINIT    IFNE 'C'
+     C                     MOVELTXT,6     MSG
+     C                     GOTO START
+     C                     ENDIF
+     C*
+    C* Consignment status must be in approved mode
+     C           TRFSTS    IFNE 'A'
+     C                     MOVELTXT,3     MSG
+     C                     GOTO START
+     C                     ENDIF
+    C*
+    C* If Found, make sure that the consignment discount is pending
+    C* bec that's what this program is for. Approve pending consignmen
+     C           TRFDSF    IFNE 'P'
+     C                     MOVELTXT,2     MSG
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C                     ENDDO                           END DO (N10)
+    C*
+     C  NKG                GOTO START
+    C*
+     C*----- Cmd 07 = To approved
+     C*
+     C   KG                DO
+     C           CSGN#     IFEQ *BLANK
+     C                     SETON                     10
+     C                     MOVELTXT,5     MSG
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C                     CALL 'TRF562'
+     C                     PARM           CSGN#
+     C                     PARM           USERID
+    C*
+     C                     GOTO START
+     C                     ENDDO
+     C*
+     C*----------------------------------------------------------------
+     C*
+     C           END       TAG
+     C                     SETON                     LR
+     C                     RETRN
+     C*
+     C***********************************************************
+     C* CHKUSR - Verify tt user has access right                *
+     C***********************************************************
+     C           CHKUSR    BEGSR
+     C*
+    C* Check the user access rights.
+    C* At least a Staff level setting can approved
+    C* CANCOD is 'OK' if user has access rights
+     C                     MOVEL'CGN'     GROUP   3
+     C                     MOVEL'S'       MINLVL  1        Manager     f
+     C                     CALL 'GETUSR'
+     C                     PARM           GROUP            In
+     C                     PARM           QUSER            In
+     C                     PARM           MINLVL           In
+     C                     PARM           USERID  50       Out
+     C                     PARM           USRLVL  1        Out
+     C                     PARM           USRNAM 40        Out
+     C                     PARM           CANCOD  2        Out
+     C*
+    C* If CANCOD is 'OK', ensure tt the user doing the approval is a
+    C* salesmen and a supervisor ie 'S' or 'M'gr
+     C           CANCOD    IFEQ 'OK'
+     C           USERID    CHAINARSLSP               99
+     C  N99      SPSUPR    IFNE 'C'                        Supervisor/Mgr
+     C                     GOTO ENDCHK                     Passed the Test
+     C                     ENDIF
+     C                     ENDIF
+     C*
+     C                     MOVEL'  '      CANCOD           NOT OK
+     C                     MOVELTXT,4     MSG
+     C*
+     C           ENDCHK    ENDSR
+     C*
+     C*****************************************************************
+     ORTRFHDR E                RLEASE
+** TXT
+        Consignment Issue Number is invalid !                01
+  Consignment Discount Limit status is not pending anymore   02
+       The Consignment must be approved first !              03
+     You are not authorised to approve the discount limit !  04
+          Please enter the consignment number first          05
+          This is not a Consignment Issue document!          06

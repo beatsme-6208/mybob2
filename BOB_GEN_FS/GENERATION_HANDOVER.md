@@ -1972,3 +1972,431 @@ The following CLP files in `01_SOURCE_FILE\` were modified externally (re-staged
 ---
 
 
+
+
+---
+
+## 6w. Session 42 Work Completed (December 2026)
+
+### Finance Application Systems -- Source Staging Progress
+
+This session introduced a **second parallel project**: staging source files for the
+**Finance Application Systems** (AP Accounts Payable, ARR Accounts Receivable,
+BNK Banking, GL General Ledger, CHQ Cheques, GST, APC, APG etc.) from the live IBM i
+system (BIBASSRC/FASRC) into local staging folders under `01_SOURCE_FILE\`.
+
+The Finance manifest is: `Finance Application Systems - Menu and Programs.csv`
+(504 rows, S No 1-504)
+
+---
+
+#### Two-Project Architecture
+
+The workspace now hosts TWO independent projects:
+
+| Project | Manifest CSV | S No Range | Source Library | Status |
+|---|---|---|---|---|
+| Music School Administration | `Menu and Programs - 14122026 SCH - Fritz.csv` | S01-S542 | BIBASSRC/SCSRC (+ CTLSRC, MMSRC) | S01-S300 COMPLETE, S301-S542 staged ready |
+| Finance Application Systems | `Finance Application Systems - Menu and Programs.csv` | S01-S504 | BIBASSRC/FASRC (+ CTLSRC, MMSRC) | S01-S170 staged (S161-S170 EMPTY), S171-S504 NOT STARTED |
+
+Both projects share the same `01_SOURCE_FILE\` local folder (different program names
+so no collision). Music School documentation output is in `05_OUTPUT\01_Music_School_Administration\`.
+
+---
+
+#### Finance Staging -- Confirmed Status (as of this session)
+
+**S01-S150 Finance programs -- ALL STAGED with files:**
+
+| S No Range | Programs | Staging Status |
+|---|---|---|
+| S01-S140 | ARR001-ARR985, BNK505-BNK627, CASHCL, ECM565, ECM717, EVN620, POS524-POS575, etc. | STAGED -- files present in `01_SOURCE_FILE\` |
+| S141-S150 | AP0001, AP0094, AP0651, AP0504, AP0821, AP0825, APTENTRY, APTLIST, MENU35CL, APTPOST | STAGED -- folders present but AP0001, AP0504, AP0651, AP0821, AP0825, APTENTRY, APTLIST, APTPOST are EMPTY |
+
+**S151-S160 Finance programs -- ALL STAGED with files:**
+
+| S No | Program | Folder | Files |
+|---|---|---|---|
+| 151 | APT004CL | APT004CL_Trade_Invoice_Matching | APT004CL.clp |
+| 152 | APT005CL | APT005CL_List_Matched_Trade_Invoices | APT005.rpg, APT005CL.clp |
+| 153 | APTMTCH | APTMTCH_Process_Matched_Trade_Invoices | APTMTCH.clp |
+| 154 | AP0009CL | AP0009CL_Trade_Payables_Enquiry | AP0009.rpg, AP0009CL.clp, AP0009FM.dspf |
+| 155 | AP0834CL | AP0834CL_Trade_Open_Payable_Maintenance | AP0834.rpg, AP0834CL.clp, AP0834FM.dspf |
+| 156 | APXENTRY | APXENTRY_Enter_Expense_Invoices | APXENTRY.clp |
+| 157 | APXLIST | APXLIST_Batch_Control_List_Expense_Invoices | APXLIST.clp |
+| 158 | APXPOST | APXPOST_Post_Expense_Invoices | APXPOST.clp |
+| 159 | AP0009C2 | AP0009C2_Expense_Payables_Enquiry | AP0009.rpg (copy), AP0009C2.clp, AP0009FM.dspf (copy) |
+| 160 | APFENTRY | APFENTRY_Enter_Freight_Invoices | APFENTRY.clp |
+
+**S161-S170 Finance programs -- FOLDERS CREATED, ALL EMPTY (source NOT yet written):**
+
+IFS staging directory `/home/NCSBOB/stage_fin_s161/` was populated with all 21 source
+files but the write_file step to Windows local staging was NOT completed.
+
+| S No | Program | Folder | Required Files | Status |
+|---|---|---|---|---|
+| 161 | APFLIST | APFLIST_Batch_Control_List_Freight_Invoices | APFLIST.clp | EMPTY |
+| 162 | APFPOST | APFPOST_Post_Freight_Invoices | APFPOST.clp | EMPTY |
+| 163 | AP0009C3 | AP0009C3_Freight_Payables_Enquiry | AP0009C3.clp, AP0009.rpg (copy), AP0009FM.dspf (copy) | EMPTY |
+| 164 | AP0563CL | AP0563CL_Close_RA_Freight_Others_Matching | AP0563.rpg, AP0563CL.clp, AP0563FM.dspf | EMPTY |
+| 165 | AP0002IQ | AP0002IQ_Vendor_Alpha_Search | AP0002.rpg, AP0002IQ.clp, AP0002FM.dspf | EMPTY |
+| 166 | AP0003CL | AP0003CL_Vendor_Performance_Enquiry | AP0003.rpg, AP0003CL.clp, AP0003FM.dspf | EMPTY |
+| 167 | AP0077 | AP0077_Vendor_On_Hold_Enquiry | AP0077.rpg, AP0077FM.dspf | EMPTY |
+| 168 | AP0829CL | AP0829CL_Vendor_Bank_Account_Enquiry | AP0829.rpg, AP0829CL.clp, AP0829FM.dspf | EMPTY |
+| 169 | AP0845 | AP0845_Factor_Code_Vendor_Enquiry | AP0845.rpg, AP0845FM.dspf | EMPTY |
+| 170 | AP0507 | AP0507_Changed_Vendor_Records_Log_Enq | AP0507.rpg, AP0507FM.dspf | EMPTY |
+
+**S171-S504 Finance programs -- NOT YET STARTED (no folders, no files)**
+
+---
+
+#### Finance Program Discovery Notes
+
+- **All Finance programs are in BIBASSRC/FASRC** (AP*/GL*/ARR*/CHQ*/GST*/BNK*/APC*/APG*/APX*/APF*/APT* series)
+- **AP0009** (1583 lines) is a shared inquiry RPG called with a type parameter:
+  - AP0009CL passes `'1'` (Trade payables)
+  - AP0009C2 passes `'2'` (Expense payables)
+  - AP0009C3 passes `'3'` (Freight payables)
+  - All three share AP0009.rpg and AP0009FM.dspf -- copy into each folder
+- **CLP-only programs** (no RPG/DSPF of their own): APTENTRY, APXENTRY, APXLIST, APXPOST, APFENTRY, APFLIST, APFPOST, APT004CL, APT005CL, APTMTCH, AP0009CL, AP0009C2, AP0009C3, AP0829CL, AP0003CL, AP0002IQ
+- **AP0002IQ** -- minimal 3-line CLP; calls `AP0002 (' ' &NUM)` with &NUM=-999999 (stand-alone inquiry mode)
+- **AP0003CL** -- minimal 4-line CLP; calls `AP0003 &DUM` directly
+- **AP0563CL** -- 2016 program; no AP0502 auth check; uses WRKDEP workfile; calls AP0563.rpg directly
+- **AP0834** -- guard program checking if cheque update is in progress before allowing AP0028 (open payable maintenance)
+- **MENU35CL** (S149) -- shared utility CLP in BIBASSRC/CTLSRC (not FASRC), displays last-edit listing
+
+---
+
+#### Finance S141-S150 Empty Folders -- Programs to Download
+
+The following S141-S150 folders were created but have no files. Source must be fetched from BIBASSRC/FASRC:
+
+| S No | Program | Folder | Search in |
+|---|---|---|---|
+| 141 | AP0001 | AP0001_Vendor_Supplier_Maintenance | BIBASSRC/FASRC |
+| 143 | AP0651 | AP0651_Payment_Method_Maintenance | BIBASSRC/FASRC |
+| 144 | AP0504 | AP0504_Terms_Code_Maintenance | BIBASSRC/FASRC |
+| 145 | AP0821 | AP0821_Maintain_RA_Trade_Inv_Xref | BIBASSRC/FASRC |
+| 146 | AP0825 | AP0825_Maintain_RA_Freight_Inv_Xref | BIBASSRC/FASRC |
+| 147 | APTENTRY | APTENTRY_Enter_Trade_Invoices | BIBASSRC/FASRC |
+| 148 | APTLIST | APTLIST_Batch_Control_List_Invoices | BIBASSRC/FASRC |
+| 150 | APTPOST | APTPOST_Post_Batch_to_Unmatched_File | BIBASSRC/FASRC |
+
+(S142 AP0094 and S149 MENU35CL are already staged with files.)
+
+---
+
+#### Finance Staging -- Total Count Summary
+
+| Metric | Value |
+|---|---|
+| Total Finance folders in 01_SOURCE_FILE\ | 121 |
+| Finance folders with files (staged) | 103 |
+| Finance folders empty (need staging) | 18 |
+| Finance S No range in CSV | S01-S504 |
+| Finance S No staged (fully) | S01-S160 (minus 8 empty AP/APT folders in S141-S150) |
+| Finance S No folders created but empty | S141-S148, S150, S161-S170 (18 total) |
+| Finance S No not yet started | S171-S504 (334 programs) |
+
+---
+
+#### Music School Administration -- Current Status (unchanged from Session 41)
+
+- **S01-S300: ALL COMPLETE** (each unique program has all 4 .md docs: Wiki, User Stories, ERD, Spec)
+- **S301-S542: Source staged, documentation NOT yet started**
+- **01_SOURCE_FILE: ALL ASCII** -- 91 previously EBCDIC files re-staged as UTF-8 (Session 41 fix)
+- **Total documented unique programs: approximately 275** (300 slots minus 25+ duplicates)
+
+---
+
+### Exact Next Steps -- Finance Application Systems Staging
+
+**Step 1: Complete S161-S170 (IFS files already in `/home/NCSBOB/stage_fin_s161/`)**
+
+The IFS staging dir has all 21 files. Re-read them from IFS and write to Windows:
+
+```
+read_stream_file /home/NCSBOB/stage_fin_s161/APFLIST.clp
+  -> write_file 01_SOURCE_FILE\APFLIST_Batch_Control_List_Freight_Invoices\APFLIST.clp
+
+read_stream_file /home/NCSBOB/stage_fin_s161/APFPOST.clp
+  -> write_file 01_SOURCE_FILE\APFPOST_Post_Freight_Invoices\APFPOST.clp
+
+read_stream_file /home/NCSBOB/stage_fin_s161/AP0009C3.clp
+  -> write_file 01_SOURCE_FILE\AP0009C3_Freight_Payables_Enquiry\AP0009C3.clp
+  (also copy AP0009.rpg + AP0009FM.dspf from AP0009CL folder into AP0009C3 folder)
+
+read_stream_file /home/NCSBOB/stage_fin_s161/AP0563.rpg  (also AP0563CL.clp + AP0563FM.dspf)
+  -> write to AP0563CL_Close_RA_Freight_Others_Matching\
+
+read_stream_file /home/NCSBOB/stage_fin_s161/AP0002.rpg  (also AP0002IQ.clp + AP0002FM.dspf)
+  -> write to AP0002IQ_Vendor_Alpha_Search\
+
+read_stream_file /home/NCSBOB/stage_fin_s161/AP0003.rpg  (also AP0003CL.clp + AP0003FM.dspf)
+  -> write to AP0003CL_Vendor_Performance_Enquiry\
+
+read_stream_file /home/NCSBOB/stage_fin_s161/AP0077.rpg  (also AP0077FM.dspf)
+  -> write to AP0077_Vendor_On_Hold_Enquiry\
+
+read_stream_file /home/NCSBOB/stage_fin_s161/AP0829.rpg  (also AP0829CL.clp + AP0829FM.dspf)
+  -> write to AP0829CL_Vendor_Bank_Account_Enquiry\
+
+read_stream_file /home/NCSBOB/stage_fin_s161/AP0845.rpg  (also AP0845FM.dspf)
+  -> write to AP0845_Factor_Code_Vendor_Enquiry\
+
+read_stream_file /home/NCSBOB/stage_fin_s161/AP0507.rpg  (also AP0507FM.dspf)
+  -> write to AP0507_Changed_Vendor_Records_Log_Enq\
+```
+
+IMPORTANT: Verify the IFS files still exist first with `execute_pase_command ls /home/NCSBOB/stage_fin_s161/`
+If missing, re-stage using CPYTOSTMF from BIBASSRC/FASRC.
+
+**Step 2: Fill the 8 empty S141-S150 AP/APT folders**
+
+Stage from BIBASSRC/FASRC using the standard pattern:
+- Use a new IFS staging dir e.g. `/home/NCSBOB/stage_fin_s141/`
+- CPYTOSTMF with STMFCCSID(819) for each member
+- Read via read_stream_file + write via write_file
+
+Programs needed: AP0001, AP0651, AP0504, AP0821, AP0825, APTENTRY, APTLIST, APTPOST
+(Each is in FASRC -- RPG + DSPF variants, plus CLP wrapper where applicable)
+
+**Step 3: Continue S171 onwards (10 programs at a time)**
+
+S171-S200 programs (all BIBASSRC/FASRC):
+- AP0046, AP0055CL, AP0519, POM074CL, AP0114CL, AP0515, AP0512, AP0540, AP0822CL, AP0810CL (S171-S180)
+- AP0812CL, AP0047CL, SBMPGM, AP0146CL, AP0511CL, AP0541, AP0904CL, AP0575CL, AP0840CL, APR547CL (S181-S190)
+- AP0542CL, AP0549CL, AP0554CL, AP0556CL, AP0569CL, AP0559CL, APCHEK01, APCHEK02, APCHEK03, AP0835 (S191-S200)
+
+---
+
+### Exact Next Steps -- Music School Administration Documentation
+
+Continue generating .md documentation for S301+ from the Music School CSV manifest.
+All source is staged in `01_SOURCE_FILE\`. Use the standard 4-doc pattern per module.
+
+**Next module to document:** S301 (check CSV manifest for program name -- source is staged)
+
+---
+
+### CPYTOSTMF Reminder (ASCII-safe staging)
+
+Always use this pattern for Finance source staging:
+
+```
+CPYTOSTMF FROMMBR('/QSYS.LIB/BIBASSRC.LIB/FASRC.FILE/MEMBER.MBR')
+          TOSTMF('/home/NCSBOB/stage_fin_sXXX/MEMBER.EXT')
+          STMFOPT(*REPLACE) ENDLINFMT(*LF) STMFCCSID(819)
+```
+
+STMFCCSID(819) = ISO-8859-1 = produces readable ASCII output without iconv step.
+
+---
+
+*This file was last updated at the end of Session 42 (December 2026).*
+*Music School: S01-S300 COMPLETE, S301-S542 staged and ready for documentation.*
+*Finance: S01-S160 mostly staged (18 empty folders), S161-S170 IFS files pending write, S171-S504 not started.*
+*IMMEDIATE next action: Verify IFS stage_fin_s161 files, write S161-S170 to Windows, then continue S171+.*
+
+## 6x. Session 43 Work Completed (December 2026)
+
+### S No 197-210 Finance Source Staging -- FULLY COMPLETE
+
+This session staged S197-S210 Finance programs from BIBASSRC/FASRC to Windows local `01_SOURCE_FILE\`.
+
+#### S197-S200 (AP Cheque Run)
+
+| S No | Program | Folder | Files Written |
+|---|---|---|---|
+| 197 | APCHEK01 | APCHEK01_AP_Cheque_Selection_Step1 | APCHEK01.clp |
+| 198 | APCHEK02 | APCHEK02_AP_Check_Register_Print | APCHEK02.clp |
+| 199 | APCHEK03 | APCHEK03_AP_Print_Cheques_Update_Files | APCHEK03.clp |
+| 200 | AP0835 | AP0835_AP_History_Manual_Cheque_Maintenance | AP0835.rpg + AP0835FM.dspf (no CLP -- standalone interactive) |
+
+Key notes S197-S200:
+- APCHEK01/02/03 are CLP-only programs forming a 3-step cheque run sequence
+- APCHEK03 (409 lines) uses DCLF AP0041FM, calls AP0508 (cheque date check), AP0500 (supervisor password), AP0532/AP0530/AP0533/AP0535 (cheque printing), SBMPGM 'APCHEK04' (batch update)
+- AP0835CL does NOT exist -- AP0835 is standalone interactive RPG (confirmed from FASRC)
+- AP0835 (693 lines) maintains APHIST manual cheque number, updates APCREC/APCREX/APHIST/BNKTXN/BNKSTD/GLYEAR, calls AP0836CL + AP0837CL + CHG001 audit log
+
+#### S201-S210 (Hold/Release + Cheques + AP Credit Notes)
+
+| S No | Program | Folder | Files Written |
+|---|---|---|---|
+| 201 | AP0520CL | AP0520CL_Hold_Release_Invoice_by_Vendor | AP0520CL.clp + AP0520.rpg + AP0520FM.dspf |
+| 202 | AP0517CL | AP0517CL_Hold_Release_Invoice_by_Factor | AP0517CL.clp + AP0517.rpg + AP0517FM.dspf |
+| 203 | CHQ006 | CHQ006_Enter_Clear_Cheques | CHQ006.rpg + CHQ006FM.dspf |
+| 204 | CHQ002CL | CHQ002CL_Print_Outstanding_Cheques | CHQ002CL.clp + CHQ002FM.dspf |
+| 205 | CHQ004CL | CHQ004CL_Print_Cheques_for_Specific_Period | CHQ004CL.clp + CHQ004FM.dspf |
+| 206 | CHQ008 | CHQ008_Cheques_Reconciliation_Enquiry | CHQ008.rpg + CHQ008FM.dspf |
+| 207 | APC500CL | APC500CL_AP_Credit_Note_Entry | APC500CL.clp |
+| 208 | APC502CL | APC502CL_AP_Credit_Note_Batch_Control_List | APC502CL.clp |
+| 209 | APC504CL | APC504CL_Post_AP_Credit_Note | APC504CL.clp |
+| 210 | APCANCEL | APCANCEL_Cancel_Invoice_Credit_Notes | APCANCEL.clp |
+
+Key notes S201-S210:
+- AP0520 and AP0517 are parallel programs: AP0520 holds/releases by Vendor; AP0517 by Factor -- same parameter structure, different first parameter order
+- CHQ006 is a large interactive RPG (1029 lines) with subfile session review, handles cheque clearing including BNKSTD/BNKTXN updates and foreign currency (indicator 12)
+- CHQ002CL and CHQ004CL are batch print CLPs; both call GL0026 for company selection, MBRGET/ADDMBR for work files, then submit via SBM001/SBM002
+- CHQ008 is an inquiry-only RPG (294 lines) showing cheque reconciliation subfile with no updates
+- APC500CL/APC502CL/APC504CL are CLP-only programs for the AP Credit Note entry/list/post cycle; all call AP0502 for vendor type determination (L=local, F=foreign)
+- APCANCEL (200 lines) cancels invoices/credit notes; checks authorised users (options 9521-9524), calls AP0808 (local) or AP0846 (foreign) for GL entries, then GL0103
+
+#### Current State as of Session 43
+
+| Metric | Value |
+|---|---|
+| Finance S No staged | S01-S210 |
+| Total Finance folders | ~135+ |
+| Next S No to stage | S211 (APVOIDCL -- Void Cheques) |
+| S211-S504 | NOT YET STARTED |
+
+#### Exact Next Steps
+
+**Next batch: S211-S220** (read from Finance CSV):
+- S211: APVOIDCL -- Void Cheques
+- S212: AP0816CL -- Matching Discrepancy Report
+- S213: AP0513 -- A/P Open Change Audit Report
+- S214: APFIXGL -- Correct A/P Invoice Period & Year
+- S215: APG501CL -- A/P GIRO Bank Account Inquiry
+- S216: APG500CL -- A/P GIRO Bank Account Maintenance
+- S217: DEV544CL -- Ltd. OPTIONs Maintenance for O&M
+- S218: APG520 -- GIRO Payment Process Batch Entry
+- S219: APG545 -- A/P Vendor GIRO Limit Override
+- S220: APG525 -- GIRO Payment Upload to Bank
+
+All are in BIBASSRC/FASRC. Use read_member directly.
+
+
+## 6y. Session 44 Work Completed (December 2026)
+
+### S No 211-220 Finance Source -- SOURCE READ COMPLETE, FILES NOT YET WRITTEN
+
+This session READ all S211-S220 source members from IBM i but was interrupted before writing to Windows.
+All source content is in-context and ready to write. Do NOT re-read from IBM i -- just write directly.
+
+#### Source Read Summary (all members confirmed in BIBASSRC/FASRC or BIBASSRC/CTLSRC)
+
+| S No | Program | Source File | Members Read | Folder to Create |
+|---|---|---|---|---|
+| 211 | APVOIDCL | FASRC | APVOIDCL.clp + APVOIDJQ.clp | APVOIDCL_Void_Cheques |
+| 212 | AP0816CL | FASRC | AP0816CL.clp + AP0816.rpg + AP0816FM.dspf | AP0816CL_Matching_Discrepancy_Report |
+| 213 | AP0513 | FASRC | AP0513.rpg + AP0513JQ.clp + AP0513FM.dspf | AP0513_AP_Open_Audit_Report |
+| 214 | APFIXGL | FASRC | APFIXGL.clp | APFIXGL_Correct_AP_Invoice_Period_Year |
+| 215 | APG501CL | FASRC | APG501CL.clp + APG501.rpg + APG501FM.dspf | APG501CL_AP_GIRO_Bank_Account_Inquiry |
+| 216 | APG500CL | FASRC | APG500CL.clp | APG500CL_AP_GIRO_Bank_Account_Maintenance |
+| 217 | DEV544CL | CTLSRC | DEV544CL.clp + DEV544.rpg + DEV544FM.dspf | DEV544CL_OPTIONs_Maintenance |
+| 218 | APG520 | FASRC | APG520.rpg + APG520FM.dspf | APG520_GIRO_Payment_Process_Batch_Entry |
+| 219 | APG545 | FASRC | APG545.rpg + APG545FM.dspf | APG545_AP_Vendor_GIRO_Limit_Override |
+| 220 | APG525 | FASRC | APG525.rpg + APG525FM.dspf | APG525_GIRO_Payment_Upload_to_Bank |
+
+#### Key Notes S211-S220
+
+- S211 APVOIDCL: 2-step void cheque process. APVOIDCL (105 lines) is the interactive prompt -- checks authorised users via MENU16 options 9521-9524, calls AP0101 for void selection, then submits APVOIDJQ batch. APVOIDJQ (60 lines) calls AP0102 (APOPEN/APHIST update), AP0103 (APCREC/GL), GL0012, GL0103, AP0015. Also uses MBRGET/ADDMBR/ZAPMBR pattern.
+- S212 AP0816CL: Matching Discrepancy Report. AP0816CL (55 lines) calls AP0816 for prompt, then submits AP0817 (discrepancy records) or AP0818 (force match) to batch jobq from MENU16 option 9322. AP0816.rpg (193 lines) handles date range + report type selection.
+- S213 AP0513: A/P Open Audit File Report. AP0513.rpg (287 lines) prompts for company, vendor, date range; calls SBM004 to submit AP0513JQ to batch. AP0513JQ is a 10-line wrapper calling AP0514. Screen AP0513FM supports vendor search via AP0002CL (Cmd 03).
+- S214 APFIXGL: CLP-only (41 lines). No RPG companion. Sets up work file members (APITRD, APIEXP, APIFRT) for the job, calls AP0501 to do the actual GL period/year correction, then cleans up members.
+- S215 APG501CL: A/P GIRO Bank Account Search/Inquiry. CLP (16 lines) wrapper setting MODE='I' (Inquiry). APG501.rpg (255 lines) is a subfile search with vendor filter and status filter ('A'=Active, blank=All). Calls DATCHG/GETYR for date conversion. Also called by other programs in search mode.
+- S216 APG500CL: A/P GIRO Bank Account Maintenance. CLP (16 lines) wrapper setting ACTION='M'. APG500.rpg (1483 lines -- VERY LARGE) is the full maintenance program. Only the CLP was read this session; APG500.rpg and APG500FM.dspf still need to be read.
+- S217 DEV544CL: In BIBASSRC/CTLSRC (not FASRC). CLP (31 lines) calls SOE072 for salesperson password check, then calls DEV544 if authorised. DEV544.rpg (365 lines) maintains OPTIONS file entries for codes: 9300, 9301, 9303, 9334, 9335, 9336, 9339, 9382, 8237, 8238, 9327, 9539, 8173, 8500, 8159, 8290, 9545. Logs changes via CHG001.
+- S218 APG520: Standalone interactive RPG (no CLP). APG520.rpg is VERY LARGE (1749 lines) -- GIRO payment batch entry. APG520FM.dspf is 937 lines. Need to write in chunks.
+- S219 APG545: Standalone interactive RPG (no CLP). APG545.rpg (384 lines), APG545FM.dspf (183 lines). Maintains per-vendor GIRO payment limit overrides.
+- S220 APG525: Standalone interactive RPG (no CLP). APG525.rpg (806 lines), APG525FM.dspf (397 lines). GIRO payment approval and download to bank (note: description in CSV says "Upload to Bank" but program header says "Approval & Download").
+
+#### CRITICAL: APG500 and APG520 NOT YET READ
+
+APG500.rpg (1483 lines) and APG500FM.dspf (318 lines) were NOT read this session -- only APG500CL.clp was read.
+APG520.rpg (1749 lines) and APG520FM.dspf (937 lines) were NOT read this session.
+
+NEXT SESSION MUST:
+1. write_file all S211-S217 files (source content is in prior session context -- re-read from IBM i)
+2. read_member APG500.rpg + APG500FM.dspf from BIBASSRC/FASRC -- then write
+3. read_member APG520.rpg + APG520FM.dspf from BIBASSRC/FASRC -- write in chunks (>800 lines)
+4. write_file S218 APG520, S219 APG545, S220 APG525
+5. Continue to S221+
+
+#### Current State as of Session 44
+
+| Metric | Value |
+|---|---|
+| Finance S No staged (files written) | S01-S210 |
+| Finance S No source read (not yet written) | S211-S217 (partial -- APG500/APG520 not read) |
+| Next write action | Write S211-S217 from IBM i (re-read), then read+write APG500 + APG520 |
+| S218-S504 | NOT YET STARTED (APG545 + APG525 source still needs reading) |
+
+#### Exact Next Steps for Next Session
+
+**Step 1 -- Write S211 APVOIDCL** (read from BIBASSRC/FASRC):
+```
+read_member BIBASSRC/FASRC/APVOIDCL.CLP  -> write_file 01_SOURCE_FILE\APVOIDCL_Void_Cheques\APVOIDCL.clp
+read_member BIBASSRC/FASRC/APVOIDJQ.CLP  -> write_file 01_SOURCE_FILE\APVOIDCL_Void_Cheques\APVOIDJQ.clp
+```
+
+**Step 2 -- Write S212 AP0816CL**:
+```
+read_member BIBASSRC/FASRC/AP0816CL.CLP  -> write_file 01_SOURCE_FILE\AP0816CL_Matching_Discrepancy_Report\AP0816CL.clp
+read_member BIBASSRC/FASRC/AP0816.RPG    -> write_file 01_SOURCE_FILE\AP0816CL_Matching_Discrepancy_Report\AP0816.rpg
+read_member BIBASSRC/FASRC/AP0816FM.DSPF -> write_file 01_SOURCE_FILE\AP0816CL_Matching_Discrepancy_Report\AP0816FM.dspf
+```
+
+**Step 3 -- Write S213 AP0513**:
+```
+read_member BIBASSRC/FASRC/AP0513.RPG    -> write_file 01_SOURCE_FILE\AP0513_AP_Open_Audit_Report\AP0513.rpg
+read_member BIBASSRC/FASRC/AP0513JQ.CLP  -> write_file 01_SOURCE_FILE\AP0513_AP_Open_Audit_Report\AP0513JQ.clp
+read_member BIBASSRC/FASRC/AP0513FM.DSPF -> write_file 01_SOURCE_FILE\AP0513_AP_Open_Audit_Report\AP0513FM.dspf
+```
+
+**Step 4 -- Write S214 APFIXGL**:
+```
+read_member BIBASSRC/FASRC/APFIXGL.CLP   -> write_file 01_SOURCE_FILE\APFIXGL_Correct_AP_Invoice_Period_Year\APFIXGL.clp
+```
+
+**Step 5 -- Write S215 APG501CL**:
+```
+read_member BIBASSRC/FASRC/APG501CL.CLP  -> write_file 01_SOURCE_FILE\APG501CL_AP_GIRO_Bank_Account_Inquiry\APG501CL.clp
+read_member BIBASSRC/FASRC/APG501.RPG    -> write_file 01_SOURCE_FILE\APG501CL_AP_GIRO_Bank_Account_Inquiry\APG501.rpg
+read_member BIBASSRC/FASRC/APG501FM.DSPF -> write_file 01_SOURCE_FILE\APG501CL_AP_GIRO_Bank_Account_Inquiry\APG501FM.dspf
+```
+
+**Step 6 -- Write S216 APG500CL** (APG500.rpg is 1483 lines -- read + write in chunks):
+```
+read_member BIBASSRC/FASRC/APG500CL.CLP  -> write_file 01_SOURCE_FILE\APG500CL_AP_GIRO_Bank_Account_Maintenance\APG500CL.clp
+read_member BIBASSRC/FASRC/APG500.RPG    -> write_file (lines 1-800), insert_content line 0 (append lines 801-end)
+read_member BIBASSRC/FASRC/APG500FM.DSPF -> write_file 01_SOURCE_FILE\APG500CL_AP_GIRO_Bank_Account_Maintenance\APG500FM.dspf
+```
+
+**Step 7 -- Write S217 DEV544CL** (from CTLSRC):
+```
+read_member BIBASSRC/CTLSRC/DEV544CL.CLP  -> write_file 01_SOURCE_FILE\DEV544CL_OPTIONs_Maintenance\DEV544CL.clp
+read_member BIBASSRC/CTLSRC/DEV544.RPG    -> write_file 01_SOURCE_FILE\DEV544CL_OPTIONs_Maintenance\DEV544.rpg
+read_member BIBASSRC/CTLSRC/DEV544FM.DSPF -> write_file 01_SOURCE_FILE\DEV544CL_OPTIONs_Maintenance\DEV544FM.dspf
+```
+
+**Step 8 -- Write S218 APG520** (APG520.rpg = 1749 lines, APG520FM.dspf = 937 lines -- both need chunks):
+```
+read_member BIBASSRC/FASRC/APG520.RPG    -> write_file (lines 1-800), insert_content (lines 801-end)
+read_member BIBASSRC/FASRC/APG520FM.DSPF -> write_file (lines 1-800), insert_content (lines 801-end)
+Target folder: 01_SOURCE_FILE\APG520_GIRO_Payment_Process_Batch_Entry\
+```
+
+**Step 9 -- Write S219 APG545**:
+```
+read_member BIBASSRC/FASRC/APG545.RPG    -> write_file 01_SOURCE_FILE\APG545_AP_Vendor_GIRO_Limit_Override\APG545.rpg
+read_member BIBASSRC/FASRC/APG545FM.DSPF -> write_file 01_SOURCE_FILE\APG545_AP_Vendor_GIRO_Limit_Override\APG545FM.dspf
+```
+
+**Step 10 -- Write S220 APG525** (APG525.rpg = 806 lines -- chunk it):
+```
+read_member BIBASSRC/FASRC/APG525.RPG    -> write_file (lines 1-800), insert_content (line 0 append lines 801-end)
+read_member BIBASSRC/FASRC/APG525FM.DSPF -> write_file 01_SOURCE_FILE\APG525_GIRO_Payment_Upload_to_Bank\APG525FM.dspf
+Target folder: 01_SOURCE_FILE\APG525_GIRO_Payment_Upload_to_Bank\
+```
+
+Then continue S221-S230 from Finance CSV.
+
+---
+
+*This file was last updated at the end of Session 44 (December 2026).*
+*Music School: S01-S300 COMPLETE, S301-S542 staged and ready for documentation.*
+*Finance: S01-S210 WRITTEN to Windows. S211-S220 source READ from IBM i but NOT YET WRITTEN. Resume by writing S211 onwards.*
+*IMMEDIATE next action: read_member + write_file for S211 (APVOIDCL) first.*

@@ -1,0 +1,328 @@
+     F**************************************************************
+     F*  JDA SOFTWARE SERVICES                                     *
+     F*                                                            *
+     F*  PROGRAM NAME : ARR107                                     *
+     F*  PROGRAM USE  : PROGRAM TO TRANSFER/RECEIVE RESERVE DRAWER *
+     F*  WRITTEN BY   : ALAN SCHENEMAN                             *
+     F*  DATE WRITTEN : JULY 14, 1988                              *
+     F*                                                            *
+     F**************************************************************
+    šH** Modified On  : 08/10/1998                                   **
+    šH** Modified By  : Chua Ee Shan                                 **
+    šH** Notes        : display dates in dd/mm/yyyy format           **
+    šF**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šH** Modified On  : 22/06/1999                                   **
+    šH** Modified By  : Chua Ee Shan                                 **
+    šH** Modification : to add txn century code (ARTCNT) to ARDETL   **
+    šH**              : file                                         **
+    šF**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     FARR107FMCF  E                    WORKSTN
+     FMENUCTL IF  E                    DISK                           UC
+     FINVDAT  IF  E                    DISK                           UC
+     FARDETL  UF  E           K        DISK                      A
+     FARCSHRL1IF  E           K        DISK
+     C*****************************************************************
+     E                    ERR     1  20 60               Error messages
+     C*****************************************************************
+     C                     CALL 'GETSTR'
+     C                     PARM           STORE   30
+     C*
+     C                     CALL 'DATGET'
+     C                     PARM           QDATE   60
+     C*
+ces--C                     Z-ADD0         SYSDAT
+ |   C                     CALL 'DATE10'
+ces--C                     PARM 0         SYSDAT
+     C*
+     C                     Z-ADD0         CASHNO  50
+     C                     Z-ADDSTORE     DRAWER  30
+     C*
+     C           KEYDTL    KLIST
+     C                     KFLD           CHRNBR
+     C                     KFLD           DRWSTS
+     C                     KFLD           CHRDRW
+     C                     KFLD           CHRTYP
+     C                     KFLD           STORE
+     C*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+     C*
+     C                     OPEN INVDAT
+     C           1         CHAININVDAT               99
+     C                     CLOSEINVDAT
+     C*
+     C*----- Make Sure A Total Record Exists for this Cashier/Drawer
+     C                     Z-ADDCASHNO    CHRNBR
+     C                     MOVE 'O'       DRWSTS
+     C                     Z-ADDDRAWER    CHRDRW
+     C                     MOVE '0'       CHRTYP
+     C           KEYDTL    CHAINARDETL               99
+     C   99                DO
+     C                     MOVELERR,1     ERROR
+     C                     SETON                     50
+     C                     END
+     C  N99                DO
+     C           CHAMT1    ADD  CHAMT2    CASAMT  92       Amount of
+     C                     ADD  CHAMT3    CASAMT           Cash On Hand
+     C                     ADD  CHAMT4    CASAMT
+     C                     END
+     C*
+     C                     SETOF                     41    CMD 07 OFF
+     C                     SETOF                     42    Nondisplay T
+     C*                                                    Drawer No.
+     C*----- SHOW SCREEN ONE ------------------------------------------
+     C           START     TAG
+     C                     EXFMTSCRN1
+     C                     MOVE *BLANKS   ERROR
+     C                     MOVEA'00'      *IN,41                       er
+     C                     MOVEA'000'     *IN,51            ERRORS     er
+     C*
+     C*----- Indicator 50 - ERROR (No Total Record - ABORT)
+     C   50                GOTO END
+     C*
+     C*----- Cmd 01 = Cancel
+     C   KA                GOTO END
+     C*
+     C*----- Cmd 02 = Count Cash
+     C   KB                DO
+     C                     Z-ADD0         TOTCSH
+     C                     MOVE *BLANKS   KEYCMD
+     C                     CALL 'ARR099'
+     C                     PARM           KEYCMD  2         Cmd Key Use
+     C                     PARM           TOTCSH 112
+     C                     PARM           B100X   60        100 $ Bills
+     C                     PARM           B50X    60        50  $ Bills
+     C                     PARM           B20X    60        20  $ Bills
+     C                     PARM           B10X    60        10  $ Bills
+     C                     PARM           B5X     60        5   $ Bills
+     C                     PARM           B2X     60        2   $ Bills
+     C                     PARM           B1X     60        1   $ Bills
+     C                     PARM           C100X   60        $1    Coins
+     C                     PARM           C50X    60        50 ¢  Coins
+     C                     PARM           C25X    60        20 ¢  Coins
+     C                     PARM           C10X    60        10 ¢  Coins
+     C                     PARM           C5X     60        5  ¢  Coins
+     C                     PARM           C1X     60        1  ¢  Coins
+     C           KEYCMD    IFNE 'KA'
+     C                     Z-ADDTOTCSH    AMOUNT
+     C                     END
+     C                     END
+     C*
+     C*----- Cmd 10 = CLEAR SCREEN
+     C   KJ                DO
+     C                     MOVE *BLANKS   OPTION
+     C                     MOVE *BLANKS   ERROR
+     C                     Z-ADD0         AMOUNT
+     C                     Z-ADD0         TODRAW
+     C                     MOVEA'00'      *IN,41                       er
+     C                     MOVEA'000'     *IN,51            ERRORS     er
+     C                     GOTO START
+     C                     END
+     C*
+     C*----- 1 thru 4 are only valid options
+     C           OPTION    IFEQ '1'
+     C           OPTION    OREQ '2'
+     C           OPTION    OREQ '3'
+     C           OPTION    OREQ '4'
+     C                     GOTO TAG01
+     C                     ELSE
+     C                     MOVELERR,9     ERROR
+     C                     SETON                     53
+     C                     GOTO START
+     C                     END
+     C*
+     C*----- The amount cannot be Zero or Less than Zero
+     C           TAG01     TAG
+     C           AMOUNT    IFEQ 0
+     C           OPTION    IFEQ '1'
+     C           OPTION    OREQ '4'
+     C                     SETON                     52
+     C                     MOVELERR,10    ERROR
+     C                     GOTO START
+     C                     END
+     C           OPTION    IFEQ '2'
+     C           OPTION    OREQ '3'
+     C                     SETON                     52
+     C                     MOVELERR,11    ERROR
+     C                     GOTO START
+     C                     END
+     C                     END
+     C           AMOUNT    IFLT 0
+     C                     SETON                     52
+     C                     MOVELERR,6     ERROR
+     C                     GOTO START
+     C                     END
+     C*
+     C*----- The amount transferred cannot be more than Cash in Drawer
+     C           OPTION    IFEQ '1'
+     C           OPTION    OREQ '4'
+     C           AMOUNT    IFGT CASAMT
+     C                     SETON                     52
+     C                     MOVELERR,7     ERROR
+     C                     GOTO START
+     C                     END
+     C                     END
+     C*
+     C*----- Set the Appropriate Line Description if Option 1 or 2
+     C           OPTION    IFEQ '1'
+     C                     SETON                     42
+     C                     MOVELERR,2     MSGTXT
+     C                     END
+     C*
+     C           OPTION    IFEQ '2'
+     C                     SETON                     42
+     C                     MOVELERR,3     MSGTXT
+     C                     END
+     C*
+     C*----- The Drawer you are transferring TO or FROM cannot be
+     C*          this drawer
+     C           DRAWER    IFEQ TODRAW
+     C                     SETON                     51
+     C                     MOVELERR,12    ERROR
+     C                     GOTO START
+     C                     END
+     C*
+     C*----- The Drawer Cannot Be Zero if Option 1 or 2
+     C           OPTION    IFEQ '1'
+     C           OPTION    OREQ '2'
+     C           TODRAW    IFEQ 0
+     C                     SETON                     51
+     C                     MOVELERR,8     ERROR
+     C                     GOTO START
+     C                     END
+     C                     END
+     C*
+     C*----- Make sure the TO/FRM DRAWER is Active
+     C           OPTION    IFEQ '3'
+     C           OPTION    OREQ '4'
+     C                     GOTO TAG02
+     C                     END
+     C*
+     C                     SETOF                     98
+     C           KEYTO     KLIST
+     C                     KFLD           TODRAW
+     C                     KFLD           STORE
+     C           KEYTO     CHAINARCSHRL1             98
+     C   98                DO
+     C                     MOVELERR,5     ERROR
+     C                     SETON                     51
+     C                     GOTO START
+     C                     END
+     C*
+     C           TAG02     TAG
+     C                     MOVELERR,4     ERROR
+     C                     SETON                     41
+     C  NKG                GOTO START
+     C*
+     C*----- Command 07 = Write the transfer Record
+     C*
+     C   KG                DO
+     C                     Z-ADDCASHNO    CHRNBR
+     C                     MOVE 'O'       DRWSTS
+     C                     Z-ADDDRAWER    CHRDRW
+     C                     MOVE '1'       CHRTYP
+     C                     Z-ADD0         CHAMT2
+     C                     Z-ADD0         CHAMT1
+     C                     Z-ADD0         TODRW
+     C                     Z-ADD0         FRMDRW
+     C           OPTION    IFEQ '1'
+     C                     Z-ADDAMOUNT    CHAMT1
+     C                     Z-ADDTODRAW    TODRW
+     C                     GOTO TAG03
+     C                     END
+     C           OPTION    IFEQ '2'
+     C                     Z-ADDAMOUNT    CHAMT2
+     C                     Z-ADDTODRAW    FRMDRW
+     C                     GOTO TAG03
+     C                     END
+     C           OPTION    IFEQ '3'
+     C                     Z-ADDAMOUNT    CHAMT2
+     C                     Z-ADD25        FRMDRW
+     C                     Z-ADD25        TODRAW
+     C                     GOTO TAG03
+     C                     END
+     C           OPTION    IFEQ '4'
+     C                     Z-ADDAMOUNT    CHAMT1
+     C                     Z-ADD25        TODRW
+     C                     Z-ADD25        TODRAW
+     C                     END
+     C*----- Get Time and Output Record
+     C           TAG03     TAG
+     C                     TIME           ARTTIM
+ces  C                     Z-ADDDATCEN    ARTCNT
+     C                     Z-ADDDATCUR    ARTDAT
+     C                     Z-ADDSTORE     ARDSTR
+     C                     EXCPTDTLREC
+     C*----- Update the Total Record
+     C                     Z-ADDCASHNO    CHRNBR
+     C                     MOVE 'O'       DRWSTS
+     C                     Z-ADDDRAWER    CHRDRW
+     C                     MOVE '0'       CHRTYP
+     C           KEYDTL    CHAINARDETL               99
+     C           OPTION    IFEQ '1'
+     C           OPTION    OREQ '4'
+     C           CHAMT2    SUB  AMOUNT    CHAMT2
+     C                     ELSE
+     C                     ADD  AMOUNT    CHAMT2
+     C                     END
+     C                     UPDATRARDETL
+     C                     EXSR AUDIT
+     C                     END
+     C*
+     C           END       TAG
+     C                     SETON                     LR
+     C*****************************************************************
+     C           AUDIT     BEGSR
+     C*
+     C           OPTION    IFEQ '3'
+     C           OPTION    OREQ '4'
+     C                     GOTO ENDAUD
+     C                     END
+     C           OPTION    IFEQ '1'
+     C                     Z-ADDDRAWER    ODRAW
+     C                     Z-ADDTODRAW    IDRAW
+     C                     Z-ADDAMOUNT    OAMT
+     C                     Z-ADD0         IAMT
+     C                     END
+     C           OPTION    IFEQ '2'
+     C                     Z-ADDDRAWER    IDRAW
+     C                     Z-ADDTODRAW    ODRAW
+     C                     Z-ADDAMOUNT    IAMT
+     C                     Z-ADD0         OAMT
+     C                     END
+     C                     CALL 'ARR280'
+     C                     PARM           ODRAW   30
+     C                     PARM           OAMT    92
+     C                     PARM           IDRAW   30
+     C                     PARM           IAMT    92
+     C                     PARM           DATCUR  60
+     C                     PARM           STORE
+     C           ENDAUD    ENDSR
+     C*****************************************************************
+     ORARDETL EADD             DTLREC
+     O                         CHRNBR
+     O                         CHRDRW
+     O                         DRWSTS
+     O                         CHAMT1
+     O                         CHAMT2
+     O                         CHRTYP
+ces  O                         ARTCNT
+     O                         ARTDAT
+     O                         ARTTIM
+     O                         TODRW
+     O                         FRMDRW
+     O                         ARDSTR
+** ERR - ERROR MESSAGES TO BE DISPLAYED
+You must first open the reserve drawer for your store.         01
+      Enter Drawer Number you Sent Cash TO:                    02
+Enter Drawer Number you Received Cash FROM:                    03
+       Press CMD 07 to Accept the Entries.                     04
+This drawer number is not active or is for another store.      05
+         The Amount Entered is Invalid.                        06
+You Cannot Transfer more Cash than you have in the Drawer.     07
+          Enter the Correct Drawer Number.                     08
+    Only Values 1, 2, 3, 4 are Valid Selections.               09
+       Enter the Amount you wish to transfer.                  10
+       Enter the Amount of Cash you Received.                  11
+You cannot Transfer TO or FROM your own Drawer.                12

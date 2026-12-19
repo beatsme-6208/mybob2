@@ -1,0 +1,250 @@
+     F**************************************************************
+     F*  PROGRAM NAME : COPY FROM ARR228                           *
+     F*  PROGRAM USE  : MAINTAIN BAD PAY CUSTOMER MASTER FILE      *
+     F*  WRITTEN BY   : LIM SWEE ANN                               *
+     F*  DATE WRITTEN : MARCH 05, 2013                             *
+     F*                                                            *
+     F**************************************************************
+     FSOE754FMCF  E                    WORKSTN
+     FMENUCTL IF  E                    DISK                           UC
+     FINVDAT  IF  E                    DISK                           UC
+     FSOEBPM  UF  E           K        DISK                      A
+     FARCUST  IF  E           K        DISK
+     FARRUSR  IF  E           K        DISK
+     E*****************************************************************
+     E                    MSG     1   6 60
+     C*****************************************************************
+     C           *ENTRY    PLIST
+     C                     PARM           INUSER  50
+     C                     PARM           INCST#  90
+     C*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+     C*
+    šC* Get the screen system date with the century inclusive
+     C                     CALL 'DATE10'
+     C                     PARM           SCDATE           With Century
+     C*
+     C                     OPEN INVDAT
+     C           1         CHAININVDAT               99
+     C                     CLOSEINVDAT
+     C*
+     C                     Z-ADD0         BPMCUS
+     C                     Z-ADDINCST#    BPMCUS
+     C                     Z-ADD0         INCST#
+     C*
+     C                     MOVE *BLANKS   ARNAME
+     C           INUSER    CHAINARRUSR               99
+     C           ARCLMT    IFNE 'Y'
+     C                     EXFMTSCRN3
+     C                     GOTO END
+     C                     END
+     C*
+     C           BPMCUS    IFNE 0
+     C                     SETON                     20
+     C                     GOTO CHKCUS
+     C                     END
+     C*
+     C           START     TAG
+     C                     EXFMTSCRN1
+     C                     MOVEL*BLANKS   ERROR
+     C                     SETOF                     2122
+     C*
+     C*----- Cmd 01 = End
+     C   KA                DO
+     C           BPMCUS    CHAINSOEBPM               9997
+     C  N99N97             EXCPTDUMMY
+     C                     GOTO END
+     C                     END
+     C*
+     C*----- Cmd 02 = Alpha Search.
+     C   KB                DO
+     C                     Z-ADDBPMCUS    INCUST
+ ck  C                     CALL 'ARR830'
+     C                     PARM           INCUST  90
+     C                     PARM 'Y'       ALLOW   1
+     C                     PARM           OUTINV  80
+     C           INCUST    CABEQ0         START
+     C                     Z-ADDINCUST    BPMCUS
+     C                     END
+     C*
+     C*----- Cmd 03 = Credit Limit Search
+     C   KC                DO
+     C                     Z-ADDBPMCUS    INCUST
+     C                     CALL 'SOE755'
+     C                     PARM           INCUST
+     C                     PARM 'Y'       SELYN   1
+     C           INCUST    CABEQ0         START
+     C                     Z-ADDINCUST    BPMCUS
+     C                     END
+     C*
+     C*----- Cmd 05 = Print File
+     C   KE                DO
+     C****                 CALL 'ARR232'
+     C                     END
+     C*
+     C           BPMCUS    CABEQ0         START
+     C*
+     C*----- Validate the Customer Numebr
+     C           CHKCUS    TAG
+     C           BPMCUS    CHAINARCUST               99
+     C   99                DO
+     C                     SETON                     21
+     C                     MOVELMSG,1     ERROR
+     C                     GOTO START
+     C                     END
+     C*
+ces--C  N99                DO
+ |   C           CACTIV    IFNE 'A'
+ |   C                     SETON                     21
+ |   C                     MOVELMSG,6     ERROR
+ |   C                     GOTO START
+ |   C                     ENDIF                           cactiv<>'a'
+ces--C                     ENDDO                           n99
+     C*
+     C*----- Get the Customers Name
+     C                     EXSR GETNAM
+     C*
+     C*----- Is the record already there?
+     C                     SETOF                     51
+     C           RETRY     TAG
+     C           BPMCUS    CHAINSOEBPM               9997
+     C   97                DO
+     C                     MOVE *BLANKS   PGMNAM
+     C                     MOVE *BLANKS   FILNAM
+     C                     MOVEL'ARR228'  PGMNAM
+     C                     MOVEL'SOEBPM'  FILNAM
+     C                     MOVE 'N'       CMD01
+     C                     MOVELMSG,2     WRNMSG
+     C                     CALL 'DEV500'
+     C                     PARM           CMDKEY  1
+     C                     PARM           PGMNAM 10
+     C                     PARM           FILNAM 10
+     C                     PARM           CMD01   1
+     C                     PARM           WRNMSG 60
+     C           CMDKEY    IFEQ '1'
+     C                     GOTO RETRY
+     C                     ELSE
+     C                     GOTO RETRY
+     C                     END                             END IF CMDKY
+     C                     END                             END DO 97
+     C*
+     C  NKG                GOTO START
+     C*
+     C   99                DO
+     C                     SETON                     51
+     C                     Z-ADDDATCUR    BPMDAT
+     C                     Z-ADDDATCEN    BPMCEN
+     C                     TIME           BPMTIM
+     C                     Z-ADDINUSER    BPMCID
+     C                     MOVEL'A'       BPMSTS
+     C                     Z-ADD0         BPMUCN
+     C                     Z-ADD0         BPMUDT
+     C                     Z-ADD0         BPMUTI
+     C                     Z-ADD0         BPMUID
+     C                     MOVEL*BLANK    BPMRMK
+     C                     EXCPTADDREC
+     C           RETRY1    TAG
+     C           BPMCUS    CHAINSOEBPM               9997
+     C   97                DO
+     C                     MOVE *BLANKS   PGMNAM
+     C                     MOVE *BLANKS   FILNAM
+     C                     MOVEL'SOE754'  PGMNAM
+     C                     MOVEL'SOEBPM'  FILNAM
+     C                     MOVE 'N'       CMD01
+     C                     MOVELMSG,2     WRNMSG
+     C                     CALL 'DEV500'
+     C                     PARM           CMDKEY  1
+     C                     PARM           PGMNAM 10
+     C                     PARM           FILNAM 10
+     C                     PARM           CMD01   1
+     C                     PARM           WRNMSG 60
+     C           CMDKEY    IFEQ '1'
+     C                     GOTO RETRY1
+     C                     ELSE
+     C                     GOTO RETRY1
+     C                     END                             END IF CMDKY
+     C                     END                             END DO 97
+     C                     END
+     C*
+     C*****************************************************************
+     C*
+     C                     MOVELBPMRMK    SCRRMK
+     C                     MOVELBPMSTS    SCRSTS
+     C*
+     C           TAG02     TAG
+     C*
+     C                     EXFMTSCRN2
+     C                     SETOF                     22
+ces  C                     SETOF                     2425
+     C                     MOVEL*BLANKS   ERROR
+     C*
+     C   KA                DO
+     C   51                DELETRSOEBPM
+     C           BPMCUS    CHAINSOEBPM               9997
+     C  N99N97N51          EXCPTDUMMY
+     C*----- if the customer number was passed in, then get out.
+     C   20                GOTO END
+     C                     GOTO START
+     C                     END
+     C   KY                DO
+     C                     DELETRSOEBPM
+     C*----- if the customer number was passed in, then get out.
+     C   20                GOTO END
+     C                     GOTO START
+     C                     END
+     C*
+     C  NKG                GOTO TAG02
+     C*
+     C*----- Cmd 07 = Accept the update
+     C*
+     C                     MOVELSCRRMK    BPMRMK
+     C                     MOVELSCRSTS    BPMSTS
+     C                     Z-ADDDATCUR    BPMUDT
+     C                     Z-ADDDATCEN    BPMUCN
+     C                     TIME           BPMUTI
+     C                     Z-ADDARNUMB    BPMUID
+     C                     UPDATRSOEBPM
+     C*
+     C*----- if the customer number was passed in, then get out.
+     C   20                GOTO END
+     C*
+     C                     GOTO START
+     C*
+     C           END       TAG
+     C                     RETRN
+     C*****************************************************************
+     C           GETNAM    BEGSR
+     C                     MOVEL*BLANKS   NAME1
+     C           CSBUSN    IFNE *BLANKS
+     C                     MOVELCSBUSN    NAME1
+     C                     ELSE
+     C                     CALL 'ARR004'
+     C                     PARM           CSFRST
+     C                     PARM           CSLAST
+     C                     PARM           CSMAID
+     C                     PARM           NAME1
+     C                     END
+     C                     ENDSR
+     C*****************************************************************
+     ORSOEBPM E                DUMMY
+     ORSOEBPM EADD             ADDREC
+     O                         BPMCUS
+     O                         BPMCEN
+     O                         BPMDAT
+     O                         BPMTIM
+     O                         BPMCID
+     O                         BPMUCN
+     O                         BPMUDT
+     O                         BPMUID
+     O                         BPMRMK
+     O                         BPMSTS
+     O*****************************************************************
+** MSG 89012345678901234567890123456789012345678901234567890
+The customer number you entered is invalid - try again!         01
+Determine who is using this file before you press Cmd 07        02
+Credit Term Days exceeded the Maximum Term Days allowed.        03
+Additional Term Days must be 0 if Credit Term Days is 0.        04
+Additional Term Days cannot > than Credit Term Days.            05
+               Inactive Customers not allowed.                  06

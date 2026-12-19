@@ -1,0 +1,242 @@
+    šF**************************************************************
+    šH* Created On  : 04/04/2000                                   *
+    šH* SA          : Bin Abdullah                                 *
+    šH* NOTES       : POS Other Income Report (Misc Charge Code)   *
+    šH*             : OR Sales Order Misc Charge Income Report     *
+    šH* Constraints : POSHDR status = '3'-Processed                *
+    šH*             : POSDTL SKU# <= 999                           *
+    šH*             : INVCHG Misc Charge Code < 300 (for POS only) *
+    šH**************************************************************
+     FINV917FMCF  E                    WORKSTN
+     FMENUCTL IF  E                    DISK                           UC
+     E****************************************************************
+     E                    MSG     1   8 60
+     I****************************************************************
+     I            DS
+     I                                        1   70DSFDAT
+     I                                        1   10DSFRCN
+     I                                        2   70DSFRDT
+     I            DS
+     I                                        1   70DSTDAT
+     I                                        1   10DSTOCN
+     I                                        2   70DSTODT
+     C****************************************************************
+     C*
+    šC* LOCSL AND MISCSL attrib could be 'ALL' or 'MUL' 4 multi sel
+    šC* Call from a CL
+     C           *ENTRY    PLIST
+     C                     PARM           INCTYP  1
+     C                     PARM           FRDATE  70
+     C                     PARM           TODATE  70
+     C                     PARM           LOCSL   3        Loc Sel
+     C                     PARM           MISCSL  3        Misc Code Sel
+     C                     PARM           RTYPE1  1
+     C                     PARM           RTYPE2  1
+     C                     PARM           CANCOD  2        'KA' if Cancel
+     C*
+     C                     EXSR HSEKPG                     Init
+     C*
+     C           START     TAG
+     C                     EXFMTSCRN1
+     C                     MOVEL*BLANKS   ERROR
+     C                     MOVEA'00000'   *IN,20           Date Checker
+     C*
+     C***** Cmd 01 = Return
+     C   KA                DO                              CMD 01
+     C                     MOVEL'KA'      CANCOD
+     C                     GOTO END
+     C                     ENDDO                           END DO (KA)
+     C*
+     C***** Cmd 03 = Misc Code Selection
+     C   KC                DO                              CMD 05
+     C                     CALL 'INV916'
+     C                     PARM           MISCCD  3
+     C                     PARM           INCTYP
+     C           MISCCD    IFEQ *BLANKS
+     C                     MOVELMSG,3     MISTYP 20
+     C                     GOTO START
+     C                     ENDIF
+     C           MISCCD    IFEQ 'ALL'
+     C                     MOVELMSG,1     MISTYP 20
+     C                     ENDIF
+     C           MISCCD    IFEQ 'MUL'
+     C                     MOVELMSG,2     MISTYP
+     C                     ENDIF
+     C                     ENDDO                           END DO
+     C*
+     C***** Cmd 05 = Location Search/Sel
+     C   KE                DO                              CMD 05
+     C                     CALL 'INV877'
+     C                     PARM 'S'       INTYPE  1
+     C                     PARM 'S'       OTTYPE  1
+     C                     PARM *BLANKS   CANCOD  2
+     C           CANCOD    CABNE'KG'      START
+     C                     MOVELMSG,2     LOCTYP
+     C                     ENDDO                           END DO
+     C*
+     C*=-=-=-=-=-=-=-=-=-=-=-=
+     C*   VALIDITY CHECKS
+     C*=-=-=-=-=-=-=-=-=-=-=-=
+     C*
+    šC* Validate misc income type
+     C           INCTYP    IFNE '1'
+     C           INCTYP    ANDNE'2'
+     C                     MOVELMSG,6     ERROR
+     C                     SETON                     20
+     C                     GOTO START
+     C                     ENDIF
+     C*
+    šC* Reformat the 'Date From' to exclude the century
+     C                     CALL 'DAT505'
+     C                     PARM 0         CENTRY  10       Century
+     C                     PARM 0         DATEFR  60       6 Digit date
+     C                     PARM           SNFRDT           Date From
+     C                     Z-ADDCENTRY    DSFRCN
+     C*
+     C                     CALL 'DATCHG'
+     C                     PARM DATEFR    INDATE
+     C                     PARM 'DMY'     INFORM
+     C                     PARM 'SYS'     OTFORM
+     C                     PARM           OTDATE  60
+     C                     PARM           OTCENT  10
+     C* Validate Date From format
+     C                     CALL 'IDATE'
+     C                     PARM           OTDATE
+     C                     PARM           ERRYN   1
+     C                     PARM 'SYS'     FORMAT  3
+     C           ERRYN     IFEQ 'Y'
+     C                     MOVELMSG,4     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDIF
+     C*
+    šC* Reformat the Date To - to exclude the century
+     C                     CALL 'DAT505'
+     C                     PARM 0         CENTRY           Century
+     C                     PARM 0         DATETO  60       6 Digit date
+     C                     PARM           SNTODT           Date To
+     C                     Z-ADDCENTRY    DSTOCN
+     C*
+     C                     CALL 'DATCHG'
+     C                     PARM DATETO    INDATE
+     C                     PARM 'DMY'     INFORM
+     C                     PARM 'SYS'     OTFORM
+     C                     PARM           OTDATE
+     C                     PARM           OTCENT
+     C* Validate Date To
+     C                     CALL 'IDATE'
+     C                     PARM           OTDATE
+     C                     PARM           ERRYN   1
+     C                     PARM 'SYS'     FORMAT  3
+    šC*
+     C           ERRYN     IFEQ 'Y'
+     C                     MOVELMSG,4     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C* Change all date format to YMD
+     C                     CALL 'DATCHG'
+     C                     PARM           DATEFR
+     C                     PARM 'SYS'     INFORM
+     C                     PARM 'YMD'     OTFORM
+     C           DSFRDT    PARM           OTDATE
+     C                     PARM           OTCENT
+     C*
+     C                     CALL 'DATCHG'
+     C                     PARM           DATETO
+     C                     PARM 'SYS'     INFORM
+     C                     PARM 'YMD'     OTFORM
+     C           DSTODT    PARM           OTDATE
+     C                     PARM           OTCENT
+     C*
+    šC* Validate the date entries
+     C           DSFRCN    IFGT DSTOCN
+     C           DSFDAT    ORGT DSTDAT
+     C                     MOVELMSG,5     ERROR
+     C                     SETON                     2122
+     C                     GOTO START
+     C                     ENDIF
+     C*
+    šC* Validate report selection entry
+     C           LOCTYP    IFEQ MSG,3
+     C           MISTYP    OREQ MSG,3
+     C                     MOVELMSG,8     ERROR
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C           RTYPE1    IFNE 'X'
+     C           RTYPE1    ANDNE' '
+     C                     MOVELMSG,7     ERROR
+     C                     SETON                     23
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C           RTYPE2    IFNE 'X'
+     C           RTYPE2    ANDNE' '
+     C                     MOVELMSG,7     ERROR
+     C                     SETON                     24
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C           RTYPE1    IFEQ *BLANK
+     C           RTYPE2    ANDEQ*BLANK
+     C                     MOVELMSG,7     ERROR
+     C                     SETON                     23
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C  NKG                GOTO START
+     C*
+     C***** Cmd 07 = Accept Selections
+     C*
+     C                     Z-ADDDSFDAT    FRDATE
+     C                     Z-ADDDSTDAT    TODATE
+     C*
+     C           END       TAG
+     C                     SETON                     LR
+     C*****************************************************************
+     C* HSEKPG - HOUSEKEEPING SUBROUTINE        (FIRST TIME PASS)
+     C*****************************************************************
+     C           HSEKPG    BEGSR
+     C*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+     C***
+    šC* Get the screen system date with the century inclusive
+     C                     CALL 'DATE10'
+     C                     PARM           SCDATE           With Century
+     C*
+     C                     Z-ADD*ZEROS    CURDAT  60
+     C                     Z-ADD*ZEROS    CURCEN  10
+    šC*
+     C                     CALL 'GETDAT'
+     C                     PARM           QDATE   60
+    šC*
+     C                     CALL 'DATCHG'
+     C                     PARM QDATE     INDATE  60
+     C                     PARM 'SYS'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C           CURDAT    PARM           OTDATE  60
+     C           CURCEN    PARM           OTCENT  10
+     C*
+    šC* Default 'To Date' field to today
+     C                     Z-ADDSCDATE    SNTODT           To Date
+    šC*
+     C                     MOVELMSG,3     MISTYP           Misc Code
+     C                     MOVELMSG,3     LOCTYP           Loc Sel (Mult)
+     C*
+     C                     MOVEL*BLANKS   CANCOD
+     C*
+     C                     ENDSR
+     C*****************************************************************
+** MSG
+* All Selections *                                           01
+* Multi Selections *                                         02
+* No Selection *                                             03
+                    Invalid date entered.                    04
+          To Date cannot be earlier than From Date.          05
+        Valid entry for misc income type is 1 or 2           06
+          Invalid entry. Type 'X' for your selection         07
+  Please enter the location or misc code selection           08

@@ -1,0 +1,293 @@
+     F**************************************************************
+     F*                                                            *
+     F*  PROGRAM NAME : SOE558                                     *
+     F*  PROGRAM USE  : INVOICE COMMENTS ENTRY - SUBFILE           *
+     F*  WRITTEN BY   : SWEE ANN                                   *
+     F*  DATE WRITTEN : 17/09/97                                   *
+     F**************************************************************
+    šH* MODIFIED ON   : 7th Dec 99                                   *
+    šH* SA            : Bin Abdullah                                 *
+    šH* REQ           : Y2K Modification                             *
+    šH***************************************************************
+    šH* MODIFIED ON   : 07/11/2001                                   *
+    šH* SA            : LIM SWEE ANN                                 *
+    šH* REQ           : ADD IN CONTROL WHEREBY ONCE PRINTED          *
+    šH*                 ONLY SUPERVISOR CAN CHANGE THE COMMENT       *
+    šH***************************************************************
+     FSOE558FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN2
+     FMENUCTL IF  E                    DISK                           UC
+     FMENUPRF IF  E           K        DISK
+     FSOECMT  UF  E           K        DISK                      A
+     FARCNTR  IF  E           K        DISK
+     FARCUST  IF  E           K        DISK
+     FARSLSP  IF  E           K        DISK
+     E*
+     E                    ERR     1   2 60
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+    šI** user id
+     I           SDS
+     I                                      254 263 USERID
+     C*****************************************************************
+     C           *ENTRY    PLIST
+     C                     PARM           INCNBR
+     C*
+     C*----- Likes
+     C           *LIKE     DEFN CTNUMB    INCNBR
+     C           *LIKE     DEFN SOSEQ#    HIGH
+     C*
+     C*----- key list
+     C*
+     C           KY1       KLIST
+     C                     KFLD           INVOIC
+     C*
+     C                     Z-ADD12        SCRNSZ  30       Screen Size
+     C                     MOVE *BLANKS   NAME01
+     C*
+     C                     OPEN MENUCTL                    Open and
+     C           1         CHAINMENUCTL              99    Read once
+     C                     CLOSEMENUCTL                    Only Titles
+     C***
+    šC* Get the screen system date with the century inclusive
+     C                     CALL 'DATE10'
+     C                     PARM           SCDATE           With Century
+     C*
+     C                     MOVEL'C'       PRTCHK
+     C                     Z-ADD0         MENUSR           user staff #
+     C           USERID    CHAINMENUPRF              99
+     C           MENUSR    CHAINARSLSP               98
+     C  N98                DO
+     C                     MOVELSPSUPR    PRTCHK  1
+     C                     ENDDO
+    šC*
+     C                     SETOF                     10
+     C           INCNBR    IFNE 0
+     C                     SETON                     10
+     C                     Z-ADDINCNBR    INVOIC
+     C*
+     C           INVOIC    CHAINARCNTR               98
+     C  N98                DO
+     C*
+     C           SPNUMB    CHAINARSLSP               97
+     C  N97                DO
+     C                     MOVELSPNAME    STAFF
+     C                     ENDDO
+     C*
+     C           PRTCHK    IFEQ 'C'
+     C           CTPRNT    IFNE 'N'
+     C           CTPRNT    ANDNE' '
+     C                     SETON                     21
+     C                     MOVELERR,2     ERROR
+     C**                   GOTO START
+     C                     ENDIF
+     C                     ENDIF
+     C*
+     C                     ENDDO
+     C*
+     C           CSNUMB    CHAINARCUST               96
+     C  N96                EXSR GETNAM
+     C*
+     C                     ELSE
+     C                     Z-ADD0         INVOIC
+     C                     ENDIF
+     C*
+     C                     EXSR NEWOPT
+     C*
+     C*----- Show Screen
+     C           START     TAG
+     C                     WRITESCRN3
+     C                     EXFMTSCRN1
+     C                     MOVE *BLANK    ERROR
+     C                     SETOF                     21
+     C*
+     C*----- Cmd 01 - Return
+     C   KA                DO
+     C                     GOTO END
+     C                     END
+     C*
+     C*----- Cmd 03 = Invoice Search
+     C   KC                DO
+     C                     CALL 'SOE004'
+     C                     PARM           CTNUMX  80
+     C                     PARM           CSNUMB
+     C                     PARM 'Y'       ALLOWX  1
+     C                     PARM           INVDIS  20
+     C           CTNUMX    CABEQ0         START
+     C                     Z-ADDCTNUMX    INVOIC
+     C                     SETON                     02
+     C                     END
+     C*
+     C           INVOIC    IFEQ 0
+     C                     GOTO START
+     C                     ELSE
+     C*
+     C           INVOIC    CHAINARCNTR               98
+     C  N98                DO
+     C           SPNUMB    CHAINARSLSP               97
+     C  N97                DO
+     C                     MOVELSPNAME    STAFF
+     C                     ENDDO
+     C*
+     C           PRTCHK    IFEQ 'C'
+     C           CTPRNT    IFNE 'N'
+     C           CTPRNT    ANDNE' '
+     C                     SETON                     21
+     C                     MOVELERR,2     ERROR
+     C                     GOTO START
+     C                     ENDIF
+     C                     ENDIF
+     C*
+     C           CSNUMB    CHAINARCUST               96
+     C  N96                EXSR GETNAM
+     C                     ENDDO
+     C*
+     C   98                DO
+     C                     SETON                     21
+     C                     MOVELERR,1     ERROR
+     C                     MOVEL*BLANKS   NAME01
+     C                     GOTO START
+     C                     ENDDO
+     C                     ENDIF
+     C*
+     C           CHKCOD    TAG
+     C*
+     C                     Z-ADDSFLLOC    SFSTRT           START DISPLY
+     C*
+     C*----------------------------------------------------------------
+     C* Rollup Key Activated, Load Next Page
+     C   03                DO
+     C                     EXSR ROLLUP
+     C                     GOTO START
+     C                     END
+     C*
+     C   02                DO
+     C                     EXSR NEWOPT
+     C                     GOTO START
+     C                     END
+     C*
+     C*-----  Cmd 07 - Accept Records
+     C  NKG                GOTO START
+     C                     EXSR FILOUT                      Write File
+     C*
+     C           END       TAG
+     C                     SETON                     LR
+     C*****************************************************************
+     C* Retrieve File information from TEXT Detail
+     C           NEWOPT    BEGSR
+     C*
+     C                     Z-ADD0         RRN     50
+     C                     Z-ADD0         SAVRRN  50
+     C                     Z-ADD0         HLDRRN  50
+     C                     Z-ADD0         SFSTRT
+     C                     Z-ADD0         HIGH
+     C*
+     C           KY1       SETLLSOECMT
+     C                     SETON                     50
+     C                     WRITESCRN1
+     C                     SETOF                     505155
+     C*
+     C*----- Start the sub-file
+     C           INLOOP    TAG
+     C                     SETOF                     55
+     C           KY1       READESOECMT                   55
+     C   55                GOTO FILLER
+     C*
+     C                     ADD  1         RRN
+     C                     ADD  1         HIGH
+     C                     Z-ADDSOSEQ#    SEQ#
+     C                     MOVELSOSPEC    INVTXT
+     C                     WRITESCRN2
+     C*
+     C                     GOTO INLOOP
+     C*
+     C*------ Fill Subfile to a multiple of 12
+     C           FILLER    TAG
+     C*
+     C           RRN       IFLT 99
+     C                     ADD  1         RRN
+     C                     ADD  1         HIGH
+     C                     MOVEL*BLANKS   INVTXT
+     C                     Z-ADDHIGH      SEQ#
+     C                     WRITESCRN2
+     C           RRN       DIV  SCRNSZ    TSTAMT  50
+     C                     MVR            TSTREM 115 9999
+     C   99                GOTO FILLER
+     C                     ENDIF
+     C*
+     C                     Z-ADD1         SFSTRT
+     C                     Z-ADDRRN       SAVRRN
+     C*
+     C                     SETOF                     55
+     C                     ENDSR
+     C*****************************************************************
+     C*----- Create 12 more blank sub-file records
+     C           ROLLUP    BEGSR
+     C                     Z-ADDSAVRRN    RRN
+     C           1         DO   SCRNSZ
+     C           RRN       IFEQ 99
+     C                     GOTO MAXLIN
+     C                     ENDIF
+     C                     ADD  1         RRN
+     C                     ADD  1         HIGH
+     C                     Z-ADDHIGH      SEQ#
+     C                     MOVEL*BLANKS   INVTXT
+     C                     WRITESCRN2
+     C                     END
+     C*
+     C           MAXLIN    TAG
+     C                     Z-ADDRRN       SFSTRT
+     C                     Z-ADDRRN       SAVRRN
+     C*
+     C                     ENDSR
+     C*****************************************************************
+     C* Write File information back into Complaint Text File
+     C           FILOUT    BEGSR
+     C*
+     C*----- Delete old
+     C           KY1       SETLLSOECMT               55
+     C           *IN55     DOUEQ'1'
+     C           KY1       READESOECMT                   55
+     C  N55                DELETRSOECMT
+     C                     END
+     C*
+     C*----- write new comment text
+     C*
+     C                     Z-ADD1         RRN
+     C                     Z-ADD0         SOSEQ#
+     C           1         DO   HIGH      RRN
+     C*
+     C           RRN       CHAINSCRN2                99
+     C  N99                DO
+     C*
+     C           INVTXT    IFNE *BLANKS
+     C                     Z-ADDINVOIC    CTNUMB
+     C                     ADD  1         SOSEQ#
+     C                     MOVELINVTXT    SOSPEC
+     C                     WRITERSOECMT
+     C                     END
+     C                     END
+     C           SOSEQ#    IFEQ 99
+     C                     GOTO ENDOUT
+     C                     END
+     C                     END
+     C*
+     C           ENDOUT    ENDSR
+     C*****************************************************************
+     C           GETNAM    BEGSR
+     C                     MOVE *BLANKS   NAME01
+     C           CSBUSN    IFNE *BLANKS
+     C                     MOVELCSBUSN    NAME01
+     C                     ELSE
+     C                     CALL 'ARR004'
+     C                     PARM           CSFRST
+     C                     PARM           CSLAST
+     C                     PARM           CSMAID
+     C                     PARM           NAME01
+     C                     END
+     C*
+     C                     ENDSR
+     C*****************************************************************
+**
+                 This invoice is not valid.
+      This invoice has been printed, get Supervisor to help !

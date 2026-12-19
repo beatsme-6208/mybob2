@@ -1,0 +1,295 @@
+     F*****************************************************************
+     F*    THIS PROGRAM WAS WRITTEN BY J.D. ARMSTRONG ON -  6/24/86   *
+     F*****************************************************************
+     F*  PROGRAM DOES THE FOLLOWING:                                  *
+     F*      INQUIRE INTO APHIST BY CHECK NUMBER                      *
+     F*    ALSO ALLOWS DELETION BY CHECK NUMBER IF 'DELETE' PASSED.   *
+     F*                                                               *
+     F* MODIFIED: ADDED BANK# FIELD TO SCRN  ROBERT J. MURRAY 10/4/88*
+     F*****************************************************************
+    cF*****************************************************************
+    cF* MODIFIED ON : 24/06/93                                        *
+    cF* PROGRAMMER  : KONG CHEE KWAN (CATHERINE)                      *
+    cF* NOTES       : AT CALC SUB-ROUTINE CHAIN APHISTL1 INSTEAD      *
+    cF*               APHIST TO GET INDIVIDUAL CHEQUE PAYMENT INFO.   *
+    cF*             : CALCULATE AIDSPR BASE ON AIORIG                 *
+    cF*             : CALCULATE AIAMT BY ADDING AIDISC TO AINET       *
+    cF*****************************************************************
+    cF* Modified On  : 10 Feb 95                                      *
+    cF* Modified By  : Lee Lay Eng                                    *
+    cF* Modification : Modified the screen display and allowed the    *
+    cF*                'I' inquiry function key to work properly.     *
+    cF*****************************************************************
+    cH* Modified By  : Lee Lay Eng                                    *
+    cH* Modified On  : 22 Jun 95                                      *
+    cH* Modification : To call AP0831 if selection for the enquiry is *
+    cH*                selected                                       *
+    cF*****************************************************************
+    cH* Modified On  : 8 Dec 95                                       *
+    cH* Modified By  : Lee Lay Eng                                    *
+    cH* Modification : To add parameter Chq#, Bank Account & Payment  *
+    cH*                method when calling AP0831.                    *
+    cH*****************************************************************
+    cH*  DATE MODIFIED :  8th August 1997                             *
+    cH*  MODIFIED BY   :  Jacinta Kong                                *
+    cH*  NOTES         :  Add Batch# to parameter list of AP0831.     *
+    cH*****************************************************************
+    cH*  Modified On   :  27/01/1999                                  *
+    cH*  Modified By   :  Chua Ee Shan                                *
+    cH*  Modification  :  to display dates in dd/mm/yyyy format       *
+    cH*****************************************************************
+    cH*  Modified On   :  09/02/1999                                  *
+    cH*  Modified By   :  Chua Ee Shan                                *
+    cH*  Modification  :  to display payment method                   *
+    cH*****************************************************************
+    cH** Modified On  : 11/07/2011                                   **
+    cH** Modified By  : Chua Ee Shan                                 **
+    cH** Modification : to display company name from glcnty file     **
+    cH*****************************************************************
+    cF*===  File Specifications  =====================================*
+     FAP0046FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN2
+     FMENUCTL IF  E                    DISK
+     FAPHISTL1UF  E           K        DISK
+     FAPADST  UF  E           K        DISK
+     FAPSUPP  IF  E           K        DISK
+     FGLCNTL  IF  E           K        DISK
+ces  FGLCNTY  IF  E           K        DISK
+     FOPTIONS IF  E           K        DISK
+     FAPBANK  IF  E           K        DISK
+    cE*===  Array Specifications  ====================================*
+     E                    AR          6  1
+    cI*===  Input Specifications  ====================================*
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+    cC*===  Calculation Specifications  ==============================*
+    cC* Parameter Passed List
+     C           *ENTRY    PLIST
+     C                     PARM           DELETE  8
+     C*
+    cC*--------------  Initialization  -------------------------------*
+     C           DELETE    COMP 'DELETE  '               75
+     C                     Z-ADD12        SCRNSZ  30
+     C*
+     C           1         CHAINMENUCTL              99
+     C*
+     C           *LIKE     DEFN AIDTIV    INDATE
+     C           *LIKE     DEFN AIDTIV    OTDATE
+     C*
+    cC* Get the default company number
+     C                     CALL 'GETCMP'
+     C                     PARM           MENCMP  30
+     C*
+ces--C                     Z-ADD0         SYSDAT
+ |   C                     CALL 'DATE10'
+ces--C                     PARM 0         SYSDAT
+     C*
+    cC* Get the default company Name
+     C           MENCMP    CHAINGLCNTL               99
+     C*
+ces  C                     MOVEL*BLANK    GCYNAM
+ces  C           MENCMP    CHAINGLCNTY               97
+     C*
+    cC* Key Lists
+     C           KEYH      KLIST
+     C                     KFLD           MENCMP
+     C                     KFLD           INBNK
+     C                     KFLD           INCHQ
+     C*
+     C           KEYBNK    KLIST
+     C                     KFLD           MENCMP
+     C                     KFLD           INBNK
+     C*
+     C           KEYDST    KLIST
+     C                     KFLD           AINUM
+     C                     KFLD           AIINV
+     C                     KFLD           AIPYNO
+     C*
+     C                     EXSR NEWOPT
+     C*
+    cC*---------------------------------------------------------------*
+    cC* Mainline Processing
+    cC*---------------------------------------------------------------*
+    cC* Screen 1
+    cC           START     TAG
+     C*
+     C                     WRITESCRN3
+     C                     EXFMTSCRN1                      SCRN1
+     C*
+    cC*--------------  Cmd 01 = Return  ------------------------------*
+     C   KA                GOTO END
+     C*
+    cC*--------------  New options Entered  --------------------------*
+     C   02                DO
+     C                     EXSR NEWOPT
+     C                     GOTO START
+     C                     ENDDO
+     C*
+    cC* See if there was a selection (If subfile not empty)
+     C*
+  ---C           *IN51     IFEQ '1'
+ |   C                     SETOF                     56
+ |   C                     READCSCRN2                    56
+ | --C           *IN56     DOWEQ'0'
+ ||  C*
+ || -C           SEL       IFEQ 'I'
+ ||| C           *INKA     ANDNE'1'
+ ||| C*
+ ||| C                     MOVE 'HIST'    APTYP   4
+ ||| C*
+ ||| C                     CALL 'AP0831'
+ ||| C                     PARM           AICMP
+ ||| C                     PARM           AITYPE
+ ||| C                     PARM           AINUM
+ ||| C                     PARM           AIINV
+ ||| C                     PARM           AIPYNO
+ ||| C                     PARM           APTYP
+ ||| C                     PARM           AIBANK
+ ||| C                     PARM           AICHQ
+ ||| C                     PARM           AIMTHD
+ ||| C                     PARM           AIBACH
+ || -C                     ENDIF
+ ||  C*
+ ||  C                     MOVE ' '       SEL
+ ||  C                     UPDATSCRN2
+ ||  C*
+ ||  C                     READCSCRN2                    56
+ | --C                     ENDDO                           END DO 56
+  ---C                     ENDIF                           END IF 51
+     C*
+    cC*--------------  Cmd 24 = Delete  ------------------------------*
+     C*
+   --C   51 75 KY          DO
+  |  C           KEYH      SETLLAPHISTL1
+  |  C           ZAPPO     TAG
+  |  C                     SETOF                     55
+  |  C           KEYH      READEAPHISTL1                 55
+  | -C  N55                DO
+  || C                     DELETAPHISTL1
+  || C           KEYDST    CHAINAPADST               99    DELETE
+  || C  N99                EXSR DISTRO                     DISTRIBUTION
+  || C                     GOTO ZAPPO
+  | -C                     ENDDO
+  |  C                     EXSR NEWOPT
+   --C                     ENDDO
+     C*
+     C                     GOTO START
+     C*
+    cC           END       TAG
+     C                     SETON                     LR
+     C*
+    cC*---------------------------------------------------------------*
+    cC* Subroutine  : NEWOPT                                          *
+    cC* Description : New Search Field entered ?                      *
+    cC*---------------------------------------------------------------*
+     C           NEWOPT    BEGSR
+     C*
+    -C           INBNK     IFEQ 0
+   | C           1004      CHAINOPTIONS              99
+   | C                     MOVE CTLQNV    INBNK
+    -C                     ENDIF
+     C*
+     C                     MOVE *BLANK    APBNAM
+     C           KEYBNK    CHAINAPBANK               99
+     C*
+     C                     Z-ADD0         TOTCHK
+     C                     MOVE *BLANK    ASNAME
+     C                     MOVE *BLANK    AITYPE
+     C                     MOVE *BLANK    AINUM
+     C*
+    cC* Find the upper limists of search
+    cC* Set to first record
+     C           KEYH      SETLLAPHISTL1
+     C*
+     C                     Z-ADD0         RRN     50
+     C                     Z-ADD0         SAVRRN  50
+     C                     SETON                     50
+     C*
+     C                     WRITESCRN1
+     C                     SETOF                     505155
+     C                     EXSR LDSFLE
+     C*
+     C                     ENDSR
+     C*
+    cC*---------------------------------------------------------------*
+    cC* Subroutine  : LDSFLE                                          *
+    cC* Description : Subroutine (Load 1 page of subfile)             *
+    cC*---------------------------------------------------------------*
+     C           LDSFLE    BEGSR
+     C*
+     C                     Z-ADDSAVRRN    RRN
+     C*
+    cC           READER    TAG
+     C                     SETOF                     55
+     C           KEYH      READEAPHISTL1                 55
+   --C           *IN55     IFEQ '0'
+  |  C*
+ces  C                     Z-ADD0         XINVDT  60
+  |  C                     CALL 'DATCHG'
+  |  C                     PARM AIDTIV    INDATE
+  |  C                     PARM 'YMD'     INFORM  3
+  |  C                     PARM 'SYS'     OTFORM  3
+  |  C           XINVDT    PARM           OTDATE
+  |  C                     PARM           OTCENT  10
+     C*
+ces--C                     CALL 'DAT505'
+ |   C                     PARM           AICNIV
+ |   C                     PARM           XINVDT
+ces--C                     PARM 0         XXNVDT
+     C*
+ces  C                     Z-ADD0         XPYDAT  60
+  |  C                     CALL 'DATCHG'
+  |  C                     PARM AIDTPY    INDATE
+  |  C                     PARM 'YMD'     INFORM  3
+  |  C                     PARM 'SYS'     OTFORM  3
+  |  C           XPYDAT    PARM           OTDATE
+  |  C                     PARM           OTCENT  10
+     C*
+ces--C                     CALL 'DAT505'
+ |   C                     PARM           AICNPY
+ |   C                     PARM           XPYDAT
+ces--C                     PARM 0         XXYDAT
+     C*
+  |  C                     ADD  1         RRN
+  |  C           AIAMT     SUB  AIDISC    AINET   92
+  |  C                     ADD  AINET     TOTCHK
+  |  C*
+  | cC* Allow display of subfile if at least 1 record read
+  | -C           RRN       IFEQ 1
+  || C           AINUM     CHAINAPSUPP               98
+  || C                     SETON                     51
+  | -C                     ENDIF
+  |  C*
+  |  C                     MOVE *BLANK    SEL
+  |  C*
+  |  C                     Z-ADD0         AIDSPR  42
+  |  C*
+  | -C           AIAMT     IFNE 0
+  || C           AIDISC    DIV  AIORIG    WORK54  54
+  || C           WORK54    MULT 100       AIDSPR    H
+  | -C                     ENDIF
+  |  C*
+  |  C                     WRITESCRN2
+  |  C                     GOTO READER
+   --C                     ENDIF
+     C*
+     C                     Z-ADD1         SFSTRT
+     C                     Z-ADDRRN       SAVRRN
+     C*
+     C                     ENDSR
+     C*
+    cC*---------------------------------------------------------------*
+    cC* Subroutine  : DISTRO                                          *
+    cC* Description : Get the details from APADST file                *
+    cC*---------------------------------------------------------------*
+     C           DISTRO    BEGSR
+     C*
+     C           KEYDST    SETLLAPADST
+     C                     SETOF                     56
+     C           KEYDST    READEAPADST                   56
+     C           *IN,56    DOWEQ'0'
+     C                     DELETAPADST
+     C           KEYDST    READEAPADST                   56
+     C                     END
+     C*
+     C                     ENDSR

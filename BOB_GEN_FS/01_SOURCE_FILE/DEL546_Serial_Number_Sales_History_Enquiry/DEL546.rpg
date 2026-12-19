@@ -1,0 +1,365 @@
+    šH**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     H** Program Name : DEL546                                       **
+    šH** Created On   : 11/04/2003                                   **
+    šH** Created By   : LIM SWEE ANN                                 **
+    šH** Notes        : inquiry by SERIAL NUMBER                     **
+    šH**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     FDEL546FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN2
+     FDELREDL3IF  E           K        DISK
+     FARCNTR  IF  E           K        DISK
+     FARCUST  IF  E           K        DISK
+     FARSLSP  IF  E           K        DISK
+     FDELREC  IF  E           K        DISK
+     FINVDAT  IF  E                    DISK                           UC
+     FINVMST  IF  E           K        DISK
+     FITMTRK  IF  E           K        DISK
+     FTBLCUS  IF  E           K        DISK
+     FMENUCTL IF  E                    DISK                           UC
+     FMENUPRF IF  E           K        DISK
+    šE**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     E                    ERR     1   4 53                 error msg
+    šI**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šI** subfile
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+    šI** user id
+     I           SDS
+     I                                      254 263 USERID
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šC*
+     C                     EXSR INIT                       initialise
+     C                     EXSR NEWOPT                     new sel opt
+    šC*
+    ˜C           START     TAG
+     C                     WRITESCRN3                      screen 3
+     C                     EXFMTSCRN1                      screen 1
+    šC*
+     C                     MOVEA'0000'    *IN,20
+     C                     MOVEL*BLANK    ERROR            error msg
+    šC*
+    šC** cmd 01 = return
+    šC*
+     C   KA                GOTO END                        end of pgm
+    šC*
+    šC*
+     C                     EXSR VALDTA                     valdt entry
+    šC*
+    šC** new search field
+    šC*
+     C*****                Z-ADDSFLLOC    SFSTRT           sfl start
+    šC*
+     C   02                DO
+     C                     EXSR NEWOPT                     new sel opt
+     C                     Z-ADD1         SFSTRT           sfl start
+     C                     GOTO START                      start of pgm
+     C                     ENDDO                           02
+    šC*
+    šC** rollup key activated, load next page of subfile
+    šC*
+     C   03                DO
+     C                     EXSR LDSFLE                     load subfile
+     C                     GOTO START                      start of pgm
+     C                     ENDDO                           03
+    šC*
+    šC** see if there is a selection made (subfile not empty)
+    šC*
+     C  N51                GOTO START                      start of pgm
+    šC*
+    šC** process detail records
+    šC*
+     C                     READCSCRN2                    98
+     C           *IN98     DOWEQ'0'
+    šC*
+    šC** invalid selection field
+    šC*
+     C           SEL       IFNE 'I'                        invoice inq
+     C*
+     C           IND33     IFEQ '1'
+     C                     SETON                     33
+     C           IND71     IFEQ '0'
+     C                     SETOF                     33
+     C                     ENDIF
+     C                     ELSE
+     C                     SETOF                     33
+     C                     ENDIF
+    šC*
+     C                     MOVEL*BLANK    SEL              sel field
+     C                     UPDATSCRN2                      upd screen 2
+     C                     GOTO START                      start of pgm
+     C                     ENDIF                           sel<>'i'
+    šC*
+    šC** sel = 'i' -> branch to contract detail inquiry
+    šC*
+     C           SEL       IFEQ 'I'
+    šC*
+     C           ACCESS    IFEQ 'N'
+     C                     MOVELERR,3     ERROR            error msg
+     C                     UPDATSCRN2                      upd screen 2
+     C                     GOTO START                      start of pgm
+     C                     ELSE                            access<>'n'
+     C                     CALL 'SOE007'
+     C                     PARM           CTNUMB           invoice #
+     C                     ENDIF                           access='n'
+    šC*
+     C           CTNUMB    CHAINARCNTR               99
+     C  N99                DO
+     C           CUSTYP    CHAINTBLCUS               98
+     C  N98                DO
+     C           CUSWRI    IFNE 'R'
+     C                     MOVEL'1'       IND33
+     C                     ELSE
+     C                     MOVEL'0'       IND33
+     C                     ENDIF
+     C*
+     C           IND33     IFEQ '1'
+     C                     SETON                     33
+     C           IND71     IFEQ '0'
+     C                     SETOF                     33
+     C                     ENDIF
+     C                     ELSE
+     C                     SETOF                     33
+     C                     ENDIF
+    šC*
+     C                     ENDDO
+     C                     ENDDO                           n99
+    šC*
+     C                     ENDIF                           sel='i'
+    šC*
+     C                     MOVEL*BLANK    SEL              sel field
+     C                     UPDATSCRN2                      upd screen 2
+    šC*
+     C                     READCSCRN2                    98
+     C                     ENDDO                           *in98='0'
+    šC*
+     C                     GOTO START                      start of pgm
+    šC*
+    ˜C           END       TAG
+     C                     SETON                     LR
+    šC*
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    ˜C** init -- initialisation                                      **
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           INIT      BEGSR
+    šC*
+    šC** initialise variables
+    šC*
+     C                     Z-ADD6         SCRNSZ  50       screen size
+    šC*
+     C           KEYSER    KLIST
+     C                     KFLD           XSER#
+    šC*
+    šC** menu control file
+    šC*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+    šC*
+    šC** retrieve current date
+    šC*
+     C                     OPEN INVDAT
+     C           1         CHAININVDAT               99
+     C                     CLOSEINVDAT
+     C*
+    šC* Get the screen system date with the century inclusive
+     C                     CALL 'DATE10'
+     C                     PARM           SCDATE           With Century
+    šC*
+     C                     Z-ADD*ZEROS    CNTR
+     C                     MOVEL*BLANK    XSER#
+    šC*
+    šC** retrieve user staff no.
+    šC*
+     C           USERID    CHAINMENUPRF              99
+     C  N99                Z-ADDMENUSR    STAFF#  50       salesperson#
+    šC*
+    šC*
+     C                     SETOF                     71
+     C           STAFF#    CHAINARSLSP               66
+     C  N66                DO
+     C           SPSUPR    IFEQ 'C'
+     C                     SETON                     71
+     C                     MOVEL'1'       IND71
+     C                     ELSE
+     C                     MOVEL'0'       IND71
+     C                     ENDIF
+     C                     ENDDO
+     C*
+     C                     ENDSR                           init
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    ˜C** ldsfle -- load one page of subfile                          **
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           LDSFLE    BEGSR
+    šC*
+     C                     Z-ADDSAVRRN    RRN              line #
+    šC*
+    ˜C           NXTELV    TAG
+     C                     SETOF                     55
+     C           KEYSER    READEDELREDL3                 55
+    šC*
+     C  N55                DO
+    šC*
+     C                     MOVEL'0'       IND33
+     C           DRDCTR    CHAINARCNTR               99
+     C  N99                DO
+     C           CUSTYP    CHAINTBLCUS               98
+     C  N98                DO
+     C           CUSWRI    IFNE 'R'
+     C                     MOVEL'1'       IND33
+     C           IND71     IFEQ '0'
+     C                     MOVEL'0'       IND33
+     C                     ENDIF
+     C                     ENDIF
+     C                     ENDDO
+     C                     ENDDO                           n99
+     C*
+     C           IND33     IFEQ '1'
+     C                     SETON                     33
+     C                     ELSE
+     C                     SETOF                     33
+     C                     ENDIF
+    šC*
+    šC*
+    šC** check salesperson's accessibility to invoices
+    šC*
+     C                     CALL 'SOE563'
+     C                     PARM           CTSTR#           sales store#
+     C                     PARM           SPNUMB           salesperson#
+     C                     PARM *BLANK    ACCESS           access y/n?
+    šC*
+    šC** skip those sku which is less than 10000
+    šC*
+     C           DRDSKU    IFLT 10000
+     C                     GOTO NXTELV
+     C                     ENDIF                             sku<10000
+    šC*
+    šC** skip those sku with QTY = 0
+    šC*
+     C           DRDCQT    IFEQ 0
+     C                     GOTO NXTELV
+     C                     ENDIF
+    šC*
+     C           DRDSKU    CHAININVMST               96
+     C   96                DO
+     C                     GOTO NXTELV
+     C                     ENDDO
+    šC*
+    šC** check if sku is a serial item
+    šC*
+     C           DRDSKU    CHAINITMTRK               99
+     C   99                DO
+     C                     GOTO NXTELV                     next arcdtl
+     C                     ENDDO
+    šC*
+    šC** retrieve sku description & model
+    šC*
+     C                     MOVEL*BLANK    IDESCR           description
+     C                     MOVEL*BLANK    IVNDP#           model
+     C           DRDSKU    CHAININVMST               99
+    šC*
+    šC** retrieve d/i no.
+    šC*
+     C                     Z-ADD0         SLSDAT
+     C                     Z-ADD0         DRNUMB           d/i #
+     C           DRDNUM    CHAINDELREC               99
+     C*
+     C           DRTCDT    IFNE 0
+     C*
+     C                     CALL 'DATCHG'
+     C                     PARM DRTCDT    INDATE  60
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C                     PARM           OUTDAT  60
+     C                     PARM           OCENT   10
+     C*
+    šC* Reformat the payment start date to include the century
+     C                     CALL 'DAT505'
+     C                     PARM           OCENT
+     C                     PARM           OUTDAT
+     C                     PARM 0         SLSDAT
+     C*
+     C                     ENDIF
+    šC*
+    šC** retrieve customer's name
+    šC*
+     C                     MOVEL*BLANK    XCUSNM 30        cust name
+     C           DRCUST    CHAINARCUST               99
+     C  N99                DO
+    šC*
+     C           CSBUSN    IFNE *BLANK
+     C                     MOVELCSBUSN    XCUSNM           cust name
+     C                     ELSE                            csbusn=' '
+     C                     CALL 'ARR004'
+     C                     PARM           CSFRST           1st name
+     C                     PARM           CSLAST           middle/last
+     C                     PARM           CSMAID           last/maiden
+     C                     PARM *BLANK    XCUSNM           cust name
+     C                     ENDIF                           csbusn<>' '
+    šC*
+     C                     MOVELXCUSNM    CUSTNM           cust name
+     C                     ENDDO                           n99
+    šC*
+    šC** retrieve salesperson's name
+    šC*
+     C                     MOVEL*BLANK    SLSNAM           slsper name
+     C           SPNUMB    CHAINARSLSP               99
+     C  N99                MOVELSPNAME    SLSNAM           slsper name
+    šC*
+     C                     Z-ADDDRDPRI    UTNET
+     C*
+     C  N51                SETON                     51
+    šC*
+     C                     ADD  1         RRN              line #
+     C                     ADD  1         CNTR    50
+     C                     MOVEL*BLANK    SEL              sel field
+    šC*
+     C                     WRITESCRN2                      screen 2
+    šC*
+     C           CNTR      IFLT 5
+     C                     GOTO NXTELV
+     C                     END
+     C*
+     C  N55                ENDDO                           n55
+    šC*
+     C                     Z-ADD*ZEROS    CNTR
+     C                     Z-ADDRRN       SFSTRT           sfl start
+     C                     Z-ADDRRN       SAVRRN           tot lines/pg
+    šC*
+     C                     ENDSR                           ldsfle
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    ˜C** newopt -- new selection option                              **
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           NEWOPT    BEGSR
+    šC*
+     C           KEYSER    SETLLDELREDL3
+    šC*
+     C                     Z-ADD0         RRN     50       line #
+     C                     Z-ADD0         SAVRRN  50       tot lines/pg
+     C                     SETON                     50
+     C                     WRITESCRN1                      screen 1
+     C                     SETOF                     505155
+    šC*
+     C                     EXSR LDSFLE                     load subfile
+     C                     Z-ADD1         SFSTRT           sfl start
+    šC*
+     C                     ENDSR                           newopt
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    ˜C** valdta -- validate entries                                  **
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C           VALDTA    BEGSR
+    šC*
+    šC** validate serial_items_only
+    šC*
+     C           XSER#     IFEQ *BLANK
+     C                     SETON                     21
+     C                     MOVELERR,1     ERROR            error msg
+     C                     GOTO START                      start of pgm
+     C                     ENDIF
+    šC*
+     C                     ENDSR                           valdta
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+** ERR 8901234567890123456789012345678901234567890123
+             This field must be entered.                   01
+                   Invalid entry.                          02
+NOT authorised to see the details of this Invoice no.      03
+ Please enter SKU !                                        04

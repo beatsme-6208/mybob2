@@ -1,0 +1,462 @@
+    šH**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     H** Program Name : SOE560                                       **
+    šH** Created On   : 06/11/1997                                   **
+    šH** Created By   : Lim Swee Ann                                 **
+    šH** Yamaha Req   :                                              **
+    šH** Notes        : Customer O/S Credit Term Inquiry             **
+    šF**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šH** Modified On : 05/01/1998                                    **
+    šH** Modified By : Chua Ee Shan                                  **
+    šH** Notes       : add in a new parameter INQUIRY to be passed   **
+    šH**               in to program, indicating whether detail      **
+    šH**               inquiry is allowed or not                     **
+    šF**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šH* MODIFIED ON  : 7th Dec 99                                     *
+    šH* SA           : Bin Abdullah                                   *
+    šH* REQ          : Y2K Modification                               *
+    šH*****************************************************************
+     FSOE560FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN2
+     FMENUCTL IF  E                    DISK                           UC
+     FARCUST  IF  E           K        DISK
+     FINVDAT  IF  E                    DISK                           UC
+     FARCNTRL1IF  E           K        DISK
+     FARSLSP  IF  E           K        DISK
+     FDELRECL1IF  E           K        DISK
+     FARDETLLEIF  E           K        DISK
+    šE**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     E                    MSG     1   1 60
+    šI**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+     I           SDS
+     I*           PROGRAM DATA STRUCTURE
+     I                                      244 253 QJOBN                 System
+     I                                      254 263 QUSER                 System
+     I            DS
+     I                                        1   10CUTCEN
+     I                                        2   70CUTDAT
+     I                                        1   70DATE1
+     I            DS
+     I                                        1   10DATCEN
+     I                                        2   70DATCUR
+     I                                        1   70DATE2
+    šC**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C*
+     C* PASS IN A PARAMATER THAT WILL BE FILLED WITH THE 'SELECTED'
+     C*
+     C           *ENTRY    PLIST
+     C                     PARM           INCUS#
+ces  C                     PARM           INQURY  1        inquiry y/n?
+     C*
+     C                     OPEN INVDAT
+     C           1         CHAININVDAT               99
+     C                     CLOSEINVDAT
+     C***
+    šC* Get the screen system date with the century inclusive
+     C                     CALL 'DATE10'
+     C                     PARM           SCDATE           With Century
+    šC*
+     C           *LIKE     DEFN CSNUMB    INCUS#
+     C*
+     C           INCUS#    IFNE 0
+     C                     Z-ADDINCUS#    CUS#
+     C                     ENDIF
+     C*
+ces--C           INQURY    IFEQ 'Y'
+ |   C                     SETON                     10
+ |   C                     ELSE                            inqury<>'y'
+ |   C                     SETOF                     10
+ces--C                     ENDIF                           inqury='y'
+     C*
+     C                     MOVEA'000'     *IN,20
+     C                     MOVEL*BLANKS   OVRYN
+     C                     MOVEL*BLANKS   SEL
+     C                     MOVEL*BLANKS   INVSTS
+     C                     MOVEL*BLANKS   INVTYP
+     C                     Z-ADD*ZEROS    SA#
+     C                     Z-ADD*ZEROS    TERM
+     C                     Z-ADD*ZEROS    DIDATE
+     C                     Z-ADD0         DATDUE
+     C                     Z-ADD0         TOTPAY
+     C                     Z-ADD*ZEROS    TOTDI
+     C                     Z-ADD*ZEROS    STAFF#
+     C*
+     C                     Z-ADD5         SCRNSZ  30       SCREEN SIZE
+     C                     MOVE *ZEROS    RRN     50
+     C                     MOVE *ZEROS    SAVRRN  50
+     C                     SETON                     50
+     C                     WRITESCRN1
+     C                     WRITESCRN3
+     C                     SETOF                     505155
+     C*
+     C                     OPEN MENUCTL                    OPEN AND
+     C           1         CHAINMENUCTL              99    READ ONCE
+     C                     CLOSEMENUCTL                    ONLY-TITLES
+     C*                                                    BEG/FILE
+     C           CUS#      IFNE 0
+     C                     EXSR NEWOPT                     POSITION AT
+     C                     Z-ADD1         SFSTRT
+     C                     END
+     C*                                                    BEG/FILE
+     C           START     TAG
+     C                     WRITESCRN3
+     C                     EXFMTSCRN1
+     C*
+     C                     MOVEA'000'     *IN,20
+     C                     MOVEL*BLANK    ERROR
+     C   KA                GOTO END                        CMD 01-END
+     C*
+     C*
+     C*  CMD 05 CUSTOMER ANALYSIS
+     C*
+     C   KE                DO
+     C           *LIKE     DEFN CDEUSR    USER#
+     C                     Z-ADD0         USER#
+     C                     MOVEL*BLANKS   USER
+     C                     MOVEL'N'       XSEL    1
+     C                     CALL 'ARR970'
+     C                     PARM CUS#      CSNUMB
+     C                     PARM           USER#
+     C                     PARM           USER   30
+     C                     PARM           XSEL
+     C                     GOTO START
+     C                     ENDDO
+     C*
+     C*
+     C*  CMD 03 CUSTOMER ALPHA SEARCH
+     C*
+     C   KC                DO
+     C                     MOVE 'Y'       ALLOW   1
+     C                     CALL 'ARR830'
+     C                     PARM           CUS#
+     C                     PARM           ALLOW
+     C                     PARM           OUTINV  80
+     C           CUS#      IFNE 0
+     C           CUS#      CHAINARCUST               99
+     C  N99                DO
+     C                     EXSR GETNAM
+     C                     MOVELNAME1     CUSNAM
+     C                     ENDDO
+     C                     EXSR NEWOPT                     POSITION AT
+     C                     Z-ADD1         SFSTRT
+     C                     GOTO START
+     C                     END
+     C                     END
+     C*
+     C           CUS#      IFEQ 0
+     C                     EXSR CLRSUB
+     C                     GOTO START
+     C                     ELSE
+     C           CUS#      CHAINARCUST               99
+     C  N99                DO
+     C                     EXSR GETNAM
+     C                     MOVELNAME1     CUSNAM
+     C                     ENDDO
+     C   99                DO
+     C                     MOVEL*BLANK    CUSNAM
+     C                     SETON                     21
+     C                     MOVELMSG,1     ERROR
+     C                     GOTO START
+     C                     ENDDO
+     C*
+     C                     ENDIF
+     C*
+     C           LOAD      TAG
+     C                     Z-ADDSFLLOC    SFSTRT           START DISPLY
+     C*
+     C*-------------------------------------------------------
+     C* NEW SEARCH FIELD ENTERED?
+     C*
+     C* INDICATOR 02 - ONE OR MORE FIELDS ON SCRN1/4 CHANGED.
+     C*
+     C   02                DO                              02 = CHG ON SCR
+     C                     EXSR NEWOPT                     RESET FILE
+     C                     Z-ADD1         SFSTRT
+     C                     GOTO START
+     C                     END
+     C*
+     C*-------------------------------------------------------
+     C* ROLLUP KEY ACTIVATED, LOAD NEXT PAGE
+     C*
+     C* INDICATOR 03 MEANS THE ROLLUP KEY WAS PRESSED AND SUB-FILE
+     C* WAS FULL, THEREFORE, FILL UP ANOTHER SUBFILE PAGE.
+     C*
+     C   03                DO
+     C                     EXSR LDSFLE
+     C                     GOTO START
+     C                     END
+     C*
+     C*-------------------------------------------------------
+     C* SEE IF THERE WAS A SELECTION (IF SUBFILE NOT EMPTY)
+     C*
+     C  N51                GOTO START                       NO DETAIL
+     C*                                                     RECORDS
+     C*----------------------------------------------------------------
+     C* PROCESS DETAIL RECORDS - FIND OUT IF ANY WERE SELECTED
+     C*
+     C                     SETOF                     99
+     C                     READCSCRN2                    99
+     C           *IN,99    DOWEQ'0'
+     C*
+     C* INVOICE DETAIL INQUIRY
+     C           SEL       IFEQ 'I'
+     C                     CALL 'SOE007'
+     C                     PARM           SA#
+     C                     MOVE *BLANK    SEL
+     C                     UPDATSCRN2
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C                     READCSCRN2                    99
+     C                     END                             END DO 99
+     C*
+     C                     GOTO START
+     C*
+     C           END       TAG
+     C                     SETON                     LR
+      *================================================================
+     C* A NEW SELECTION OPTION WAS SPECIFIED SO GO AND REDISPLAY THE
+     C* SUBFILE
+     C*
+     C           NEWOPT    BEGSR
+     C*
+     C           KEYSA     KLIST
+     C                     KFLD           CUS#
+     C*
+     C           KEYSA     SETLLARCNTRL1
+     C*
+     C                     Z-ADD0         TOTOS
+     C                     MOVEA'000'     *IN,25
+     C                     MOVE *ZEROS    RRN     50
+     C                     MOVE *ZEROS    SAVRRN  50
+     C                     SETON                     50
+     C                     WRITESCRN1
+     C*                    WRITESCRN3
+     C                     SETOF                     505155
+     C*
+     C*    LOAD ONE PAGE OF SUBFILE
+     C*
+     C                     EXSR LDSFLE
+     C*
+     C                     ENDSR
+      *================================================================
+     C* LDSFLE - LOAD ONE PAGE OF SUBFILE.                               *
+     C           LDSFLE    BEGSR
+     C*
+     C                     Z-ADDSAVRRN    RRN
+     C*
+     C           READER    TAG
+     C                     SETOF                     55
+     C           KEYSA     READEARCNTRL1                 55
+     C*
+     C  N55                DO
+     C*
+     C           CTPRST    IFEQ 'Y'
+     C                     GOTO READER
+     C                     ENDIF
+     C*
+     C           CTSTAT    IFNE '5'
+     C           CTSTAT    ANDNE'6'
+     C                     GOTO READER
+     C                     ENDIF
+     C*
+     C                     MOVEL'Y'       WITHIN
+     C                     Z-ADD0         DITOT
+     C                     Z-ADD0         PAYAMT 152
+     C                     Z-ADDCTNUMB    PAYINV  80
+     C                     EXSR GETPAY
+     C                     Z-ADDPAYAMT    TOTPAY
+     C                     EXSR GETDI
+     C                     Z-ADDDITOT     TOTDI
+     C           WITHIN    IFEQ 'Y'
+     C                     GOTO READER
+     C                     ENDIF
+     C                     Z-ADDOUTINV    SA#
+     C                     Z-ADDCSTERM    TERM
+     C                     Z-ADDCTAM99    OSAMT
+     C                     ADD  CTAM99    TOTOS
+     C*
+     C                     CALL 'DATCHG'
+     C                     PARM DRTCDT    INDATE  60                   rt date
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C                     PARM           OTDATE  60
+     C                     PARM           OTCENT  10
+     C*
+    šC* Reformat the DI date to include the century
+     C                     CALL 'DAT505'
+     C                     PARM           OTCENT
+     C                     PARM           OTDATE
+     C                     PARM 0         DIDATE
+     C*
+     C*
+     C                     CALL 'DATCHG'
+     C                     PARM CUTDAT    INDATE  60                   rt date
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C                     PARM           OTDATE  60
+     C                     PARM           OTCENT  10
+     C*
+    šC* Reformat the Due date to include the century
+     C                     CALL 'DAT505'
+     C                     PARM           OTCENT
+     C                     PARM           OTDATE
+     C                     PARM 0         DATDUE
+     C*
+     C                     Z-ADDSPNUMB    STAFF#
+     C           STAFF#    CHAINARSLSP               93
+     C  N93                MOVELSPNAME    STAFNM
+     C*
+     C                     MOVELCTSTAT    INVSTS
+     C                     MOVELCTTYPE    INVTYP
+     C           POSTAR    IFNE ' '
+     C                     MOVELPOSTAR    OVRYN
+     C                     ELSE
+     C                     MOVEL'N'       OVRYN
+     C                     ENDIF
+     C*
+     C  N51                SETON                     51
+     C                     ADD  1         RRN
+     C                     ADD  1         CNTR    20
+     C*
+     C                     MOVE *BLANK    SEL
+     C                     WRITESCRN2
+     C*
+     C                     GOTO READER
+     C  N55                END
+     C*
+     C           ENDLDS    TAG
+     C*                    Z-ADD*ZEROS    CNTR
+     C*                    Z-ADDRRN       SFSTRT
+     C                     Z-ADD1         SFSTRT
+     C                     Z-ADDRRN       SAVRRN
+     C*
+     C                     ENDSR
+      *================================================================
+     C           CLRSUB    BEGSR
+     C                     MOVE *ZEROS    RRN     50
+     C                     MOVE *ZEROS    SAVRRN  50
+     C                     SETON                     50
+     C                     WRITESCRN1
+     C                     WRITESCRN3
+     C                     SETOF                     505155
+     C                     ENDSR
+     C*================================================================
+     C           GETNAM    BEGSR
+     C                     MOVE *BLANKS   NAME1  40
+     C           CSBUSN    IFNE *BLANKS
+     C                     MOVELCSBUSN    NAME1
+     C                     ELSE
+     C                     CALL 'ARR004'
+     C                     PARM           CSFRST
+     C                     PARM           CSLAST
+     C                     PARM           CSMAID
+     C                     PARM           NAME1
+     C                     ENDIF
+     C*
+     C                     ENDSR
+      *==================================================================
+     C*
+     C* Get all past payment against the SA
+     C*-------------------------------------------------------------
+     C           GETPAY    BEGSR
+     C*
+     C           DETKEY    KLIST
+     C                     KFLD           CUS#
+     C                     KFLD           INV#
+     C*
+     C                     Z-ADDPAYINV    INV#    80
+     C*
+     C           DETKEY    SETLLARDETLLE
+     C           DETKEY    READEARDETLLE                 55
+     C           *IN55     DOWEQ'0'
+     C*
+     C           CHRTYP    IFNE '2'
+     C                     GOTO LOOP1
+     C                     ELSE
+     C                     ADD  CHAMT1    PAYAMT
+     C                     ENDIF
+     C*
+     C           LOOP1     TAG
+     C           DETKEY    READEARDETLLE                 55
+     C                     ENDDO
+     C*
+     C                     ENDSR
+      *==================================================================
+     C           GETDI     BEGSR
+     C*
+     C           DIKEY     KLIST
+     C                     KFLD           INV#
+     C                     KFLD           STS
+     C*
+     C                     Z-ADDPAYINV    INV#
+     C                     MOVEL'D'       STS     1
+     C*
+     C           DIKEY     SETLLDELRECL1
+     C           DIKEY     READEDELRECL1                 55
+     C           *IN55     DOWEQ'0'
+     C*
+     C           DRGSTA    ADD  DRTAMT    DIAMT   92
+     C                     ADD  DIAMT     DITOT  152
+     C*
+     C           DIAMT     IFLE PAYAMT
+     C                     SUB  DIAMT     PAYAMT
+     C                     ELSE
+     C                     EXSR CALDUE
+     C                     ENDIF
+     C*
+     C           LOOP2     TAG
+     C           DIKEY     READEDELRECL1                 55
+     C                     ENDDO
+     C*
+     C           ENDDI     ENDSR
+      *==================================================================
+    šC****************************************************************
+    šC****  SUBROUTINE  :  CALDUE                                 ****
+    šC****  DESCRIPTION :  CALCULATE TERM DAYS                    ****
+    šC****************************************************************
+     C           CALDUE    BEGSR
+     C*
+     C                     Z-ADD0         DLVDAT  60
+     C*  Get the confirmed delivery receipt date
+     C                     CALL 'DATCHG'
+     C                     PARM DRTCDT    INDATE  60                   rt date
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'MDY'     OTFORM  3
+     C           DLVDAT    PARM           OTDATE  60
+     C                     PARM           OTCENT  10
+     C*
+     C*  Compute the invoice due date (confirmed delivery date + term)
+    -C           CSTERM    IFGT 0
+   | C                     CALL 'DATE02'
+   | C                     PARM DLVDAT    BEGDAT  60                      h date
+   | C           CONDUE    PARM           ENDDAT  60
+   | C                     PARM 0         DIFDAT  60
+   | C                     PARM 0         DIFMON  40
+   | C                     PARM CSTERM    DIFDAY  60
+   | C*
+   |-C                     ELSE
+   | C                     Z-ADDDLVDAT    CONDUE  60
+    -C                     ENDIF
+     C*
+     C                     Z-ADD0         CUTCEN  10
+     C                     Z-ADD0         CUTDAT  60
+     C                     CALL 'DATCHG'
+     C                     PARM CONDUE    INDATE                       rt date
+     C                     PARM 'MDY'     INFORM
+     C                     PARM 'YMD'     OTFORM
+     C           CUTDAT    PARM           OTDATE
+     C           CUTCEN    PARM           OTCENT
+     C*
+     C           DATE1     IFLT DATE2
+     C*          CUTDAT    IFLT DATCUR
+     C                     MOVEL'N'       WITHIN  1
+     C                     Z-ADDINV#      OUTINV
+     C                     ENDIF
+     C*
+     C                     ENDSR
+    šC****************************************************************
+     C*================================================================
+**
+                    Invalid customer number !

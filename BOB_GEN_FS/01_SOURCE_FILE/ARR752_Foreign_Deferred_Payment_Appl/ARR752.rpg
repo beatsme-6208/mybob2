@@ -1,0 +1,382 @@
+    šH*****************************************************************
+     H** Program Name : ARR752                                       **
+    šH** Created On   : 18/04/2005                                   **
+    šH** Created By   : Chua Ee Shan                                 **
+    šH** Description  : Foreign Deferred Payment Application Details **
+    šH*****************************************************************
+    šH** Created On   : 22/11/2023                                   **
+    šH** Created By   : LIM SWEE ANN                                 **
+    šH** Description  : UPDATE THE OVERRIDE FIELD AS WELL            **
+    šH*****************************************************************
+     FARR752FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN3
+     FARCUST  IF  E           K        DISK
+     FARCUSX  IF  E           K        DISK
+     FINVDAT  IF  E                    DISK                           UC
+     FMENUCTL IF  E                    DISK                           UC
+     FOPTIONS IF  E           K        DISK                           UC
+     FSOEPIHL1UF  E           K        DISK
+     FTBLCURL1IF  E           K        DISK
+    šE*****************************************************************
+     E                    ERR     1   6 60               error messages
+    šI*****************************************************************
+    šI** subfile location
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+    šI** user id
+     I           SDS
+     I                                      254 263 USERID
+    šC*****************************************************************
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+    šC*
+    šC** to retrieve current date
+    šC*
+     C                     Z-ADD0         SYSDAT           current date
+     C                     CALL 'DATE10'
+     C                     PARM 0         SYSDAT           current date
+    šC*
+     C                     OPEN INVDAT
+     C           1         CHAININVDAT               99
+     C                     CLOSEINVDAT
+    šC*
+    šC** to initialise program variables
+    šC*
+     C                     Z-ADD11        SCRNSZ  30       screen size
+    šC*
+    šC** key list
+    šC*
+     C           KEYPIH    KLIST
+     C                     KFLD           INCUST           customer #
+     C                     KFLD           PIHNUM           pi #
+    šC*
+    šC** to retrieve users accessible to this program
+    šC*
+     C                     MOVEL*BLANK    USER01 10        user 1
+     C                     MOVEL*BLANK    USER02 10        user 2
+     C                     MOVEL*BLANK    USER03 10        user 3
+     C                     MOVEL*BLANK    USER04 10        user 4
+     C                     OPEN OPTIONS
+     C           9517      CHAINOPTIONS              99
+     C  N99                MOVELCTLQAL    USER01           user 1
+     C           9518      CHAINOPTIONS              99
+     C  N99                MOVELCTLQAL    USER02           user 2
+     C           9519      CHAINOPTIONS              99
+     C  N99                MOVELCTLQAL    USER03           user 3
+     C           9520      CHAINOPTIONS              99
+     C  N99                MOVELCTLQAL    USER04           user 4
+     C                     CLOSEOPTIONS
+    šC*
+    ˜C           SCR0      TAG
+    šC*
+    šC** cmd 01 = return
+    šC*
+     C   KA                GOTO END                        ka
+    šC*
+    šC** to validate whether user can access to this program
+    šC*
+     C           USERID    IFNE USER01
+     C           USERID    ANDNEUSER02
+     C           USERID    ANDNEUSER03
+     C           USERID    ANDNEUSER04
+     C                     EXFMTSCRN5
+     C                     GOTO SCR0
+     C                     ENDIF                           userid<>user01
+    šC*
+    šC                     MOVELUSERID    APPID  10
+    šC*
+    ˜C           START     TAG
+     C                     Z-ADD0         INCUST           customer #
+     C                     MOVEL*BLANK    NAME             cust name
+     C                     Z-ADD0         INDFAM           defer amount
+    šC*
+    ˜C           SCR1      TAG
+     C                     EXFMTSCRN1
+     C                     MOVEA'00'      *IN,20
+     C                     MOVEL*BLANK    ERROR
+    šC*
+    šC** cmd 01 = return
+    šC*
+     C   KA                GOTO END                        ka
+    šC*
+    šC** cmd 03 = customer search
+    šC*
+     C   KC                DO
+     C                     CALL 'ARR830'
+     C                     PARM 0         XCUST#  90       customer #
+     C                     PARM 'Y'       ALLOW   1        flag
+     C                     PARM 0         XINV#   80       invoice #
+     C           XCUST#    IFNE 0
+     C                     Z-ADDXCUST#    INCUST           customer #
+     C                     ENDIF                           xcust#<>0
+     C                     ENDDO                           kc
+    šC*
+    šC** to validate customer no.
+    šC*
+     C           INCUST    IFEQ 0
+     C                     SETON                     20
+     C                     MOVELERR,1     ERROR
+     C                     MOVEL*BLANK    NAME             cust name
+     C                     GOTO SCR1
+    šC*
+     C                     ELSE                            incust<>0
+    šC*
+     C                     MOVEL*BLANK    NAME             cust name
+     C           INCUST    CHAINARCUST               98
+     C   98                DO
+     C                     SETON                     20
+     C                     MOVELERR,2     ERROR
+     C                     GOTO SCR1
+     C                     ENDDO                           98
+    šC*
+     C  N98                DO
+    šC*
+    šC** to disallow local currency customer no.
+    šC*
+     C           INCUST    CHAINARCUSX               97
+     C   97                DO
+     C                     SETON                     20
+     C                     MOVELERR,2     ERROR
+     C                     MOVEL*BLANK    NAME
+     C                     GOTO SCR1
+     C                     ENDDO                           97
+    šC*
+     C  N97                DO
+     C                     MOVEL'Y'       HOMCUR  1        home curr
+     C           HOMCUR    CHAINTBLCURL1             96
+     C  N96      ARCURC    IFEQ CURCOD
+     C                     SETON                     20
+     C                     MOVELERR,3     ERROR
+     C                     GOTO SCR1
+     C                     ENDIF                           arcurc=curcod
+     C                     ENDDO                           n97
+    šC*
+    šC** to validate if customer has any outstanding payment
+    šC*
+     C                     SETON                     10
+     C           INCUST    SETLLSOEPIHL1
+     C           INCUST    READESOEPIHL1                 95
+     C           *IN95     DOWEQ'0'
+    šC*
+     C           PIHPST    IFEQ *BLANK
+     C           PIHPST    OREQ 'P'
+     C                     SETOF                     10
+     C                     GOTO ENDPIH                     end soepih
+     C                     ENDIF                           pihpst=' '
+    šC*
+     C           INCUST    READESOEPIHL1                 95
+     C                     ENDDO                           *in95='0'
+    šC*
+    ˜C           ENDPIH    TAG
+     C   10                DO
+     C                     SETON                     20
+     C                     MOVELERR,4     ERROR
+     C                     GOTO SCR1
+     C                     ENDDO                           10
+    šC*
+    šC** to retrieve customer name
+    šC*
+     C           CSBUSN    IFNE *BLANK
+     C                     MOVELCSBUSN    NAME             cust name
+     C                     ELSE                            csbusn=' '
+     C                     CALL 'ARR004'
+     C                     PARM           CSFRST           first name
+     C                     PARM           CSLAST           last name
+     C                     PARM           CSMAID           maiden name
+     C                     PARM *BLANK    NAME             cust name
+     C                     ENDIF                           csbusn<>' '
+     C                     ENDDO                           n98
+     C                     ENDIF                           incust=0
+    šC*
+    šC** to validate deferred amount
+    šC*
+     C           INDFAM    IFEQ 0
+     C                     SETON                     21
+     C                     MOVELERR,5     ERROR
+     C                     GOTO SCR1
+     C                     ENDIF                           indfam=0
+    šC*
+     C  NKG                GOTO SCR1                       nkg
+    šC*
+    šC** new selection option
+    šC*
+     C                     EXSR NEWOPT                     new sel optn
+    šC*
+    ˜C           SCR2      TAG
+     C                     WRITESCRN4
+     C                     EXFMTSCRN2
+     C                     MOVEA'0'       *IN,22
+     C                     MOVEL*BLANK    ERROR
+    šC*
+     C                     Z-ADDSFLLOC    SFSTRT           sfl start
+    šC*
+    šC** cmd 01 = return
+    šC*
+     C   KA                GOTO END                        ka
+    šC*
+    šC** to load next page of subfile if rollup key is activated
+    šC*
+     C   03                DO
+     C                     EXSR LDSFLE                     load subfile
+     C                     GOTO SCR2
+     C                     ENDDO                           03
+    šC*
+     C  N51                GOTO SCR2                       n51
+    šC*
+    šC** to process detail records if selection made
+    šC*
+     C           1         DO   SAVRRN    RRN
+     C           RRN       CHAINSCRN3                94
+     C           *IN94     IFEQ '0'
+    šC*
+     C           SEL       IFNE 'X'
+     C           SEL       ANDNE'I'
+     C                     MOVEL*BLANK    SEL              sel field
+     C                     UPDATSCRN3
+    šC*
+     C                     ELSE                            sel=x/i
+    šC*
+    šC** sel = 'i' - inquiry
+    šC*
+     C           SEL       IFEQ 'I'
+     C                     CALL 'SOE615'
+     C                     PARM           PIHNUM           pi #
+     C                     MOVEL*BLANK    SEL              sel field
+     C                     UPDATSCRN3
+     C                     ENDIF                           sel='i'
+    šC*
+     C                     ENDIF                           sel<>x&i
+     C                     ENDIF                           *in94='0'
+     C                     ENDDO                           1 do savrrn
+    šC*
+     C                     EXSR CHKAMT                     chk tot amt
+    šC*
+     C  NKG                GOTO SCR2                       nkg
+    šC*
+    šC** cmd 07 = accept
+    šC*
+     C   KG                DO
+     C                     EXSR CHKAMT                     chk tot amt
+    šC*
+     C           1         DO   SAVRRN    RRN
+     C           RRN       CHAINSCRN3                9393
+     C           *IN93     IFEQ '0'
+     C           SEL       ANDNE*BLANK
+    šC*
+     C           KEYPIH    CHAINSOEPIHL1             92
+     C  N92                DO
+     C                     MOVEL'A'       PIHPST           paid status
+     C                     MOVEL'Y'       PIHOVR           OVR FLAG
+     C                     MOVELAPPID     PIHOBY
+     C                     Z-ADDDATCEN    PIHOCN
+     C                     Z-ADDDATCUR    PIHODT
+     C                     UPDATRSOEPIH                    upd soepih
+     C                     ENDDO                           n92
+    šC*
+     C                     ENDIF                           *in93='0'
+     C                     ENDDO                           1 do savrrn
+    šC*
+     C                     GOTO END
+     C                     ENDDO                           kg
+    šC*
+    ˜C           END       TAG
+     C                     SETON                     LR
+     C                     RETRN
+    šC*
+    šC*****************************************************************
+    šC** chkamt -- to check total selected pi amount                 **
+    šC*****************************************************************
+     C           CHKAMT    BEGSR
+    šC*
+     C                     Z-ADD0         TOTPI            tot pi amt
+    šC*
+     C           1         DO   SAVRRN    RRN
+     C           RRN       CHAINSCRN3                9090
+     C           *IN90     IFEQ '0'
+     C           SEL       ANDEQ'X'
+    šC*
+    šC** to sum selected pi amount
+    šC*
+     C                     ADD  PIHFTA    TOTPI            tot pi amt
+    šC*
+     C                     UPDATSCRN3
+     C                     ENDIF                           *in90='0'
+     C                     ENDDO                           1 do savrrn
+    šC*
+     C           TOTPI     IFNE INDFAM
+     C                     SETON                     22
+     C                     MOVELERR,6     ERROR
+     C                     GOTO SCR2
+     C                     ENDIF                           totpi<>indfam
+    šC*
+     C                     ENDSR                           chkamt
+    šC*****************************************************************
+    šC** ldsfle -- to load one page of subfile                       **
+    šC*****************************************************************
+     C           LDSFLE    BEGSR
+    šC*
+     C                     Z-ADDSAVRRN    RRN
+     C           1         DO   SCRNSZ
+    šC*
+     C                     SETOF                     55
+    ˜C           NXTPIH    TAG
+     C           INCUST    READESOEPIHL1                 55
+     C  N55                DO
+    šC*
+    šC** to skip pi not in 'not paid' status
+    šC*
+     C           PIHPST    IFNE *BLANK
+     C                     GOTO NXTPIH                     next soepih
+     C                     ENDIF                           pihpst<>' '
+    šC*
+    šC** to skip pi not in 'c'ompleted status
+    šC*
+     C           PIHSTS    IFNE 'C'
+     C                     GOTO NXTPIH                     next soepih
+     C                     ENDIF                           pihsts<>'c'
+    šC*
+    šC** to skip pi in 'l'c payment term
+    šC*
+     C           PIHPTM    IFEQ 'L'
+     C                     GOTO NXTPIH                     next soepih
+     C                     ENDIF                           pihptm='l'
+    šC*
+     C                     MOVEL*BLANK    SEL              sel field
+    šC*
+     C  N51                SETON                     51
+     C                     ADD  1         RRN
+    šC*
+     C                     WRITESCRN3
+     C                     ENDDO                           n55
+     C  N55                ENDDO                           1 do scrnsz
+    šC*
+     C                     Z-ADDRRN       SFSTRT           sfl start
+     C                     Z-ADDRRN       SAVRRN
+    šC*
+     C                     ENDSR                           ldsfle
+    šC*****************************************************************
+    šC** newopt -- new selection option                              **
+    šC*****************************************************************
+     C           NEWOPT    BEGSR
+    šC*
+     C           INCUST    SETLLSOEPIHL1
+    šC*
+     C                     Z-ADD0         RRN     50
+     C                     Z-ADD0         SAVRRN  50
+     C                     SETON                     50
+     C                     WRITESCRN1
+     C                     SETOF                     505155
+    šC*
+     C                     EXSR LDSFLE                     load subfile
+     C                     Z-ADD1         SFSTRT           sfl start
+    šC*
+     C                     ENDSR                           newopt
+    šC*****************************************************************
+** ERR 89012345678901234567890123456789012345678901234567890
+              Customer no. must be entered.                 01
+              Invalid Customer no. entered.                 02
+           Local Currency Customer not allowed.             03
+   Customer does not have any outstanding PIs for payment.  04
+               Deferred Amount must be entered.             05
+       Total PI Amount not equal to Deferred Amount.        06

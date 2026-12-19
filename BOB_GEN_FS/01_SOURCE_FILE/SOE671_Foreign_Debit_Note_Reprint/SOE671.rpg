@@ -1,0 +1,202 @@
+     F**************************************************************
+     F*  JDA SOFTWARE SERVICES                                     *
+     F*                                                            *
+    šF**************************************************************
+     F* Created On  : 22/06/2005                                   *
+    šF* PROGRAMMER  : Tee Chong Hong                               *
+    šF* YAMAHA REQ  :                                              *
+    šF* NOTES       : To Print Foreign Debit Note (SP with status  *
+    šF*               'N' - Non stock                              *
+    šF*                                                            *
+    šF**************************************************************
+     FSOE671FMCF  E                    WORKSTN
+     FSOESPH  IF  E           K        DISK
+     FSOESID  IF  E           K        DISK
+     FSOEFOH  IF  E           K        DISK
+     FTBLCUR  IF  E           K        DISK
+     FARCUST  IF  E           K        DISK
+     FMENUCTL IF  E                    DISK                           UC
+     FPOSTEM  IF  E           K        DISK
+     E****************************************************************
+     E                    ERR     1  13 60               ERROR MSG
+     C****************************************************************
+    šI** User id
+     I           SDS
+     I*           PROGRAM DATA STRUCTURE
+     I                                      244 253 QJOBN                 System
+     I                                      254 263 USERID
+     C****************************************************************
+     C           *ENTRY    PLIST
+     C                     PARM           CANCOD  2
+     C                     PARM           SINV#   80
+     C                     PARM           PRTID  10
+     C*
+    ˜C** Get Current Date and Time
+     C                     CALL 'DATGET'
+     C                     PARM           QDATE   60
+    šC*
+     C                     Z-ADD0         XCENT   10       system cent
+     C                     Z-ADD0         XDATE   60       system date
+    šC*
+     C                     CALL 'DATCHG'
+     C                     PARM QDATE     XNDATE  60       in date
+     C                     PARM 'SYS'     XNFORM  3        in format
+     C                     PARM 'YMD'     OTFORX  3        out format
+     C           XDATE     PARM 0         OTDATX  60       out date
+     C           XCENT     PARM 0         OTCENT  10       out century
+    šC* Get the screen system date with the century inclusive
+     C                     CALL 'DATE10'
+     C                     PARM           SCDATE           With Century
+     C*
+     C           *LIKE     DEFN QDATE     INDATE
+     C           *LIKE     DEFN QDATE     SYSDAT
+     C           *LIKE     DEFN QDATE     OTDATE
+     C*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+     C*
+     C                     MOVEA'0000000' *IN,21
+     C                     MOVE *BLANKS   ERROR
+     C*
+     C                     EXSR ASGPRT
+    ˜C*
+    šC*** Screen 1 ***
+    ˜C*
+     C           START     TAG
+     C                     EXFMTSCRN1
+     C                     MOVE *BLANKS   ERROR
+     C                     MOVEA'00000000'*IN,21
+     C                     MOVEA'00'      *IN,51
+     C*
+     C***** Cmd 01 = Return
+     C   KA                DO
+     C                     MOVE 'KA'      CANCOD
+     C                     GOTO END
+     C                     ENDDO
+     C*
+     C*---- Cmd 02 = Search FOREIGN SI
+     C*
+     C   KB                DO
+    šC*
+     C                     CALL 'SOE637'
+     C                     PARM           XSINV#  80
+    šC*
+     C           XSINV#    IFNE 0
+     C                     Z-ADDXSINV#    SINV#
+     C           SINV#     CHAINSOESPH               92
+     C           *IN92     IFEQ '1'
+     C                     MOVELERR,2     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDIF                           *IN28='1'
+     C*
+     C                     Z-ADDSPHCUS    CUSNO
+     C                     MOVELSPHCUR    CURR
+     C*
+     C                     MOVEL*BLANKS   CUSNAM
+     C           CUSNO     CHAINARCUST               98
+     C  N98                MOVELCSBUSN    CUSNAM
+     C*
+     C                     MOVEL*BLANKS   CURNAM
+     C           CURR      CHAINTBLCUR               97    ;Get cur'ncy
+     C  N97                MOVELCURDSC    CURNAM
+ ˆ   C*
+     C                     ELSE                            xcntl#=0
+     C                     Z-ADD0         SINV#
+     C                     ENDIF                           xcntl#<>0
+    šC*
+     C                     GOTO START
+     C                     ENDDO
+     C*
+     C*Allow scroll page
+     C*
+   - C   88                DO
+  |  C                     SETOF                     55
+  |  C                     READ SOESPH                   55
+  |  C   55                Z-ADD0         SINV#
+  |  C   55      SINV#     SETLLSOESPH
+  |  C   55                READ SOESPH                   55
+  |  C                     Z-ADDSPHNUM    SINV#
+  |  C                     GOTO START
+   - C                     END
+     C*
+   - C   89                DO
+  |  C                     SETOF                     55
+  |  C                     READPSOESPH                   55
+  |  C   55                Z-ADD99999999  SINV#
+  |  C   55      SINV#     SETGTSOESPH
+  |  C   55                READPSOESPH                   55
+  |  C                     Z-ADDSPHNUM    SINV#
+  |  C                     GOTO START
+   - C                     END
+ ˆ   C*
+     C           SINV#     IFEQ *ZERO
+     C                     MOVELERR,1     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ELSE
+     C           SINV#     CHAINSOESPH               92
+     C           *IN92     IFEQ '1'
+     C                     MOVELERR,2     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDIF                           *IN28='1'
+     C                     ENDIF
+ ˆ   C*
+     C                     Z-ADDSPHCUS    CUSNO
+     C                     MOVELSPHCUR    CURR
+     C*
+     C                     MOVEL*BLANKS   CUSNAM
+     C           CUSNO     CHAINARCUST               98
+     C  N98                MOVELCSBUSN    CUSNAM
+     C*
+     C                     MOVEL*BLANKS   CURNAM
+     C           CURR      CHAINTBLCUR               97    ;Get cur'ncy
+     C  N97                MOVELCURDSC    CURNAM
+     C*
+     C*To check if is NON-STOCK SP
+     C*
+     C                     MOVEL*BLANKS   NSTOCK  1
+     C*
+     C           SPHSI#    CHAINSOESID               96
+     C  N96                DO
+     C           SIDFSA    CHAINSOEFOH               95
+     C  N95                DO
+     C           FOHSTY    IFEQ 'N'
+     C                     MOVEL'Y'       NSTOCK
+     C                     ENDIF
+     C                     ENDDO
+     C                     ENDDO
+     C*
+     C           NSTOCK    IFEQ *BLANK
+     C                     MOVELERR,3     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C  NKG                GOTO START
+     C*
+     C   KG                DO
+     C                     MOVE 'KG'      CANCOD
+     C                     GOTO END
+     C                     ENDDO
+    ˜C*---Exit Program
+     C           END       TAG
+     C                     SETON                     LR
+     C                     RETRN
+     C*================================================================
+     C*ASSIGN DEFAULT PRINTER
+     C*================================================================
+     C           ASGPRT    BEGSR
+     C           QJOBN     CHAINPOSTEM               91
+     C   91                MOVE *BLANK    PRTID
+     C  N91                MOVELPOSPRT    PRTID
+     C*
+     C                     ENDSR
+     C*
+     C*
+** ERR 8901234567890123456789012345678990123456789012345678901234567890
+                   Debit Note# must not blank !             01
+               Debit Note# not exist, plase check !         02
+      Debit Note printing is only for 'Non-Stock' SP !      03

@@ -1,0 +1,232 @@
+     F**************************************************************
+     F*  JDA SOFTWARE SERVICES                                     *
+     F*                                                            *
+     F*  PROGRAM NAME : AP0114                                     *
+     F*  PROGRAM USE  : ACCOUNTS PAYABLE BANK ACCOUNT SEARCH       *
+     F*  WRITTEN BY   : ROBERT J. MURRAY                           *
+     F*  DATE WRITTEN : SEPTEMBER 19, 1988                         *
+     F**********************************************************************
+     F* MODIFIED ON : 22/08/91                                             *
+     F* MODIFIED BY : VINCENT BARNES                                       *
+     F* BTI MOD     : IF THIS PROGRAM IS CALLED DIRECTLY FROM A MENU       *
+     F*               THEN NON DISPLAY THE SELECT FIELD.                   *
+     F**********************************************************************
+     F* Modified On  : 10/02/1999                                     *    *
+     F* Modified By  : Chua Ee Shan                                   *    *
+     F* Modification : to display dates in dd/mm/yyyy format          *    *
+     F**********************************************************************
+     H** Modified On  : 29/10/2007                                   **
+     H** Modified By  : Chua Ee Shan                                 **
+     H** Modification : to extend length of account number from 10   **
+     H**              : to 30                                        **
+     H*****************************************************************
+     H** Modified On  : 11/07/2011                                   **
+     H** Modified By  : Chua Ee Shan                                 **
+     H** Modification : to display company name from glcnty file     **
+     H*****************************************************************
+     FAP0114FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN2
+     FMENUCTL IF  E                    DISK                           UC
+     FAPBANK  IF  E           K        DISK
+     FGLMSTR  IF  E           K        DISK
+     FGLCNTL  IF  E           K        DISK
+     FGLCNTY  IF  E           K        DISK
+     F*=====================================================================
+     E                    ERR     1   2 35
+     F*=====================================================================
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+     I            DS
+     I                                        1   40ACTA
+     I                                        5   70ACTB
+     I                                        8  100ACTC
+     I                                        1  100ACTNO
+     I            DS
+     I                                        1  30 APBRNM
+     I                                        1  20 BRNAME
+     C*=====================================================================
+     C* PASS IN A PARAMATER THAT WILL BE FILLED WITH THE 'SELECTED'
+     C* ACCOUNT.
+     C           *ENTRY    PLIST
+     C                     PARM           COMP
+     C                     PARM           APBK#X
+     C*
+     C           *LIKE     DEFN APCOMP    APCMPX
+     C           *LIKE     DEFN APBK#     APBK#X
+     C*
+      *    Non Display the select field if the incomming account = 999999999
+     C           APBK#X    IFEQ 9999999999
+     C                     SETON                     42
+     C                     Z-ADD0         APBK#X
+     C                     END
+      *
+     C                     MOVE COMP      APCMPX
+     C                     MOVE APBK#X    ACT#
+     C                     MOVE APBK#X    ACTNO
+     C*
+     C*
+     C           KEYACT    KLIST
+     C                     KFLD           COMP
+     C                     KFLD           ACT#
+     C*
+     C           KEYGLM    KLIST
+     C                     KFLD           COMP
+     C                     KFLD           ACTA
+     C                     KFLD           ACTB
+     C                     KFLD           ACTC
+     C*
+     C*************        Z-ADD13        SCRNSZ  30       SCREEN SIZE
+     C                     Z-ADD7         SCRNSZ  30       SCREEN SIZE
+     C*
+     C                     OPEN MENUCTL                    OPEN AND
+     C           1         CHAINMENUCTL              99    READ ONCE
+     C                     CLOSEMENUCTL                    ONLY-TITLES
+     C*
+     C                     Z-ADD0         SYSDAT
+     C                     CALL 'DATE10'
+     C                     PARM 0         SYSDAT
+     C*
+     C                     Z-ADDCOMP      MENCMP  30
+     C           MENCMP    SETLLAPBANK
+     C*
+     C                     MOVE *BLANKS   GLCNAM
+     C           MENCMP    IFEQ *ZEROS
+     C                     CALL 'GETCMP'
+     C                     PARM           MENCMP
+     C           MENCMP    IFEQ 999
+     C                     SETOF                     41
+     C                     Z-ADD0         COMP
+     C                     ELSE
+     C                     SETON                     41
+     C                     Z-ADDMENCMP    COMP
+     C                     END
+     C                     END
+     C*
+     C                     EXSR NEWOPT                     POSITION AT
+     C*                                                    BEG/FILE
+     C           START     TAG
+     C                     WRITESCRN3                      BOTTOM/SCRN
+     C                     EXFMTSCRN1                      SCRN1/CNTRL
+     C   KA                GOTO END                        CMD 01-END
+     C*
+     C*
+     C                     Z-ADDSFLLOC    SFSTRT           START DISPLY
+     C*
+     C*-------------------------------------------------------
+     C* NEW SEARCH FIELD ENTERED?
+     C*
+     C* INDICATOR 02 - ONE OR MORE FIELDS ON SCRN1 CHANGED.
+     C*
+     C   02                DO                              02 = CHG ON SCR
+     C                     EXSR NEWOPT                     RESET FILE
+     C                     GOTO START
+     C                     END
+     C*
+     C*-------------------------------------------------------
+     C* ROLLUP KEY ACTIVATED, LOAD NEXT PAGE
+     C*
+     C* INDICATOR 03 MEANS THE ROLLUP KEY WAS PRESSED AND SUB-FILE
+     C* WAS FULL, THEREFORE, FILL UP ANOTHER SUBFILE PAGE.
+     C*
+     C   03                DO
+     C                     EXSR LDSFLE
+     C                     GOTO START
+     C                     END
+     C*
+     C*-------------------------------------------------------
+     C* SEE IF THERE WAS A SELECTION (IF SUBFILE NOT EMPTY)
+     C*
+     C  N51                GOTO START                       NO DETAIL
+     C*                                                     RECORDS
+     C*----------------------------------------------------------------
+     C* PROCESS DETAIL RECORDS - FIND OUT IF ANY WERE SELECTED
+     C*
+     C                     SETOF                     99
+     C                     READCSCRN2                    99
+     C           *IN,99    DOWEQ'0'
+     C*
+     C           SEL       IFEQ 'X'
+     C           APBK#     ANDNE*ZEROS
+     C                     MOVE APBK#     APBK#X
+     C                     GOTO END
+     C                     END
+     C*
+     C                     READCSCRN2                    99
+     C                     END                             END DO 99
+     C*
+     C*-------------------------------------------------------
+     C*
+     C                     GOTO START
+     C*
+     C           END       TAG
+     C                     SETON                     LR
+     C                     RETRN
+     C*****************************************************************
+     C* A NEW SELECTION OPTION WAS SPECIFIED SO GO AND REDISPLAY THE
+     C* SUBFILE
+     C*
+     C           NEWOPT    BEGSR
+     C           COMP      CHAINGLCNTL               99
+     C  N99                SETON                     41
+     C   99                DO
+     C                     MOVE ERR,2     GLCNAM
+     C                     GOTO START
+     C                     END                             END DO
+     C*
+     C                     MOVE ACT#      ACTNO
+     C*
+     C                     MOVEL*BLANK    GCYNAM
+     C           COMP      CHAINGLCNTY               98
+     C*
+     C           ACT#      IFNE *ZEROS
+     C           KEYGLM    CHAINGLMSTR               99
+     C           KEYACT    CHAINAPBANK               99
+     C                     END
+     C*
+     C* SET THE FILE AT THE INPUTTED ACCOUNT NUMBER
+     C*
+     C           KEYACT    SETLLAPBANK
+     C                     Z-ADD0         RRN     50
+     C                     Z-ADD0         SAVRRN  50
+     C                     SETON                     50
+     C                     WRITESCRN1
+     C                     SETOF                     505155
+     C*
+     C*    LOAD ONE PAGE OF SUBFILE
+     C*
+     C                     EXSR LDSFLE
+     C*
+     C                     ENDSR
+     C********************************************************************
+     C* LDSFLE - LOAD ONE PAGE OF SUBFILE.                               *
+     C********************************************************************
+     C           LDSFLE    BEGSR
+     C*
+     C                     Z-ADDSAVRRN    RRN
+     C           1         DO   SCRNSZ
+     C*
+     C           READER    TAG
+     C           COMP      READEAPBANK                   55
+     C  N55                DO
+     C*
+     C                     MOVE APBK#     ACTNO
+     C           KEYGLM    CHAINGLMSTR               99
+     C   99                MOVELERR,1     APBNAM
+     C*
+     C  N51                SETON                     51
+     C*
+     C                     ADD  1         RRN
+     C*
+     C                     MOVE *BLANK    SEL
+     C                     WRITESCRN2
+     C                     END
+     C  N55                END
+     C*
+     C                     Z-ADDRRN       SFSTRT
+     C                     Z-ADDRRN       SAVRRN
+     C*
+     C                     ENDSR
+     C*****************************************************************
+**  ERR - ERROR MESSAGES TO BE DISPLAYED
+This Account is invalid.
+This Company number is invalid.

@@ -1,0 +1,563 @@
+     F**************************************************************
+     F* JDA SOFTWARE SERVICES                                      *
+     F* PROGRAM NAME : POM074                                      *
+     F* PROGRAM USE  : PO RECEIVER SUMMARY INQUIRY                 *
+     F* DATE WRITTEN : 04/07/87                                    *
+     F* WRITTEN BY   : JEAN YATSKA                                 *
+     F**************************************************************
+     F*****************************************************************
+     F* Modified By  : Low Ming Kun                                   *
+     F* Date Modified: 02/08/95                                       *
+     F* Yamaha Req.  : R99                                            *
+     F* Notes        : Display Invoice Payment Cost & Outstanding Cost*
+     F*****************************************************************
+     F*****************************************************************
+     F* Modified On   : 6 Aug 96                                      *
+     F* Modified By   : Lee Lay Eng                                   *
+     F* YMA SSR #     : Nil                                           *
+     F* Modification  : Allow to display Variance Amt or Outstanding  *
+     F*                 Amount by using 'Cmd 06 = Toggle'             *
+     F*****************************************************************
+     F* Modified On   : 19/06/97                                      *
+     F* Modified By   : Chua Ee Shan                                  *
+     F* Modification  : round up the INVAMT (invoice amount)          *
+     F*****************************************************************
+     H* MODIFIED ON   : 16 Dec 98                                     *
+     H* SA            : Bin Abdullah                                  *
+     H* REQ           : Y2K Modification                              *
+     F*****************************************************************
+     H** Modified On  : 09/12/2005                                   **
+     H** Modified By  : Chua Ee Shan                                 **
+     H** Modification : to use APOPEN/APHIST foreign amount to get   **
+     H**              : INVAMT                                       **
+     H*****************************************************************
+     H** Modified On  : 23/04/2009                                   **
+     H** Modified By  : Chua Ee Shan                                 **
+     H** Modification : to add F4 to display more information, eg.   **
+     H**              : vendor gst code, terms code, payment method; **
+     H**              : & foreign freight amount of this PO          **
+     H*****************************************************************
+     H** Modified On  : 27/04/2009                                   **
+     H** Modified By  : Chua Ee Shan                                 **
+     H** Modification : to add F7 to display vendor inquiry          **
+     H*****************************************************************
+     H** Modified On  : 12/07/2023                                   **
+     H** Modified By  : Chua Ee Shan                                 **
+     H** Modification : to correct invoice & variance amounts due to **
+     H**              : 1 RA with multiple invoices                  **
+     H*****************************************************************
+     FPOM074FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN2
+     FMENUCTL IF  E                    DISK                           UC
+     FTBLSTR  IF  E           K        DISK
+     FPOMRCHL5IF  E           K        DISK
+     FPOMDTL  IF  E           K        DISK
+     FPOMRCD  IF  E           K        DISK
+     FPOMHST  IF  E           K        DISK
+     FOPTIONS IF  E           K        DISK                           UC
+     FAPSUPP  IF  E           K        DISK
+     FTBLCUR  IF  E           K        DISK
+     FPOMRIX  IF  E           K        DISK
+     F***APOPENL9IF  E           K        DISK
+     FAPOPENLBIF  E           K        DISK
+     F***APHISTL4IF  E           K        DISK
+     FAPHISTL8IF  E           K        DISK
+     FGLCNTL  IF  E           K        DISK
+     I*===  Input Specifications  ====================================*
+     IRPOMDTL
+     I              POINV#                          XOINV#
+     I*
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+     C*===  Calculation Specifications  ==============================*
+     C           *ENTRY    PLIST
+     C                     PARM           INPO#   60
+     C                     PARM           INBO#   20
+     C**
+     C           *LIKE     DEFN POVNUM    INVEND
+     C           *LIKE     DEFN INVEND    SVVEND
+     C           *LIKE     DEFN INPNUM    SVPNUM
+     C           *LIKE     DEFN INPBO#    SVPBO#
+     C           *LIKE     DEFN POMMU     PGMP
+     C           *LIKE     DEFN POVAT     RCVVAT
+     C****       *LIKE     DEFN POVAT     POMVAT
+     C           *LIKE     DEFN POVAT     DIFVAT
+     C                     Z-ADDINPO#     INPNUM
+     C                     Z-ADDINBO#     INPBO#
+     C                     Z-ADD11        SCRNSZ  30
+     C                     Z-ADD-999998   SVPNUM
+     C                     SETON                     30
+     C*
+     C                     Z-ADD0         GLCMP#
+     C                     READ GLCNTL                   98
+     C*
+     C                     MOVEL'1'       VENTYP  1
+     C**
+     C           INPO#     COMP *ZEROS               4141
+     C*
+     C           PARM01    PLIST
+     C                     PARM           PRETL  132
+     C                     PARM           PCOST  143
+     C                     PARM           PVAT   132
+     C                     PARM           PGMF   132
+     C                     PARM           PGMP
+     C*
+     C           RECKEY    KLIST
+     C                     KFLD           INPNUM
+     C                     KFLD           INPBO#
+     C*
+     C***        KEYAP     KLIST
+     C***                  KFLD           POVNUM
+     C***                  KFLD           POINV#
+     C*
+     C           KEYAP     KLIST
+     C                     KFLD           GLCMP#
+     C                     KFLD           VENTYP
+     C                     KFLD           POVNUM
+     C                     KFLD           POBONO
+     C*
+     C           POM582    PLIST
+     C                     PARM           P2REC#  60
+     C                     PARM           SVPNUM
+     C                     PARM           SVPBO#
+     C*
+     C*          POM158    PLIST
+     C*                    PARM           SVVEND
+     C*                    PARM           SVPNUM
+     C*                    PARM           SVPBO#
+     C*                    PARM 'POM074'  PGMORG  6
+     C*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+     C*
+     C* Get the screen system date with the century inclusive
+     C                     CALL 'DATE10'
+     C                     PARM           SCDATE           With Century
+     C*
+     C                     OPEN OPTIONS
+     C           7501      CHAINOPTIONS              99    VAT INCLUSIVE Y/N
+     C  N99                MOVE CTLQST    VATGMI  1
+     C                     CLOSEOPTIONS
+     C*
+     C                     EXSR NEWOPT
+     C*
+     C           START     TAG
+     C                     WRITESCRN3
+     C                     EXFMTSCRN1                      SCRN1
+     C*
+     C*--------------  Cmd 01 = Return  ------------------------------*
+     C   KA                GOTO END
+     C*
+     C*--------------  Cmd 02 = Payment Inquiry  ---------------------*
+     C   KB                DO
+     C                     CALL 'AP0055'
+     C                     PARM           INPNUM
+     C                     PARM           INPBO#
+     C                     END
+     C*
+     C*--------------  Cmd 03 = PO History Search  -------------------*
+     C   KC                DO
+     C                     Z-ADDPOVNUM    SVVEND
+     C                     Z-ADD0         SVPNUM
+     C                     Z-ADD0         SVPBO#
+     C                     CALL 'POM581'  POM582
+     C*                    CALL 'POM158'  POM158
+     C*
+     C           SVVEND    IFNE POVNUM
+     C           SVPNUM    ORNE 0
+     C           SVPBO#    ORNE 0
+     C                     Z-ADDSVVEND    INVEND
+     C                     Z-ADDSVPNUM    INPNUM
+     C                     Z-ADDSVPBO#    INPBO#
+     C                     EXSR NEWOPT
+     C                     END
+     C*
+     C                     GOTO START
+     C                     END
+     C*
+     C** cmd 04 = more information
+     C*
+     C   KD                DO
+     C                     CALL 'POM672'
+     C                     PARM           POVNUM
+     C                     PARM           INPNUM
+     C                     PARM           INPBO#
+     C                     GOTO START
+     C                     ENDDO                           kd
+     C*
+     C** cmd 07 = vendor inquiry
+     C*
+     C   KG                DO
+     C                     CALL 'AP0003'
+     C                     PARM           POVNUM
+     C                     GOTO START
+     C                     ENDDO                           kg
+     C*
+     C** cmd 08 = vendor bank account enquiry
+     C*
+     C   KH                DO
+     C                     CALL 'AP0829'
+     C                     PARM           POVNUM
+     C                     GOTO START
+     C                     ENDDO                           kh
+     C*
+     C*--------------  Cmd 05 = PO Search By PO/Rec  -----------------*
+     C   KE                DO
+     C                     Z-ADDPOVNUM    SVVEND
+     C                     Z-ADD0         SVPNUM
+     C                     Z-ADD0         SVPBO#
+     C                     CALL 'POM582'  POM582
+     C*                    CALL 'POM158'  POM158
+     C*
+     C           SVVEND    IFNE POVNUM
+     C           SVPNUM    ORNE 0
+     C           SVPBO#    ORNE 0
+     C                     Z-ADDSVVEND    INVEND
+     C                     Z-ADDSVPNUM    INPNUM
+     C                     Z-ADDSVPBO#    INPBO#
+     C                     EXSR NEWOPT
+     C                     END
+     C*
+     C                     GOTO START
+     C                     END
+     C*
+     C*--------------  Cmd 06 = Toggle For O/S Amt or Variance Amt  --*
+     C   KF                DO
+     C           *IN30     IFEQ '1'
+     C                     SETOF                     30
+     C                     EXSR NEWOPT
+     C                     ELSE
+     C                     SETON                     30
+     C                     EXSR NEWOPT
+     C                     ENDIF                           *IN30
+     C                     GOTO START
+     C                     ENDDO                           KF
+     C*
+     C                     Z-ADDSFLLOC    SFSTRT
+     C*
+     C* SEE IF THERE WAS A SELECTION (IF SUBFILE NOT EMPTY)
+     C*
+     C                     SETOF                     99
+     C           *IN51     IFEQ '1'
+     C                     READCSCRN2                    99
+     C           *IN99     DOWEQ'0'
+     C*
+     C           SEL       IFEQ 'X'
+     C           *LIKE     DEFN POMRCV    OUTRCV
+     C                     Z-ADDPOMRCV    OUTRCV
+     C                     CALL 'POM075'
+     C                     PARM           OUTRCV
+     C                     END
+     C*
+     C                     MOVE ' '       SEL
+     C                     UPDATSCRN2
+     C*
+     C                     READCSCRN2                    99
+     C                     END                             END DO 99
+     C                     END                             END IF 51
+     C*
+     C*--------------  New Search Field Entered ?  -------------------*
+     C   02                DO                              02 = CHG ON SCR
+     C                     EXSR NEWOPT
+     C                     GOTO START
+     C                     END
+     C*
+     C*--------------  Rollup Key Activated, load next page  ---------*
+     C   03                DO
+     C                     EXSR LDSFLE
+     C                     GOTO START
+     C                     END
+     C*
+     C                     GOTO START
+     C*
+     C           END       TAG
+     C                     SETON                     LR
+     C*
+     C*---------------------------------------------------------------*
+     C* Subroutine  : NEWOPT                                          *
+     C* Description : A new selection option was specified so go and  *
+     C*               redisplay the subfile                           *
+     C*---------------------------------------------------------------*
+     C           NEWOPT    BEGSR
+     C*
+     C                     MOVE *BLANKS   STRN20
+     C                     MOVE *BLANKS   VNDN20
+     C                     Z-ADD0         POVNUM
+     C                     Z-ADD0         POSTOR
+     C*
+     C           RECKEY    CHAINPOMRCHL5             99
+     C*
+     C                     Z-ADD0         RCVRET
+     C                     Z-ADD0         RCVVAT
+     C                     Z-ADD0         RCVCST
+     C                     Z-ADD0         POMRET
+     C                     Z-ADD0         POMVAT
+     C****                 Z-ADD0         POMCST
+     C                     Z-ADD0         POCST
+     C                     Z-ADD0         PODPT
+     C                     Z-ADD0         POSDPT
+     C*
+     C                     Z-ADD1         POMCRT
+     C           RECKEY    CHAINPOMHST               99
+     C  N99                Z-ADDPORETL    POMRET
+     C  N99                Z-ADDPOVAT     POMVAT
+     C* N99                Z-ADDPOCOST    POMCST
+     C  N99                Z-ADDPOCOST    POCST
+     C*
+     C* TO GET THE COST FROM POMDTL OR POMRCD
+     C* DUE 3 DECIMAL ISSUE IN DETAIL FILE
+     C*
+     C                     EXSR GETDTL
+     C                     Z-ADDTOTREC    POCST     H
+     C*
+     C                     MOVE *BLANKS   STRNAM
+     C           POSTOR    CHAINTBLSTR               99
+     C                     MOVELSTRNAM    STRN20
+     C                     MOVE *BLANKS   ASNAME
+     C                     MOVE *BLANKS   ASCURC
+     C                     MOVE *BLANKS   CURDSC
+     C           POVNUM    CHAINAPSUPP               99
+     C           ASCURC    IFNE *BLANK
+     C           ASCURC    CHAINTBLCUR               99
+     C                     END
+     C                     MOVELASNAME    VNDN20
+     C*
+     C                     EXSR IDEPTS
+     C*
+     C           RECKEY    SETLLPOMRCHL5
+     C                     Z-ADD0         RRN     50
+     C                     Z-ADD0         SAVRRN  50
+     C                     SETON                     50
+     C                     WRITESCRN1
+     C                     SETOF                     505155
+     C                     EXSR LDSFLE
+     C                     Z-ADD1         SFSTRT
+     C*
+     C                     ENDSR
+     C*
+     C*---------------------------------------------------------------*
+     C* Subroutine  : LDSFLE                                          *
+     C* Description : Load Whole subfile                              *
+     C*---------------------------------------------------------------*
+     C           LDSFLE    BEGSR
+     C*
+     C                     Z-ADDSAVRRN    RRN
+     C*
+     C           READER    TAG
+     C                     SETOF                     55
+     C           RECKEY    READEPOMRCHL5                 55
+     C  N55                DO
+     C*
+     C  N51                DO
+     C                     SETON                     51
+     C                     END
+     C*
+     C                     MOVE 'POSTAT'  TBLNAM
+     C                     MOVE *BLANKS   TBLVAL
+     C                     MOVELPOSTAT    TBLVAL
+     C*
+     C                     CALL 'TBLF04'
+     C                     PARM           TBLNAM  6
+     C                     PARM           TBLVAL  6
+     C                     PARM           TBLDSC 35
+     C                     PARM           TBLYN   1
+     C*
+     C                     MOVELTBLDSC    STSDSC
+     C*
+     C                     CALL 'DATCHG'
+     C                     PARM PORDAT    INDATE  60
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'SYS'     OTFORM  3
+     C           PORDAT    PARM           OTDATE  60
+     C                     PARM           OTCENT  10
+     C           PORDAT    IFNE 0
+     C                     CALL 'DAT505'
+     C                     PARM           OTCENT
+     C                     PARM           PORDAT
+     C                     PARM 0         XORDAT
+     C                     ENDIF
+     C*
+     C                     Z-ADD0         POBONO  80
+     C           PONUMB    MULT 100       POBONO
+     C                     ADD  POBO#     POBONO
+     C*
+     C                     Z-ADD*ZEROS    INVAMT
+     C                     SETOF                     31
+     C           POMRCV    SETLLPOMRIX
+     C           POMRCV    READEPOMRIX                   56
+     C           *IN56     DOWEQ'0'
+     C*
+     C                     SETOF                     31
+     C                     Z-ADD0         OPNAMT  92
+     C***        KEYAP     SETLLAPOPENL9
+     C***        KEYAP     READEAPOPENL9                 57
+     C           KEYAP     SETLLAPOPENLB
+     C           KEYAP     READEAPOPENLB                 57
+     C           *IN57     DOWEQ'0'
+     C                     Z-ADD0         W0AMT   92
+     C                     Z-ADDAIFAMT    W0AMT   92
+     C**         AIAMT     SUB  AIVAT     W0AMT
+     C**         AICVRT    IFNE 0
+     C**         W0AMT     MULT AICVRT    W0AMT
+     C**                   ENDIF
+     C  N31                SETON                     31
+     C                     ADD  W0AMT     INVAMT
+     C***        KEYAP     READEAPOPENL9                 57
+     C           KEYAP     READEAPOPENLB                 57
+     C                     END
+     C*
+     C                     Z-ADDINVAMT    INVAMT    H
+     C                     Z-ADDINVAMT    OPNAMT
+     C*
+     C***        KEYAP     SETLLAPHISTL4
+     C***        KEYAP     READEAPHISTL4                 57
+     C           KEYAP     SETLLAPHISTL8
+     C           KEYAP     READEAPHISTL8                 57
+     C           *IN57     DOWEQ'0'
+     C                     Z-ADD0         W0AMT
+     C                     Z-ADDAIFAMT    W0AMT
+     C** 31                Z-ADDAIAMT     W0AMT
+     C**N31      AIAMT     SUB  AIVAT     W0AMT
+     C  N31                SETON                     31
+     C*
+     C**         AICVRT    IFNE 0
+     C**         W0AMT     MULT AICVRT    W0AMT
+     C**                   ENDIF
+     C*
+     C                     ADD  W0AMT     INVAMT
+     C***        KEYAP     READEAPHISTL4                 57
+     C           KEYAP     READEAPHISTL8                 57
+     C                     END
+     C*
+     C           POMRCV    READEPOMRIX                   56
+     C                     END
+     C****       INVAMT    MULT PORCRT    INVAMT    H
+     C   30      PORVCS    SUB  INVAMT    OUTAMT    H
+     C  N30                Z-ADDOPNAMT    OUTAMT    H
+     C*
+     C                     ADD  1         RRN
+     C                     MOVE *BLANK    SEL
+     C                     WRITESCRN2
+     C*
+     C                     ADD  PORVRT    RCVRET
+     C                     ADD  PORVAT    RCVVAT
+     C                     ADD  PORVCS    RCVCST
+     C*
+     C                     GOTO READER
+     C                     END
+     C*
+     C                     Z-ADDRRN       SFSTRT
+     C                     Z-ADDRRN       SAVRRN
+     C*
+     C           POMRET    SUB  RCVRET    DIFRET
+     C           POMVAT    SUB  RCVVAT    DIFVAT
+     C****       POMCST    SUB  RCVCST    DIFCST
+     C           POCST     SUB  RCVCST    DIFCST
+     C*
+     C                     Z-ADD0         POMMU
+     C           POMRET    IFNE 0
+     C**
+     C*** GET GROSS MARGIN % - CALL GETGMP
+     C**  FILL KEY
+     C                     Z-ADDPOMRET    PRETL
+     C****       POMCST    MULT POMCRT    PCOST
+     C           POCST     MULT POMCRT    PCOST
+     C           VATGMI    IFEQ 'Y'
+     C                     Z-ADD0         PVAT
+     C                     ELSE
+     C                     Z-ADDPOMVAT    PVAT
+     C                     END
+     C                     Z-ADD0         PGMF
+     C                     Z-ADD0         PGMP
+     C**
+     C                     CALL 'GETGMP'  PARM01
+     C                     Z-ADDPGMP      POMMU
+     C**
+     C                     END
+     C*
+     C                     Z-ADD0         RCVMU
+     C           RCVRET    IFNE 0
+     C**
+     C*** GET GROSS MARGIN % - CALL GETGMP
+     C**  FILL KEY
+     C                     Z-ADDRCVRET    PRETL
+     C           RCVCST    MULT POMCRT    PCOST
+     C           VATGMI    IFEQ 'Y'
+     C                     Z-ADD0         PVAT
+     C                     ELSE
+     C                     Z-ADDRCVVAT    PVAT
+     C                     END
+     C                     Z-ADD0         PGMF
+     C                     Z-ADD0         PGMP
+     C**
+     C                     CALL 'GETGMP'  PARM01
+     C                     Z-ADDPGMP      RCVMU
+     C**
+     C                     END
+     C*
+     C                     ENDSR
+     C*****************************************************************
+     C           IDEPTS    BEGSR
+     C*
+     C                     MOVE PODPT     XODPT   30
+     C                     MOVE POSDPT    XOSDPT  30
+     C                     MOVE *ZEROS    XCLAS   30
+     C                     MOVE *ZEROS    XSCLAS  30
+     C*
+     C                     CALL 'IDEPTS'
+     C                     PARM           XODPT
+     C                     PARM           XOSDPT
+     C                     PARM           XCLAS
+     C                     PARM           XSCLAS
+     C                     PARM           DPT25  25
+     C                     PARM           SDP25  25
+     C                     PARM           CLS25  25
+     C                     PARM           SCL25  25
+     C*
+     C                     MOVELDPT25     DPT20
+     C                     MOVELSDP25     SDP20
+     C*
+     C                     ENDSR
+     C*****************************************************************
+     C           GETDTL    BEGSR
+     C*
+     C*  COMPUTE ALL COST FOR RA RECEIVED
+     C*
+     C                     Z-ADD0         TOTREC 153
+     C*
+     C           RECKEY    SETLLPOMRCHL5
+     C           TAGDTL    TAG
+     C           RECKEY    READEPOMRCHL5                 97
+     C  N97                DO
+     C*
+     C           POSTAT    IFNE '6'
+     C                     GOTO TAGDTL
+     C                     ENDIF
+     C*
+     C           POMRCV    SETLLPOMRCD
+     C           TAGRCV    TAG
+     C           POMRCV    READEPOMRCD                   96
+     C  N96                DO
+     C           POMREC    MULT POMCST    EXTREC 123
+     C                     ADD  EXTREC    TOTREC 153
+     C                     GOTO TAGRCV
+     C                     ENDDO
+     C*
+     C                     GOTO TAGDTL
+     C                     ENDDO
+     C*
+     C*  COMPUTE ALL COST FOR RA YET TO RECEIVED
+     C*  GET FROM POMDTL
+     C*
+     C           RECKEY    SETLLPOMDTL
+     C           TAGPOM    TAG
+     C           RECKEY    READEPOMDTL                   95
+     C  N95                DO
+     C           POMQTY    MULT POMCST    EXTREC 123
+     C                     ADD  EXTREC    TOTREC 153
+     C                     GOTO TAGPOM
+     C                     ENDDO
+     C*
+     C                     ENDSR
+     C*****************************************************************

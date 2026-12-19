@@ -1,0 +1,160 @@
+     F**************************************************************
+     F*  JDA SOFTWARE SERVICES                                     *
+     F*  PROGRAM NAME : ARR108                                     *
+     F*  PROGRAM USE  : PROGRAM TO OPEN/CLOSE RESERVE DRAWER       *
+     F*  WRITTEN BY   : ALAN SCHENEMAN                             *
+     F*  DATE WRITTEN : AUG. 08, 1988                              *
+     F**************************************************************
+    šH*****************************************************************
+    šH* Modified On   : 5 March 96                                    *
+    šH* Modified By   : Lee Lay Eng                                   *
+    šH* YMA SSR #     : Nil                                           *
+    šH* Modification  : Add parameters when calling ARR083.           *
+    šH*****************************************************************
+    šH** Modified On  : 08/10/1998                                   **
+    šH** Modified By  : Chua Ee Shan                                 **
+    šH** Notes        : display dates in dd/mm/yyyy format           **
+    šF**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     FARR108FMCF  E                    WORKSTN
+     FARDETL  IF  E           K        DISK
+     FMENUCTL IF  E                    DISK
+     E                    MSG     1  10 60               Error messages
+     C*****************************************************************
+     C           KEYDTL    KLIST
+     C                     KFLD           CHRNBR
+     C                     KFLD           DRWSTS
+     C                     KFLD           CHRDRW
+     C                     KFLD           CHRTYP
+     C                     KFLD           STORE
+     C*
+     C                     CALL 'GETSTR'
+     C                     PARM           STORE   30
+     C*
+     C           1         CHAINMENUCTL              99
+     C*
+ces--C                     Z-ADD0         SYSDAT
+ |   C                     CALL 'DATE10'
+ces--C                     PARM 0         SYSDAT
+     C*
+     C           START     TAG
+     C                     EXFMTSCRN1
+     C                     MOVE *BLANKS   ERROR
+     C*
+     C   KA                GOTO END
+     C*
+     C           SELECT    IFEQ ' '
+     C                     GOTO START
+     C                     END
+     C*
+     C           SELECT    IFEQ '1'
+     C                     EXSR OPENIT
+     C                     MOVE *BLANKS   SELECT
+     C                     GOTO START
+     C                     END
+     C*
+     C           SELECT    IFEQ '2'
+     C                     EXSR CLOSIT
+     C                     MOVE *BLANKS   SELECT
+     C                     GOTO START
+     C                     END
+     C*
+     C                     MOVELMSG,1     ERROR
+     C                     GOTO START
+     C*
+     C           END       TAG
+     C                     SETON                     LR
+     C*****************************************************************
+     C           OPENIT    BEGSR                           OPEN
+     C*----- See if the drawer is already OPEN
+     C                     Z-ADD0         CHRNBR
+     C                     MOVE 'O'       DRWSTS
+     C                     Z-ADDSTORE     CHRDRW
+     C                     MOVE '0'       CHRTYP
+     C           KEYDTL    CHAINARDETL               99
+     C  N99                DO
+     C                     MOVELMSG,4     ERROR
+     C                     GOTO ENDOPN
+     C                     END
+     C*----- Drawer was not Open, so continue
+     C                     Z-ADD0         CASH#   50
+     C                     Z-ADDSTORE     DRAW#   30
+     C                     Z-ADDSTORE     ORGDRW
+     C                     MOVE *BLANKS   ANSWER  1
+     C                     CALL 'ARR085'
+     C                     PARM           CASH#
+     C                     PARM           DRAW#
+     C                     PARM           ANSWER
+     C                     PARM           STORE
+     C                     PARM           ORGDRW  30
+     C*
+     C           ANSWER    IFEQ 'N'
+     C                     MOVE *BLANKS   ANSWER
+     C                     MOVELMSG,6     ERROR
+     C                     GOTO ENDOPN
+     C                     END
+     C*
+     C                     MOVELMSG,2     ERROR
+     C*
+     C           ENDOPN    ENDSR
+     C*****************************************************************
+     C           CLOSIT    BEGSR                           CLOSE
+     C*----- See if the drawer is OPEN
+     C                     Z-ADD0         CHRNBR
+     C                     MOVE 'O'       DRWSTS
+     C                     Z-ADDSTORE     CHRDRW
+     C                     MOVE '0'       CHRTYP
+     C           KEYDTL    CHAINARDETL               99
+     C   99                DO
+     C                     MOVELMSG,8     ERROR
+     C                     GOTO ENDCLS
+     C                     END
+     C*----- Drawer is Open so check for unacknowledged transfers
+     C*          from a cashier
+     C                     MOVEL*BLANKS   CMDKA   2
+     C                     Z-ADDSTORE     DRAW#
+     C           UDATE     MULT 10000.01  TDATE   60
+     C                     CALL 'ARR281'
+     C                     PARM           DRAW#
+     C                     PARM           TDATE
+     C                     PARM           CMDKA
+     C                     PARM           STORE
+     C           CMDKA     IFEQ 'KA'
+     C                     MOVELMSG,7     ERROR
+     C                     GOTO ENDCLS
+     C                     END
+     C*
+     C*
+     C*----- Close the drawer
+     C                     Z-ADD0         CASH#
+     C                     Z-ADDSTORE     DRAW#
+     C                     Z-ADDSTORE     ORGDRW
+     C                     MOVE *BLANK    CLOSED  1
+     C                     CALL 'ARR083'
+     C                     PARM           CASH#
+     C                     PARM           DRAW#
+     C                     PARM           CLOSED
+     C                     PARM           STORE
+     C                     PARM           ORGDRW
+     C                     PARM 'N'       WRTYN   1
+     C                     PARM 0         COLDAT  60
+     C                     PARM 0         TEMCSH  92
+     C                     PARM 0         CLSSUP  50
+     C*
+     C           CLOSED    IFEQ 'Y'
+     C                     MOVELMSG,3     ERROR
+     C                     GOTO ENDCLS
+     C                     END
+     C*
+     C                     MOVELMSG,7     ERROR
+     C*
+     C           ENDCLS    ENDSR
+     C*****************************************************************
+**
+Only Options 1 and 2 are valid selections - Try Again.              01
+   The RESERVE Drawer has been successfully OPENED.                 02
+        The RESERVE Drawer has been CLOSED.                         03
+           The Reserve is ALREADY OPEN.                             04
+          The Reserve is ALREADY CLOSED.                            05
+     The Starting CASH ON HAND program was CANCELLED.               06
+          The CLOSING Process was CANCELLED.                        07
+    The RESERVE Drawer cannot be CLOSED - It is not OPEN.           08

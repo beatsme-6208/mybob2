@@ -1,0 +1,230 @@
+     H*****************************************************************
+     H** Program Name : AP0540                                       **
+     H** Created On   : 08/02/2010                                   **
+     H** Created By   : Chua Ee Shan                                 **
+     H** Description  : Invoices Enquiry by Invoice No.              **
+     H*****************************************************************
+     FAP0540FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN2
+     FAPBANK  IF  E           K        DISK
+     FAPHISTL9IF  E           K        DISK
+     FAPOPENLAIF  E           K        DISK
+     FAPSUPP  IF  E           K        DISK
+     FGLCNTL  IF  E           K        DISK
+     FMENUCTL IF  E                    DISK                           UC
+     E*****************************************************************
+     E                    ERR     1   1 60               error messages
+     I*****************************************************************
+     I** subfile location
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+     C*****************************************************************
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+     C*
+     C** to retrieve current date
+     C*
+     C                     Z-ADD0         SYSDAT           current date
+     C                     CALL 'DATE10'
+     C                     PARM 0         SYSDAT           current date
+     C*
+     C** to retrieve current company no.
+     C*
+     C                     Z-ADD0         GLCMP#           company #
+     C                     READ GLCNTL                   99
+     C*
+     C** to initialise program variables
+     C*
+     C                     Z-ADD15        SCRNSZ  30       screen size
+     C                     MOVEL*BLANK    INVNO            invoice #
+     C                     SETOF                     10
+     C                     MOVEL'OPEN'    APTYPE  4        open/hist
+     C*
+     C** key lists
+     C*
+     C           KEYAPB    KLIST
+     C                     KFLD           GLCMP#           company #
+     C                     KFLD           AIBANK           bank a/c #
+     C*
+     C                     EXSR NEWOPT                     sel new optn
+     C*
+     C           START     TAG
+     C                     WRITESCRN3
+     C                     EXFMTSCRN1
+     C                     MOVEA'0'       *IN,21
+     C                     MOVEL*BLANK    ERROR
+     C*
+     C                     Z-ADDSFLLOC    SFSTRT           sfl start
+     C*
+     C** cmd 01 = return
+     C*
+     C   KA                GOTO END                        ka
+     C*
+     C** cmd 05 = a/p open
+     C*
+     C   KE                DO
+     C                     SETOF                     10
+     C                     MOVEL'OPEN'    APTYPE           open/hist
+     C                     EXSR NEWOPT                     new sel optn
+     C                     GOTO START
+     C                     ENDDO                           ke
+     C*
+     C** cmd 06 = a/p history
+     C*
+     C   KF                DO
+     C                     SETON                     10
+     C                     MOVEL'HIST'    APTYPE           open/hist
+     C                     EXSR NEWOPT                     new sel optn
+     C                     GOTO START
+     C                     ENDDO                           kf
+     C*
+     C** new selection option activated
+     C*
+     C   02                DO
+     C                     EXSR NEWOPT                     new sel optn
+     C                     GOTO START
+     C                     ENDDO                           02
+     C*
+     C** rollup key activated, load next subfile page
+     C*
+     C   03                DO
+     C                     EXSR LDSFLE                     load subfile
+     C                     GOTO START
+     C                     ENDDO                           03
+     C*
+     C** see if any selection made, if yes, process detail records
+     C*
+     C  N51                GOTO START                       n51
+     C*
+     C                     SETOF                     96
+     C                     READCSCRN2                    96
+     C           *IN96     DOWEQ'0'
+     C*
+     C           SEL       IFEQ 'I'
+     C                     CALL 'AP0831'
+     C                     PARM           GLCMP#           company #
+     C                     PARM           AITYPE           vendor type
+     C                     PARM           AINUM            vendor #
+     C                     PARM           INVNO            invoice #
+     C                     PARM           AIPYNO           payment #
+     C                     PARM           APTYPE           open/hist
+     C                     PARM           AIBANK           bank a/c #
+     C                     PARM           AICHQ            cheque #
+     C                     PARM           PAYMTD           paymt method
+     C                     PARM           AIBACH           batch #
+     C                     ENDIF                           sel='i'
+     C*
+     C                     MOVEL*BLANK    SEL              sel field
+     C                     UPDATSCRN2
+     C*
+     C                     READCSCRN2                    96
+     C                     ENDDO                           *in96='0'
+     C*
+     C                     GOTO START
+     C*
+     C           END       TAG
+     C                     SETON                     LR
+     C                     RETRN
+     C*
+     C*****************************************************************
+     C** ldsfle -- to load one page of subfile                       **
+     C*****************************************************************
+     C           LDSFLE    BEGSR
+     C*
+     C                     Z-ADDSAVRRN    RRN
+     C           1         DO   SCRNSZ
+     C*
+     C                     SETOF                     55
+     C  N10      INVNO     READEAPOPENLA                 55
+     C   10      INVNO     READEAPHISTL9                 55
+     C  N55                DO
+     C*
+     C** to get vendor name
+     C*
+     C                     MOVEL*BLANK    VENNAM           vendor name
+     C           AINUM     CHAINAPSUPP               98
+     C  N98                MOVELASNAME    VENNAM           vendor name
+     C*
+     C** to display invoice date
+     C*
+     C                     Z-ADD0         INVDMY  60       invoice dmy
+     C                     CALL 'DATCHG'
+     C                     PARM AIDTIV    INDATE  60       in date
+     C                     PARM 'YMD'     INFORM  3        in format
+     C                     PARM 'DMY'     OTFORM  3        out format
+     C           INVDMY    PARM 0         OTDATE  60       out date
+     C                     PARM 0         OTCENT  10       out century
+     C*
+     C                     Z-ADD0         IVDMYY           invoice dmyy
+     C                     CALL 'DAT505'
+     C                     PARM           AICNIV           invoice cent
+     C                     PARM           INVDMY           invoice dmy
+     C                     PARM 0         IVDMYY           invoice dmyy
+     C*
+     C** to display payment date
+     C*
+     C                     Z-ADD0         PAYDMY  60       payment dmy
+     C                     CALL 'DATCHG'
+     C                     PARM AIDTPY    INDATE           in date
+     C                     PARM 'YMD'     INFORM           in format
+     C                     PARM 'DMY'     OTFORM           out format
+     C           PAYDMY    PARM 0         OTDATE           out date
+     C                     PARM 0         OTCENT           out century
+     C*
+     C                     Z-ADD0         PYDMYY           payment dmyy
+     C                     CALL 'DAT505'
+     C                     PARM           AICNPY           payment cent
+     C                     PARM           PAYDMY           payment dmy
+     C                     PARM 0         PYDMYY           payment dmyy
+     C*
+     C** to get bank short name
+     C*
+     C                     MOVEL*BLANK    APCFTP           bnk short nm
+     C           KEYAPB    CHAINAPBANK               97
+     C*
+     C                     MOVEL*BLANK    PAYMTD  1        paymt method
+     C                     MOVELAIMTHD    PAYMTD           paymt method
+     C*
+     C                     SETON                     51
+     C                     ADD  1         RRN
+     C*
+     C                     WRITESCRN2
+     C                     ENDDO                           n55
+     C                     ENDDO                           1 do scrnsz
+     C*
+     C                     Z-ADDRRN       SFSTRT           sfl start
+     C                     Z-ADDRRN       SAVRRN
+     C*
+     C                     ENDSR                           ldsfle
+     C*****************************************************************
+     C** newopt -- new selection option                              **
+     C*****************************************************************
+     C           NEWOPT    BEGSR
+     C*
+     C** to validate invoice no.
+     C*
+     C           INVNO     IFEQ *BLANK
+     C                     SETON                     21
+     C                     MOVELERR,1     ERROR
+     C                     GOTO START
+     C                     ENDIF                           invno=' '
+     C*
+     C  N10      INVNO     SETLLAPOPENLA
+     C   10      INVNO     SETLLAPHISTL9
+     C*
+     C                     Z-ADD0         RRN     50
+     C                     Z-ADD0         SAVRRN  50
+     C                     SETON                     50
+     C                     WRITESCRN1
+     C                     SETOF                     505155
+     C*
+     C** to load subfile
+     C*
+     C                     EXSR LDSFLE                     load subfile
+     C                     Z-ADD1         SFSTRT           sfl start
+     C*
+     C                     ENDSR                           newopt
+     C*****************************************************************
+** ERR
+                Invoice no. must be entered.                        01

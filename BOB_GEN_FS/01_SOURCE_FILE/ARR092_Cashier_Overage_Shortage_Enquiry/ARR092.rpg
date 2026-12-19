@@ -1,0 +1,302 @@
+     F*****************************************************************
+     F*    THIS PROGRAM WAS WRITTEN BY PAULA J. RICE - 7/19/88        *
+     F*****************************************************************
+     F*                                                               *
+     F*  PROGRAM DOES THE FOLLOWING:                                  *
+     F*                                                               *
+     F*  CASHIER OVER/SHORT INQUIRY
+     F*                                                               *
+     F*****************************************************************
+    šH** Modified On  : 08/10/1998                                   **
+    šH** Modified By  : Chua Ee Shan                                 **
+    šH** Notes        : display/input dates in dd/mm/yyyy format;    **
+    šH**              : to validate year range                       **
+    šF**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     FARR092FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN2
+     FMENUCTL IF  E                    DISK                           UC
+     FARCSHR  IF  E           K        DISK
+     FARDETLL4IF  E           K        DISK
+     E                    ERR     1   4 50
+     I            DS
+     I                                        1  30 ARDESC
+     I                                        1   6 ARDES1
+     I            DS
+     I                                        1  50 ERROR
+     I                                        1  25 ERR1
+     I                                       26  50 ERR2
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+     C*****************************************************************
+     C                     Z-ADD10        SCRNSZ  30
+     C*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+     C*
+ces--C                     Z-ADD0         SYSDAT
+ |   C                     CALL 'DATE10'
+ces--C                     PARM 0         SYSDAT
+     C*
+     C           START     TAG
+     C   51                DO
+     C           SHORT     ADD  OVER      NETDIF
+     C           OVER      COMP 0                    1413
+     C           SHORT     COMP 0                    1615
+     C           NETDIF    COMP 0                    1817
+     C                     END
+     C                     WRITESCRN3
+     C                     EXFMTSCRN1                      SCRN1
+     C                     MOVE *BLANKS   ERROR
+     C                     MOVEA'000'     *IN,21
+     C   KA                GOTO END
+     C*
+     C* SEARCH FOR CASHIER FILE
+     C   KC                DO
+     C                     Z-ADD0         XCASH   50
+     C                     CALL 'ARR088'
+     C                     PARM           XCASH
+     C           XCASH     IFNE 0
+     C                     Z-ADDXCASH     INCASH
+     C                     END
+     C                     GOTO START
+     C                     END
+     C*
+     C                     Z-ADDSFLLOC    SFSTRT
+     C*
+     C*-------------------------------------------------------
+     C* NEW SEARCH FIELD ENTERED?
+     C   02                DO                              02 = CHG ON SCR
+     C* Validate Cashier
+     C                     MOVE *BLANKS   NAMDSC
+     C           INCASH    CHAINARCSHR               99
+     C  N99                MOVELCHRNAM    NAMDSC
+     C   99                DO
+     C                     MOVELERR,1     ERROR
+     C                     MOVE *BLANKS   NAMDSC
+     C                     SETON                     23
+     C                     GOTO START
+     C                     END
+     C*
+     C* Validate From Date
+     C*
+ces--C           XSTRDT    IFEQ 0
+ |   C                     MOVELERR,2     ERROR
+ |   C                     SETON                     21
+ |   C                     GOTO START
+ |   C                     ELSE                            xstrdt<>0
+ |   C*
+ |   C                     Z-ADD0         STRTCN  10
+ |   C                     Z-ADD0         STRTDT
+ |   C                     CALL 'DAT505'
+ |   C                     PARM 0         STRTCN
+ |   C                     PARM 0         STRTDT
+ces--C                     PARM           XSTRDT
+     C*
+     C                     CALL 'IDATE'
+     C                     PARM           STRTDT  60
+     C                     PARM           ERRYN   1
+     C                     PARM 'SYS'     INFORM  3
+     C*
+     C           ERRYN     IFEQ 'Y'
+     C                     MOVELERR,2     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ELSE
+     C*----- Flip the date format
+     C                     Z-ADD0         BEGIN   60
+     C                     Z-ADD0         BCENT   10
+     C                     CALL 'DATCHG'
+     C                     PARM STRTDT    INDATE  60
+     C                     PARM 'SYS'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C           BEGIN     PARM           OTDATE  60
+     C           BCENT     PARM           OTCENT  10
+     C                     END
+     C*
+ces--C                     CALL 'DAT506'
+ |   C                     PARM           XSTRDT
+ |   C                     PARM *BLANK    XERROR  1
+ |   C                     PARM *BLANK    ERRMSG 34
+ |   C           XERROR    IFEQ 'Y'
+ |   C                     MOVELERRMSG    ERROR
+ |   C                     SETON                     21
+ |   C                     GOTO START
+ces--C                     ENDIF
+     C*
+ces  C                     ENDIF                           xstrdt=0
+     C*
+     C* Validate TO Date
+     C*
+ces--C           XENDDT    IFEQ 0
+ |   C                     MOVELERR,3     ERROR
+ |   C                     SETON                     22
+ |   C                     GOTO START
+ |   C                     ELSE                            xenddt<>0
+ |   C*
+ |   C                     Z-ADD0         ENDCEN  10
+ |   C                     Z-ADD0         ENDDAT
+ |   C                     CALL 'DAT505'
+ |   C                     PARM 0         ENDCEN
+ |   C                     PARM 0         ENDDAT
+ces--C                     PARM           XENDDT
+     C*
+     C                     CALL 'IDATE'
+     C                     PARM           ENDDAT  60
+     C                     PARM           ERRYN   1
+     C                     PARM 'SYS'     INFORM  3
+     C*
+     C           ERRYN     IFEQ 'Y'
+     C                     MOVELERR,3     ERROR
+     C                     SETON                     22
+     C                     GOTO START
+     C                     ELSE
+     C*----- Flip the date format
+     C                     Z-ADD0         TODAT   60
+     C                     Z-ADD0         TOCEN   10
+     C                     CALL 'DATCHG'
+     C                     PARM ENDDAT    INDATE
+     C                     PARM 'SYS'     INFORM
+     C                     PARM 'YMD'     OTFORM
+     C           TODAT     PARM           OTDATE
+ces  C           TOCEN     PARM           OTCENT
+     C                     END
+     C*
+ces--C                     CALL 'DAT506'
+ |   C                     PARM           XENDDT
+ |   C                     PARM *BLANK    XERROR
+ |   C                     PARM *BLANK    ERRMSG
+ |   C           XERROR    IFEQ 'Y'
+ |   C                     MOVELERRMSG    ERROR
+ |   C                     SETON                     22
+ |   C                     GOTO START
+ces--C                     ENDIF
+     C*
+ces  C                     ENDIF                           xenddt=0
+     C*
+     C* Validate FROM DATE LESS THAN TO DATE
+     C*
+ces  C           BCENT     MULT 1000000   XBEGDT  70
+ces  C                     ADD  BEGIN     XBEGDT
+ces  C           TOCEN     MULT 1000000   XTODT   70
+ces  C                     ADD  TODAT     XTODT
+     C*
+ces  C***        BEGIN     IFGT TODAT
+ces  C           XBEGDT    IFGT XTODT
+     C           ERROR     ANDEQ*BLANKS
+     C                     MOVELERR,4     ERROR
+     C                     SETON                     2122
+     C                     GOTO START
+     C                     END
+     C                     EXSR NEWOPT
+     C                     GOTO START
+     C                     END
+     C*
+     C*-------------------------------------------------------
+     C* ROLLUP KEY ACTIVATED, LOAD NEXT PAGE
+     C*
+     C   03                DO
+     C                     EXSR LDSFLE
+     C                     GOTO START
+     C                     END
+     C*
+     C*-------------------------------------------------------
+     C*
+     C                     GOTO START
+     C*
+     C           END       TAG
+     C                     SETON                     LR
+     C*****************************************************************
+     C* A NEW SELECTION OPTION WAS SPECIFIED SO GO AND REDISPLAY THE
+     C* SUBFILE
+     C*
+     C           NEWOPT    BEGSR
+     C*
+     C           KEYCSH    KLIST
+     C                     KFLD           INCASH
+     C                     KFLD           DRWSTS
+     C                     KFLD           CHRTYP
+     C                     KFLD           BCENT
+     C                     KFLD           BEGIN
+     C*
+     C                     MOVE 'C'       DRWSTS
+     C                     MOVE '0'       CHRTYP
+     C*
+     C           KEYCSH    SETLLARDETLL4
+     C                     Z-ADD0         RRN     50
+     C                     Z-ADD0         SAVRRN  50
+     C                     Z-ADD0         SHORT
+     C                     Z-ADD0         OVER
+     C                     Z-ADD0         NETDIF
+     C                     SETON                     50
+     C                     WRITESCRN1
+     C                     SETOF                     505155
+     C                     EXSR LDSFLE
+     C*
+     C           ENDNEW    ENDSR
+     C********************************************************************
+     C* LDSFLE - LOAD ONE PAGE OF SUBFILE.                               *
+     C********************************************************************
+     C           LDSFLE    BEGSR
+     C*
+     C           KEYDET    KLIST
+     C                     KFLD           INCASH
+     C                     KFLD           DRWSTS
+     C                     KFLD           CHRTYP
+     C*
+     C                     Z-ADDSAVRRN    RRN
+     C           1         DO   SCRNSZ
+     C*
+     C           READER    TAG
+     C                     SETOF                     55
+     C           KEYDET    READEARDETLL4                 55
+     C  N55                DO
+     C*
+ces  C           ARTCNT    MULT 1000000   XXART   70
+ces  C                     ADD  ARTDAT    XXART
+     C*
+ces  C***        ARTDAT    IFGT TODAT
+ces  C           XXART     IFGT XTODT
+     C                     GOTO ENDLOD
+     C                     END
+ces  C****       100.0001  MULT ARTDAT    ARTDAT
+     C*
+ces--C                     CALL 'DATCHG'
+ |   C                     PARM ARTDAT    INDATE
+ |   C                     PARM 'YMD'     INFORM
+ |   C                     PARM 'SYS'     OTFORM
+ |   C           ARTDAT    PARM           OTDATE
+ces--C                     PARM           OTCENT
+     C*
+ces--C                     Z-ADD0         XARTDT
+ |   C                     CALL 'DAT505'
+ |   C                     PARM           ARTCNT
+ |   C                     PARM           ARTDAT
+ces--C                     PARM 0         XARTDT
+     C*
+     C           ARDES1    IFNE 'CLOSED'
+     C                     GOTO READER
+     C                     END
+     C*
+     C           CHAMT1    COMP 0                    121110
+     C   11                ADD  CHAMT1    SHORT
+     C   12                ADD  CHAMT1    OVER
+     C   10                GOTO READER
+     C*
+     C  N51                SETON                     51
+     C                     ADD  1         RRN
+     C                     WRITESCRN2
+     C                     END
+     C  N55                END
+     C*
+     C           ENDLOD    TAG
+     C                     Z-ADDRRN       SFSTRT
+     C                     Z-ADDRRN       SAVRRN
+     C*
+     C                     ENDSR
+     C*****************************************************************
+**
+           Cashier number is invalid.
+             From date is invalid.
+              To date is invalid.
+     To date cannot be greater than from date.

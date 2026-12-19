@@ -1,0 +1,263 @@
+     F****************************************************************
+     H** Program Name : AP0904                                       **
+     H** Created On   : 17/03/2010                                   **
+     H** Created By   : Janice Tay                                   **
+     H** Description  : Print AP Outstanding Due Report              **
+     F****************************************************************
+     H** Modified By  : Janice Tay                                   **
+     H** Modified Date: 30/3/2010                                    **
+     H** Description  : Add new report print Foreign Currency only   **
+     H**                by currency code, vendor name, vendor#       **
+     F****************************************************************
+     H** Modified By  : Janice Tay                                   **
+     H** Modified Date: 06/4/2010                                    **
+     H** Description  : Add new report print Foreign Currency only   **
+     H**                by currency code, vendor name, invoice#      **
+     H*****************************************************************
+     H** Modified On  : 25/09/2014                                   **
+     H** Modified By  : Chua Ee Shan                                 **
+     H** Modification : to exclude Home Currency for option to print **
+     H**                report include Foreign Currency              **
+    H*****************************************************************
+    H** Modified On  : 30/09/2014                                   **
+    H** Modified By  : Chua Ee Shan                                 **
+    H** Modification : to add new report printing - Foreign Currency**
+    H**              : only, by Vendor Name, Currency Code          **
+    H*****************************************************************
+    H** Modified On  : 22/02/2018                                   **
+    H** Modified By  : Chua Ee Shan                                 **
+    H** Modification : to add download in csv                       **
+    H*****************************************************************
+     FAP0904FMCF  E                    WORKSTN
+     FAPSUPP  IF  E           K        DISK
+     FMENUCTL IF  E                    DISK                           UC
+     FWORKFILEO   F     512            DISK
+    E*===  Array Specifications  ====================================*
+     E                    ERR     1  11 70               Error Messages
+    I*===  Input Specifications  ====================================*
+     I           UDS
+     I                                        1   30GLMCMP
+    C*===  Calculation Specifications  ==============================*
+    C* Parameter Passed List
+     C           *ENTRY    PLIST
+     C                     PARM           CANCOD  6
+     C                     PARM           TYPE    1
+     C                     PARM           LOCAL            local only
+     C                     PARM           INCFRG           incl foreign
+30030C                     PARM           OLYFRG           foreign only
+06040C                     PARM           OLYFR2           foreign only
+     C                     PARM           OLYFR3           foreign only
+     C                     PARM           CSVYN            csv y/n?
+     C*
+    C*--------------  Initialization  -------------------------------*
+    C* Get Default Company
+     C                     CALL 'GETCMP'
+     C                     PARM           CMP#    30
+     C*
+     C                     Z-ADD0         VENDOR
+     C                     MOVEL'N'       CSVYN            csv y/n?
+     C*
+     C           TYPE      IFEQ '0'
+     C                     MOVEA'0111'    *IN,26
+     C                     END
+     C*
+     C           TYPE      IFEQ '1'
+     C                     MOVEA'1100'    *IN,26
+     C                     END
+     C*
+     C           TYPE      IFEQ '2'
+     C                     MOVEA'0010'    *IN,26
+     C                     END
+     C*
+     C           TYPE      IFEQ '3'
+     C                     MOVEA'0001'    *IN,26
+     C                     END
+     C*
+     C                     MOVE *BLANKS   ERROR
+     C*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+     C*
+     C                     Z-ADD0         SYSDAT
+     C                     CALL 'DATE10'
+     C                     PARM 0         SYSDAT
+     C*
+     C                     Z-ADDSYSDAT    WASDAT  80
+     C*
+    C*---------------------------------------------------------------*
+    C* Mainline Processing
+    C*---------------------------------------------------------------*
+    C           START     TAG
+     C                     EXFMTSCRN1
+     C                     SETOF                     303132
+     C                     MOVEA'0'       *IN,21
+     C                     MOVE *BLANKS   ERROR
+     C*
+    C*--------------  Cmd 01 = Return  ------------------------------*
+    -C   91                DO
+   | C                     MOVEL'CANCEL'  CANCOD
+   | C                     GOTO END
+    -C                     ENDDO                           91
+     C*
+    C*------------------------  Validations  ------------------------*
+    C* Validate the report as at date
+     C                     Z-ADD0         QASDAT  80
+     C           WASDAT    IFEQ *ZERO
+     C                     MOVELERR,9     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDIF
+     C                     CALL 'DAT507'
+     C                     PARM WASDAT    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C           QASDAT    PARM           OTDATE  80        DMY
+     C*
+    C*  In valid DDMMYYYY format
+     C                     MOVEL*BLANKS   ERRFDT
+     C                     CALL 'SGM525'
+     C                     PARM WASDAT    INDATE  80       DMY
+     C                     PARM           ERRFDT  1
+     C           ERRFDT    IFEQ 'Y'
+     C                     MOVELERR,09    ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDIF
+    C*  in valid year range
+     C                     MOVEL*BLANKS   ERRFDT
+     C                     CALL 'DAT506'
+     C                     PARM WASDAT    INDATE  80       DMY
+     C                     PARM           ERRFDT  1
+     C                     PARM           ERROR
+     C           ERRFDT    IFEQ 'Y'
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDIF
+     C                     MOVE QASDAT    ZASDAT  8
+     C*
+    C           TAG02     TAG
+     C                     EXFMTSCRN2
+     C                     MOVEA'0000'    *IN,30
+     C                     MOVEA'00000'   *IN,21
+     C                     MOVE *BLANKS   ERROR
+     C*
+    C*--------------  Cmd 01 = Return  ------------------------------*
+     C   91                GOTO START
+     C*
+    C*--------------  Cmd 05 = Vendor Search  -----------------------*
+     C   95                DO
+     C                     CALL 'AP0002CL'
+     C                     PARM '0'       XTYPE   1
+     C                     PARM           VENDOR
+     C                     ENDDO
+     C*
+     C                     MOVEL*BLANK    VDRTYP  1
+    C* Validate payables type & print option
+     C*
+     C           SELTU     IFEQ 'X'
+     C           SELTX     ANDEQ'X'
+     C                     MOVELERR,3     ERROR
+     C                     GOTO TAG02
+     C                     ENDIF
+     C*
+     C           SELTU     IFEQ 'X'
+     C           SELTF     ANDEQ'X'
+     C                     MOVELERR,3     ERROR
+     C                     GOTO TAG02
+     C                     ENDIF
+     C*
+     C           SELTO     IFNE 'X'
+     C           SELTU     ANDNE'X'
+     C           SELTX     ANDNE'X'
+     C           SELTF     ANDNE'X'
+     C                     SETON                     31
+     C                     MOVELERR,4     ERROR
+     C                     GOTO TAG02
+     C                     ENDIF
+     C*
+     C* Trade Payable
+     C           SELTO     IFEQ 'X'
+     C           SELTU     OREQ 'X'
+     C                     MOVEL'1'       VDRTYP  1
+     C                     ENDIF
+     C*
+     C* Expense Payable
+     C           SELTX     IFEQ 'X'
+     C                     MOVEL'2'       VDRTYP  1
+     C                     ENDIF
+     C*
+     C* Freight Payable
+     C           SELTF     IFEQ 'X'
+     C                     MOVEL'3'       VDRTYP  1
+     C                     ENDIF
+     C*
+     C           LOCAL     IFNE 'X'
+     C           INCFRG    ANDNE'X'
+30030C           OLYFRG    ANDNE'X'
+06040C           OLYFR2    ANDNE'X'
+     C           OLYFR3    ANDNE'X'
+     C                     SETON                     33
+     C                     MOVELERR,10    ERROR            error msg
+     C                     GOTO TAG02
+     C                     ENDIF                           local<>'x'
+     C*
+    C* Validate Vendor
+     C                     MOVEL'* ALL *' ASNAME
+     C*
+     C           VENDOR    IFNE 0
+     C                     MOVE *BLANKS   ASNAME
+     C           VENDOR    CHAINAPSUPP               30
+     C   30                MOVELERR,6     ERROR
+     C   30                GOTO TAG02
+     C                     ENDIF
+     C*
+     C           VENDOR    IFGT 0
+     C           VDRTYP    ANDNEASTYPE
+     C                     MOVELERR,7     ERROR
+     C                     GOTO TAG02
+     C                     ENDIF
+    C*
+    C** to validate csv y/n
+    C*
+     C           CSVYN     IFNE 'Y'
+     C           CSVYN     ANDNE'N'
+     C                     SETON                     22
+     C                     MOVELERR,11    ERROR
+     C                     GOTO TAG02
+     C                     ENDIF                           csvyn<>y&n
+     C*
+     C  N97                GOTO TAG02
+     C*
+    C*--------------  Cmd 07 = Accept  ------------------------------*
+     C           VENDOR    COMP 0                    66
+     C                     EXCPTOUT
+     C*
+    C*---------------------------------------------------------------*
+    C* Exit Program
+    C*---------------------------------------------------------------*
+    C           END       TAG
+     C                     SETON                     LR
+    O****  Output Specifications  ************************************
+     OWORKFILEE                OUT
+     O                         SELTO     13
+     O                         SELTU     14
+     O                         SELTX     15
+     O                         SELTF     16
+     O                         GLMCMP    21
+     O                         VENDOR    27
+     O                         ZASDAT    35
+     O                         CSVYN     36
+     *****************************************************************
+** ERROR MESSAGES
+        Month/Year entered is greater than Current Month/Year.
+      Each Ageing bucket must be greater than the one before it.
+             Invalid combination of selections.
+           You must select at least one payables type.
+         You must select at least Detail or Summary Print.
+             Vendor Number selected is invalid.
+      Vendor selected is not belong to this Vendor Type.
+Invalid Back Print! Ageing File of the selected Mth/Year is not found.
+                Invalid as at date entered.
+You must select at least Local/Include Foreign Currency/Foreign only.
+                 Please enter Y or N only.

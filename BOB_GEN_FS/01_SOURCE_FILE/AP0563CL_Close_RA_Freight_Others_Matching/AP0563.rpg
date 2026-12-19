@@ -1,0 +1,230 @@
+     H*****************************************************************
+     H** Program Name : AP0563                                       **
+     H** Created On   : 10/06/2016                                   **
+     H** Created By   : Chua Ee Shan                                 **
+     H** Description  : AP Freight RA Matching - Force Close RA      **
+     H*****************************************************************
+     H** Modified On  : 29/01/2018                                   **
+     H** Modified By  : Chua Ee Shan                                 **
+     H** Modification : to add total freight & others amount         **
+     H*****************************************************************
+      FAP0563FMCF  E                    WORKSTN      KINFDS INFDS
+      F                                        RRN   KSFILE SCRN2
+      FAPFMCH  UF  E           K        DISK                      A
+      FAPSUPP  IF  E           K        DISK
+      FMENUCTL IF  E                    DISK                           UC
+      FPOMRCH  IF  E           K        DISK
+      FWRKDEP  UF  E           K        DISK                      A
+     I*****************************************************************
+     I** subfile location
+      IINFDS       DS
+      I                                    B 378 3790SFLLOC
+     I** user id
+      I           SDS
+      I                                      254 263 USERID
+     C*****************************************************************
+      C                     OPEN MENUCTL
+      C           1         CHAINMENUCTL              99
+      C                     CLOSEMENUCTL
+     C*
+     C** to get current system date
+     C*
+      C                     Z-ADD0         SYSDAT           current date
+      C                     CALL 'DATE10'
+      C                     PARM 0         SYSDAT           current date
+     C*
+      C                     Z-ADD0         RANO             ra #
+      C                     Z-ADD0         TOTFRT           tot freight$
+      C                     Z-ADD0         TOTOTH           tot others$
+     C*
+     C** new selection option
+     C*
+      C                     EXSR NEWOPT                     sel new optn
+     C*
+     C           START     TAG
+      C                     WRITESCRN3
+      C                     EXFMTSCRN1
+     C*
+      C                     Z-ADDSFLLOC    SFSTRT           sfl start
+     C*
+     C** cmd 01 = return
+     C*
+      C   KA                GOTO END                        ka
+     C*
+     C** new selection option
+     C*
+      C   02                DO
+      C                     EXSR WRTDEP                     write wrkdep
+      C                     EXSR NEWOPT                     new sel optn
+      C                     GOTO START
+      C                     ENDDO                           02
+     C*
+     C** to load next page of subfile if rollup key is activated
+     C*
+      C   03                DO
+      C                     EXSR LDSFLE                     load subfile
+      C                     GOTO START
+      C                     ENDDO                           03
+     C*
+      C  NKG                GOTO START                      nkg
+     C*
+     C** cmd 07 = accept
+     C*
+      C   KG                DO
+      C                     EXSR WRTMCH                     wrt matched
+      C                     GOTO END
+      C                     ENDDO                           kg
+     C*
+     C           END       TAG
+      C                     SETON                     LR
+      C                     RETRN
+     C*
+     C*****************************************************************
+     C** ldsfle -- to load one page of subfile                       **
+     C*****************************************************************
+      C           LDSFLE    BEGSR
+     C*
+      C                     Z-ADDSAVRRN    RRN
+     C*
+     C           NXTRCH    TAG
+      C                     SETOF                     55
+      C                     READ POMRCH                   55
+      C           *IN55     DOWEQ'0'
+     C*
+      C           PORCEN    MULT 1000000   RECYMD  70       receipt cymd
+      C                     ADD  PORDAT    RECYMD           receipt cymd
+     C*
+      C           RECYMD    IFLT 1160620
+      C                     GOTO NXTRCH                     next pomrch
+      C                     ENDIF                           recymd<1160620
+     C*
+      C           PORFRG    IFEQ 0
+      C           POROTH    ANDEQ0
+      C                     GOTO NXTRCH                     next pomrch
+      C                     ENDIF                           porfrg=0
+     C*
+      C                     Z-ADDPORFRG    UNMFRG           unmatch frt
+      C                     Z-ADDPOROTH    UNMOTH           unmatch oth
+      C           POMRCV    CHAINAPFMCH               95
+      C  N95                DO
+      C           FMHFRG    SUB  FMHMPF    UNMFRG           unmatch frt
+      C                     SUB  FMHMUF    UNMFRG           unmatch frt
+      C                     SUB  FMHFCF    UNMFRG           unmatch frt
+      C           FMHOTH    SUB  FMHMPO    UNMOTH           unmatch oth
+      C                     SUB  FMHMUO    UNMOTH           unmatch oth
+      C                     SUB  FMHFCO    UNMOTH           unmatch oth
+     C*
+      C           UNMFRG    IFEQ 0
+      C           UNMOTH    ANDEQ0
+      C                     GOTO NXTRCH                     next pomrch
+      C                     ENDIF                           unmfrg=0
+      C                     ENDDO                           n95
+     C*
+     C** to get total freight & others
+     C*
+      C                     ADD  UNMFRG    TOTFRT           tot freight$
+      C                     ADD  UNMOTH    TOTOTH           tot others$
+     C*
+     C** to get vendor name
+     C*
+      C                     MOVEL*BLANK    ASNAME           vendor name
+      C           POVNUM    CHAINAPSUPP               98
+     C*
+      C                     MOVEL*BLANK    SEL              select
+      C           POMRCV    CHAINWRKDEP               92
+      C  N92                MOVEL'X'       SEL              select
+     C*
+      C  N51                SETON                     51
+      C                     ADD  1         RRN
+     C*
+      C                     WRITESCRN2
+      C                     READ POMRCH                   55
+      C                     ENDDO                           *in55='0'
+     C*
+      C                     Z-ADD1         SFSTRT           sfl start
+      C                     Z-ADDRRN       SAVRRN
+     C*
+      C                     ENDSR                           ldsfle
+     C*****************************************************************
+     C** newopt -- new selection option                              **
+     C*****************************************************************
+      C           NEWOPT    BEGSR
+     C*
+      C           RANO      SETLLPOMRCH
+     C*
+      C                     Z-ADD0         TOTFRT           tot freight$
+      C                     Z-ADD0         TOTOTH           tot others$
+      C                     Z-ADD0         RRN     50
+      C                     Z-ADD0         SAVRRN  50
+      C                     SETON                     50
+      C                     WRITESCRN1
+      C                     SETOF                     505155
+     C*
+      C                     EXSR LDSFLE                     load subfile
+      C                     Z-ADD1         SFSTRT           sfl start
+     C*
+      C                     ENDSR                           newopt
+     C*****************************************************************
+     C** wrtdep -- to write selected records to wrkdep               **
+     C*****************************************************************
+      C           WRTDEP    BEGSR
+     C*
+      C           1         DO   SAVRRN    RRN
+      C           RRN       CHAINSCRN2                94
+      C  N94                DO
+     C*
+      C           SEL       IFEQ 'X'
+      C           POMRCV    CHAINWRKDEP               93
+      C   93                DO
+      C                     Z-ADDPOMRCV    WRKRA            ra #
+      C                     WRITERWRKDEP                    write wrkdep
+      C                     ENDDO                           93
+     C*
+      C                     ELSE                            sel<>'x'
+     C*
+      C           POMRCV    CHAINWRKDEP               93
+      C  N93                DELETRWRKDEP                    del wrkdep
+      C                     ENDIF                           sel='x'
+      C                     ENDDO                           n94
+      C                     ENDDO                           1 do savrrn
+     C*
+      C                     ENDSR                           wrtdep
+     C*****************************************************************
+     C** wrtmch -- to write/update apfmch record                     **
+     C*****************************************************************
+      C           WRTMCH    BEGSR
+     C*
+      C           1         DO   SAVRRN    RRN
+      C           RRN       CHAINSCRN2                9797
+      C           *IN97     IFEQ '0'
+     C*
+      C           SEL       IFEQ 'X'
+     C*
+     C** to write/update apfmch records
+     C*
+      C           POMRCV    CHAINAPFMCH               96
+      C   96                DO
+      C                     Z-ADDPOMRCV    FMHRCV           ra #
+      C                     Z-ADDPORFRG    FMHFRG           freight chrg
+      C                     Z-ADDPOROTH    FMHOTH           other chrg
+      C                     Z-ADD0         FMHMPF           match&post frt
+      C                     Z-ADD0         FMHMPO           match&post oth
+      C                     Z-ADD0         FMHMUF           match&unpost frt
+      C                     Z-ADD0         FMHMUO           match&unpost oth
+      C                     Z-ADDUNMFRG    FMHFCF           force close frt
+      C                     Z-ADDUNMOTH    FMHFCO           force close oth
+      C                     WRITERAPFMCH                    write apfmch
+      C                     ENDDO                           96
+     C*
+      C  N96                DO
+      C                     Z-ADDUNMFRG    FMHFCF           force close frt
+      C                     Z-ADDUNMOTH    FMHFCO           force close oth
+      C                     UPDATRAPFMCH                    upd apfmch
+      C                     ENDDO                           n96
+      C                     ENDIF                           sel='x'
+     C*
+      C                     ENDIF                           *in97='0'
+      C                     ENDDO                           1 do savrrn
+     C*
+      C                     ENDSR                           wrtmch
+     C*****************************************************************

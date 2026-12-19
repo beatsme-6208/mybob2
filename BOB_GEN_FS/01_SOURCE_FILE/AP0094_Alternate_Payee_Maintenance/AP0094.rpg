@@ -1,0 +1,260 @@
+     F**************************************************************
+     F* JDA SOFTWARE SERVICES                                      *
+     F*                                                            *
+     F* PROGRAM NAME : AP0094                                      *
+     F* PROGRAM USE  : VENDOR FACTOR FILE MAINTENANCE              *
+     F* DATE WRITTEN : 06/30/87                                    *
+     F* WRITTEN BY   : JEAN YATSKA                                 *
+     F*                                                            *
+     F**************************************************************
+    F* MODIFIED ON : 27/07/93                                        *
+    F* PROGRAMMER  : KONG CHEE KWAN (CATHERINE)                      *
+    F* NOTES       : Modify AP0094FM to remove keyword CHECK(LC) for *
+    F*               AFNAME, AFADD1, AFADD2 AND AFADD3 fields        *
+    F*****************************************************************
+    F* Modified On  : 04/02/1999                                     *
+    F* Modified By  : Chua Ee Shan                                   *
+    F* Modification : to display dates in dd/mm/yyyy format          *
+    H*****************************************************************
+    H* Modified On  : 01/09/2008                                     *
+    H* Modified By  : Chua Ee Shan                                   *
+    H* Modification : to change "Factor" to "Alternate Payee" &      *
+    H*              : prompt user whether alternate payee is a factor*
+    H*****************************************************************
+     FAP0094FMCF  E                    WORKSTN
+     FAPFACT  UF  E           K        DISK                      A
+     FAPSUPP  IF  E           K        DISK
+     FMENUCTL IF  E                    DISK                           UC
+    E*****************************************************************
+ces  E                    ERR     1   6 60               ERROR MESSAGES
+    C*****************************************************************
+     C***
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+     C*
+ces--C                     Z-ADD0         SYSDAT
+ |   C                     CALL 'DATE10'
+ces--C                     PARM 0         SYSDAT
+     C*
+     C           START     TAG
+     C*
+     C                     EXFMTSCRN1
+     C           AFNUM     CHAINAPFACT               99
+     C                     READ SCRN1                    99
+     C                     MOVE *BLANK    ERROR
+     C***
+     C** CMD 01 = END
+     C***
+     C   KA                GOTO END
+     C***
+     C** CMD 03 = ALPHA SEARCH
+     C***
+     C   KC                DO
+     C           *LIKE     DEFN AFNUM     FACTOR
+     C                     Z-ADD0         FACTOR
+     C                     CALL 'AP0095'
+     C                     PARM           FACTOR
+     C           FACTOR    IFNE 0
+     C                     Z-ADDFACTOR    AFNUM
+     C                     END
+     C                     GOTO START
+     C                     END
+     C*
+     C* CMD 5 - PRINT FILE.
+     C*
+     C   KE                DO
+     C                     EXSR PRINT
+     C                     GOTO START
+     C                     END
+     C***
+     C** 88 = ROLL UP
+     C***
+     C   88                DO
+     C                     SETOF                     55
+     C                     READ APFACT                   55
+     C   55                Z-ADD0         AFNUM
+     C   55      AFNUM     SETLLAPFACT
+     C   55                READ APFACT                   55
+     C  N55                EXCPTDUMMYV
+     C                     GOTO START
+     C                     END
+     C***
+     C** 89 = ROLL DOWN
+     C***
+     C   89                DO
+     C                     SETOF                     55
+     C                     READPAPFACT                   55
+     C   55                Z-ADD999999    AFNUM
+     C   55      AFNUM     SETGTAPFACT
+     C   55                READPAPFACT                   55
+     C  N55                EXCPTDUMMYV
+     C                     GOTO START
+     C                     END
+     C*
+     C           AFNUM     CABEQ0         START
+     C***
+     C                     SETOF                     50
+     C           AFNUM     CHAINAPFACT               99
+     C  N99                EXCPTDUMMYV
+     C***
+     C** IF NEW NUMBER, CANNOT EXIST IN VENDOR MASTER
+     C***
+     C   99                DO
+     C           AFNUM     CHAINAPSUPP               98
+     C  N98                DO
+     C                     MOVELERR,1     ERROR
+     C                     GOTO START
+     C                     END
+     C                     SETON                     50
+     C                     EXCPTADDREC
+     C           AFNUM     CHAINAPFACT               99
+     C  N99                EXCPTDUMMYV
+     C                     END
+     C*
+ces  C                     MOVEL*BLANK    FACTYN
+ces  C                     MOVELAFALPH    FACTYN
+     C***
+     C           TAG02     TAG
+     C                     EXFMTSCRN2
+     C           AFNUM     CHAINAPFACT               99
+     C                     READ SCRN2                    99
+     C**
+     C                     MOVE *BLANK    ERROR
+ces  C                     MOVEA'0000'    *IN,21
+     C***
+     C**  CMD 01 - RETURN
+     C***
+     C   KA                GOTO START
+     C***
+     C**  CMD 24 - DELETE FACTOR
+     C***
+     C   KY                DO
+     C                     DELETAPFACT
+     C                     GOTO START
+     C                     END
+     C***
+     C** NAME CANNOT BE BLANK
+     C***
+     C           AFNAME    IFEQ *BLANK
+     C                     MOVELERR,2     ERROR
+     C                     SETON                     21
+     C                     GOTO TAG02
+     C                     END
+     C***
+     C** EDIT STATE CODE
+     C***
+     C****                 MOVE *BLANK    TBLVAL            RESET
+     C****                 MOVEL'ASTATE'  TBLNAM            INSERT
+     C****                 MOVELAFSTAT    TBLVAL            VALUES
+     C****                 CALL 'TBLF04'                    SEE IF
+     C****                 PARM           TBLNAM  6          VALUE IS
+     C****                 PARM           TBLVAL  6          GOOD
+     C****                 PARM           TBLDSC 35
+     C****                 PARM           TBGOOD  1
+     C****                 MOVELTBLVAL    AFSTAT
+     C****       TBGOOD    IFNE 'Y'                         IF NOT
+     C****                 MOVEL*BLANK    TBLVAL            GOOD, CALL
+     C****                 CALL 'TBLF03'                    THE SEARCH
+     C****                 PARM           TBLNAM
+     C****                 PARM           TBLVAL
+     C****                 MOVELTBLVAL    AFSTAT
+     C****                 END
+     C****       AFSTAT    IFEQ *BLANK                      STILL ERROR
+     C****                 MOVELERR,3     ERROR
+     C****                 SETON                     22
+     C****                 GOTO TAG02
+     C****                 END
+     C***
+     C** EDIT COUNTRY CODE
+     C***
+     C                     MOVE *BLANK    TBLVAL            RESET
+     C                     MOVEL'ASHOME'  TBLNAM            INSERT
+     C                     MOVELAFHOME    TBLVAL            VALUES
+     C                     CALL 'TBLF04'                    SEE IF
+     C                     PARM           TBLNAM  6          VALUE IS
+     C                     PARM           TBLVAL  6          GOOD
+     C                     PARM           TBLDSC 35
+     C                     PARM           TBGOOD  1
+     C                     MOVELTBLVAL    AFHOME
+     C           TBGOOD    IFNE 'Y'                         IF NOT
+     C                     MOVEL*BLANK    TBLVAL            GOOD, CALL
+     C                     CALL 'TBLF03'                    THE SEARCH
+     C                     PARM           TBLNAM
+     C                     PARM           TBLVAL
+     C                     MOVELTBLVAL    AFHOME
+     C                     END
+     C           AFHOME    IFEQ *BLANK                      STILL ERROR
+     C                     MOVELERR,4     ERROR
+     C                     SETON                     23
+     C                     GOTO TAG02
+     C                     END
+     C*
+ces--C** to validate postal code
+ |   C*
+ |   C           AFPSCD    IFEQ *BLANK
+ |   C                     SETON                     22
+ |   C                     MOVELERR,5     ERROR
+ |   C                     GOTO TAG02
+ |   C                     ENDIF                           afpscd=' '
+ |   C*
+ |   C** to validate factor y/n
+ |   C*
+ |   C           FACTYN    IFNE 'Y'
+ |   C           FACTYN    ANDNE'N'
+ |   C                     SETON                     24
+ |   C                     MOVELERR,6     ERROR
+ |   C                     GOTO TAG02
+ces--C                     ENDIF                           factyn<>y/n
+     C***
+     C** 02 = CHANGES, RE-DISPLAY
+     C***
+     C   02                GOTO TAG02
+     C*
+ces  C****                 MOVELAFNAME    AFALPH
+     C****                 MOVELAFALPH    FLD30  30
+     C****                 CALL 'ALPHA'
+     C****                 PARM           FLD30
+     C****                 MOVELFLD30     AFALPH
+     C*
+     C* CONVERT LOWER TO UPPER CASE IN SEARCH CODE
+     C*
+ces  C****                 MOVE *BLANK    CASE50 50
+     C****                 MOVELAFALPH    CASE50
+     C****                 MOVE 'U'       UL      1
+     C****                 CALL 'ULCASE'
+     C****                 PARM           CASE50
+     C****                 PARM           UL
+     C****                 MOVELCASE50    AFALPH
+     C*
+ces--C                     MOVEL*BLANK    AFALPH
+ |   C                     MOVELFACTYN    AFALPH
+ |   C                     MOVEL*BLANK    AFSTAT
+ces--C                     MOVELAFHOME    AFSTAT
+     C*
+     C                     UPDATRAPFACT
+     C**
+     C                     GOTO START
+     C*
+     C           END       TAG
+     C                     SETON                     LR
+    C*****************************************************************
+     C           PRINT     BEGSR
+     C           *LIKE     DEFN AFNUM     SAVFLD
+     C                     Z-ADDAFNUM     SAVFLD
+     C                     Z-ADD*ZERO     AFNUM
+     C           AFNUM     SETLLAPFACT
+     C                     CALL 'AP0117'
+     C                     Z-ADDSAVFLD    AFNUM
+     C                     ENDSR
+    C*****************************************************************
+     ORAPFACT E                DUMMYV
+     ORAPFACT EADD             ADDREC
+     O                         AFNUM
+**  ERR - ERROR MESSAGES TO BE DISPLAYED
+        Factor Number exists as a vendor, cannot use.       1
+                Factor Name cannot be blank.                2
+                 Please enter a valid state.                3
+                Please enter a valid country.               4
+                 Please enter Postal Code.                  5
+                Please enter 'Y'es or 'N'o.                 6

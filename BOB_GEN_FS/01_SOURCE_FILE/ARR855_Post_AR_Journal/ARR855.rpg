@@ -1,0 +1,364 @@
+    šH*****************************************************************
+    šH*  CREATED  ON :  23/06/93                                      *
+    šH*  PROGRAMMER  :  NG YEN HING                                   *
+    šH*  YAMAHA REQ  :  Y09002                                        *
+    šH*  NOTES       :  POST A/R JOURNAL (FOR 'CONFIRM' STATUS ONLY)  *
+    šH*****************************************************************
+    šH*  MODIFIED ON :  27/08/93                                      *
+    šH*  PROGRAMMER  :  NG YEN HING                                   *
+    šH*  NOTES       :  TO POST INDIVIDUAL A/R JOURNAL DETAIL TO G/L  *
+    šH*****************************************************************
+    šH*  Modified By  :  Lee Lay Eng                                  *
+    šH*  Modified On  :  12 Dec 94                                    *
+    šH*  Modification :  To add an addition parameter to pass the     *
+    šH*                  Header Date to ARR855CL.                     *
+    šH*****************************************************************
+    šH*  Modified On  :  18 May 95                                    *
+    šH*  Modified By  :  Lee Lay Eng                                  *
+    šH*  Modification :  - To set GLTFLG = 'I' when adding record     *
+    šH*                    to GLJENT.                                 *
+    šH*                  - To default the Debtor's Journal # and      *
+    šH*                    project code from ARJRND to GLJENT.        *
+    šH*                    (GLTFRF & GLTREF respectively).            *
+    šH*                    YMA Req = 960021                           *
+    šH*****************************************************************
+    šH** Modified On  : 13/10/1998                                   **
+    šH** Modified By  : Chua Ee Shan                                 **
+    šH** Modification : display dates in dd/mm/yyyy format           **
+    šF**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šH** Modified On  : 18/12/2003                                   **
+    šH** Modified By  : Chua Ee Shan                                 **
+    šH** Modification : to change set code field length from 5 to 12 **
+    šH*****************************************************************
+    šH** Modified On  : 26/04/2005                                   **
+    šH** Modified By  : Chua Ee Shan                                 **
+    šH** Modification : to cater foreign amount                      **
+    šH*****************************************************************
+    šH** Modified On  : 01/11/2006                                   **
+    šH** Modified By  : Chua Ee Shan                                 **
+    šH** Modification : to remove locking of arjrnh while loading    **
+    šH**              : subfile                                      **
+    šH*****************************************************************
+    šF*===  File Specifications  ==================================*
+     FARR855FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN2
+     FMENUCTL IF  E                    DISK                           UC
+     FINVDAT  IF  E                    DISK
+     FGLSETH  IF  E           K        DISK
+     FARJRND  IF  E           K        DISK
+     FARJRNH  UF  E           K        DISK
+ces  FARJRNX  IF  E           K        DISK
+ces  FARJRNY  IF  E           K        DISK
+     F*GLRECP  UF  E           K        DISK                      A
+     FGLJENT  O   E                    DISK
+ces  FGLJENX  O   E                    DISK                      A
+     C*****************************************************************
+     I            DS
+     I                                        1   30GLMCMP
+     I                                        4   70GLMAC1
+     I                                        8  100GLMAC2
+     I                                       11  130GLMAC3
+     I                                        1  130JDTACT
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+     C*****************************************************************
+     C*
+     C           *ENTRY    PLIST
+     C                     PARM           DATA    1
+     C                     PARM           MEMBER  8
+     C                     PARM           INDATE  60
+ces  C                     PARM           VENTYP  1
+     C*
+     C                     Z-ADD14        SCRNSZ  30
+     C*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+     C*
+     C           1         CHAININVDAT               99
+     C*
+     C                     MOVE 'N'       DATA
+     C*
+     C           *LIKE     DEFN JRNUMB    INJRN#
+     C           *LIKE     DEFN SETNUM    PROJCD
+     C*
+ces--C                     Z-ADD0         SYSDAT
+ |   C                     CALL 'DATE10'
+ces--C                     PARM 0         SYSDAT
+     C*
+     C                     EXSR NEWOPT
+     C*
+     C           START     TAG
+     C                     WRITESCRN3
+     C                     EXFMTSCRN1                      SCRN1
+     C*
+     C* Cmd 01 = End
+     C   KA                DO
+     C                     GOTO END
+     C                     ENDDO
+     C*
+     C                     Z-ADDSFLLOC    SFSTRT
+     C*
+     C*-------------------------------------------------------
+     C* NEW SEARCH FIELD ENTERED?
+     C*
+     C   02                DO                              02 = CHG ON SCR
+     C                     EXSR NEWOPT
+     C                     GOTO START
+     C                     END
+     C*
+     C*-------------------------------------------------------
+     C* ROLLUP KEY ACTIVATED, LOAD NEXT PAGE
+     C*
+     C   03                DO
+     C                     EXSR LDSFLE
+     C                     GOTO START
+     C                     END
+     C*
+     C*-------------------------------------------------------
+     C* SEE IF THERE WAS A SELECTION (IF SUBFILE NOT EMPTY)
+     C*
+     C  N51                GOTO START                       NO DETAIL
+     C*                                                     RECORDS
+     C*----------------------------------------------------------------
+     C*
+     C  NKG                GOTO START
+     C*
+     C* Cmd 07 = Accept
+     C*
+     C   KG                DO
+     C                     SETOF                     98
+     C                     READCSCRN2                    98
+     C           *IN98     DOWEQ'0'
+     C*
+     C           SEL       IFEQ 'X'
+     C  N18                SETON                     18
+     C                     MOVE *BLANKS   SEL
+     C                     Z-ADDJRNUMB    INJRN#
+     C*
+     C                     EXSR PSTJRN
+     C*
+     C                     CALL 'ARR856'
+     C                     PARM           INJRN#
+     C                     PARM           MEMBER
+     C                     ENDIF
+     C*
+     C                     READCSCRN2                    98
+     C                     ENDDO                           END DO 99
+     C*
+     C*  18 98             EXSR GLOUT
+     C      98             GOTO END
+     C                     ENDDO                           END DO
+     C*
+     C*-------------------------------------------------------
+     C*
+     C           END       TAG
+     C                     SETON                     LR
+     C*****************************************************************
+     C* A NEW SELECTION OPTION WAS SPECIFIED SO GO AND REDISPLAY THE
+     C* SUBFILE
+     C*
+     C           NEWOPT    BEGSR
+     C*
+     C           INNUMB    SETLLARJRNH
+     C                     MOVE *ZEROS    RRN     50
+     C                     MOVE *ZEROS    SAVRRN  50
+     C                     SETON                     50
+     C                     WRITESCRN1
+     C                     SETOF                     505155
+     C                     EXSR LDSFLE
+     C*
+     C                     ENDSR
+     C********************************************************************
+     C* LDSFLE - LOAD ONE PAGE OF SUBFILE.                               *
+     C********************************************************************
+     C           LDSFLE    BEGSR
+     C*
+     C                     Z-ADDSAVRRN    RRN
+     C           1         DO   SCRNSZ
+     C*
+     C           READER    TAG
+     C                     SETOF                     55
+ces  C*******              READ ARJRNH                   55
+ces  C                     READ ARJRNH              N    55
+     C  N55                DO
+     C*
+ces--C                     SETON                     94
+ |   C           JRNUMB    CHAINARJRNX               94
+ |   C  N94      VENTYP    IFEQ 'L'
+ |   C                     GOTO READER
+ |   C                     ENDIF
+ |   C   94      VENTYP    IFEQ 'F'
+ |   C                     GOTO READER
+ces--C                     ENDIF
+     C*
+     C* Allow journal with status 'Confirm' only
+     C           JREODF    IFNE 'I'
+     C                     GOTO READER
+     C                     ENDIF
+     C*
+     C  N51                SETON                     51
+     C                     ADD  1         RRN
+     C*
+     C* Change date format to DMY
+ces  C                     Z-ADD0         XDATE   60
+     C                     CALL 'DATCHG'
+     C                     PARM JRDATE    DATEIN  60                   rt date
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           XDATE     PARM           OTDATE  60
+     C                     PARM           OTCENT  10
+     C*
+ces--C                     Z-ADD0         XXDATE
+ |   C                     CALL 'DAT505'
+ |   C                     PARM           JRCENT
+ |   C                     PARM           XDATE
+ces--C                     PARM 0         XXDATE
+     C*
+     C* Retrieve journal status
+     C                     MOVEL*BLANKS   STATUS
+     C*
+     C           JREODF    IFEQ 'W'
+     C                     MOVEL'Work    'STATUS
+     C                     ENDIF
+     C*
+     C           JREODF    IFEQ 'I'
+     C                     MOVEL'Confirm 'STATUS
+     C                     ENDIF
+     C*
+     C           JREODF    IFEQ 'P'
+     C                     MOVEL'Posted  'STATUS
+     C                     ENDIF
+     C*
+     C                     MOVE *BLANK    SEL
+     C                     WRITESCRN2
+     C  N55                END
+     C                     END
+     C*
+     C                     Z-ADDRRN       SFSTRT
+     C                     Z-ADDRRN       SAVRRN
+     C*
+     C                     ENDSR
+     C********************************************************************
+     C* PSTJRN - PROCESS POSTING TO GL SUSPENDED BATCH                   *
+     C********************************************************************
+     C           PSTJRN    BEGSR
+     C*
+     C                     SETOF                     1997
+     C*
+     C*-----  Retrieve records from ARJRND
+     C           INJRN#    SETLLARJRND
+     C           INJRN#    CHAINARJRND               97
+     C*
+     C           *IN97     DOWEQ'0'
+     C*
+     C*-----  Process the record
+     C           DATA      IFEQ 'N'
+     C                     MOVE 'Y'       DATA    1
+     C                     END
+     C*
+     C  N19                SETON                     19
+     C*
+     C*                    EXSR RECAP
+     C*
+ces--C           KEYJRY    KLIST
+ |   C                     KFLD           JRNUMB
+ |   C                     KFLD           JDTSEQ
+ |   C*
+ces--C           KEYJRY    CHAINARJRNY               93
+     C*
+     C*-----  Post individual AR journal detail to GL
+     C                     EXSR GLOUT
+     C*
+     C           INJRN#    READEARJRND                   97
+     C                     ENDDO
+     C*
+     C*-----  Update journal header status to 'P'
+     C   19 97             DO
+     C           INJRN#    CHAINARJRNH               96
+     C  N96                DO
+     C                     MOVE 'P'       JREODF
+     C                     UPDATRARJRNH
+     C                     Z-ADDJRDATE    INDATE
+     C                     ENDDO
+     C                     ENDDO
+     C*
+     C                     ENDSR
+     C*****************************************************************
+     C* GLOUT  - WRITE TO GLJENT                                         *
+     C********************************************************************
+     C* Write out GL Journal Entry Records
+     C           GLOUT     BEGSR
+     C*          *LOVAL    SETLLGLRECP
+     C*          READCP    TAG
+     C*                    READ GLRECP                   99
+     C*  99                GOTO ENDGLO
+     C*
+     C*                    Z-ADDGLCOM     GLMCMP
+     C*                    Z-ADDGLMAJ     GLMAC1
+     C*                    Z-ADDGLMIN     GLMAC2
+     C*                    Z-ADDGLSTR     GLMAC3
+     C*
+     C* Check if reference field is project code, if yes, move project
+     C* code to GL journal reference field
+     C                     MOVE *BLANKS   GLTREF
+     C                     MOVEL*BLANKS   PROJCD
+     C                     MOVELJDTREF    PROJCD
+     C           PROJCD    CHAINGLSETH               95
+ LE  C* N95                MOVELJDTREF    GLTREF
+     C*
+     C                     MOVELJDTREF    GLTREF
+     C                     ADD  1         GLTSEQ
+     C                     Z-ADDJDTCEN    GLTCEN
+     C                     Z-ADDJDTDAT    GLTDAT           YYMMDD
+     C                     Z-ADDJDTAMT    GLTAMT
+     C                     MOVEL'D.J.'    GLTSRC
+     C                     MOVELJDTDSC    GLTDSC
+     C                     MOVEL*BLANKS   GLTFRF
+     C                     MOVELJRNUMB    GLTFRF
+     C                     MOVE *ZEROS    GLRAMT
+     C                     MOVE *BLANKS   GLTREV
+     C                     Z-ADD0         GLTSUB
+     C                     MOVE 'I'       GLTFLG
+     C*
+     C                     WRITERGLJENT
+     C*
+ces--C  N93                DO
+ |   C                     Z-ADDGLMCMP    GJXCMP
+ |   C                     Z-ADDGLMAC1    GJXMAJ
+ |   C                     Z-ADDGLMAC2    GJXMIN
+ |   C                     Z-ADDGLMAC3    GJXSTR
+ |   C                     Z-ADDGLTSEQ    GJXSEQ
+ |   C                     MOVEL*BLANK    GJXCUR
+ |   C                     MOVELJRXCUR    GJXCUR
+ |   C                     Z-ADDJRYRAT    GJXRAT
+ |   C                     Z-ADDJRYAMT    GJXAMT
+ |   C*
+ |   C                     WRITERGLJENX
+ces--C                     ENDDO
+     C*
+     C           ENDGLO    ENDSR
+     C*****************************************************************
+     C* To add the amount by account code
+     C*          RECAP     BEGSR
+     C*          GLKEY     KLIST
+     C*                    KFLD           GLMCMP
+     C*                    KFLD           GLMAC1
+     C*                    KFLD           GLMAC2
+     C*                    KFLD           GLMAC3
+     C*
+     C*          GLKEY     CHAINGLRECP               99
+     C*  99                DO
+     C*                    Z-ADDGLMCMP    GLCOM
+     C*                    Z-ADDGLMAC1    GLMAJ
+     C*                    Z-ADDGLMAC2    GLMIN
+     C*                    Z-ADDGLMAC3    GLSTR
+     C*                    Z-ADDJDTAMT    GLAMT
+     C*                    WRITERGLRECP
+     C*                    GOTO ENDREC
+     C*                    END
+     C*
+     C*                    ADD  JDTAMT    GLAMT
+     C*                    UPDATRGLRECP
+     C*
+     C*          ENDREC    ENDSR

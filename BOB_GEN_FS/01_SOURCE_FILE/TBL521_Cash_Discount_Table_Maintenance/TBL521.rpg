@@ -1,0 +1,244 @@
+    šH*****************************************************************
+    šH*  PROGRAM NAME  :  TBL521                                      *
+    šH*  PROGRAM DESCR :  Cash Discount Table File Maintenance        *
+    šH*  YAMAHA REQ #  :  GST                                         *
+    šH*  DATE WRITTEN  :  14th February 1994                          *
+    šH*  PROGRAMMER    :  Jacinta Kong                                *
+    šH*****************************************************************
+     FTBL521FMCF  E                    WORKSTN
+     FMENUCTL IF  E                    DISK                           UC
+     FTBLCDC  UF  E           K        DISK                      A
+    šE****  Array Specifications  *************************************
+     E                    ERR     1   7 60               ERROR MESSAGES
+    šC****  Calculation Specifications  *******************************
+     C           *LIKE     DEFN CDCCOD    CSHCOD
+     C           *LIKE     DEFN CDCCEN    CSHCEN
+     C           *LIKE     DEFN CDCDAT    TMPDAT
+     C*
+     C           KEYCOD    KLIST
+     C                     KFLD           CDCCOD
+     C                     KFLD           CDCCEN
+     C                     KFLD           CDCDAT
+     C*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+     C*
+     C                     EXSR CLRVAL
+     C*
+    šC           START     TAG
+     C                     EXFMTSCRN1
+     C                     MOVEL*BLANKS   ERROR
+     C                     MOVEA'000'     *IN,21
+     C                     SETOF                     1011
+     C*
+    šC*--- Cmd 01 = Exit
+     C   KA                GOTO END
+     C*
+    šC*--- Cmd 03 = Search File
+     C   KC                DO
+     C                     CALL 'TBL522'
+     C                     PARM CDCCOD    CSHCOD
+     C                     PARM           CDCDAT           DMY Format
+     C*
+     C           CSHCOD    IFNE *BLANKS
+     C                     MOVELCSHCOD    CDCCOD
+     C                     Z-ADDCDCDAT    CSHDAT
+     C                     EXSR CHGDAT
+     C           KEYCOD    CHAINTBLCDC               30
+     C  N30                Z-ADDCDCRAT    CSHRAT
+     C  N30                MOVELCDCDSC    CSHDSC
+     C  N30                MOVELCDCSDS    CSHSDS
+     C                     GOTO TAG02
+     C                     ENDIF                           CSHCOD<>' '
+     C*
+     C                     GOTO START
+     C                     ENDDO                           KC
+     C*
+    šC*--- Cmd 05 = Print File
+     C   KE                DO
+     C                     CALL 'TBL523CL'
+     C                     GOTO START
+     C                     ENDDO                           KE
+     C*
+    šC*--- ROLLUP
+     C   88                DO
+     C                     SETOF                     55
+     C                     READ TBLCDC                   55
+     C   55                MOVEL*BLANKS   CSHCOD
+     C   55      CSHCOD    SETLLTBLCDC
+     C   55                READ TBLCDC                   55
+     C  N55                EXSR CHGDTE
+     C                     GOTO START
+     C                     ENDDO                           88
+     C*
+    šC*--- ROLLDOWN
+     C   89                DO
+     C                     SETOF                     55
+     C                     READPTBLCDC                   55
+     C   55                MOVEL*HIVAL    CSHCOD
+     C   55      CSHCOD    SETGTTBLCDC
+     C   55                READPTBLCDC                   55
+     C  N55                EXSR CHGDTE
+     C                     GOTO START
+     C                     ENDDO                           89
+    šC****************************************************************
+     C* Validate that Cash Discount Code is not blank
+     C           CDCCOD    IFEQ *BLANKS
+     C                     MOVELERR,1     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDIF                           CDCCOD = *BLANK
+     C*
+     C* Check that Effective Date is Valid
+     C                     CALL 'DATCHG'
+     C                     PARM           CSHDAT           In Date
+     C                     PARM 'SYS'     INFORM  3        Format In
+     C                     PARM 'MDY'     OTFORM  3        Format Out
+     C           TMPDAT    PARM           OUTDAT  60       Out Date
+     C                     PARM           OTCENT  10       Out CENTRY
+     C*
+     C                     CALL 'IDATE '
+     C                     PARM           TMPDAT
+     C                     PARM           ERRYN   1
+     C           ERRYN     IFEQ 'Y'
+     C                     MOVELERR,2     ERROR
+     C                     SETON                     22
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C                     EXSR CHGDAT
+     C*
+     C           KEYCOD    CHAINTBLCDC               41
+     C           *IN41     IFEQ '0'
+     C                     EXSR CHGDTE
+     C                     Z-ADDCDCRAT    CSHRAT
+     C                     MOVELCDCDSC    CSHDSC
+     C                     MOVELCDCSDS    CSHSDS
+     C                     ELSE
+     C                     SETON                     11
+     C                     ENDIF                           *IN41
+     C*
+    šC           TAG02     TAG
+     C                     EXFMTSCRN2
+     C                     MOVEL*BLANKS   ERROR
+     C                     SETOF                     24
+     C*
+    šC*--- Cmd 01 = Return
+     C   KA                DO
+     C                     EXSR CLRVAL
+     C                     GOTO START
+     C                     ENDDO                           KA
+     C*
+    šC*--- Cmd 24 = Delete
+     C   KYN11             DO
+     C           *IN10     IFEQ '0'
+     C                     MOVELERR,7     ERROR
+     C                     SETON                     10
+     C                     GOTO TAG02
+     C                     ELSE
+     C           KEYCOD    CHAINTBLCDC               41
+     C           *IN41     IFEQ '0'
+     C                     DELETTBLCDC
+     C                     MOVELERR,6     ERROR
+     C                     SETOF                     10
+     C                     EXSR CLRVAL
+     C                     GOTO START
+     C                     ENDIF                           *IN41
+     C                     ENDIF                           *IN10
+     C                     ENDDO                           KY
+    šC****************************************************************
+     C           CSHDSC    IFEQ *BLANKS
+     C                     MOVELERR,3     ERROR
+     C                     SETON                     24
+     C                     SETOF                     10
+     C                     GOTO TAG02
+     C                     ENDIF                           CDCDSC = ' '
+    šC****************************************************************
+     C*
+    šC*--- Cmd 07 = Accept
+     C   KG                DO
+     C*
+     C           KEYCOD    CHAINTBLCDC               41
+     C           *IN41     IFEQ '1'
+     C                     Z-ADDCSHRAT    CDCRAT
+     C                     MOVELCSHDSC    CDCDSC
+     C                     MOVELCSHSDS    CDCSDS
+     C                     EXCPTADDREC                     New Record
+     C                     MOVELERR,4     ERROR
+     C*
+     C                     ELSE
+     C*
+     C                     Z-ADDCSHRAT    CDCRAT
+     C                     MOVELCSHDSC    CDCDSC
+     C                     MOVELCSHSDS    CDCSDS
+     C                     UPDATRTBLCDC                    Existing Rec
+     C                     MOVELERR,5     ERROR
+     C                     ENDIF                           *IN41
+     C*
+     C                     EXSR CLRVAL
+     C                     GOTO START
+     C                     ENDDO                           KG
+     C*
+     C  NKG                GOTO TAG02
+     C*
+    šC           END       TAG
+     C                     SETON                     LR
+    šC****************************************************************
+    šC**  SUBROUTINE  :   CLRVAL                                    **
+    šC**  DESCRIPTION :   INITIALIZE SCREEN INPUTS                  **
+    šC****************************************************************
+     C           CLRVAL    BEGSR
+     C                     MOVEL*BLANKS   CDCCOD
+     C                     MOVEL*BLANKS   CDCDSC
+     C                     MOVEL*BLANKS   CDCSDS
+     C                     Z-ADD0         CDCCEN
+     C                     Z-ADD0         CDCDAT
+     C                     MOVEL*BLANKS   CSHCOD
+     C                     MOVEL*BLANKS   CSHDSC
+     C                     MOVEL*BLANKS   CSHSDS
+     C                     Z-ADD0         CSHCEN
+     C                     Z-ADD0         CSHDAT
+     C                     Z-ADD0         CSHRAT
+     C                     ENDSR
+    šC****************************************************************
+    šC**  SUBROUTINE  :   CHGDAT                                    **
+    šC**  DESCRIPTION :   CHANGE EFFECTIVE DATE FROM DMY TO YMD     **
+    šC****************************************************************
+     C           CHGDAT    BEGSR
+     C                     CALL 'DATCHG'
+     C                     PARM           CSHDAT           In Date
+     C                     PARM 'SYS'     INFORM  3        Format In
+     C                     PARM 'YMD'     OTFORM  3        Format Out
+     C           CDCDAT    PARM           OUTDAT  60       Out Date
+     C           CDCCEN    PARM           OTCENT  10       Out CENTRY
+     C                     ENDSR
+    šC****************************************************************
+    šC**  SUBROUTINE  :   CHGDTE                                    **
+    šC**  DESCRIPTION :   CHANGE EFFECTIVE DATE FROM YMD TO DMY     **
+    šC****************************************************************
+     C           CHGDTE    BEGSR
+     C                     CALL 'DATCHG'
+     C                     PARM           CDCDAT
+     C                     PARM 'YMD'     INFORM
+     C                     PARM 'SYS'     OTFORM
+     C           CSHDAT    PARM           OUTDAT
+     C                     PARM           OTCENT
+     C                     ENDSR
+    šO****  Output Specifications  ***********************************
+     ORTBLCDC EADD             ADDREC
+     O                         CDCCOD
+     O                         CDCCEN
+     O                         CDCDAT
+     O                         CDCRAT
+     O                         CDCDSC
+     O                         CDCSDS
+    š ****************************************************************
+**   ERROR MESSAGES TABLE........60 LENGTH..................
+          Cash Discount Code must be entered                  01
+               Invalid Effective Date                         02
+            Description must be entered                       03
+               Record has been added                          04
+               Record has been updated                        05
+               Record has been deleted                        06
+        Press CMD 24 again to confirm deletion!               07

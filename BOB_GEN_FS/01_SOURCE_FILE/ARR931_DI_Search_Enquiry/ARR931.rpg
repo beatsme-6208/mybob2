@@ -1,0 +1,331 @@
+    šH*****************************************************************
+    šH*  PROGRAM NAME  :  ARR931                                      *
+    šH*  DESCRIPTION   :  INVOICE SEARCH BY D/I# OR CUSTOMER#         *
+    šH*  DATE WRITTEN  :  17th March 1997                             *
+    šH*  WRITTEN BY    :  Jacinta Kong                                *
+    šH*****************************************************************
+    šH*  *IN21 - *IN22    Error Indicators                            *
+    šH*  *IN31            By D/I#                                     *
+    šH*  *IN32            By Customer Number                          *
+    šH*  *IN91 - *IN99    Read files                                  *
+    šH*****************************************************************
+    šH*  Modified On   :  07/10/1998                                  *
+    šH*  Modified By   :  Chua Ee Shan                                *
+    šH*  Modification  :  display dates in dd/mm/yyyy format          *
+    šH*****************************************************************
+     FARR931FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN2
+     FARCASH  IF  E           K        DISK
+     FARCNTR  IF  E           K        DISK
+     FARCUST  IF  E           K        DISK
+     FARSINV  IF  E           K        DISK
+     FDELREC  IF  E           K        DISK
+     FDELRECL6IF  E           K        DISK
+     F            RDELREC                           KRENAMEDIREC2
+     FMENUCTL IF  E                    DISK                           UC
+     FMENUPRF IF  E           K        DISK
+    šE****  Array Specifications  *************************************
+     E                    ERR     1   3 60               Error Messages
+     E                    IDX        26  1
+    šI****  Input Specifications  *************************************
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+     I           SDS
+     I*           PROGRAM DATA STRUCTURE
+     I                                      244 253 QJOBN                 System
+     I                                      254 263 QUSER                 System
+     I            DS
+     I                                        1  26 INVALW
+     I                                        1  26 IDX
+    šC****  Calculation Specifications  *******************************
+     C                     OPEN MENUCTL                    OPEN AND
+     C           1         CHAINMENUCTL              99    READ ONCE
+     C                     CLOSEMENUCTL                    ONLY-TITLES
+     C*
+ces--C                     Z-ADD0         SYSDAT
+ |   C                     CALL 'DATE10'
+ces--C                     PARM 0         SYSDAT
+     C*
+     C                     MOVEA'00'      *IN,21
+     C                     MOVE *BLANKS   ERROR
+     C*
+     C                     MOVE *ZEROS    WORKCT
+     C                     MOVE *ZEROS    LASTCT
+     C*
+     C                     Z-ADD10        SCRNSZ  30       SCREEN SIZE
+     C                     MOVE *ZEROS    RRN     50
+     C                     MOVE *ZEROS    SAVRRN  50
+     C                     SETON                     50
+     C                     WRITESCRN1
+     C                     SETOF                     505155
+     C*
+    ˜C           START     TAG
+     C                     WRITESCRN3
+     C                     EXFMTSCRN1
+     C                     MOVEA'00'      *IN,21
+     C                     MOVE *BLANKS   ERROR
+     C*
+    šC*---- Cmd 01 = Return
+     C   KA                GOTO END
+     C*
+    šC*---- Cmd 03 = Customer Search
+   --C   KC                DO
+  |  C                     MOVE 'Y'       ALLOW   1
+  |  C                     CALL 'ARR830'
+  |  C                     PARM           INCUST
+  |  C                     PARM           ALLOW
+  |  C                     PARM           OUTINV  80
+  |  C*
+  | -C           INCUST    IFNE 0
+  || C                     MOVE *ZEROS    INNUMB
+  || C                     EXSR NEWOPT                     POSITION AT
+  || C                     Z-ADD1         SFSTRT
+  || C                     GOTO START
+  | -C                     ENDIF                           INCUST <> 0
+   --C                     ENDDO                           KC
+     C*
+    šC*---- Cmd 05 = Outstanding Invoices Inquiry
+    -C   KE                DO
+   | C                     CALL 'SOE546'
+   | C                     GOTO START
+    -C                     ENDDO                           KE
+     C*
+   --C           WORKCT    IFNE 0
+  |  C           WORKCT    CHAINDELREC               99
+  | -C   99                DO
+  || C                     SETON                     21
+  || C                     MOVELERR,2     ERROR
+  || C                     GOTO START
+  | -C                     ENDDO                           99
+  |  C*
+  |  C                     MOVEL'Y'       VIEW
+  |  C                     EXSR CHKINT
+  | -C           VIEW      IFEQ 'Y'
+  || C                     CALL 'SOE007'
+  || C                     PARM           DRCONT
+  || C*
+  || C                     Z-ADDWORKCT    LASTCT
+  || C                     Z-ADD0         WORKCT
+  || C*
+  ||-C                     ELSE
+  || C                     SETON                     21
+  || C                     MOVELERR,3     ERROR
+  | -C                     ENDIF                           VIEW = 'Y'
+  |  C*
+  |  C                     GOTO START
+   --C                     ENDIF                           WORKCT <> 0
+     C*
+    -C           INNUMB    IFNE 0
+   | C           INCUST    ANDNE0
+   | C                     SETON                     22
+   | C                     MOVELERR,1     ERROR
+   | C                     EXSR CLRSUB
+   | C                     GOTO START
+    -C                     ENDIF                           INNUMB/INCUST
+     C*
+    -C           INNUMB    IFEQ 0
+   | C           INCUST    ANDEQ0
+   | C                     EXSR CLRSUB
+   | C                     GOTO START
+    -C                     ENDIF                           INNUMB/INCUST
+     C*
+    ˜C           LOAD      TAG
+     C                     Z-ADDSFLLOC    SFSTRT           START DISPLY
+     C                     Z-ADDINNUMB    DRNUMB
+     C*
+    šC*---- NEW SEARCH FIELD ENTERED
+    -C   02                DO                              CHANGE ON   SCR
+   | C                     EXSR NEWOPT                     RESET FILE
+   | C                     Z-ADD1         SFSTRT
+   | C                     GOTO START
+    -C                     ENDDO                           02
+     C*
+    šC*---- ROLLUP Key
+    -C   03                DO
+   | C                     EXSR LDSFLE
+   | C                     GOTO START
+    -C                     ENDDO                           03
+     C*
+    šC*---- Check if subfile is empty
+     C  N51                GOTO START                       NO DETAIL
+     C*                                                     RECORDS
+     C                     SETOF                     99
+     C                     READCSCRN2                    99
+  ---C           *IN99     DOWEQ'0'
+ |   C** ˆInvoice Detail Inquiry
+ | --C           SEL       IFEQ 'I'
+ ||  C                     MOVEL'Y'       VIEW
+ ||  C                     EXSR CHKINT
+ ||  C*
+ || -C           VIEW      IFEQ 'Y'
+ ||| C                     CALL 'SOE007'
+ ||| C                     PARM           DRCONT
+ |||-C                     ELSE
+ ||| C                     SETON                     21
+ ||| C                     MOVELERR,3     ERROR
+ || -C                     ENDIF                           VIEW = 'Y'
+ ||  C*
+ ||  C                     MOVE *BLANKS   SEL
+ ||  C                     UPDATSCRN2
+ ||  C                     GOTO START
+ | --C                     ENDIF                           SEL = 'I'
+ |   C*
+ |   C                     MOVE *BLANKS   SEL
+ |   C                     UPDATSCRN2
+ |   C*
+ |   C                     READCSCRN2                    99
+  ---C                     ENDDO                           *IN99
+     C*
+     C                     GOTO START
+     C*
+    ˜C           END       TAG
+     C                     SETON                     LR
+    šC*****************************************************************
+    šC****  SUBROUTINE  :  NEWOPT                                  ****
+    šC****  DESCRIPTION :  NEW SELECTION OPTION SPECIFIED SO       ****
+    šC****                 REDISPLAY SUBFILE                       ****
+    šC*****************************************************************
+     C           NEWOPT    BEGSR
+     C*
+     C           INNUMB    SETLLDELREC
+     C           INCUST    SETLLDELRECL6
+     C*
+     C                     MOVEA'00'      *IN,31
+     C*
+    -C           INNUMB    IFNE *ZEROS
+   | C           INCUST    ANDEQ*ZEROS
+   | C                     SETON                     31
+    -C                     ENDIF
+     C*
+    -C           INCUST    IFNE *ZEROS
+   | C           INNUMB    ANDEQ*ZEROS
+   | C                     SETON                     32
+    -C                     ENDIF
+     C*
+     C                     MOVE *ZEROS    RRN     50
+     C                     MOVE *ZEROS    SAVRRN  50
+     C                     SETON                     50
+     C                     WRITESCRN1
+     C                     SETOF                     505155
+     C*
+     C                     EXSR LDSFLE
+     C*
+     C                     ENDSR
+    šC*****************************************************************
+    šC****  SUBROUTINE  :  LDSFLE                                  ****
+    šC****  DESCRIPTION :  LOAD ONE PAGE OF SUBFILE                ****
+    šC*****************************************************************
+     C           LDSFLE    BEGSR
+     C*
+     C                     Z-ADDSAVRRN    RRN
+     C*
+    ˜C           READER    TAG
+     C                     SETOF                     55
+     C   31                READ DELREC                   55
+     C   32                READ DELRECL6                 55
+   --C  N55                DO
+  |  C           DRCUST    CHAINARCUST               99
+  | -C  N99      DRCUST    IFNE 1
+  || C           DRCUST    ANDNE2
+  || C                     EXSR GETNAM
+  | -C                     ENDIF                           DRCUST
+  |  C*
+  |  C*----- IF THIS IS A CASH CUSTOMER
+  | -C           DRCUST    IFEQ 1
+  || C           DRCUST    OREQ 2
+  || C           DRCONT    CHAINARCASH               99
+  || C  N99                MOVELCSHNM1    NAME1
+  || C  N99                MOVELCSHNM2    NAME2
+  | -C                     ENDIF                           DRCUST=1/2
+  |  C*
+  |  C                     MOVE *BLANKS   INNAME
+  |  C                     MOVELNAME1     INNAME
+  |  C*
+  |  C                     MOVE *BLANKS   CTTYPE
+  |  C                     Z-ADD0         CUSTYP
+  |  C                     Z-ADD0         CTAM99
+  |  C           DRCONT    CHAINARCNTR               99
+  |  C*
+  |  C  N51                SETON                     51
+  |  C                     ADD  1         RRN
+  |  C                     ADD  1         CNTR    20
+  |  C*
+  |  C                     MOVE *BLANKS   SEL
+  |  C                     WRITESCRN2
+  |  C*
+  |  C           CNTR      CABLT10        READER
+   --C                     ENDDO                           N55
+     C*
+    ˜C           ENDLDS    TAG
+     C                     MOVE *ZEROS    CNTR
+     C                     Z-ADDRRN       SFSTRT
+     C                     Z-ADDRRN       SAVRRN
+     C*
+     C                     ENDSR
+    šC*****************************************************************
+    šC****  SUBROUTINE  :  CLRSUB                                  ****
+    šC****  DESCRIPTION :  CLEAR SUBFILE                           ****
+    šC*****************************************************************
+     C           CLRSUB    BEGSR
+     C*
+     C                     MOVE *ZEROS    RRN     50
+     C                     MOVE *ZEROS    SAVRRN  50
+     C                     SETON                     50
+     C                     WRITESCRN1
+     C                     SETOF                     505155
+     C*
+     C                     ENDSR
+    šC*****************************************************************
+    šC****  SUBROUTINE  :  GETNAM                                  ****
+    šC****  DESCRIPTION :  GET CUSTOMER NAME                       ****
+    šC*****************************************************************
+     C           GETNAM    BEGSR
+     C*
+     C                     MOVE *BLANKS   NAME1  40
+     C                     MOVE *BLANKS   NAME2  40
+    -C           CSBUSN    IFNE *BLANKS
+   | C                     MOVELCSBUSN    NAME1
+   |-C                     ELSE
+   | C*
+   | C                     CALL 'ARR004'
+   | C                     PARM           CSFRST
+   | C                     PARM           CSLAST
+   | C                     PARM           CSMAID
+   | C                     PARM           NAME1
+   | C*
+   | C                     CALL 'ARR004'
+   | C                     PARM           CSFRS2
+   | C                     PARM           CSLST2
+   | C                     PARM           CSMAD2
+   | C                     PARM           NAME2
+    -C                     ENDIF                           CSBUSN<>' '
+     C*
+     C                     ENDSR
+    šC*****************************************************************
+    šC****  SUBROUTINE  :  CHKINT                                  ****
+    šC****  DESCRIPTION :  CHECK INVOICE                           ****
+    šC*****************************************************************
+     C           CHKINT    BEGSR
+     C*
+   --C           CTTYPE    IFEQ 'I'
+  |  C           QUSER     CHAINMENUPRF              99
+  |  C   99                MOVEL'N'       VIEW
+  |  C   99                GOTO ENDINT
+  |  C*
+  |  C                     Z-ADDMENUSR    USRJDA  50
+  |  C*
+  |  C           USRJDA    CHAINARSINV               99
+  |  C   99                MOVEL'N'       VIEW    1
+  |  C   99                GOTO ENDINT
+  |  C*
+  | -C  N99      IDX,9     IFNE 'Y'
+  || C                     MOVEL'N'       VIEW
+  | -C                     ENDIF                           IDX,9 <> 'Y'
+   --C                     ENDIF                           CTTYPE = 'I'
+     C*
+     C           ENDINT    ENDSR
+    š *****************************************************************
+** ERR
+          Enter a D/I Number OR a Customer Number.                  01
+              Please enter a valid D/I Number.                      02
+    Not authorised to view or update Intercompany D/Is.             03

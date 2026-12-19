@@ -1,0 +1,719 @@
+    šH*****************************************************************
+     H** Program Name : ARR753                                       **
+    šH** Created On   : 22/04/2005                                   **
+    šH** Created By   : Chua Ee Shan                                 **
+    šH** Description  : A/R Foreign Currency Credit Note             **
+    šH*****************************************************************
+    šH** Modified On  : 31/10/2005                                   **
+    šH** Modified By  : Chua Ee Shan                                 **
+    šH** Modification : to validate customer no. must be active      **
+    šH*****************************************************************
+    šH** Modified On  : 14/07/2006                                   **
+    šH** Modified By  : Chua Ee Shan                                 **
+    šH** Modification : to flag status='V'oided when user presses    **
+    šH**              : cmd 24=delete & 'W'ork if it's a new record  **
+    šH**              : & user presses cmd 01=return on the second   **
+    šH**              : screen                                       **
+    šH*****************************************************************
+    šH** Modified On  : 14/08/2006                                   **
+    šH** Modified By  : Chua Ee Shan                                 **
+    šH** Modification : to remove cmd 02=address to                  **
+    šH*****************************************************************
+    šH** Modified On  : 02/03/2017                                   **
+    šH** Modified By  : Chua Ee Shan                                 **
+    šH** Modification : to validate credit note date must be within  **
+    šH**              : the same calendar month/year                 **
+    šH*****************************************************************
+    šH** Modified On  : 16/10/2018                                   **
+    šH** Modified By  : Chua Ee Shan                                 **
+    šH** Modification : to validate user must exist in ARRUSR        **
+    šH*****************************************************************
+     FARR753FMCF  E                    WORKSTN
+     FARCNAD  UF  E           K        DISK
+     FARCUST  IF  E           K        DISK
+     FARCUSX  IF  E           K        DISK
+     FARRETD  UF  E           K        DISK
+     FARRETH  UF  E           K        DISK                      A
+     FARRETX  UF  E           K        DISK                      A
+     FARRETY  UF  E           K        DISK
+     FARRUSR  IF  E           K        DISK
+     FGLCNTL  IF  E           K        DISK
+     FINVDAT  IF  E                    DISK
+     FMENUCTL IF  E                    DISK                           UC
+     FMENUPRF IF  E           K        DISK
+     FOPTIONS UF  E           K        DISK                           UC
+     FTBLCUR  IF  E           K        DISK
+    šE*****************************************************************
+     E                    ERR     1  12 60               Error Messages
+    šI*****************************************************************
+     I            DS
+     I                                        1   40XYRMM
+     I                                        5   60XENDAY
+     I                                        1   60XENDDT
+     I            DS
+     I                                        1   10XCENT
+     I                                        2   50XYRMTH
+     I                                        6   70XDAY
+     I                                        1   70XBEGDT
+     I            DS
+     I                                        1   10XCRCEN
+     I                                        2   70XCRDTE
+     I                                        1   70XCRDAT
+    šI** user id
+     I           SDS
+     I                                      254 263 USERID
+    šC*****************************************************************
+     C           *ENTRY    PLIST
+     C                     PARM           INUSER
+     C                     PARM           INCRED
+     C                     PARM           CMDKEY  2
+    šC*
+     C           *LIKE     DEFN OTCENT    TMPCEN
+     C           *LIKE     DEFN CRDATE    STDATE
+     C           *LIKE     DEFN OTCENT    STCENT
+     C           *LIKE     DEFN RTHUSR    INUSER
+     C*
+     C                     Z-ADD0         SYSDAT
+     C                     CALL 'DATE10'
+     C                     PARM 0         SYSDAT
+     C*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+     C*
+     C           1         CHAININVDAT               99
+     C*
+     C           DATCUR    DIV  100       CUYYMM  40
+     C                     MVR            CUDD    20
+     C*
+     C                     READ GLCNTL                   99
+     C  N99                DO
+     C                     Z-ADDGLCNDT    XENDDT
+     C                     Z-ADDGLCNCN    XCENT
+     C                     Z-ADDXYRMM     XYRMTH
+     C                     Z-ADD01        XDAY
+     C                     ENDDO                           N99
+     C*
+     C                     SETOF                     11
+     C*
+     C* Check if GST is used in the system
+     C*
+     C                     OPEN OPTIONS
+     C           7502      CHAINOPTIONS              31
+     C  N31                DO
+     C           CTLQAL    IFEQ 'Y'
+     C                     SETON                     10
+     C                     MOVE 'Y'       GSTYN   1
+     C                     ELSE
+     C                     SETOF                     10
+     C                     MOVE 'N'       GSTYN
+     C                     ENDIF                           CTLQAL = 'Y'
+     C                     ENDDO                           N31
+     C                     CLOSEOPTIONS
+    šC*
+    šC** to retrieve user no.
+    šC*
+     C           INUSER    IFEQ 0
+     C                     Z-ADD0         USERNO  50       user #
+     C           USERID    CHAINMENUPRF              99
+     C  N99                Z-ADDMENUSR    USERNO           user #
+     C                     Z-ADDUSERNO    INUSER
+    šC*
+    ˜C           SCR0      TAG
+    šC*
+    šC** cmd 01 = return
+    šC*
+     C   KA                GOTO END                        ka
+    šC*
+    šC** to validate whether user can access to this program
+    šC*
+     C           USERNO    CHAINARRUSR               99
+     C   99                DO
+     C                     EXFMTSCRN3
+     C                     GOTO SCR0
+     C                     ENDDO
+     C                     ENDIF                           inuser=0
+     C*
+     C*----- Show the prompt screen
+    šC           TAG01     TAG
+     C                     EXFMTSCRN1
+     C                     MOVEL*BLANKS   ERROR
+     C                     SETOF                     111220
+     C*
+    šC*---- Cmd 01 = Exit
+     C   KA                GOTO END
+     C*
+    šC*---- Cmd 03 = Credit Note Search
+     C   KC                DO
+     C                     CALL 'INV804'
+     C                     PARM           INCRED
+     C                     ENDDO
+     C*
+    šC*---- Cmd 09 = Add Credit Note
+     C   KI                DO
+     C                     OPEN OPTIONS
+     C           9304      CHAINOPTIONS              99    ;Get a New
+     C                     Z-ADDCTLQNV    INCRED           ;Credit Note
+     C                     ADD  1         CTLQNV
+     C                     UPDATROPTIONS
+     C                     CLOSEOPTIONS
+     C*
+     C*-----Add the new record to ARRETH
+     C           INCRED    CHAINARRETH               99
+     C           *IN99     IFEQ '1'                        ;NEW WD#
+     C                     SETON                     1213
+     C                     Z-ADDINCRED    RTHCR#
+     C                     Z-ADD0         RTHTOT
+     C                     Z-ADD0         RTHCUS
+     C                     Z-ADDDATCEN    RTHCEN
+     C                     Z-ADDDATCUR    RTHDAT
+     C                     MOVE *BLANK    RTHWD#
+     C                     MOVE 9         RTHTYP           9 - credit note
+     C                     MOVE 'W'       RTHSTS           ;working
+     C                     Z-ADDINUSER    RTHUSR
+     C                     Z-ADDDATCEN    RTHCRC
+     C                     Z-ADDDATCUR    RTHCRD
+     C                     EXCPTADDRTH
+     C*
+     C*-----Add the new record to ARRETX
+     C                     Z-ADDINCRED    RTXCRN
+     C                     MOVEL*BLANK    RTXCUR
+     C                     Z-ADD0         RTXRAT
+     C                     Z-ADD0         RTXTOT
+     C                     Z-ADD0         RTXGSA
+     C                     WRITERARRETX
+     C*
+     C           INCRED    CHAINARRETH               99
+     C           INCRED    CHAINARRETX               94
+     C                     ENDIF
+     C                     ENDDO                           KI
+     C*
+     C*---- ROLL FORWARD
+     C   88                DO
+     C                     SETOF                     55
+     C                     READ ARRETH              N    55
+     C           *IN55     IFEQ '1'
+     C                     Z-ADD0         INCRED
+     C           INCRED    SETLLARRETH
+     C                     READ ARRETH              N    55
+     C                     ENDIF
+     C  N55                Z-ADDRTHCR#    INCRED
+     C                     GOTO TAG01
+     C                     ENDDO
+     C*
+     C*---- ROLL BACKWARD
+     C   89                DO
+     C                     SETOF                     55
+     C                     READPARRETH              N    55
+     C           *IN55     IFEQ '1'
+     C                     Z-ADD99999999  INCRED
+     C           INCRED    SETGTARRETH
+     C                     READPARRETH              N    55
+     C                     ENDIF
+     C  N55                Z-ADDRTHCR#    INCRED
+     C                     GOTO TAG01
+     C                     ENDDO
+    šC*****************************************************************
+     C*-----VALIDATE ENTRY
+     C*-----Credit note no. cannot be zero
+     C           INCRED    IFEQ 0
+     C                     MOVELERR,4     ERROR
+     C                     SETON                     20
+     C                     GOTO TAG01
+     C                     ENDIF
+     C*
+     C*-----Credit note no. is invalid
+     C           INCRED    CHAINARRETH               98
+     C           *IN98     IFEQ '1'
+     C                     MOVELERR,5     ERROR
+     C                     SETON                     20
+     C                     GOTO TAG01
+     C                     ENDIF
+     C*
+     C           INCRED    CHAINARRETX               93
+     C           *IN93     IFEQ '1'
+     C                     MOVELERR,10    ERROR
+     C                     SETON                     20
+     C                     GOTO TAG01
+     C                     ENDIF
+     C*
+     C                     SETOF                     41    Not A/R CRN
+     C*-----If the credit note is type 0 or 1, only display of
+     C*-----information is allowed
+     C           RTHTYP    IFEQ '0'
+     C           RTHTYP    OREQ '1'
+     C           RTHTYP    OREQ '2'
+     C                     SETON                     4041  Display
+     C                     ELSE
+     C                     SETOF                     40    RTHTYP='9'
+     C                     ENDIF
+     C*
+     C                     MOVEL*BLANKS   CRSTAT
+     C*-----If the credit note has been confirmed, only display of
+     C*-----information is allowed
+     C           RTHSTS    IFEQ 'I'                        Confirmed
+     C                     MOVEL'Confirme'CRSTAT
+     C                     MOVE 'd '      CRSTAT
+     C                     SETON                     40    Display
+     C                     ENDIF
+     C*
+     C*-----If the credit note has completed, only display of
+     C*-----information is allowed
+     C           RTHSTS    IFEQ 'C'                        Completed
+     C                     MOVEL'Complete'CRSTAT
+     C                     MOVE 'd '      CRSTAT
+     C                     SETON                     40    Display
+     C                     ENDIF
+     C*
+ces--C** if the credit note has been voided, only display of
+ |   C**   information is allowed
+ |   C*
+ |   C           RTHSTS    IFEQ 'V'                        voided
+ |   C                     MOVEL'Voided  'CRSTAT
+ |   C                     MOVE '  '      CRSTAT
+ |   C                     SETON                     40    Display
+ces--C                     ENDIF
+     C*
+     C*-----If the status of credit note is still 'Working', entry
+     C*-----of credit note is allowed
+     C           RTHSTS    IFEQ 'W'                        Working
+     C                     MOVEL'Work    'CRSTAT
+     C  N41                SETOF                     40    Change
+     C                     ENDIF
+     C*
+     C*======Second Screen==================================================
+     C*-----Retrieve entry
+     C                     CALL 'DATCHG'
+     C                     PARM RTHDAT    INDATE           In Date
+     C                     PARM 'YMD'     INFORM           Format In
+     C                     PARM 'DMY'     OTFORM           Format Out
+     C           CRDATE    PARM           OUTDAT           Out Date
+     C           TMPCEN    PARM           OTCENT           Out CENTRY
+     C*
+     C                     Z-ADD0         XXCRDT
+     C                     Z-ADDTMPCEN    CRCENT  10
+     C                     CALL 'DAT505'
+     C                     PARM           CRCENT
+     C                     PARM           CRDATE
+     C                     PARM 0         XXCRDT
+     C*
+     C                     Z-ADDTMPCEN    STCENT
+     C                     Z-ADDRTHDAT    STDATE
+     C                     Z-ADDRTHCUS    INCUST
+     C                     Z-ADDRTHTOT    TOTAML
+     C                     Z-ADDRTXTOT    TOTAMT
+     C                     Z-ADDRTXRAT    INRATE
+     C                     MOVEL*BLANK    ARCURC
+     C                     MOVELRTXCUR    ARCURC
+     C*
+     C                     MOVEL*BLANK    CURDSC
+     C           ARCURC    CHAINTBLCUR               92
+     C*
+     C           INCUST    CHAINARCUST               99
+    šC* To get customer's name
+     C           *IN99     IFEQ '0'
+     C                     MOVE *BLANKS   XNAME
+     C           CSBUSN    IFNE *BLANKS
+     C                     MOVELCSBUSN    XNAME
+     C                     ELSE
+     C                     CALL 'ARR004'
+     C                     PARM           CSFRST
+     C                     PARM           CSLAST
+     C                     PARM           CSMAID
+     C                     PARM           XNAME
+     C                     ENDIF
+     C                     ENDIF
+     C*
+    šC           TAG02     TAG
+     C*
+     C                     EXFMTSCRN2
+     C                     MOVE *BLANKS   ERROR
+     C                     MOVEA'0000'    *IN,21
+     C*
+    šC*---- Cmd 01 = Return (Screen 1)
+     C   KA                DO
+     C*
+     C** New Record - If no Detail records ==> Delete
+     C   12                DO
+     C           INCRED    CHAINARRETD               99
+     C   99                DO
+     C           INCRED    CHAINARCNAD               97
+     C  N97                DELETRARCNAD
+     C*
+     C           INCRED    CHAINARRETH               98
+ces  C**N98                DELETRARRETH
+ces--C  N98                DO
+ |   C                     MOVEL'W'       RTHSTS           status
+ |   C                     UPDATRARRETH                    upd arreth
+ces--C                     ENDDO                           n98
+     C*
+ces  C**         INCRED    CHAINARRETX               91
+ces  C**N91                DELETRARRETX
+     C                     ENDDO
+     C*
+     C  N99                EXCPTRELRTD
+     C                     ENDDO                           New Record
+     C*
+     C                     GOTO TAG01
+     C                     ENDDO
+     C*
+    šC*---- Cmd 02 = Address To
+ces  C** KB                DO
+     C*
+     C**         INCUST    IFEQ 0
+     C**                   MOVELERR,1     ERROR
+     C**                   SETON                     21
+     C**                   MOVE *BLANKS   XNAME
+     C**                   GOTO TAG02
+     C**                   ENDIF
+     C*
+     C**         INCUST    CHAINARCUST               99
+     C**         *IN99     IFEQ '1'
+     C**                   MOVE *BLANKS   XNAME
+     C**                   MOVELERR,2     ERROR
+     C**                   SETON                     21
+     C**                   GOTO TAG02
+     C**                   ENDIF
+     C*
+     C**N99                DO
+ces--C**         CACTIV    IFEQ 'D'
+ |   C**                   MOVE *BLANKS   XNAME
+ |   C**                   MOVELERR,11    ERROR
+ |   C**                   SETON                     21
+ |   C**                   GOTO TAG02
+ces--C**                   ENDIF                           cactiv='d'
+     C*
+     C**         INCUST    CHAINARCUSX               96
+     C**N96      ARCURC    CHAINTBLCUR               95
+     C**N95      CURHOM    IFEQ 'Y'
+     C**                   MOVE *BLANKS   XNAME
+     C**                   MOVELERR,3     ERROR
+     C**                   SETON                     21
+     C**                   GOTO TAG02
+     C**                   ENDIF                           curhom<>'y'
+     C**                   ENDDO                           n99
+     C*
+     C**                   CALL 'ARR913'
+     C**                   PARM           INCRED
+     C**                   PARM           INCUST
+     C*
+     C**                   GOTO TAG02
+ces  C**                   ENDDO                           KB
+     C*
+    šC*---- Cmd 03 = Customer Search
+     C   KCN40             DO
+     C                     MOVE 'Y'       ALLOW   1
+     C                     CALL 'ARR830'
+     C                     PARM INCUST    TMPCUS  90
+     C                     PARM           ALLOW
+     C                     PARM           OUTINV  80
+     C           TMPCUS    IFNE 0
+     C                     Z-ADDTMPCUS    INCUST
+     C                     ENDIF
+     C                     ENDDO                           KC
+     C*
+    šC*---- Cmd 24 = Delete Credit Note
+     C   KYN40             DO
+     C           INCRED    CHAINARCNAD               99
+     C  N99                DELETRARCNAD
+     C*
+     C           INCRED    CHAINARRETD               99
+     C           *IN99     DOWEQ'0'
+     C                     DELETRARRETD
+     C           INCRED    CHAINARRETD               99
+     C                     ENDDO
+     C*
+     C           INCRED    CHAINARRETY               99
+     C           *IN99     DOWEQ'0'
+     C                     DELETRARRETY
+     C           INCRED    CHAINARRETY               99
+     C                     ENDDO
+     C*
+     C           INCRED    CHAINARRETH               99
+ces  C**N99                DELETRARRETH
+ces--C  N99                DO
+ |   C                     MOVEL'V'       RTHSTS           status
+ |   C                     UPDATRARRETH                    upd arreth
+ces--C                     ENDDO                           n99
+     C*
+ces  C**         INCRED    CHAINARRETX               99
+ces  C**N99                DELETRARRETX
+     C*
+     C                     GOTO TAG01
+     C                     ENDDO
+     C*
+    šC* To get customer's name
+     C  N40                DO
+     C           INCUST    CHAINARCUST               99
+     C                     MOVE *BLANKS   XNAME
+     C           CSBUSN    IFNE *BLANKS
+     C                     MOVELCSBUSN    XNAME
+     C                     ELSE
+     C*
+     C                     CALL 'ARR004'
+     C                     PARM           CSFRST
+     C                     PARM           CSLAST
+     C                     PARM           CSMAID
+     C                     PARM           XNAME
+     C*
+     C                     ENDIF
+     C                     ENDDO
+     C*
+    šC*---- Cmd 07 = Accept
+     C   KG                DO
+     C*
+     C*-----Validate entry
+     C  N40                EXSR VALRTH
+     C*
+     C*-----If invalid entry, display screen again
+     C           ERROR     IFNE *BLANK
+     C                     GOTO TAG02
+     C                     ENDIF
+     C*
+     C*-----Delete record in ARCNAD if different Customer#
+     C           INCRED    CHAINARCNAD               99
+     C  N99                DO
+     C           INCUST    IFNE CNCUST
+     C                     DELETRARCNAD
+     C                     ENDIF
+     C                     ENDDO
+     C*
+     C*-----Update record to ARRETH
+     C                     EXSR UPDRTH
+     C*
+     C*---- *IN40 = 0 if the status is working
+     C   40                MOVE 'Y'       INSTAT
+     C  N40                MOVE 'N'       INSTAT
+     C*
+     C*---- call program for entry of credit note details
+     C*
+     C           RTHTYP    IFNE '0'
+     C           RTHTYP    ANDNE'2'
+     C                     CALL 'ARR754'
+     C                     PARM           INCRED
+     C                     PARM           INSTAT  1
+     C                     PARM           CMDKEY  2
+     C                     PARM           GSTYN
+     C*
+     C           CMDKEY    IFEQ 'KI'
+     C                     GOTO END
+     C                     ELSE
+     C           CMDKEY    IFEQ 'KA'
+     C                     GOTO TAG02
+     C                     ELSE
+     C                     GOTO TAG01
+     C                     ENDIF                           CMDKEY='KA'
+     C                     ENDIF                           CMDKEY='KI'
+     C*
+     C                     ELSE                            rthtyp=0/2
+     C                     CALL 'INV806'
+     C                     PARM           INCRED
+     C                     PARM           P0TYPE  1
+     C                     PARM           CMKEY   2
+     C                     ENDIF                           rthtyp<>0/2
+     C*
+     C                     ENDDO                           KG
+     C*
+     C* ----- Enter Key
+     C  N40                EXSR VALRTH
+     C                     GOTO TAG02
+     C*
+     C*----- End the Program
+    šC           END       TAG
+     C                     SETON                     LR
+    šC*****************************************************************
+    šC****  SUBROUTINE  :  VALRTH                                  ****
+    šC****  DESCRIPTION :  VALIDATE SCREEN 2 ENTRY                 ****
+    šC*****************************************************************
+     C           VALRTH    BEGSR
+     C*
+     C*-----Customer no. must not be zero
+     C           INCUST    IFEQ *ZERO
+     C                     MOVELERR,1     ERROR
+     C                     SETON                     21
+     C                     MOVE *BLANKS   XNAME
+     C                     GOTO ENDRTH
+     C                     ENDIF
+     C*
+     C*-----Customer no. is invalid
+     C           INCUST    CHAINARCUST               99
+     C           *IN99     IFEQ '1'
+     C                     MOVELERR,2     ERROR
+     C                     SETON                     21
+     C                     MOVE *BLANKS   XNAME
+     C                     GOTO ENDRTH
+     C                     ENDIF
+     C*
+     C  N99                DO
+ces--C           CACTIV    IFEQ 'D'
+ |   C                     MOVE *BLANKS   XNAME
+ |   C                     MOVELERR,11    ERROR
+ |   C                     SETON                     21
+ |   C                     GOTO ENDRTH
+ces--C                     ENDIF                           cactiv='d'
+     C*
+     C           INCUST    CHAINARCUSX               96
+     C  N96      ARCURC    CHAINTBLCUR               95
+     C  N95      CURHOM    IFEQ 'Y'
+     C                     MOVE *BLANKS   XNAME
+     C                     MOVELERR,3     ERROR
+     C                     SETON                     21
+     C                     GOTO ENDRTH
+     C                     ENDIF                           curhom<>'y'
+     C                     ENDDO                           n99
+     C*
+     C*---Validate the date entry
+     C*-----The date entered must not be blank
+     C           XXCRDT    IFEQ 0
+     C                     SETON                     23
+     C                     MOVELERR,7     ERROR
+     C                     GOTO ENDRTH
+     C                     ELSE                            xxcrdt<>0
+     C*
+     C                     Z-ADD0         CRCENT
+     C                     Z-ADD0         CRDATE  60
+     C                     CALL 'DAT505'
+     C                     PARM 0         CRCENT
+     C                     PARM 0         CRDATE
+     C                     PARM           XXCRDT
+     C*
+     C*-----The date entered must be valid
+     C                     CALL 'DATCHG'
+     C                     PARM CRDATE    INDATE  60       In Date
+     C                     PARM 'DMY'     INFORM  3        Format In
+     C                     PARM 'MDY'     OTFORM  3        Format Out
+     C           MDYDAT    PARM           OUTDAT  60       Out Date
+     C                     PARM           OTCENT  10       Out CENTRY
+     C*
+     C                     CALL 'IDATE '
+     C                     PARM           MDYDAT  60
+     C                     PARM           ERRYN   1
+     C           ERRYN     IFEQ 'Y'
+     C                     SETON                     23
+     C                     MOVELERR,8     ERROR
+     C                     GOTO ENDRTH
+     C                     ENDIF
+     C                     ENDIF                           xxcrdt=0
+     C*
+     C*-----The date entered must not be greater than the current date
+     C                     CALL 'DATCHG'
+     C                     PARM CRDATE    INDATE           In Date
+     C                     PARM 'DMY'     INFORM  3        Format In
+     C                     PARM 'YMD'     OTFORM  3        Format Out
+     C           STDATE    PARM           OUTDAT  60       Out Date
+     C           STCENT    PARM           OTCENT  10       Out CENTRY
+     C*
+     C           DATCEN    IFLT STCENT
+     C                     MOVELERR,8     ERROR
+     C                     SETON                     23
+     C                     GOTO ENDRTH
+     C                     ENDIF
+     C*
+     C           DATCEN    IFEQ STCENT
+     C           STDATE    ANDGTDATCUR
+     C                     MOVELERR,8     ERROR
+     C                     SETON                     23
+     C                     GOTO ENDRTH
+     C                     ENDIF
+     C*
+     C           STDATE    DIV  100       CNYYMM  40
+     C                     MVR            CNDD    20
+     C           CNYYMM    IFNE CUYYMM
+     C                     SETON                     23
+     C                     MOVELERR,12    ERROR
+     C                     GOTO ENDRTH
+     C                     ENDIF                           cnyymm<>cuyymm
+     C*
+     C*-- The date entered must not be before current G/L cycle
+     C                     Z-ADDSTCENT    XCRCEN
+     C                     Z-ADDSTDATE    XCRDTE
+     C           XCRDAT    IFLT XBEGDT
+     C                     SETON                     23
+     C                     MOVELERR,9     ERROR
+     C                     GOTO ENDRTH
+     C                     ENDIF                           XJRDAT < XBEGDT
+     C*
+     C*-----Total Amount must not be zero
+     C           TOTAMT    IFLE 0
+     C                     MOVELERR,6     ERROR
+     C                     SETON                     22
+     C                     GOTO ENDRTH
+     C                     ENDIF
+     C*
+     C           INRATE    IFEQ 0
+     C                     CALL 'GETRAT'
+     C                     PARM ARCURC    ICODE   3        curr code
+     C                     PARM 0         FGNPRC 143       foreign amt
+     C                     PARM STDATE    IREQDT  60       current date
+     C           INRATE    PARM 0         ORATE  125       curr rate
+     C                     PARM 0         OVRSLS 144       home curr
+     C                     PARM 0         OEFFDT  60       effect date
+     C                     ENDIF
+     C*
+     C           TOTAMT    DIV  INRATE    TOTAML    H
+     C*
+     C           ENDRTH    ENDSR
+    šC*****************************************************************
+    šC****  SUBROUTINE  :  UPDRTH                                  ****
+    šC****  DESCRIPTION :  UPDATE RECORD TO ARRETH                 ****
+    šC*****************************************************************
+     C           UPDRTH    BEGSR
+     C*
+     C           INCRED    CHAINARRETH               99
+     C  N99                DO
+     C                     Z-ADDINCUST    RTHCUS
+     C                     Z-ADDTOTAML    RTHTOT
+     C                     Z-ADDSTCENT    RTHCEN
+     C                     Z-ADDSTDATE    RTHDAT
+     C                     MOVEL*BLANK    RTHGSC
+     C                     MOVELARGST     RTHGSC
+     C                     Z-ADD0         RTHGSR
+     C                     Z-ADD0         RTHGSA
+     C                     MOVELARCDC     RTHACD
+     C                     Z-ADD0         RTHART
+     C                     Z-ADDSTCENT    RTHCRC
+     C                     Z-ADDSTDATE    RTHCRD
+     C                     UPDATRARRETH
+     C                     ENDDO
+     C*
+     C           INCRED    CHAINARRETX               87
+     C  N87                DO
+     C                     MOVEL*BLANK    RTXCUR
+     C                     MOVELARCURC    RTXCUR
+     C                     Z-ADDINRATE    RTXRAT
+     C                     Z-ADDTOTAMT    RTXTOT
+     C                     Z-ADD0         RTXGSA
+     C                     UPDATRARRETX
+     C                     ENDDO
+     C*
+     C                     SETON                     30
+     C*
+     C           ENDUPD    ENDSR
+    šO****  Output Specifications  ************************************
+     ORARRETD E                RELRTD
+     ORARRETH EADD             ADDRTH
+     O                         RTHCR#
+     O                         RTHWD#
+     O                         RTHCUS
+     O                         RTHCEN
+     O                         RTHDAT
+     O                         RTHTOT
+     O                         RTHTYP
+     O                         RTHSTS
+     O                         RTHUSR
+     O                         RTHCRC
+     O                         RTHCRD
+    š *****************************************************************
+** 4567890123456789012345678901234567899012345678901234567890
+                Customer No. must be entered.                01
+                Invalid Customer No. entered.                02
+            Local Currency Customers not allowed.            03
+               Credit Note No. must be entered.              04
+               Invalid Credit Note No. entered.              05
+              Total Amount (F) must be entered.              06
+                  Date must be entered.                      07
+                  Invalid Date entered.                      08
+        Date must not be before Current G/L Period.          09
+  Only Foreign Currency Credit Note is allowed here.         10
+         This Customer no. has been De-Activated.            11
+        Date must be within the same calendar month/year.    12

@@ -1,0 +1,445 @@
+    šH*****************************************************************
+    šH* YAMAHA MUSIC (ASIA) PTE LTD, INFORMATION TECHNOLOGY DIVISION  *
+    šH*---------------------------------------------------------------*
+    šH*             TECHNICAL SERVICE MANAGEMENT SYSTEM               *
+    šH*****************************************************************
+    šH*  Program Name  :  SVC575                                      *
+    šH*  Description   :  Technical D/I Batch Print Prompt            *
+    šH*  Date Written  :  9 July 1996                                 *
+    šH*  Written By    :  Lee Lay Eng                                 *
+    šH*****************************************************************
+    šH*  Modified On   :  31/03/1999                                  *
+    šH*  Modified By   :  Chua Ee Shan                                *
+    šH*  Modification  :  to display/input dates in dd/mm/yyyy format;*
+    šH*                :  to validate year range                      *
+    šH*****************************************************************
+    šH*  Modified On   :  22/02/2007                                  *
+    šH*  Modified By   :  Chua Ee Shan                                *
+    šH*  Modification  :  to allow multiple selection of DI/Job no.   *
+    šH*****************************************************************
+    šH*  *IN21 - *IN24    Error Indicators                            *
+    šH*  *IN91 - *IN99    Read Files                                  *
+    šH*****************************************************************
+     FSVC575FMCF  E                    WORKSTN
+     FDELREC  IF  E           K        DISK
+     FARCNTR  IF  E           K        DISK
+     FMENUCTL IF  E                    DISK                           UC
+ces  FWRKSAG  UF  E           K        DISK
+    šE*===  Array Specifications  ====================================*
+ces  E                    ERR     1  11 60               Error Messages
+ces  E                    DSC     1   2 25
+    šI*===  Input Specifications  ====================================*
+     I            DS
+     I                                        1   10CURCEN
+     I                                        2   70CURDAT
+     I                                        1   70CURDAY
+     I            DS
+     I                                        1   10DICENT
+     I                                        2   70DIDATE
+     I                                        1   70DIDAY
+     I            DS
+     I                                        1   10XSCHCN
+     I                                        2   70XSCHDT
+     I                                        1   70XSCHDY
+    šC*===  Calculation Specifications  ==============================*
+     C           *ENTRY    PLIST
+     C                     PARM           CANCOD  6
+     C                     PARM           XXDIDT  6        YYMMDD
+     C                     PARM           XDINUM  8
+     C                     PARM           XRUNDT  60       DDMMYY
+     C                     PARM           XRUNTM
+ces  C                     PARM           SELFLG
+     C*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+     C*
+     C                     Z-ADD0         XCURCN  10
+     C                     Z-ADD0         XCURDT  60
+     C*
+    šC* Get Current Date
+     C                     CALL 'DATGET'
+     C                     PARM           QDATE   60
+     C*
+     C                     CALL 'DATCHG'
+     C                     PARM QDATE     INDATE  60
+     C                     PARM 'SYS'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C           XCURDT    PARM           OTDATE  60
+     C           XCURCN    PARM           OTCENT  10
+     C*
+ces--C                     Z-ADD0         SYSDAT
+ |   C                     CALL 'DATE10'
+ces--C                     PARM 0         SYSDAT
+     C*
+     C                     Z-ADDXCURCN    CURCEN  10
+     C                     Z-ADDXCURDT    CURDAT  60
+     C                     Z-ADDQDATE     XRUNDT
+ces  C                     Z-ADDSYSDAT    XXUNDT
+     C                     MOVE *BLANKS   CANCOD
+     C                     Z-ADD0         XDIDAT  60
+ces  C                     Z-ADD0         XXIDAT
+ces  C                     SETOF                     3031
+ces  C                     MOVELDSC,2     SELDSC
+     C*
+    ˜C           START     TAG
+     C                     EXFMTSCRN1
+     C                     MOVE *BLANKS   ERROR
+     C                     MOVEA'00000'   *IN,21
+     C*
+    šC*--------------  Cmd 01 = Return  ------------------------------*
+    -C   KA                DO
+   | C                     MOVEL'CANCEL'  CANCOD
+   | C                     GOTO END
+    -C                     ENDDO                           KA
+     C*
+    šC*--------------  Cmd 03 = D/I Search  --------------------------*
+ces  C***KC                DO
+ces  C   KC 30
+ces  COR KC 31             DO
+  |  C                     Z-ADD0         W0DATE  60
+  |  C                     Z-ADD0         W0DI#   80
+ces  C   30                MOVEL'S'       SELFLG  1
+ces  C   31                MOVEL'M'       SELFLG
+  |  C*
+  |  C                     CALL 'SVC574'
+  |  C                     PARM 'X'       MFLAG   1
+  |  C                     PARM           W0DATE
+  |  C                     PARM           W0DI#
+ces  C                     PARM           SELFLG
+  |  C*
+  | -C           W0DATE    IFNE 0
+  || C           W0DI#     ANDNE0
+  || C****                 Z-ADDW0DATE    XDIDAT
+     C*
+ces--C****                 Z-ADD0         XXICEN  10
+ |   C****                 CALL 'DATCHG'
+ |   C****                 PARM XDIDAT    INDATE
+ |   C****                 PARM 'SYS'     INFORM
+ |   C****                 PARM 'SYS'     OTFORM
+ |   C****                 PARM           OTDATE
+ |   C****       XXICEN    PARM           OTCENT
+ |   C*
+ |   C****                 Z-ADD0         XXIDAT
+ |   C****                 CALL 'DAT505'
+ |   C****                 PARM           XXICEN
+ |   C****                 PARM           XDIDAT
+ces--C****                 PARM 0         XXIDAT
+     C*
+  || C                     Z-ADDW0DI#     INDI#
+  | -C                     ENDIF
+  |  C*
+ces--C           SELFLG    IFEQ 'M'
+ |   C                     SETOF                     32
+ |   C           *LOVAL    SETLLWRKSAG
+ |   C                     READ WRKSAG              N    98
+ |   C           *IN98     DOWEQ'0'
+ |   C           WRKINV    IFNE 0
+ |   C                     SETON                     32
+ |   C                     GOTO ENDRED
+ |   C                     ENDIF                           wrkinv<>0
+ |   C                     READ WRKSAG              N    98
+ |   C                     ENDDO                           *in98='0'
+ |   C*
+ |  ˜C           ENDRED    TAG
+ |   C                     MOVEL*BLANK    SELDSC
+ |   C   32                MOVELDSC,1     SELDSC
+ |   C  N32                DO
+ |   C                     MOVELDSC,2     SELDSC
+ |   C                     MOVELERR,11    ERROR
+ |   C                     GOTO START
+ |   C                     ENDDO                           n32
+ces--C                     ENDIF                           selflg='m'
+  |  C*
+  |  C                     GOTO START
+   --C                     ENDDO
+     C*
+    šC* Only D/I Date or D/I# is allowed to be entered but not both
+    -C**         XDIDAT    IFEQ 0
+ces  C           XXIDAT    IFEQ 0
+ces  C*******    INDI#     ANDEQ0
+ces  C           SELTYP    ANDEQ*BLANK
+ces  C*******              SETON                     2122
+ces  C                     SETON                     2125
+   | C                     MOVELERR,1     ERROR
+   | C                     GOTO START
+    -C                     ENDIF
+     C*
+    -C**         XDIDAT    IFNE 0
+ces  C           XXIDAT    IFNE 0
+ces  C*******    INDI#     ANDNE0
+ces  C           SELTYP    ANDNE*BLANK
+ces  C*******              SETON                     2122
+ces  C                     SETON                     2125
+   | C                     MOVELERR,1     ERROR
+   | C                     GOTO START
+    -C                     ENDIF
+     C*
+    šC* Validate Input D/I Date
+   --C**         XDIDAT    IFNE 0
+ces  C           XXIDAT    IFNE 0
+     C*
+ces--C                     CALL 'DAT505'
+ |   C                     PARM 0         XXICEN  10
+ |   C                     PARM 0         XDIDAT
+ces--C                     PARM           XXIDAT
+     C*
+  |  C                     CALL 'DATCHG'
+  |  C                     PARM XDIDAT    INDATE  60
+  |  C                     PARM 'SYS'     INFORM  3
+  |  C                     PARM 'MDY'     OTFORM  3
+  |  C           XDATE1    PARM           OTDATE  60
+  |  C                     PARM           OTCENT  10
+  |  C*
+  |  C                     CALL 'IDATE '
+  |  C                     PARM           XDATE1  60
+  |  C                     PARM           ERRYN   1
+  |  C*
+  | -C           ERRYN     IFEQ 'Y'
+  || C                     SETON                     21
+  || C                     MOVELERR,2     ERROR
+  || C                     GOTO START
+  | -C                     ENDIF                           ERRYN = 'Y'
+     C*
+ces--C                     CALL 'DAT506'
+ |   C                     PARM           XXIDAT
+ |   C                     PARM *BLANK    XERROR  1
+ |   C                     PARM *BLANK    ERRMSG 34
+ |   C           XERROR    IFEQ 'Y'
+ |   C                     SETON                     21
+ |   C                     MOVELERRMSG    ERROR
+ |   C                     GOTO START
+ces--C                     ENDIF
+     C*
+  |  C                     Z-ADD0         INDICN  10
+  |  C                     Z-ADD0         INDIDT  60
+  |  C*
+  |  C                     CALL 'DATCHG'
+  |  C                     PARM XDIDAT    INDATE
+  |  C                     PARM 'SYS'     INFORM
+  |  C                     PARM 'YMD'     OTFORM
+  |  C           INDIDT    PARM           OTDATE
+  |  C           INDICN    PARM           OTCENT
+  |  C*
+  |  C                     Z-ADDINDICN    DICENT
+  |  C                     Z-ADDINDIDT    DIDATE
+  |  C*
+  | šC* Input DI Date cannot greater than current system date
+  | -C           DIDAY     IFGT CURDAY
+  || C                     SETON                     21
+  || C                     MOVELERR,3     ERROR
+  || C                     GOTO START
+  | -C                     ENDIF
+  |  C*
+   --C                     ENDIF
+     C*
+ces--C           XXIDAT    IFEQ 0
+ |   C           SELTYP    IFNE 'S'
+ |   C           SELTYP    ANDNE'M'
+ |   C                     SETON                     25
+ |   C                     MOVELERR,10    ERROR
+ |   C                     GOTO START
+ |   C                     ENDIF                           seltyp<>'s'
+ |   C                     ENDIF                           xxidat=0
+ |   C*
+ |   C                     SETOF                     3031
+ |   C           SELTYP    COMP 'S'                      30
+ |   C           SELTYP    COMP 'M'                      31
+ |   C*
+ |   C  N30N31             DO
+ |   C                     Z-ADD0         INDI#
+ |   C                     MOVEL*BLANK    SELDSC
+ |   C           *LOVAL    SETLLWRKSAG
+ |   C                     READ WRKSAG                   96
+ |   C           *IN96     DOWEQ'0'
+ |   C                     DELETRWRKSAG
+ |   C                     READ WRKSAG                   96
+ |   C                     ENDDO                           *in96='0'
+ |   C                     ENDDO                           n30n31
+ |   C*
+ |   C** single selected
+ |   C*
+ |   C   30                DO
+ |   C           *LOVAL    SETLLWRKSAG
+ |   C                     READ WRKSAG                   97
+ |   C           *IN97     DOWEQ'0'
+ |   C                     DELETRWRKSAG
+ |   C                     READ WRKSAG                   97
+ |   C                     ENDDO                           *in97='0'
+ |   C*
+ |   C           INDI#     IFEQ 0
+ |   C                     SETON                     22
+ |   C                     MOVELERR,4     ERROR
+ |   C                     GOTO START
+ces--C                     ELSE
+     C*
+   --C*******    INDI#     IFNE 0
+  |  C                     MOVEL' '       DRPRNT
+  |  C           INDI#     CHAINDELREC               91
+  | -C           *IN91     IFEQ '1'
+  || C                     SETON                     22
+  || C                     MOVELERR,4     ERROR
+  || C                     GOTO START
+  | -C                     ENDIF
+  |  C*
+  |  C                     MOVEL' '       CTTYPE
+  | -C           DRCONT    CHAINARCNTR               92
+  | -C           CTTYPE    IFNE 'T'
+  || C                     SETON                     22
+  || C                     MOVELERR,5     ERROR
+  || C                     GOTO START
+  | -C                     ENDIF
+   --C                     ENDIF
+ces  C                     ENDDO                           30
+     C*
+ces--C** multiple selected
+ |   C*
+ |   C                     SETOF                     32
+ |   C   31                DO
+ |   C                     Z-ADD0         INDI#
+ |   C                     SETOF                     32
+ |   C           *LOVAL    SETLLWRKSAG
+ |   C                     READ WRKSAG              N    98
+ |   C           *IN98     DOWEQ'0'
+ |   C           WRKINV    IFNE 0
+ |   C                     SETON                     32
+ |   C                     GOTO ENDSAG
+ |   C                     ENDIF                           wrkinv<>0
+ |   C                     READ WRKSAG              N    98
+ |   C                     ENDDO                           *in98='0'
+ |   C*
+ |  ˜C           ENDSAG    TAG
+ |   C                     MOVEL*BLANK    SELDSC
+ |   C   32                MOVELDSC,1     SELDSC
+ |   C  N32                DO
+ |   C                     MOVELDSC,2     SELDSC
+ |   C                     MOVELERR,11    ERROR
+ |   C                     GOTO START
+ |   C                     ENDDO                           n32
+ces--C                     ENDDO                           31
+     C*
+    šC* Validate Schedule Date
+    -C**         XRUNDT    IFEQ 0
+ces  C           XXUNDT    IFEQ 0
+   | C           XRUNTM    ANDEQ0
+   | C                     GOTO SKIP
+    -C                     ENDIF                           XRUNDT/XRUNTM
+     C*
+ces--C                     CALL 'DAT505'
+ |   C                     PARM 0         XXUNCN  10
+ |   C                     PARM 0         XRUNDT
+ces--C                     PARM           XXUNDT
+     C*
+     C                     CALL 'IDATE'
+     C                     PARM           XRUNDT
+     C                     PARM           ERRYN   1
+     C                     PARM 'SYS'     INFORM  3
+     C*
+    -C           ERRYN     IFEQ 'Y'
+   | C                     SETON                     23
+   | C                     MOVELERR,6     ERROR
+   | C                     GOTO START
+    -C                     ENDIF                           ERRYN = 'Y'
+     C*
+ces--C                     CALL 'DAT506'
+ |   C                     PARM           XXUNDT
+ |   C                     PARM *BLANK    XERROR
+ |   C                     PARM *BLANK    ERRMSG
+ |   C           XERROR    IFEQ 'Y'
+ |   C                     SETON                     23
+ |   C                     MOVELERRMSG    ERROR
+ |   C                     GOTO START
+ces--C                     ENDIF
+     C*
+     C                     Z-ADD0         SCHCEN  10
+     C                     Z-ADD0         SCHDAT  60
+     C                     CALL 'DATCHG'
+     C                     PARM XRUNDT    INDATE
+     C                     PARM 'SYS'     INFORM
+     C                     PARM 'YMD'     OTFORM
+     C           SCHDAT    PARM           OTDATE
+     C           SCHCEN    PARM           OTCENT
+     C*
+     C                     Z-ADDSCHCEN    XSCHCN
+     C                     Z-ADDSCHDAT    XSCHDT
+     C*
+    šC* Input Schdule Date cannot less that current date
+    -C           XSCHDY    IFLT CURDAY
+   | C                     SETON                     23
+   | C                     MOVELERR,7     ERROR
+   | C                     GOTO START
+    -C                     ENDIF
+     C*
+    -C           XRUNTM    IFEQ 0
+   | C                     SETON                     24
+   | C                     MOVELERR,8     ERROR
+   | C                     GOTO START
+    -C                     ENDIF                           XRUNTM = 0
+     C*
+    -C           XRUNTM    IFLT 0
+   | C           XRUNTM    ORGT 235959
+   | C                     SETON                     24
+   | C                     MOVELERR,9     ERROR
+   | C                     GOTO START
+    -C                     ENDIF                           XRUNTM
+     C*
+     C           XRUNTM    DIV  100       XMINUT  20       Minute
+     C                     Z-ADDXRUNTM    XSECND  20       Second
+     C*
+    -C           XMINUT    IFGT 59
+   | C                     SETON                     24
+   | C                     MOVELERR,9     ERROR
+   | C                     GOTO START
+    -C                     ENDIF                           XMINUT > 59
+     C*
+    -C           XSECND    IFGT 59
+   | C                     SETON                     24
+   | C                     MOVELERR,9     ERROR
+   | C                     GOTO START
+    -C                     ENDIF                           XSECND > 59
+     C*
+     C                     Z-ADD0         QTIME
+     C                     TIME           QTIME   60
+    -C           XSCHDY    IFEQ CURDAY
+   | C           XRUNTM    ANDLTQTIME
+   | C                     SETON                     24
+   | C                     MOVELERR,9     ERROR
+   | C                     GOTO START
+    -C                     ENDIF                           XRUNTM<QTIME
+     C*
+    ˜C           SKIP      TAG
+     C  NKG                GOTO START
+     C*
+    ˜C*--------------  Cmd 07 = Accept  ------------------------------*
+   --C   KG                DO
+  |  C                     MOVE *BLANKS   XXDIDT
+  | -C**         XDIDAT    IFNE 0
+ces  C           XXIDAT    IFNE 0
+  || C                     MOVE INDIDT    XXDIDT
+  | -C                     ENDIF
+  |  C*
+  |  C                     MOVE *BLANKS   XDINUM
+  | -C           INDI#     IFNE 0
+  || C                     MOVE INDI#     XDINUM
+  | -C                     ENDIF
+  |  C*
+   --C                     ENDDO                           KG
+     C*
+    ˜C           END       TAG
+     C                     SETON                     LR
+    šO*****************************************************************
+** Error Messages
+       Enter either D/I Date OR Selection Type.                1
+             Invalid D/I Date entered.                         2
+     D/I Date cannot be greater than Current System Date.      3
+                Invalid D/I Number entered.                    4
+                This D/I is not a 'T' Type.                    5
+               Invalid Schedule Date entered.                  6
+       Schedule Date cannot be before Current Date.            7
+ Schedule Time can only be 0 if the Schedule Date is blank.    8
+               Invalid Schedule Time entered.                  9
+               Invalid Selection Type entered.                 10
+               No Selection has been made.                     11
+** DSC 890123456789012345
+*** Multiple Selected ***
+*** Non Selected ***

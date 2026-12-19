@@ -1,0 +1,306 @@
+     F****************************************************************
+     F*                 JDA SOFTWARE SERVICES                        *
+     F*--------------------------------------------------------------*
+     F* DATE: 3 SEPT, 1993       AUTHOR: CATHERINE KONG C K          *
+     F*--------------------------------------------------------------*
+     F* PO RECEIVER / AP INVOICE CROSS REFERENCE UPDATE              *
+     F* (MODIFIED FROM POM518)                                       *
+     F****************************************************************
+     F****************************************************************
+     F* MODIFIED ON  : 09/11/93                                      *
+     F* MODIFIED BY  : CATHERINE KONG CK                             *
+     F* MODIFICATION : - To enable delete function (Authorised User  *
+     F*                  Only).                                      *
+     F*                - RA number that entered by user may not exist*
+     F*                  in the file POMRIX.                         *
+     F*****************************************************************
+     F* Modified On   : 17 Dec 96                                     *
+     F* Modified By   : Lee Lay Eng                                   *
+     F* YMA SSR #     : 970001-D                                      *
+     F* Modification  : To reomve POMRIXL2 file.                      *
+     F*****************************************************************
+     F* Modified On   : 23/02/1999                                    *
+     F* Modified By   : Chua Ee Shan                                  *
+     F* Modification  : to display dates in dd/mm/yyyy format         *
+     F*****************************************************************
+     F*===  File Specifications  =====================================*
+      FAP0821FMCF  E                    WORKSTN
+      FPOMRCH  IF  E           K        DISK
+      FPOMRIX  UF  E           K        DISK                      A
+      FPOMRIXL1IF  E           K        DISK
+      F            RPOMRIX                           KRENAMERPOMRIY
+  ck  F*OMRIXL2UF  E           K        DISK
+      F*           RPOMRIX                           KRENAMERPOMRIZ
+      FMENUCTL IF  E                    DISK                           UC
+      FAPSUPP  IF  E           K        DISK
+      FAPOPENL9IF  E           K        DISK
+  ck  FOPTIONS IF  E           K        DISK                           UC
+      E*=====================================================================
+      E                    ERR     1   5 60               ERROR MESSAGES
+      E*=====================================================================
+      IRPOMRIY
+      I              POMRCV                          IDXRCV
+      I            DS
+      I                                        1   80PO#
+      I                                        1   60PONUMB
+      I                                        7   80POBO#
+  ck  I           SDS
+  ck  I                                      254 263 USERID
+      C*=====================================================================
+      C*   INITIAL PROCESSING
+      C*=====================================================================
+      C           INVKEY    KLIST
+      C                     KFLD           VDR#
+      C                     KFLD           INV#
+      C*
+      C           IDXKEY    KLIST
+      C                     KFLD           POMRCV
+      C                     KFLD           VDR#
+      C                     KFLD           INV#
+  ck  C*
+  ck  C* GET AUTHORISED USERS ID
+  ck  C*
+      C                     OPEN OPTIONS
+      C           9511      CHAINOPTIONS              99
+      C  N99                MOVE CTLQAL    USER01 10
+      C           9512      CHAINOPTIONS              99
+      C  N99                MOVE CTLQAL    USER02 10
+      C           9513      CHAINOPTIONS              99
+      C  N99                MOVE CTLQAL    USER03 10
+      C           9514      CHAINOPTIONS              99
+      C  N99                MOVE CTLQAL    USER04 10
+      C                     CLOSEOPTIONS
+  ck  C*
+  ck  C* USER ID CHECKING
+  ck  C*
+      C           USERID    COMP USER01                   67
+      C  N67      USERID    COMP USER02                   67
+      C  N67      USERID    COMP USER03                   67
+      C  N67      USERID    COMP USER04                   67
+      C*
+      C                     OPEN MENUCTL
+      C           1         CHAINMENUCTL              99
+      C                     CLOSEMENUCTL
+      C                     Z-ADD0         PO#
+      C**                   SETON                     21
+      C                     MOVE 'A'       PEND
+      C*
+ces--C                     Z-ADD0         SYSDAT
+ |   C                     CALL 'DATE10'
+ces--C                     PARM 0         SYSDAT
+      C*
+      C*=====================================================================
+      C*   MAINLINE PROCESSING
+      C*=====================================================================
+     C           START     TAG
+      C                     EXFMTSCRN1
+      C                     EXSR CLEAR
+      C*
+     C*--------------  Cmd 01 = Return  ------------------------------*
+      C           *INKA     IFEQ '1'
+      C                     GOTO END
+      C                     END
+      C*
+     C*--------------  Cmd 05 = Vendor Search  -----------------------*
+      C           *INKE     IFEQ '1'
+      C                     SETOF                     66
+      C                     Z-ADD0         POMRCV
+      C                     MOVE *BLANKS   INV#
+      C                     GOTO START
+      C                     END
+      C*
+     C*--------------  Cmd 07 = Accept  ------------------------------*
+      C           *INKG     IFEQ '1'
+      C           *IN66     ANDNE'1'
+      C*
+      C           POMRCV    IFNE 0
+      C           INV#      ANDNE*BLANKS
+      C                     MOVE INV#      POINV#
+      C                     Z-ADDVDR#      POMVDR
+      C                     WRITERPOMRIX
+      C                     SETOF                     66
+      C                     Z-ADD0         POMRCV
+      C                     MOVE *BLANKS   INV#
+      C                     EXSR CLEAR
+      C                     END
+      C                     GOTO START
+      C                     END
+  ck  C*
+     C*--------------  Cmd 24 = Delete  ------------------------------*
+      C           *IN94     IFEQ '1'
+      C           *IN67     ANDEQ'1'
+      C*****      IDXKEY    CHAINPOMRIXL2             97
+      C           IDXKEY    CHAINPOMRIX               97
+      C  N97                DELETRPOMRIX
+      C                     SETOF                     6694
+      C                     Z-ADD0         POMRCV
+      C                     MOVE *BLANKS   INV#
+      C                     EXSR CLEAR
+      C                     GOTO START
+      C                     END
+      C*----------------------------------------------------------------
+      C* RECEIVER & INVOICE VALIDATION
+      C*----------------------------------------------------------------
+      C*  Receiver or Invoice must not be blank !
+      C*
+      C           POMRCV    IFEQ *ZEROS
+      C           INV#      ANDEQ*BLANKS
+      C                     SETON                     2166
+      C                     MOVE ERR,1     ERROR
+      C                     GOTO START
+      C                     END
+      C*
+      C*  Both Receiver and Invoice is entered
+      C*
+      C           POMRCV    IFNE *ZEROS                     IF 1
+      C           INV#      ANDNE*BLANKS
+      C*
+      C*  Check whether Receiver exist in the master file
+      C*
+      C           POMRCV    CHAINPOMRCH               99
+      C           *IN99     IFEQ '1'
+      C                     SETON                     2266
+      C                     MOVE ERR,2     ERROR
+      C                     GOTO START
+      C*
+ ---- C****                 ELSE
+      C**** Don't Check whether any invoice attached to the receiver;
+      C**** allow new RA to be entered.
+      C****       POMRCV    CHAINPOMRIX               98
+  ck  C****       *IN98     IFEQ '1'
+      C****                 MOVE ERR,3     ERROR
+      C****                 SETON                     2466
+      C****                 GOTO START
+ ---- C*
+      C                     ELSE
+      C*  Check whether both receiver & invoice exist in the file
+      C*
+  ck  C                     Z-ADDPOVNUM    VDR#    60
+      C*****      IDXKEY    CHAINPOMRIXL2             97
+      C           IDXKEY    CHAINPOMRIX              N97
+      C           *IN97     IFEQ '0'
+      C                     SETON                     66
+      C*
+      C                     ELSE
+      C*  Check whether invoice exist in APOPEN
+      C*
+      C           INVKEY    CHAINAPOPENL9             96
+      C           *IN96     IFEQ '1'
+      C                     SETON                     2466
+      C                     MOVE ERR,5     ERROR
+      C                     GOTO START
+      C                     END
+      C                     SETOF                     66
+      C                     END
+      C                     EXSR DETAIL
+      C                     END
+  ck  C****                 END
+      C*
+      C                     ELSE
+      C*  If Receiver number is entered
+      C*
+      C           POMRCV    IFNE *ZEROS                     IF 2
+      C           INV#      ANDEQ*BLANKS
+      C*
+      C*  Check whether Receiver exist in the master file
+      C*
+      C           POMRCV    CHAINPOMRCH               99
+      C           *IN99     IFEQ '1'
+      C                     SETON                     2266
+      C                     MOVE ERR,2     ERROR
+      C                     GOTO START
+      C*
+      C                     ELSE
+      C*  Check whether any invoice attached to the receiver
+      C*
+      C           POMRCV    CHAINPOMRIX              N98
+      C           *IN98     IFEQ '1'
+      C                     MOVE ERR,3     ERROR
+      C                     SETON                     2466
+      C                     GOTO START
+      C                     ELSE
+      C                     MOVE POINV#    INV#
+      C                     SETON                     66
+      C                     EXSR DETAIL
+      C                     END
+      C                     END
+      C*
+      C                     ELSE
+      C*    If Invoice number is entered!
+      C*
+      C           POMRCV    IFEQ *ZEROS                     IF 3
+      C           INV#      ANDNE*BLANKS
+      C*
+      C*  Check whether Invoice exist in the file
+      C*
+      C           INVKEY    CHAINPOMRIXL1             98
+      C           *IN98     IFEQ '1'
+      C                     MOVE ERR,4     ERROR
+      C                     SETON                     2466
+      C                     GOTO START
+      C                     ELSE
+      C                     Z-ADDIDXRCV    POMRCV
+      C                     SETON                     66
+      C           POMRCV    CHAINPOMRCH               99
+      C  N99                EXSR DETAIL
+      C                     END
+      C*
+      C                     END                                 IF 3
+      C                     END                                 IF 2
+      C                     END                                 IF 1
+      C*
+      C                     GOTO START
+      C*---------------------------------------------------------------------
+      C           END       TAG
+      C                     SETON                     LR
+      C                     RETRN
+      C*=====================================================================
+      C           DETAIL    BEGSR
+      C*
+      C           POVNUM    CHAINAPSUPP               95
+      C*
+      C                     CALL 'DATCHG'
+      C                     PARM PORDAT    INDATE  60
+      C                     PARM 'YMD'     INFORM  3
+      C                     PARM 'SYS'     OTFORM  3
+      C           PORDAT    PARM           OTDATE  60
+      C                     PARM           OTCENT  10
+      C*
+ces--C                     Z-ADD0         XORDAT
+ |   C                     CALL 'DAT505'
+ |   C                     PARM           PORCEN
+ |   C                     PARM           PORDAT
+ces--C                     PARM 0         XORDAT
+      C*
+      C                     CALL 'TBLF04'
+      C                     PARM 'POTYPE'  TBLNAM  6
+      C                     PARM POTYPE    TBLVAL  6
+      C                     PARM *BLANKS   TBLDSC 35
+      C                     PARM           TBGOOD  1
+      C                     MOVELTBLDSC    TYPDSC
+      C*
+      C                     ENDSR
+      C*=====================================================================
+      C           CLEAR     BEGSR
+      C                     MOVEA'00000'   *IN,20
+      C                     MOVEA'00000'   *IN,95
+      C                     Z-ADD0         PO#
+      C                     Z-ADD0         POVNUM
+      C                     Z-ADD0         PORETL
+      C                     Z-ADD0         PORDAT
+ces   C                     Z-ADD0         XORDAT
+      C                     Z-ADD0         POCOST
+      C                     Z-ADD0         POCASE
+      C                     Z-ADD0         POUNTS
+      C                     MOVE *BLANKS   POTYPE
+      C                     MOVE *BLANKS   TYPDSC
+      C                     MOVE *BLANKS   ASNAME
+      C                     MOVE *BLANKS   ERROR
+      C                     ENDSR
+      C**********************************************************************
+** Error Messages
+      Please enter Receiver Number or Invoice Number.           1
+      An invalid Receiver Number was entered.                   2
+      No Invoice has been attached to this Receiver.            3
+      Invoice number was not found on file.                     4
+      Invoice was not found or not belong to this Vendor.       5

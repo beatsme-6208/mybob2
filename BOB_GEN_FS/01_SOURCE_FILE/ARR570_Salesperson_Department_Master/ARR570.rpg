@@ -1,0 +1,212 @@
+    šH*****************************************************************
+     H** Program Name : ARR570                                       **
+    šH** Created On   : 13/03/2013                                   **
+    šH** Created By   : Chua Ee Shan                                 **
+    šH** Description  : Salesperson Department Master File Maint.    **
+    šH*****************************************************************
+     FARR570FMCF  E                    WORKSTN
+     FARRUSR  IF  E           K        DISK
+     FARSLDP  UF  E           K        DISK                      A
+     FARSLSYL1IF  E           K        DISK
+     FMENUCTL IF  E                    DISK                           UC
+     FMENUPRF IF  E           K        DISK                           UC
+    šE*****************************************************************
+     E                    ERR     1   4 65               error messages
+    šI*****************************************************************
+    šI** user id
+     I           SDS
+     I                                      254 263 USERID
+    šC*****************************************************************
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+    šC*
+    šC** to retrieve current date
+    šC*
+     C                     Z-ADD0         SYSDAT           current dmyy
+     C                     CALL 'DATE10'
+     C                     PARM 0         SYSDAT           current dmyy
+    šC*
+     C                     Z-ADD0         CUYYMD  80       current yymd
+     C                     CALL 'DAT507'
+     C                     PARM SYSDAT    INDAT   80       in date
+     C                     PARM 'DMY'     INFORM  3        in format
+     C                     PARM 'YMD'     OTFORM  3        out format
+     C           CUYYMD    PARM 0         OUTDAT  80       out date
+    šC*
+    šC** to retrieve user no.
+    šC*
+     C                     Z-ADD0         USERNO  50       user #
+     C                     OPEN MENUPRF
+     C           USERID    CHAINMENUPRF              99
+     C  N99                Z-ADDMENUSR    USERNO           user #
+     C                     CLOSEMENUPRF
+    šC*
+    šC** to validate whether user has the authority to access
+    šC*
+    ˜C           SCR0      TAG
+    šC*
+    šC** cmd 01 = return
+    šC*
+     C   KA                GOTO END                        ka
+    šC*
+     C           USERNO    CHAINARRUSR               98
+     C   98                DO
+     C                     EXFMTSCRN3
+     C                     GOTO SCR0
+     C                     ENDDO                           98
+    šC*
+    ˜C           START     TAG
+     C                     MOVEL*BLANK    DPTCOD           dept code
+     C                     MOVEL*BLANK    DPCDDS           dept desc
+     C                     MOVEL*BLANK    STATUS           dept status
+     C                     SETOF                     11
+    šC*
+    šC** screen one
+    šC*
+    ˜C           SCR1      TAG
+     C                     EXFMTSCRN1
+     C                     MOVEL*BLANK    ERROR
+     C                     MOVEA'0'       *IN,21
+    šC*
+    šC** cmd 01 = return
+    šC*
+     C   KA                GOTO END                        ka
+    šC*
+    šC** cmd 03 = file search
+    šC*
+     C   KC                DO
+     C                     CALL 'ARR571'
+     C                     PARM *BLANK    DEPCDE 20        dept code
+     C           DEPCDE    IFNE *BLANK
+     C                     MOVEL*BLANK    DPTCOD           dept code
+     C                     MOVELDEPCDE    DPTCOD           dept code
+    šC*
+     C                     MOVEL*BLANK    DPCDDS           dept desc
+     C           DPTCOD    CHAINARSLDP              N97
+     C  N97                MOVELADPDSC    DPCDDS           dept desc
+     C                     ENDIF                           depcde<>' '
+     C                     ENDDO                           kc
+    šC*
+    šC** cmd 05 = print file
+    šC*
+     C   KE                CALL 'ARR572'                   ke
+    šC*
+    šC** to validate department code
+    šC*
+     C                     SETON                     10
+     C           DPTCOD    IFEQ *BLANK
+     C                     SETON                     21
+     C                     MOVELERR,1     ERROR
+     C                     MOVEL*BLANK    DPCDDS           dept desc
+     C                     GOTO SCR1
+    šC*
+     C                     ELSE                            dptcod<>' '
+    šC*
+     C                     MOVEL*BLANK    DPCDDS           dept desc
+     C           DPTCOD    CHAINARSLDP               96
+     C   96                SETOF                     10
+     C  N96                DO
+     C                     MOVEL*BLANK    DPCDDS           dept desc
+     C                     MOVELADPDSC    DPCDDS           dept desc
+     C                     MOVEL*BLANK    STATUS           dept status
+     C                     MOVELADPSTS    STATUS           dept status
+    šC*
+    šC** to check if department code linked with any salesperson
+    šC*
+     C           DPTCOD    CHAINARSLSYL1             95
+     C  N95                SETOF                     10
+     C                     ENDDO                           n96
+     C                     ENDIF                           dptcod=' '
+    šC*
+     C  NKG                GOTO SCR1                       nkg
+    šC*
+    šC** screen two
+    šC*
+    ˜C           SCR2      TAG
+     C                     EXFMTSCRN2
+     C                     MOVEL*BLANK    ERROR
+     C                     MOVEA'00'      *IN,22
+    šC*
+    šC** cmd 01 = return
+    šC*
+     C   KA                GOTO START                      ka
+    šC*
+    šC** cmd 24 = delete
+    šC*
+     C   KY 10             DO
+     C           *IN11     IFEQ '0'
+     C                     MOVELERR,3     ERROR
+     C                     SETON                     11
+     C                     GOTO SCR2
+    šC*
+     C                     ELSE                            *in11<>'0'
+    šC*
+     C           DPTCOD    CHAINARSLDP               94
+     C  N94                DELETRARSLDP                    del arsldp
+    šC*
+     C                     GOTO START
+     C                     ENDIF                           *in11='0'
+     C                     ENDDO                           ky 10
+    šC*
+     C                     SETOF                     11
+    šC*
+    šC** to validate description
+    šC*
+     C           DPCDDS    IFEQ *BLANK
+     C                     SETON                     22
+     C                     MOVELERR,2     ERROR
+     C                     GOTO SCR2
+     C                     ENDIF                           dpcdds=' '
+    šC*
+    šC** to validate status
+    šC*
+     C           STATUS    IFNE 'A'
+     C           STATUS    ANDNE'I'
+     C                     SETON                     23
+     C                     MOVELERR,4     ERROR
+     C                     GOTO SCR2
+     C                     ENDIF                           status<>a&i
+    šC*
+     C  NKG                GOTO SCR2                       nkg
+    šC*
+    šC** cmd 07 = accept (at screen two)
+    šC*
+     C   KG                DO
+     C                     TIME           TTIME   60       current time
+    šC*
+    šC** to write/update arsldp
+    šC*
+     C           DPTCOD    CHAINARSLDP               93
+    šC*
+     C                     MOVEL*BLANK    ADPCOD           dept code
+     C                     MOVELDPTCOD    ADPCOD           dept code
+     C                     MOVEL*BLANK    ADPDSC           dept desc
+     C                     MOVELDPCDDS    ADPDSC           dept desc
+     C                     MOVEL*BLANK    ADPSTS           dept status
+     C                     MOVELSTATUS    ADPSTS           dept status
+     C                     Z-ADDUSERNO    ADPLUB           updated by
+     C                     Z-ADDCUYYMD    ADPLUD           updated date
+     C                     Z-ADDTTIME     ADPLUT           updated time
+    šC*
+     C  N93                UPDATRARSLDP                    upd arsldp
+    šC*
+     C   93                DO
+     C                     Z-ADDUSERNO    ADPCBY           created by
+     C                     Z-ADDCUYYMD    ADPCDT           created date
+     C                     Z-ADDTTIME     ADPCTI           created time
+     C                     WRITERARSLDP                    write arsldp
+     C                     ENDDO                           93
+    šC*
+     C                     GOTO START
+     C                     ENDDO                           kg
+    šC*
+    ˜C           END       TAG
+     C                     SETON                     LR
+    šC*
+    šC*****************************************************************
+** ERR 8901234567890123456789012345678901234567890123456789012345
+          Invalid Salesperson Department Code entered.           01
+                   Description must be entered.                  02
+Press CMD 24 again to confirm deletion of Salesperson Dept Code. 03
+                     Invalid Status entered.                     04

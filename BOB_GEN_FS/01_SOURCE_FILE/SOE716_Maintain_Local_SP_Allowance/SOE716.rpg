@@ -1,0 +1,512 @@
+    šF**************************************************************
+    šF* MODIFIED ON : 15 FEB 2008                                  *
+    šF* PROGRAMMER  : LIM SWEE ANN                                 *
+    šF* REQ         :                                              *
+    šF*             : TO MAINTAIN LOCAL ALLOWANCE FOR DS CUST      *
+    šF*****************************************************************
+     FSOE716FMCF  E                    WORKSTN
+     FMENUCTL IF  E                    DISK                           UC
+     FINVDAT  IF  E                    DISK                           UC
+     FSOELLW  UF  E           K        DISK                      A
+     FARCUST  IF  E           K        DISK
+     FARCUSX  IF  E           K        DISK
+     FARRUSR  IF  E           K        DISK
+     E*****************************************************************
+     E                    MSG     1   6 60
+     E*****************************************************************
+     I           SDS
+     I                                      254 263 USERID                System
+     C*****************************************************************
+     C           *ENTRY    PLIST
+     C                     PARM           INUSER  50
+     C*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+     C*
+    šC* Get the screen system date with the century inclusive
+     C                     CALL 'DATE10'
+     C                     PARM           SCDATE           With Century
+     C*
+     C                     OPEN INVDAT
+     C           1         CHAININVDAT               99
+     C                     CLOSEINVDAT
+     C*
+     C                     Z-ADD0         INCUST
+     C*
+     C                     SETOF                     77
+     C                     MOVE *BLANKS   ARNAME
+     C           INUSER    CHAINARRUSR               99
+     C           ARCLMT    IFNE 'Y'
+     C                     EXFMTSCRN3
+     C                     GOTO END
+     C                     END
+     C*
+     C                     Z-ADD0         INCUST
+     C                     Z-ADD0         STRDAT
+     C*
+     C           START     TAG
+     C                     EXFMTSCRN1
+     C                     MOVEL*BLANKS   ERROR
+     C                     SETOF                     2122
+     C*
+     C*----- Cmd 01 = End
+     C   KA                DO
+     C                     GOTO END
+     C                     END
+     C*
+     C*----- Rollup
+     C   88                DO
+     C                     SETOF                     55
+     C                     READ SOELLW                   55
+     C   55      *LOVAL    SETLLSOELLW
+     C   55                READ SOELLW                   55
+     C  N55                DO
+     C                     Z-ADDLLCUST    INCUST
+     C*
+     C                     Z-ADD0         SCNDAT  60
+     C                     CALL 'DATCHG'
+     C                     PARM           LLWSDT            IN DATE
+     C                     PARM 'YMD'     INFORM  3         IN FORM
+     C                     PARM 'DMY'     OTFORM  3         OUT FORM
+     C           SCNDAT    PARM           OTDATE  60        OUT DATE
+     C                     PARM           OTCENT  10        OUT CENT
+     C*
+    šC* Reformat the currency effective date to include the century
+     C                     CALL 'DAT505'
+     C                     PARM           OTCENT
+     C                     PARM           OTDATE
+     C                     PARM 0         STRDAT
+     C*
+     C                     ENDDO
+     C                     GOTO START
+     C                     END
+     C*
+     C*----- Rolldown
+     C   89                DO
+     C                     SETOF                     55
+     C                     READPSOELLW                   55
+     C   55      *HIVAL    SETGTSOELLW
+     C   55                READPSOELLW                   55
+     C  N55                DO
+     C                     Z-ADDLLCUST    INCUST
+     C*
+     C                     Z-ADD0         SCNDAT  60
+     C                     CALL 'DATCHG'
+     C                     PARM           LLWSDT            IN DATE
+     C                     PARM 'YMD'     INFORM  3         IN FORM
+     C                     PARM 'DMY'     OTFORM  3         OUT FORM
+     C           SCNDAT    PARM           OTDATE  60        OUT DATE
+     C                     PARM           OTCENT  10        OUT CENT
+     C*
+    šC* Reformat the currency effective date to include the century
+     C                     CALL 'DAT505'
+     C                     PARM           OTCENT
+     C                     PARM           OTDATE
+     C                     PARM 0         STRDAT
+     C*
+     C                     ENDDO
+     C                     GOTO START
+     C                     END
+     C*
+     C*----- Cmd 02 = Alpha Search.
+     C   KB                DO
+     C                     Z-ADD0         CUSTX   90
+     C                     CALL 'ARR830'
+     C                     PARM           CUSTX   90
+     C                     PARM 'Y'       ALLOW   1
+     C                     PARM           OUTINV  80
+     C           CUSTX     CABEQ0         START
+     C           CUSTX     IFNE 0
+     C                     Z-ADDCUSTX     INCUST
+     C                     ENDIF
+     C                     END
+     C*
+     C*----- Cmd 03 = Allowance  Search
+     C   KC                DO
+     C                     Z-ADDINCUST    CUST#   90
+     C                     CALL 'SOE718'
+     C                     PARM           CUST#
+     C                     PARM 'Y'       SELYN   1
+     C                     PARM           STRDT   60
+     C           CUST#     CABEQ0         START
+     C                     Z-ADDCUST#     INCUST
+     C                     END
+     C*
+     C*----- Cmd 05 = Print File
+     C   KE                DO
+     C                     CALL 'SBMPGM'
+     C                     PARM 'SOE717'  PGMNAM 10
+     C                     GOTO START
+     C                     END
+     C*
+     C           INCUST    CABEQ0         START
+     C*
+     C*----- Validate the Customer Numebr
+     C           CHKCUS    TAG
+     C           INCUST    CHAINARCUST               99
+     C   99                DO
+     C                     SETON                     21
+     C                     MOVELMSG,1     ERROR
+     C                     GOTO START
+     C                     END
+     C*
+     C                     MOVEL*BLANK    CURCOD
+     C           INCUST    CHAINARCUSX               92
+     C  N92                DO
+     C                     MOVELARCURC    CURCOD  3
+     C                     ENDDO
+     C*
+     C*----- Get the Customers Name
+     C                     EXSR GETNAM
+     C*===
+     C*  VALIDATE CURRENCY CODE AND GET DESCRIPTION
+     C*===
+     C           STRDAT    IFEQ *ZEROS
+     C                     MOVELMSG,6     ERROR
+     C                     SETON                     22
+     C                     GOTO START
+     C                     ENDIF
+    šC* Reformat
+     C                     CALL 'DAT505'
+     C                     PARM 0         CENTRY  10       Century
+     C                     PARM 0         SCNDAT  60       6 Digit date
+     C                     PARM           STRDAT
+     C*
+     C                     Z-ADD0         SAVMDY  60
+     C                     CALL 'DATCHG'
+     C                     PARM SCNDAT    INDATE  60
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'MDY'     OTFORM  3
+     C           SAVMDY    PARM           OTDATE  60
+     C                     PARM           OTCENT  10
+     C** Validate date...
+     C                     CALL 'IDATE'
+     C                     PARM           SAVMDY  60
+     C                     PARM           ERRYN   1
+     C*
+     C           ERRYN     IFEQ 'Y'
+     C                     SETON                     22
+     C                     MOVELMSG,6     ERROR
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C*===
+     C* GET EFFECTIVE DATE IN YMD FORMAT FOR CHAIN
+     C*===
+     C                     CALL 'DATCHG'
+     C                     PARM           SCNDAT            IN DATE
+     C                     PARM 'DMY'     INFORM  3         IN FORM
+     C                     PARM 'YMD'     OTFORM  3         OUT FORM
+     C                     PARM           OTDATE            OUT DATE
+     C                     PARM           OTCENT  10        OUT CENT
+     C*
+     C*----- Is the record already there?
+     C                     SETOF                     51
+     C           RETRY     TAG
+     C           KEYALW    CHAINSOELLW               9997
+     C   97                DO
+     C                     MOVE *BLANKS   PGMNAM
+     C                     MOVE *BLANKS   FILNAM
+     C                     MOVEL'SOE716'  PGMNAM
+     C                     MOVEL'SOELLW'  FILNAM
+     C                     MOVE 'N'       CMD01
+     C                     MOVELMSG,2     WRNMSG
+     C                     CALL 'DEV500'
+     C                     PARM           CMDKEY  1
+     C                     PARM           PGMNAM 10
+     C                     PARM           FILNAM 10
+     C                     PARM           CMD01   1
+     C                     PARM           WRNMSG 60
+     C           CMDKEY    IFEQ '1'
+     C                     GOTO RETRY
+     C                     ELSE
+     C                     GOTO RETRY
+     C                     END                             END IF CMDKY
+     C                     END                             END DO 97
+     C*
+     C   99                DO
+     C                     SETOF                     77
+     C                     SETON                     51
+     C                     Z-ADDDATCUR    LLWUDT
+     C                     Z-ADDDATCEN    LLWUCN
+     C                     MOVELUSERID    LLWUID
+     C                     MOVELCURCOD    LLWCDE
+     C                     Z-ADDINCUST    LLCUST
+     C                     Z-ADD0         LLWSCN
+     C                     Z-ADD0         LLWSDT
+     C                     Z-ADD0         LLWECN
+     C                     Z-ADD0         LLWEDT
+     C                     Z-ADD0         LLWF$$
+     C                     Z-ADD0         LLWI$$
+     C                     Z-ADD0         LLWU$$
+     C                     Z-ADD0         LLWR$$
+     C                     Z-ADD0         LLWB$$
+     C                     Z-ADD0         LLWX$$
+     C                     Z-ADD0         LLYEAR
+     C                     Z-ADD0         ENDDAT
+     C                     Z-ADD0         CHGDAT
+     C                     Z-ADD0         LLFAMT
+     C                     Z-ADDDATCUR    LLWRDT
+     C                     Z-ADDDATCEN    LLWRCN
+     C                     Z-ADD0         RATE
+     C                     EXSR CHGFMT
+     C*
+     C                     Z-ADD0         XRATE  125
+     C                     CALL 'GETRAT  '
+     C                     PARM CURCOD    ICODE   3        INPUT
+     C                     PARM           IREQ$  143         "
+     C                     PARM DATCUR    IREQDT  60         "
+     C           XRATE     PARM           ORATE  125       OUTPUT
+     C                     PARM           OHOME$ 144         "
+     C                     PARM           OEFFDT  60         "
+     C                     Z-ADDXRATE     RATE   125
+     C                     Z-ADDRATE      LLWRAT
+     C*
+     C                     EXCPTADDREC
+     C*
+     C           KEYALW    KLIST
+     C                     KFLD           INCUST
+     C                     KFLD           OTCENT
+     C                     KFLD           OTDATE
+     C*
+     C           RETRY1    TAG
+     C           KEYALW    CHAINSOELLW               9997
+     C   97                DO
+     C                     MOVE *BLANKS   PGMNAM
+     C                     MOVE *BLANKS   FILNAM
+     C                     MOVEL'SOE716'  PGMNAM
+     C                     MOVEL'SOELLW'  FILNAM
+     C                     MOVE 'N'       CMD01
+     C                     MOVELMSG,2     WRNMSG
+     C                     CALL 'DEV500'
+     C                     PARM           CMDKEY  1
+     C                     PARM           PGMNAM 10
+     C                     PARM           FILNAM 10
+     C                     PARM           CMD01   1
+     C                     PARM           WRNMSG 60
+     C           CMDKEY    IFEQ '1'
+     C                     GOTO RETRY1
+     C                     ELSE
+     C                     GOTO RETRY1
+     C                     END                             END IF CMDKY
+     C                     END                             END DO 97
+     C                     END
+     C*
+     C                     Z-ADDLLWF$$    FAMT
+     C                     Z-ADDLLWI$$    OAMT
+     C           LLWB$$    IFEQ 0
+     C           OAMT      ADD  FAMT      BAMT
+     C                     ELSE
+     C                     Z-ADDLLWB$$    BAMT
+     C                     ENDIF
+     C*
+     C                     Z-ADD0         STRDAT
+     C           LLWSDT    IFNE 0
+     C                     CALL 'DATCHG'
+     C                     PARM LLWSDT    INDATE  60
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'SYS'     OTFORM  3
+     C           DATE6     PARM           OTDATE  60
+     C                     PARM           OTCENT  10
+     C*
+    šC* Reformat the ship by date first to exclude the century
+     C                     CALL 'DAT505'
+     C                     PARM           OTCENT  10       Century
+     C                     PARM           DATE6   60
+     C                     PARM 0         STRDAT
+     C                     ENDIF
+     C*
+     C                     Z-ADD0         ENDDAT
+     C           LLWEDT    IFNE 0
+     C                     CALL 'DATCHG'
+     C                     PARM LLWEDT    INDATE  60
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'SYS'     OTFORM  3
+     C           DATE6     PARM           OTDATE  60
+     C                     PARM           OTCENT  10
+     C*
+    šC* Reformat the ship by date first to exclude the century
+     C                     CALL 'DAT505'
+     C                     PARM           OTCENT  10       Century
+     C                     PARM           DATE6   60
+     C                     PARM 0         ENDDAT
+     C                     ENDIF
+     C*
+     C                     Z-ADD0         CHGDAT
+     C           LLWUDT    IFNE 0
+     C                     CALL 'DATCHG'
+     C                     PARM LLWUDT    INDATE  60
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'SYS'     OTFORM  3
+     C           DATE6     PARM           OTDATE  60
+     C                     PARM           OTCENT  10
+     C*
+    šC* Reformat the ship by date first to exclude the century
+     C                     CALL 'DAT505'
+     C                     PARM           OTCENT  10       Century
+     C                     PARM           DATE6   60
+     C                     PARM 0         CHGDAT
+     C                     ENDIF
+     C*
+     C           *IN51     IFEQ '0'
+     C                     MOVEL'Y'       EXIST   1
+     C                     SETON                     77
+     C                     ENDIF
+     C*
+     C           TAG02     TAG
+     C                     EXFMTSCRN2
+     C                     SETOF                     202122
+ces  C                     SETOF                     2324
+     C                     MOVEL*BLANKS   ERROR
+     C*
+     C   KA                DO
+     C   51                DELETSOELLW
+     C                     GOTO START
+     C                     END
+     C*
+     C           *IN77     IFEQ '0'
+     C   KY                DO
+     C                     DELETSOELLW
+     C                     GOTO START
+     C                     END
+     C                     ENDIF
+     C*
+     C           ENDDAT    IFEQ 0
+     C                     SETON                     21
+     C                     MOVELMSG,6     ERROR
+     C                     GOTO TAG02
+     C                     ELSE
+    šC* Reformat
+     C                     CALL 'DAT505'
+     C                     PARM 0         CENTRY  10       Century
+     C                     PARM 0         DATE6   60       6 Digit date
+     C                     PARM           ENDDAT
+     C*
+     C                     Z-ADD0         SAVMDY  60
+     C                     CALL 'DATCHG'
+     C                     PARM DATE6     INDATE  60
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'MDY'     OTFORM  3
+     C           SAVMDY    PARM           OTDATE  60
+     C                     PARM           OTCENT  10
+     C** Validate date...
+     C                     CALL 'IDATE'
+     C                     PARM           SAVMDY  60
+     C                     PARM           ERRYN   1
+     C*
+     C           ERRYN     IFEQ 'Y'
+     C                     SETON                     21
+     C                     MOVELMSG,6     ERROR
+     C                     GOTO TAG02
+     C                     ENDIF
+     C*
+     C                     ENDIF
+     C*
+     C           OAMT      IFEQ 0
+     C                     SETON                     23
+     C                     MOVELMSG,4     ERROR
+     C                     GOTO TAG02
+     C                     ENDIF
+     C*
+     C           *IN51     IFEQ '1'
+     C           OAMT      ADD  FAMT      BAMT
+     C                     ENDIF
+     C*
+     C  NKG                GOTO TAG02
+     C*
+     C*----- Cmd 07 = Accept the update
+     C*
+     C                     Z-ADDDATCUR    LLWUDT
+     C                     Z-ADDDATCEN    LLWUCN
+     C                     MOVELUSERID    LLWUID
+     C*
+     C                     CALL 'DAT505'
+     C                     PARM 0         CENTRY  10
+     C                     PARM 0         DATE6   60
+     C                     PARM           STRDAT
+     C*
+     C                     CALL 'DATCHG'
+     C                     PARM DATE6     INDATE
+     C                     PARM 'DMY'     INFORM
+     C                     PARM 'YMD'     OTFORM
+     C           LLWSDT    PARM           OTDATE
+     C           LLWSCN    PARM           OTCENT
+     C*
+     C                     CALL 'DAT505'
+     C                     PARM 0         CENTRY  10
+     C                     PARM 0         DATE6   60
+     C                     PARM           ENDDAT
+     C*
+     C                     CALL 'DATCHG'
+     C                     PARM DATE6     INDATE
+     C                     PARM 'DMY'     INFORM
+     C                     PARM 'YMD'     OTFORM
+     C           LLWEDT    PARM           OTDATE
+     C           LLWECN    PARM           OTCENT
+     C*
+     C*
+     C                     Z-ADDFAMT      LLWF$$
+     C                     Z-ADDOAMT      LLWI$$
+     C                     Z-ADDBAMT      LLWB$$
+     C                     Z-ADD0         LLWU$$
+     C                     Z-ADD0         LLWR$$
+     C                     Z-ADD0         LLYEAR
+     C                     UPDATRSOELLW
+     C*
+     C                     GOTO START
+     C*
+     C           END       TAG
+     C                     RETRN
+     C*****************************************************************
+     C           GETNAM    BEGSR
+     C           CSBUSN    IFNE *BLANKS
+     C                     MOVELCSBUSN    NAME1
+     C                     ELSE
+     C                     CALL 'ARR004'
+     C                     PARM           CSFRST
+     C                     PARM           CSLAST
+     C                     PARM           CSMAID
+     C                     PARM           NAME1
+     C                     END
+     C*
+     C                     ENDSR
+     C*****************************************************************
+     C           CHGFMT    BEGSR
+     C                     CALL 'DATCHG'
+     C                     PARM           SCNDAT            IN DATE
+     C                     PARM 'DMY'     INFORM  3         IN FORM
+     C                     PARM 'YMD'     OTFORM  3         OUT FORM
+     C           LLWSDT    PARM           OTDATE            OUT DATE
+     C           LLWSCN    PARM           OTCENT  10        OUT CENT
+     C                     ENDSR
+     C*****************************************************************
+     ORSOELLW EADD             ADDREC
+     O                         LLCUST
+     O                         LLWCDE
+     O                         LLWSCN
+     O                         LLWSDT
+     O                         LLWECN
+     O                         LLWEDT
+     O                         LLWF$$
+     O                         LLWI$$
+     O                         LLWU$$
+     O                         LLWR$$
+     O                         LLWB$$
+     O                         LLWX$$
+     O                         LLYEAR
+     O                         LLWUCN
+     O                         LLWUDT
+     O                         LLWUID
+     O                         LLWRAT
+     O                         LLWRCN
+     O                         LLWRDT
+     O                         LLFAMT
+     O*****************************************************************
+** MSG 89012345678901234567890123456789012345678901234567890
+The customer number you entered is invalid - try again!         01
+Determine who is using this file before you press Cmd 07        02
+Number Of Years to bring forward cannot be zero.                03
+Opening Amount cannot be zero !                                 04
+The customer does not have a foreign currency base !            05
+Invalid Date Entry !                                            06

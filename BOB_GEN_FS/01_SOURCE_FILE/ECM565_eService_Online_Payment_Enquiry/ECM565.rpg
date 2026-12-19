@@ -1,0 +1,372 @@
+    šH*****************************************************************
+     H** File Name    : ECM565                                       **
+    šH** Created On   : 29/01/2024                                   **
+    šH** Created By   : Chua Ee Shan                                 **
+    šH** Description  : E-Service Online Payment Enquiry             **
+    šH*****************************************************************
+     FECM565FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN2
+     FECMMBR  IF  E           K        DISK
+     FECMPYTL5IF  E           K        DISK
+     FMENUCTL IF  E                    DISK                           UC
+     FMKTCIDL1IF  E           K        DISK
+     FSPMEIH  IF  E           K        DISK
+     FSPMPYDL1IF  E           K        DISK
+    šE*****************************************************************
+     E                    ERR     1   5 60               error messages
+    šI*****************************************************************
+    šI** subfile location
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+    šC*****************************************************************
+    šC*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+    šC*
+    šC** to retrieve current system date
+    šC*
+     C                     CALL 'DATE10'
+     C                     PARM 0         SCDATE           system date
+    šC*
+     C                     Z-ADD0         CUYYMD  80       current yymd
+     C                     CALL 'DAT507'
+     C                     PARM SCDATE    INDATE  80       in date
+     C                     PARM 'DMY'     INFORM  3        in format
+     C                     PARM 'YMD'     OTFORM  3        out format
+     C           CUYYMD    PARM 0         OTDATE  80       out date
+    šC*
+    šC** key list
+    šC*
+     C           KEYCID    KLIST
+     C                     KFLD           SRCTYP           source type
+     C                     KFLD           MBRREF           mbr ref #
+    šC*
+    šC** to initialise program variables
+    šC*
+     C                     Z-ADDSCDATE    PFDMYY           pay fm dmyy
+     C                     Z-ADDSCDATE    PTDMYY           pay to dmyy
+     C                     Z-ADDCUYYMD    PFYYMD  80       pay fm yymd
+     C                     Z-ADDCUYYMD    PTYYMD  80       pay to yymd
+     C                     MOVEL*BLANK    PYTYPE           paymt type
+     C                     MOVEL*BLANK    PYMODE           paymt mode
+    šC*
+     C                     EXSR NEWOPT                     new sel opt
+    šC*
+    ˜C           START     TAG
+     C                     WRITESCRN3
+     C                     EXFMTSCRN1
+    šC*
+     C                     MOVEA'0000'    *IN,20
+     C                     MOVEL*BLANK    ERROR
+    šC*
+     C                     Z-ADDSFLLOC    SFSTRT           sfl start
+    šC*
+    šC** cmd 01 = return
+    šC*
+     C   KA                GOTO END                        ka
+    šC*
+    šC** to validate payment date (from)
+    šC*
+     C           PFDMYY    IFEQ 0
+     C                     Z-ADD0         PFYYMD           pay fm yymd
+     C                     SETON                     20
+     C                     MOVELERR,1     ERROR
+     C                     GOTO START
+    šC*
+     C                     ELSE                            pfdmyy<>0
+    šC*
+     C                     CALL 'DAT514'
+     C                     PARM           PFDMYY           pay fm dmyy
+     C                     PARM *BLANK    ERRYN   1        error y/n ?
+     C           ERRYN     IFEQ 'Y'
+     C                     SETON                     20
+     C                     MOVELERR,2     ERROR
+     C                     GOTO START
+     C                     ENDIF                           erryn='y'
+    šC*
+     C                     Z-ADD0         PFYYMD           pay fm yymd
+     C                     CALL 'DAT507'
+     C                     PARM PFDMYY    INDATE           in date
+     C                     PARM 'DMY'     INFORM           in format
+     C                     PARM 'YMD'     OTFORM           out format
+     C           PFYYMD    PARM 0         OTDATE           out date
+     C                     ENDIF                           pfdmyy=0
+    šC*
+    šC** to validate payment date (to)
+    šC*
+     C           PTDMYY    IFEQ 0
+     C                     Z-ADD0         PTYYMD           pay to yymd
+     C                     SETON                     21
+     C                     MOVELERR,1     ERROR
+     C                     GOTO START
+    šC*
+     C                     ELSE                            ptdmyy<>0
+    šC*
+     C                     CALL 'DAT514'
+     C                     PARM           PTDMYY           pay to dmyy
+     C                     PARM *BLANK    ERRYN            error y/n ?
+     C           ERRYN     IFEQ 'Y'
+     C                     SETON                     21
+     C                     MOVELERR,2     ERROR
+     C                     GOTO START
+     C                     ENDIF                           erryn='y'
+    šC*
+     C                     Z-ADD0         PTYYMD           pay to yymd
+     C                     CALL 'DAT507'
+     C                     PARM PTDMYY    INDATE           in date
+     C                     PARM 'DMY'     INFORM           in format
+     C                     PARM 'YMD'     OTFORM           out format
+     C           PTYYMD    PARM 0         OTDATE           out date
+     C                     ENDIF                           ptdmyy=0
+    šC*
+    šC** to validate payment date (from) cannot > payment date (to)
+    šC*
+     C           PFYYMD    IFGT PTYYMD
+     C                     SETON                     2021
+     C                     MOVELERR,3     ERROR            error msg
+     C                     GOTO START
+     C                     ENDIF                           pfyymd>ptyymd
+    šC*
+    šC** to validate payment type
+    šC*
+     C           PYTYPE    IFNE *BLANK
+     C           PYTYPE    ANDNE'C'
+     C           PYTYPE    ANDNE'H'
+     C           PYTYPE    ANDNE'S'
+     C                     SETON                     22
+     C                     MOVELERR,4     ERROR            error msg
+     C                     GOTO START
+     C                     ENDIF                           pytype<>chs' '
+    šC*
+    šC** to validate payment mode
+    šC*
+     C           PYMODE    IFNE *BLANK
+     C           PYMODE    ANDNE'C'
+     C           PYMODE    ANDNE'P'
+     C                     SETON                     23
+     C                     MOVELERR,5     ERROR            error msg
+     C                     GOTO START
+     C                     ENDIF                           pytype<>c&p&' '
+    šC*
+    šC** new search field entered
+    šC*
+     C   02                DO
+     C                     EXSR NEWOPT                     new sel opt
+     C                     GOTO START
+     C                     ENDDO                           02
+    šC*
+    šC** rollup key activated, load new page
+    šC*
+     C   03                DO
+     C                     EXSR LDSFLE                     load subfile
+     C                     GOTO START
+     C                     ENDDO                           03
+    šC*
+    šC** if subfile not empty
+    šC*
+     C  N51                GOTO START                      n51
+    šC*
+     C                     SETOF                     98
+     C                     READCSCRN2                    98
+     C           *IN98     DOWEQ'0'
+    šC*
+     C           SEL       IFEQ 'I'
+    šC*
+    šC** contract renewal/payment
+    šC*
+     C           EPYTYP    IFEQ 'C'
+     C                     Z-ADDEPYRSQ    REWNUM  20       renewal #
+     C                     CALL 'SVC704'
+     C                     PARM           EPYREF           contract #
+     C                     PARM           REWNUM           renewal #
+     C                     ENDIF                           epytyp='c'
+    šC*
+    šC** school course fee payment
+    šC*
+     C           EPYTYP    IFEQ 'H'
+     C           EPYGTW    IFEQ 'PayNow'
+     C           EPYREF    ANDNE0
+     C           EPYREF    CHAINSPMEIH               95
+     C  N95                DO
+     C                     MOVEL*BLANK    YSHTRM 10        terminal id
+     C                     Z-ADD0         YSPNUM  60       payment #
+     C                     CALL 'SPM690'
+     C                     PARM ESHTRM    YSHTRM           terminal id
+     C                     PARM ESPNUM    YSPNUM           payment #
+     C                     ENDDO                           n95
+     C                     ENDIF                           epygtw='paynow'
+    šC*
+     C           EPYGTW    IFNE 'PayNow'
+     C           EPYREF    ANDNE0
+     C           EPYREF    CHAINSPMPYDL1             94
+     C  N94                DO
+     C                     MOVEL*BLANK    YPHTRM 10        terminal id
+     C                     Z-ADD0         YPHNUM  60       payment #
+     C                     CALL 'SPM690'
+     C                     PARM SPHTRM    YPHTRM           terminal id
+     C                     PARM SPHNUM    YPHNUM           payment #
+     C                     ENDDO                           n94
+     C                     ENDIF                           epygtw<>'paynow'
+     C                     ENDIF                           epytyp='h'
+    šC*
+    šC** soe payment
+    šC*
+     C           EPYTYP    IFEQ 'S'
+     C                     CALL 'SOE007'
+     C                     PARM           EPYREF           sa #
+     C                     ENDIF                           epytyp='s'
+     C                     ENDIF                           sel='i'
+    šC*
+     C                     MOVEL' '       SEL              sel field
+     C                     UPDATSCRN2
+    šC*
+     C                     READCSCRN2                    98
+     C                     ENDDO                           *in98='0'
+    šC*
+     C                     GOTO START
+    šC*
+    ˜C           END       TAG
+     C                     SETON                     LR
+    šC*
+    šC*****************************************************************
+    šC** ldsfle -- to load 1 page of subfile                         **
+    šC*****************************************************************
+     C           LDSFLE    BEGSR
+    šC*
+     C                     Z-ADDSAVRRN    RRN
+    šC*
+     C                     SETOF                     55
+     C                     READ ECMPYTL5                 55
+     C           *IN55     DOWEQ'0'
+    šC*
+    šC** to skip records not within date range
+    šC*
+     C           EPYCDT    IFLT PFYYMD
+     C                     GOTO NXTPYT                     next ecmpyt
+     C                     ENDIF                           epycdt<pfyymd
+    šC*
+     C           EPYCDT    IFGT PTYYMD
+     C                     GOTO NXTPYT                     next ecmpyt
+     C                     ENDIF                           epycdt>ptyymd
+    šC*
+    šC** to skip not selected payment type
+    šC*
+     C           PYTYPE    IFEQ 'C'
+     C           EPYTYP    ANDNE'C'
+     C                     GOTO NXTPYT                     next ecmpyt
+     C                     ENDIF                           pytype='c'
+    šC*
+     C           PYTYPE    IFEQ 'H'
+     C           EPYTYP    ANDNE'H'
+     C                     GOTO NXTPYT                     next ecmpyt
+     C                     ENDIF                           pytype='h'
+    šC*
+     C           PYTYPE    IFEQ 'S'
+     C           EPYTYP    ANDNE'S'
+     C                     GOTO NXTPYT                     next ecmpyt
+     C                     ENDIF                           pytype='s'
+    šC*
+    šC** to skip not selected payment mode
+    šC*
+     C           PYMODE    IFEQ 'C'
+     C           EPYGTW    ANDEQ'PayNow'
+     C                     GOTO NXTPYT                     next ecmpyt
+     C                     ENDIF                           pymode='c'
+    šC*
+     C           PYMODE    IFEQ 'P'
+     C           EPYGTW    ANDNE'PayNow'
+     C                     GOTO NXTPYT                     next ecmpyt
+     C                     ENDIF                           pymode='p'
+    šC*
+    šC** payment date
+    šC*
+     C                     Z-ADD0         PYDMYY           payment dmyy
+     C                     CALL 'DAT507'
+     C                     PARM EPYCDT    INDATE           in date
+     C                     PARM 'YMD'     INFORM           in format
+     C                     PARM 'DMY'     OTFORM           out format
+     C           PYDMYY    PARM 0         OTDATE           out date
+    šC*
+    šC** payment time
+    šC*
+     C           EPYCTM    DIV  100       PYHHMM           payment hhmm
+    šC*
+    šC** to retrieve customer / student name
+    šC*
+     C                     MOVEL*BLANK    SRCTYP  1        source type
+     C           EPYTYP    IFEQ 'C'
+     C                     MOVEL'B'       SRCTYP           source type
+     C                     ELSE                            epytyp<>'c'
+     C           EPYTYP    IFEQ 'H'
+     C                     MOVEL'C'       SRCTYP           source type
+     C                     ELSE                            epytyp<>'h'
+     C           EPYTYP    IFEQ 'S'
+     C                     MOVEL'B'       SRCTYP           source type
+     C                     ENDIF                           epytyp='s'
+     C                     ENDIF                           epytyp='h'
+     C                     ENDIF                           epytyp='c'
+    šC*
+     C                     Z-ADDEPYACC    MBRREF  90       mbr ref #
+     C                     MOVEL*BLANK    EMBNAM           acct name
+     C                     MOVEL*BLANK    ACCNAM           acct name
+     C           KEYCID    CHAINMKTCIDL1             97
+     C  N97      CIDNUM    CHAINECMMBR               96
+     C  N96                MOVELEMBNAM    ACCNAM           acct name
+    šC*
+    šC** total payment amount
+    šC*
+     C                     ADD  EPYTAM    TOTAMT           total amount
+    šC*
+    šC** payment mode
+    šC*
+     C                     MOVEL*BLANK    PAYMOD           paymt mode
+     C           EPYGTW    IFEQ 'PayNow'
+     C                     MOVEL'PN'      PAYMOD           paymt mode
+     C                     ELSE                            epygtw<>paynow
+     C                     MOVEL'CC'      PAYMOD           paymt mode
+     C                     ENDIF                           epygtw=paynow
+    šC*
+     C                     MOVEL*BLANK    SEL              sel field
+    šC*
+     C  N51                SETON                     51
+     C                     ADD  1         RRN
+     C                     WRITESCRN2
+    šC*
+    ˜C           NXTPYT    TAG
+     C                     READ ECMPYTL5                 55
+     C                     ENDDO                           n55
+    šC*
+     C                     Z-ADDRRN       SFSTRT           sfl start
+     C                     Z-ADDRRN       SAVRRN
+    šC*
+     C                     ENDSR                           ldsfle
+    šC*****************************************************************
+    šC** newopt -- new selection option                              **
+    šC*****************************************************************
+     C           NEWOPT    BEGSR
+    šC*
+     C           PFYYMD    SETLLECMPYTL5
+    šC*
+     C                     Z-ADD0         RRN     50
+     C                     Z-ADD0         SAVRRN  50
+     C                     SETON                     50
+    šC*
+     C                     WRITESCRN1
+     C                     SETOF                     505155
+    šC*
+     C                     Z-ADD0         TOTAMT           total amount
+    šC*
+    šC** to load 1 page of subfile
+    šC*
+     C                     EXSR LDSFLE                     load subfile
+     C                     Z-ADD1         SFSTRT           sfl start
+    šC*
+     C                     ENDSR                           newopt
+    šC*****************************************************************
+** ERR 89012345678901234567890123456789012345678901234567890
+                  Please enter Date.                        01
+                     Invalid Date.                          02
+                  Invalid Date Range.                       03
+                     Invalid Type.                          04
+                 Invalid Payment Mode.                      05

@@ -1,0 +1,210 @@
+    šH*****************************************************************
+     H** Program Name : ARR583                                       **
+    šH** Created On   : 10/04/2013                                   **
+    šH** Created By   : Chua Ee Shan                                 **
+    šH** Description  : Unpaid Credit Card Dummy Invoice Listing PMT **
+    šH*****************************************************************
+     FARR583FMCF  E                    WORKSTN
+     FARTMSXL1IF  E           K        DISK
+     FCUSINF  IF  E           K        DISK
+     FMENUCTL IF  E                    DISK                           UC
+    šE*****************************************************************
+     E                    ERR     1   4 65               error messages
+    šC*****************************************************************
+     C           *ENTRY    PLIST
+     C                     PARM           CUSTNO           customer #
+     C                     PARM           CFCYMD           from cymd
+     C                     PARM           CTCYMD           to cymd
+     C                     PARM           CFDMYY           from dmyy
+     C                     PARM           CTDMYY           to dmyy
+     C                     PARM           COMCOD           command code
+    šC*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+    šC*
+    šC** to retrieve current date
+    šC*
+     C                     Z-ADD0         SYSDAT           current dmyy
+     C                     CALL 'DATE10'
+     C                     PARM 0         SYSDAT           current dmyy
+    šC*
+    šC** to initialise program variables
+    šC*
+     C                     Z-ADD0         CFDMYY           from dmyy
+     C                     Z-ADD0         CTDMYY           to dmyy
+     C                     MOVEL'KA'      COMCOD  2        command code
+     C                     SETON                     10
+    šC*
+    ˜C           START     TAG
+     C                     EXFMTSCRN1
+     C                     MOVEA'000'     *IN,20
+     C                     MOVEL*BLANK    ERROR
+    šC*
+    šC** cmd 01 = return
+    šC*
+     C   KA                DO
+     C                     MOVEL'KA'      COMCOD           command code
+     C                     GOTO END
+     C                     ENDDO                           ka
+    šC*
+    šC** cmd 03 = customer search
+    šC*
+     C   KC                DO
+     C                     CALL 'ARR830'
+     C                     PARM 0         CUSNUM  90       customer #
+     C                     PARM 'Y'       ALLOW   1        allow y/n?
+     C                     PARM 0         OUTINV  80       invoice #
+     C           CUSNUM    IFNE 0
+     C                     SETOF                     10
+     C                     Z-ADDCUSNUM    CUSTNO           customer #
+     C                     MOVEL*BLANK    CUNAME           cust name
+     C           CUSTNO    CHAINCUSINF               98
+     C                     ELSE                            cusnum=0
+     C                     SETON                     10
+     C                     ENDIF                           cusnum<>0
+     C                     ENDDO                           kc
+    šC*
+    šC** to validate customer no.
+    šC*
+     C           CUSTNO    IFEQ 0
+     C                     SETON                     10
+     C                     ELSE                            custno<>0
+    šC*
+     C                     SETOF                     10
+     C                     MOVEL*BLANK    CUNAME           cust name
+     C           CUSTNO    CHAINCUSINF               97
+     C   97                DO
+     C                     SETON                     20
+     C                     MOVELERR,1     ERROR
+     C                     GOTO START
+     C                     ENDDO                           97
+    šC*
+     C  N97                DO
+     C           CUSTNO    CHAINARTMSXL1             96
+     C   96                DO
+     C                     SETON                     20
+     C                     MOVELERR,2     ERROR
+     C                     GOTO START
+     C                     ENDDO                           96
+     C                     ENDDO                           97
+     C                     ENDIF                           custno=0
+    šC*
+    šC** to validate created from date
+    šC*
+     C           CFDMYY    IFEQ 0
+     C                     SETON                     21
+     C                     MOVELERR,3     ERROR
+     C                     GOTO START
+    šC*
+     C                     ELSE                            cfdmyy<>0
+    šC*
+     C                     CALL 'DAT514'
+     C                     PARM           CFDMYY           from dmyy
+     C                     PARM *BLANK    ERRYN   1        error y/n ?
+     C           ERRYN     IFEQ 'Y'
+     C                     SETON                     21
+     C                     MOVELERR,3     ERROR
+     C                     GOTO START
+     C                     ELSE                            erryn<>'y'
+     C                     CALL 'DAT506'
+     C                     PARM           CFDMYY           from dmyy
+     C                     PARM *BLANK    ERFLAG  1        error flag
+     C                     PARM *BLANK    ERRMSG 34        error msg
+     C           ERFLAG    IFEQ 'Y'
+     C                     SETON                     21
+     C                     MOVELERRMSG    ERROR
+     C                     GOTO START
+     C                     ENDIF                           erflag='y'
+     C                     ENDIF                           erryn='y'
+    šC*
+     C                     Z-ADD0         CFYYMD  80       from yymd
+     C                     CALL 'DAT507'
+     C                     PARM CFDMYY    INDATE  80       in date
+     C                     PARM 'DMY'     INFORM  3        in format
+     C                     PARM 'YMD'     OTFORM  3        out format
+     C           CFYYMD    PARM 0         OTDATE  80       out date
+    šC*
+     C                     Z-ADD0         CFYMD   60       from ymd
+     C                     Z-ADDCFYYMD    CFYMD            from ymd
+     C                     Z-ADD0         CFCENT  10       from ymd
+     C                     CALL 'GETCEN'
+     C                     PARM CFYMD     INDAT   60       in date
+     C                     PARM 'YMD'     INFORM           in format
+     C           CFCENT    PARM 0         OTCENT  10       out century
+    šC*
+     C           CFCENT    MULT 1000000   CFCYMD  70       from cymd
+     C                     ADD  CFYMD     CFCYMD           from cymd
+     C                     ENDIF                           cfdmyy=0
+    šC*
+    šC** to validate created to date
+    šC*
+     C           CTDMYY    IFEQ 0
+     C                     SETON                     22
+     C                     MOVELERR,3     ERROR
+     C                     GOTO START
+    šC*
+     C                     ELSE                            ctdmyy<>0
+    šC*
+     C                     CALL 'DAT514'
+     C                     PARM           CTDMYY           to dmyy
+     C                     PARM *BLANK    ERRYN            error y/n ?
+     C           ERRYN     IFEQ 'Y'
+     C                     SETON                     22
+     C                     MOVELERR,3     ERROR
+     C                     GOTO START
+     C                     ELSE                            erryn<>'y'
+     C                     CALL 'DAT506'
+     C                     PARM           CTDMYY           to dmyy
+     C                     PARM *BLANK    ERFLAG           error flag
+     C                     PARM *BLANK    ERRMSG           error msg
+     C           ERFLAG    IFEQ 'Y'
+     C                     SETON                     22
+     C                     MOVELERRMSG    ERROR
+     C                     GOTO START
+     C                     ENDIF                           erflag='y'
+     C                     ENDIF                           erryn='y'
+    šC*
+     C                     Z-ADD0         CTYYMD  80       to yymd
+     C                     CALL 'DAT507'
+     C                     PARM CTDMYY    INDATE           in date
+     C                     PARM 'DMY'     INFORM           in format
+     C                     PARM 'YMD'     OTFORM           out format
+     C           CTYYMD    PARM 0         OTDATE           out date
+    šC*
+     C                     Z-ADD0         CTYMD   60       to ymd
+     C                     Z-ADDCTYYMD    CTYMD            to ymd
+     C                     Z-ADD0         CTCENT  10       to ymd
+     C                     CALL 'GETCEN'
+     C                     PARM CTYMD     INDAT   60       in date
+     C                     PARM 'YMD'     INFORM           in format
+     C           CTCENT    PARM 0         OTCENT           out century
+    šC*
+     C           CTCENT    MULT 1000000   CTCYMD  70       to cymd
+     C                     ADD  CTYMD     CTCYMD           to cymd
+     C                     ENDIF                           ctdmyy=0
+    šC*
+    šC** to validate date range
+    šC*
+     C           CFYYMD    IFGT CTYYMD
+     C                     SETON                     2122
+     C                     MOVELERR,4     ERROR
+     C                     GOTO START
+     C                     ENDIF                           cfyymd>ctyymd
+    šC*
+     C  NKG                GOTO START                      nkg
+    šC*
+    šC** cmd 07 = accept
+    šC*
+     C   KG                MOVEL'KG'      COMCOD           command code
+    šC*
+    ˜C           END       TAG
+     C                     SETON                     LR
+     C                     RETRN
+    šC*
+    šC*****************************************************************
+** ERR 8901234567890123456789012345678901234567890123456789012345
+                  Invalid Customer no. entered.                  01
+             Customer must be a Credit Card company.             02
+                      Invalid Date entered.                      03
+              From Date cannot greater than To Date.             04

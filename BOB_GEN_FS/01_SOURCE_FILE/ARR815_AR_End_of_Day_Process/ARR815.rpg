@@ -1,0 +1,201 @@
+    šH*****************************************************************
+    šH*  CREATED ON :  04/05/93                                       *
+    šH*  PROGRAMMER :  NG YEN HING                                    *
+    šH*  YAMAHA REQ :  E09008                                         *
+    šH*  NOTES      :  AR TO GL INTEREFACE FOR YMA REQUIREMENT        *
+    šH*                (MODIFIED ON ARR224 AND ARR223)                *
+    šH*****************************************************************
+    šH*  DATE MODIFIED :  17th November 1995                          *
+    šH*  MODIFIED BY   :  Jacinta Kong                                *
+    šH*  NOTES         :  1) Change program to run based on Date      *
+    šH*                      range entered rather than by a single    *
+    šH*                      date value                               *
+    šH*                   2) Validate that Dates entered must be in   *
+    šH*                      the same Fiscal Period/Year              *
+    šH*****************************************************************
+    šH** Modified On  : 07/10/1998                                   **
+    šH** Modified By  : Chua Ee Shan                                 **
+    šH** Notes        : display/input dates in dd/mm/yyyy format     **
+    šH*****************************************************************
+    šH** Modified On  : 21/03/2003                                   **
+    šH** Modified By  : Chua Ee Shan                                 **
+    šH** Modification : to re-phrase error message err,3             **
+    šH*****************************************************************
+     FARR815FMCF  E                    WORKSTN
+     FMENUCTL IF  E                    DISK                           UC
+    šE*****  Array Specifications  ************************************
+     E                    ERR     1   3 60               Error Messages
+    ši*****  Input Specifications  ************************************
+     I            DS
+     I                                        1   70XFDATE
+     I                                        1   10XFRCEN
+     I                                        2   70XFRDTE
+     I            DS
+     I                                        1   70XTDATE
+     I                                        1   10XTOCEN
+     I                                        2   70XTODTE
+    šC*****  Calculation Specifications  ******************************
+     C           *ENTRY    PLIST
+     C                     PARM           CANCOD  8
+     C                     PARM           XFRCDT  70
+     C                     PARM           XTOCDT  70
+     C*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+     C*
+     C                     CALL 'GETCMP'
+     C                     PARM           DFTCMP  30
+     C*
+     C                     CALL 'DATGET'
+     C                     PARM           QDATE   60
+     C*
+ces--C                     Z-ADD0         SYSDAT
+ |   C                     CALL 'DATE10'
+ces--C                     PARM 0         SYSDAT
+     C*
+     C                     Z-ADD0         XFDATE           Data Structure
+     C                     Z-ADD0         XTDATE           Data Structure
+ces  C****                 Z-ADDQDATE     XFRDAT           Screen
+ces  C****                 Z-ADDQDATE     XTODAT           Screen
+ces  C                     Z-ADDSYSDAT    XXFRDT           Screen
+ces  C                     Z-ADDSYSDAT    XXTODT           Screen
+     C                     MOVE *BLANKS   CANCOD
+     C*=====================================================================
+     C*   MAINLINE PROCESSING
+     C*=====================================================================
+    ˜C           START     TAG
+     C                     EXFMTSCRN1
+     C                     MOVE *BLANKS   ERROR
+     C                     SETOF                     2122
+     C*
+    šC*---- Cmd 01 = Return
+    -C   KA                DO
+   | C                     MOVE 'CANCEL  'CANCOD
+   | C                     GOTO END
+    -C                     ENDDO                           KA
+     C*
+     C**ˆValidate Dates
+     C*
+ces--C           XXFRDT    IFEQ 0
+ |   C                     SETON                     21
+ |   C                     MOVELERR,1     ERROR
+ |   C                     GOTO START
+ |   C                     ELSE                            xxfrdt<>0
+ |   C*
+ |   C                     Z-ADD0         XXFRCN  10
+ |   C                     Z-ADD0         XFRDAT  60
+ |   C                     CALL 'DAT505'
+ |   C                     PARM 0         XXFRCN
+ |   C                     PARM 0         XFRDAT
+ces--C                     PARM           XXFRDT
+     C*
+     C                     MOVE *BLANKS   ERRYN
+     C                     CALL 'IDATE'
+     C                     PARM           XFRDAT
+     C                     PARM           ERRYN   1
+     C                     PARM 'SYS'     FORMAT  3
+     C*
+    -C           ERRYN     IFEQ 'Y'
+   | C                     SETON                     21
+   | C                     MOVELERR,1     ERROR
+   | C                     GOTO START
+    -C                     ENDIF                           ERRYN = 'Y'
+ces  C                     ENDIF                           xxfrdt=0
+     C*
+ces  C** 02                Z-ADDXFRDAT    XTODAT
+ces  C   02                Z-ADDXXFRDT    XXTODT
+     C*
+ces--C           XXTODT    IFEQ 0
+ |   C                     SETON                     22
+ |   C                     MOVELERR,1     ERROR
+ |   C                     GOTO START
+ |   C                     ELSE                            xxtodt<>0
+ |   C*
+ |   C                     Z-ADD0         XXTOCN  10
+ |   C                     Z-ADD0         XTODAT  60
+ |   C                     CALL 'DAT505'
+ |   C                     PARM 0         XXTOCN
+ |   C                     PARM 0         XTODAT
+ces--C                     PARM           XXTODT
+     C*
+     C                     MOVE *BLANKS   ERRYN
+     C                     CALL 'IDATE'
+     C                     PARM           XTODAT
+     C                     PARM           ERRYN
+     C                     PARM 'SYS'     FORMAT
+     C*
+    -C           ERRYN     IFEQ 'Y'
+   | C                     SETON                     22
+   | C                     MOVELERR,1     ERROR
+   | C                     GOTO START
+    -C                     ENDIF                           ERRYN = 'Y'
+ces  C                     ENDIF                           xxtodt=0
+     C*
+     C**ˆConvert Date formats from 'SYS' to 'YMD'
+     C                     CALL 'DATCHG'
+     C                     PARM XFRDAT    INDATE  60       In Date
+     C                     PARM 'SYS'     INFORM  3        Format In
+     C                     PARM 'YMD'     OTFORM  3        Format Out
+     C           XFRDTE    PARM           OUTDAT  60       Out Date
+     C           XFRCEN    PARM           OTCENT  10       Out CENTRY
+     C*
+     C                     CALL 'DATCHG'
+     C                     PARM XTODAT    INDATE           In Date
+     C                     PARM 'SYS'     INFORM  3        Format In
+     C                     PARM 'YMD'     OTFORM  3        Format Out
+     C           XTODTE    PARM           OUTDAT  60       Out Date
+     C           XTOCEN    PARM           OTCENT  10       Out CENTRY
+     C*
+     C**ˆFrom Date must be before To Date
+    -C           XFDATE    IFGT XTDATE
+   | C                     SETON                     2122
+   | C                     MOVELERR,2     ERROR
+   | C                     GOTO START
+    -C                     ENDIF                           XFDATE/XTDATE
+     C*
+     C**ˆDates entered must be in the same Fiscal Period/Year
+     C                     Z-ADDXFRDTE    XXFROM  60
+     C                     Z-ADD0         XFRCN#  10
+     C                     Z-ADD0         XFRFYR  20
+     C                     Z-ADD0         XFRPER  20
+     C                     CALL 'GLPER'
+     C                     PARM           DFTCMP
+     C                     PARM           XXFROM
+     C                     PARM           XFRCN#
+     C                     PARM           XFRFYR
+     C                     PARM           XFRPER
+     C                     PARM           LIT     3
+     C*
+     C                     Z-ADDXTODTE    XXTO    60
+     C                     Z-ADD0         XTOCN#  10
+     C                     Z-ADD0         XTOFYR  20
+     C                     Z-ADD0         XTOPER  20
+     C                     CALL 'GLPER'
+     C                     PARM           DFTCMP
+     C                     PARM           XXTO
+     C                     PARM           XTOCN#
+     C                     PARM           XTOFYR
+     C                     PARM           XTOPER
+     C                     PARM           LIT     3
+     C*
+    -C           XFRFYR    IFNE XTOFYR
+   | C           XFRPER    ORNE XTOPER
+   | C                     SETON                     2122
+   | C                     MOVELERR,3     ERROR
+   | C                     GOTO START
+    -C                     ENDIF
+     C*
+     C  NKG                GOTO START
+     C*
+    šC*---- Cmd 07 = Accept
+     C                     Z-ADDXFDATE    XFRCDT
+     C                     Z-ADDXTDATE    XTOCDT
+     C*
+    ˜C           END       TAG
+     C                     SETON                     LR
+    š *****************************************************************
+** ERR
+                   Invalid Date entered.                             01
+           'From' Date must be before 'To' Date.                     02
+  'From' Date and 'To' Date must be in the same MONTH/YEAR.          03

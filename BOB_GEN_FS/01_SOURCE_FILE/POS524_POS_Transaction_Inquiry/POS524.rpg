@@ -1,0 +1,369 @@
+    ˜F*****************************************************************
+    ˜F* PROGRAM NAME : POS524                                         *
+    ˜F* DATE         : 29/12/94                                       *
+    ˜F* PROGRAMMER   : Jolene Wong                                    *
+    ˜F* YAMAHA REQ   :                                                *
+    ˜F* REMARKS      : Inquiry of POS transactions of all store at    *
+    ˜F*                a specific date.  Capability of drill-in       *
+    ˜F*                enquiry.                                       *
+    ˜F*****************************************************************
+    ˜F* DATE         : 07/02/95                                       *
+    ˜F* PROGRAMMER   : Jolene Wong                                    *
+    ˜F* YAMAHA REQ   :                                                *
+    ˜F* REMARKS      : Drawer status and Process status are included. *
+    ˜F*                (drawer status from ARDETL)                    *
+    ˜F*                (process status from POSDTL)                   *
+    ˜F*****************************************************************
+    ˜F* DATE         : 23/08/95                                       *
+    ˜F* PROGRAMMER   : Jolene Wong                                    *
+    ˜F* YAMAHA REQ   :                                                *
+    ˜F* REMARKS      : cashier name not initialised.                  *
+    ˜H*****************************************************************
+    ˜H* Modified On  : 15/09/2003                                     *
+    ˜H* Modified By  : Chua Ee Shan                                   *
+    ˜H* Modification : to get cashier's name from employee file       *
+    ˜H*****************************************************************
+     FPOS524FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN2
+     FMENUCTL IF  E                    DISK                           UC
+     FPOSHDRL3IF  E           K        DISK
+     FTBLSTR  IF  E           K        DISK
+ces  F***ARCSHR  IF  E           K        DISK
+LSA  FARCSHR  IF  E           K        DISK
+     FARDETLLDIF  E           K        DISK
+     FINVDAT  IF  E                    DISK
+ces  FSYSEMPL2IF  E           K        DISK
+     E*****************************************************************
+     E                    MSG     1  10 60
+     I*****************************************************************
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+     C*****************************************************************
+     C*
+     C*
+     C                     OPEN MENUCTL                    OPEN AND
+     C           1         CHAINMENUCTL              99    READ ONCE
+     C                     CLOSEMENUCTL                    ONLY-TITLES
+     C*
+    šC* Get the screen system date with the century inclusive
+     C                     CALL 'DATE10'
+     C                     PARM           SCDATE           With Century
+     C*
+     C           KEY01     KLIST
+     C                     KFLD           KEYCNT  10
+     C                     KFLD           KEYDAT  60
+     C                     KFLD           KEYSTR  30
+     C                     KFLD           KEYTID 10
+     C                     KFLD           KEYCSH  50
+     C                     KFLD           KEYDRW  30
+     C*
+     C           KEY02     KLIST
+     C                     KFLD           KY2CEN  10
+     C                     KFLD           KY2DAT  60
+     C                     KFLD           KY2STR  30
+     C                     KFLD           KY2CSH  50
+     C                     KFLD           KY2DRW  30
+     C*
+     C           *LIKE     DEFN PSHCNT    WRKCNT
+     C           *LIKE     DEFN PSHDAT    WRKDAT
+     C*
+     C                     Z-ADD12        SCRNSZ  30       SCREEN SIZE
+     C*
+     C*get default date
+     C                     Z-ADD0         S1DATE  60
+     C                     CALL 'GETDAT'
+     C           S1DATE    PARM           QDATE   60
+     C*
+     C                     CALL 'DATCHG'
+     C                     PARM S1DATE    INDATE  60       In Date
+     C                     PARM 'DMY'     INFORM  3        Format In
+     C                     PARM 'YMD'     OTFORM  3        Format Out
+     C           WRKDAT    PARM           OTDATE  60       Out Date
+     C           WRKCNT    PARM           OTCENT  10       Out CENTURY
+     C*
+    šC* Reformat the created date to include the century
+     C                     CALL 'DAT505'
+     C                     PARM           OTCENT
+     C                     PARM           S1DATE
+     C                     PARM 0         SNDATE           Init Date
+     C*
+     C                     Z-ADDWRKDAT    KEYDAT
+     C                     Z-ADDWRKCNT    KEYCNT
+     C                     Z-ADD0         KEYSTR
+     C                     Z-ADD0         KEYCSH
+     C                     Z-ADD0         KEYDRW
+     C                     MOVE *BLANK    KEYTID
+     C*
+     C                     EXSR NEWOPT
+     C*
+     C           START     TAG
+     C                     WRITESCRN3
+     C                     EXFMTSCRN1
+     C*
+     C                     SETOF                     21
+     C                     MOVE *BLANKS   ERROR
+     C*
+     C   KA                GOTO END
+     C*
+     C           SNDATE    IFEQ 0
+     C                     MOVELMSG,1     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     END
+     C*
+    šC* Range of transxt date must be above 1940
+     C                     CALL 'DAT506'
+     C                     PARM           SNDATE
+     C                     PARM           ERRYN   1        Error 'Y'or'N'
+     C                     PARM           ERRMSG 34        Err Msg
+     C*
+     C           ERRYN     IFEQ 'Y'
+     C                     MOVELERRMSG    ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDIF
+     C*
+    šC* Reformat the transxt date to exclude the century
+     C                     CALL 'DAT505'
+     C                     PARM 0         OTCENT
+     C                     PARM 0         S1DATE
+     C                     PARM           SNDATE           Init Date
+     C*
+     C*date entered must be <= today's date
+     C*
+     C                     CALL 'DATCHG'
+     C                     PARM S1DATE    INDATE  60       In Date
+     C                     PARM 'DMY'     INFORM  3        Format In
+     C                     PARM 'YMD'     OTFORM  3        Format Out
+     C           WRKDAT    PARM           OTDATE  60       Out Date
+     C           WRKCNT    PARM           OTCENT  10       Out CENTURY
+     C*
+     C                     CALL 'IDATE'
+     C                     PARM S1DATE    INDATE  60
+     C                     PARM           ERRYN   1
+     C                     PARM 'SYS'     INFORM
+     C*
+     C           ERRYN     IFEQ 'Y'
+     C                     MOVE MSG,3     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     END
+     C*
+     C           1         CHAININVDAT               99
+     C*
+     C           WRKDAT    IFGT DATCUR
+     C           WRKCNT    ANDGEDATCEN
+     C                     MOVELMSG,2     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     END
+     C*
+     C                     Z-ADDWRKDAT    KEYDAT
+     C                     Z-ADDWRKCNT    KEYCNT
+     C                     Z-ADD0         KEYSTR
+     C                     Z-ADD0         KEYCSH
+     C                     Z-ADD0         KEYDRW
+     C                     MOVE *BLANK    KEYTID
+     C*
+     C                     Z-ADDSFLLOC    SFSTRT
+     C*
+     C*-------------------------------------------------------
+     C   02                DO
+     C                     EXSR NEWOPT
+     C                     GOTO START
+     C                     END
+     C*
+     C*-------------------------------------------------------
+     C* pageup
+     C   03                DO
+     C                     EXSR LDSFLE
+     C                     GOTO START
+     C                     END
+     C*
+     C*-------------------------------------------------------
+     C*
+     C  N51                GOTO START                       NO DETAIL
+     C*                                                     RECORDS
+     C*-------------------------------------------------------
+     C* process detail
+     C*
+     C                     READCSCRN2                    99
+     C           *IN99     DOWEQ'0'
+     C*
+     C           SEL       IFEQ 'I'
+     C*
+     C           SNDSTS    IFEQ 'C'
+     C                     MOVEL'Y'       FLAG    1
+     C                     ELSE
+     C                     MOVEL'N'       FLAG    1
+     C                     END
+     C*
+     C                     CALL 'POS525'
+     C                     PARM SNSTR     PMLOC   30
+     C                     PARM SNSNAM    PMLNAM 30
+     C                     PARM S1DATE    PMDATE  60
+     C                     PARM SNTERM    PMTERM 10
+     C                     PARM SNCASH    PMCASH  50
+     C                     PARM SNNAME    PMCNAM 30
+     C                     PARM SNDRAW    PMDRAW  30
+     C                     PARM SNT1      PMT1    60
+     C                     PARM SNT2      PMT2    60
+     C                     PARM FLAG      PMFG    1
+     C*
+     C                     MOVE *BLANK    SEL
+     C                     UPDATSCRN2
+     C                     GOTO START
+     C                     END
+     C*
+     C                     READCSCRN2                    99
+     C                     END
+     C*
+     C                     GOTO START
+     C*
+     C           END       TAG
+     C                     SETON                     LR
+     C*
+     C*----------------------------------------------------------------
+     C*  NEWOPT
+     C*----------------------------------------------------------------
+     C           NEWOPT    BEGSR
+     C*
+     C           KEY01     SETLLPOSHDRL3
+     C*
+     C                     MOVE *ZEROS    KOUNT   20
+     C                     MOVE *ZEROS    RRN     50
+     C                     MOVE *ZEROS    SAVRRN  50
+     C                     SETON                     50
+     C                     WRITESCRN1
+     C                     SETOF                     505155
+     C*
+     C                     EXSR LDSFLE
+     C*
+     C                     ENDSR
+     C*----------------------------------------------------------------
+     C*  LDSFLE
+     C*----------------------------------------------------------------
+     C           LDSFLE    BEGSR
+     C*
+     C                     Z-ADDSAVRRN    RRN
+     C                     Z-ADD0         KOUNT
+     C*
+     C           READ01    TAG
+     C*
+     C                     READ POSHDRL3                 55
+     C           *IN55     IFEQ '0'
+     C           PSHCNT    ANDEQWRKCNT
+     C           PSHDAT    ANDEQWRKDAT
+     C                     Z-ADDPSHSTR    KEYSTR
+     C                     Z-ADDPSHCSR    KEYCSH
+     C                     Z-ADDPSHDRW    KEYDRW
+     C                     MOVE PSHTID    KEYTID
+     C*
+     C                     EXSR RDFLAG
+     C*
+     C                     Z-ADDPSHSTR    SNSTR
+     C           PSHSTR    CHAINTBLSTR               99
+     C  N99                MOVELSTRNAM    SNSNAM
+     C   99                MOVE *BLANK    SNSNAM
+     C*
+     C                     MOVE PSHTID    SNTERM
+     C                     Z-ADDPSHCSR    SNCASH
+     C                     Z-ADDPSHDRW    SNDRAW
+     C*
+ces--C*          PSHCSR    CHAINARCSHR               99
+ |   C* N99                MOVELCHRNAM    SNNAME
+ |   C*  99                MOVE *BLANK    SNNAME
+ |   C*
+ |   C                     MOVEL*BLANK    SNNAME
+ |   C           PSHCSR    CHAINSYSEMPL2             99
+ces--C  N99                MOVELEMPNAM    SNNAME
+     C*
+     C* TO HANDLE KIOSK CASHIER NAME
+     C*
+     C           SNNAME    IFEQ *BLANK
+     C           PSHCSR    CHAINARCSHR               97
+     C  N97                MOVELCHRNAM    SNNAME
+     C   97                MOVEL*BLANK    SNNAME
+     C                     ENDIF
+     C*
+     C                     Z-ADDPSHTRN    SNT1
+     C           KEY01     SETGTPOSHDRL3
+     C                     READPPOSHDRL3                 98
+     C                     Z-ADDPSHTRN    SNT2
+     C*
+     C*read detail to check whether records are processed.
+     C*PSHSTA = 3 ==> rec processed.
+     C*
+     C           PSHSTA    IFEQ '3'
+     C                     MOVEL'Y'       SNSTS
+     C                     SETOF                     44
+     C                     ELSE
+     C                     MOVEL'N'       SNSTS
+     C                     SETON                     44
+     C                     END
+     C*
+     C           *IN44     IFEQ '0'
+     C                     ADD  1         RRN
+     C                     ADD  1         KOUNT
+     C                     MOVE *BLANK    SEL
+     C  N51                SETON                     51
+     C                     WRITESCRN2
+     C                     END
+     C*
+     C*last rec may be a void trx, so prg reads from last to first
+     C*to check for any trx that is processed(i.e PSHSTA = '3').
+     C*
+     C           *IN44     IFEQ '1'
+     C           KEY01     REDPEPOSHDRL3                 99
+     C           *IN99     DOWEQ'0'
+     C           PSHSTA    ANDNE'3'
+     C           KEY01     REDPEPOSHDRL3                 99
+     C                     END
+     C           PSHSTA    IFEQ '3'
+     C                     MOVEL'Y'       SNSTS
+     C                     END
+     C                     ADD  1         RRN
+     C                     ADD  1         KOUNT
+     C                     MOVE *BLANK    SEL
+     C  N51                SETON                     51
+     C                     WRITESCRN2
+     C           KEY01     SETGTPOSHDRL3
+     C                     END
+     C*
+     C           KOUNT     IFLT SCRNSZ
+     C                     GOTO READ01
+     C                     END
+     C*
+     C                     END
+     C*
+     C                     Z-ADD0         KOUNT
+     C                     Z-ADDRRN       SFSTRT
+     C                     Z-ADDRRN       SAVRRN
+     C                     ENDSR
+     C*----------------------------------------------------------------
+     C*    RDFLAG
+     C*----------------------------------------------------------------
+     C           RDFLAG    BEGSR
+     C*
+     C*ardetlld only consists records with drwsts='c'
+     C*
+     C                     Z-ADDPSHCNT    KY2CEN
+     C                     Z-ADDPSHDAT    KY2DAT
+     C                     Z-ADDPSHSTR    KY2STR
+     C                     Z-ADDPSHCSR    KY2CSH
+     C                     Z-ADDPSHDRW    KY2DRW
+     C           KEY02     SETLLARDETLLD
+     C           KEY02     READEARDETLLD                 98
+     C*
+     C           *IN98     IFEQ '0'
+     C                     MOVELDRWSTS    SNDSTS
+     C                     ELSE
+     C                     MOVEL'O'       SNDSTS
+     C                     END
+     C*
+     C                     ENDSR
+     C*================================================================
+**
+Please enter Transaction Date.
+Transaction Date cannot be later than today's date.
+Invalid Transaction Date (Format in DD/MM/YYYY) !

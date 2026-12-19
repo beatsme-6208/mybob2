@@ -1,0 +1,257 @@
+    šH*****************************************************************
+     H** Program Name : ARR500                                       **
+    šH** Created On   : 11/03/2005                                   **
+    šH** Created By   : Chua Ee Shan                                 **
+    šH** Description  : Customer Currency Code Maintenance           **
+    šH*****************************************************************
+    šH** Modified On  : 14/06/2005                                   **
+    šH** Modified By  : Chua Ee Shan                                 **
+    šH** Modification : to validate currency code of customer cannot **
+    šH**              : be maintained if transactions exist for this **
+    šH**              : customer                                     **
+    šH*****************************************************************
+     FARR500FMCF  E                    WORKSTN
+     FARCNTRL1IF  E           K        DISK
+     FARCUST  IF  E           K        DISK
+     FARCUSX  UF  E           K        DISK
+     FCHGLOG  O   E           K        DISK                      A
+     FMENUCTL IF  E                    DISK                           UC
+     FOPTIONS IF  E           K        DISK                           UC
+     FTBLCUR  IF  E           K        DISK
+    šE*****************************************************************
+     E                    ERR     1   5 60               error messages
+    šI*****************************************************************
+     I           SDS
+     I                                      244 253 JOBNAM
+     I                                      254 263 USERID
+     I                                      264 2690JOBNUM
+    šC*****************************************************************
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+    šC*
+    šC** to retrieve current date
+    šC*
+     C                     CALL 'DATGET'
+     C                     PARM 0         SYSDMY  60       current date
+    šC*
+     C                     Z-ADD0         CURCEN  10       current cent
+     C                     Z-ADD0         CURYMD  60       current date
+     C                     CALL 'DATCHG'
+     C                     PARM SYSDMY    INDATE  60       in date
+     C                     PARM 'SYS'     INFORM  3        in format
+     C                     PARM 'YMD'     OTFORM  3        out format
+     C           CURYMD    PARM 0         OTDATE  60       out date
+     C           CURCEN    PARM 0         OTCENT  10       out century
+    šC*
+     C                     Z-ADD0         SYSDAT           current date
+     C                     CALL 'DATE10'
+     C                     PARM 0         SYSDAT           current date
+    šC*
+    šC** to retrieve users who can use this program
+    šC*
+     C                     MOVEL*BLANK    USER01 10        user 1
+     C                     MOVEL*BLANK    USER02 10        user 2
+     C                     MOVEL*BLANK    USER03 10        user 3
+     C                     MOVEL*BLANK    USER04 10        user 4
+     C                     OPEN OPTIONS
+     C           9531      CHAINOPTIONS              99
+     C  N99                MOVELCTLQAL    USER01           user 1
+     C           9532      CHAINOPTIONS              99
+     C  N99                MOVELCTLQAL    USER02           user 2
+     C           9533      CHAINOPTIONS              99
+     C  N99                MOVELCTLQAL    USER03           user 3
+     C           9534      CHAINOPTIONS              99
+     C  N99                MOVELCTLQAL    USER04           user 4
+     C                     CLOSEOPTIONS
+    šC*
+    šC** to validate current login user
+    šC*
+     C           USERID    IFNE USER01
+     C           USERID    ANDNEUSER02
+     C           USERID    ANDNEUSER03
+     C           USERID    ANDNEUSER04
+     C                     CALL 'MESSAG'
+     C                     PARM 9521      MESNUM  50       message #
+     C                     GOTO END
+     C                     ENDIF                           userid<>user01
+    šC*
+    ˜C           START     TAG
+     C                     Z-ADD0         INCUST           customer #
+     C                     MOVEL*BLANK    NAME             cust name
+    šC*
+    šC** screen one
+    šC*
+    ˜C           SCR1      TAG
+     C                     EXFMTSCRN1
+     C                     MOVEL*BLANK    ERROR
+     C                     MOVEA'0'       *IN,20
+    šC*
+    šC** cmd 01 = return
+    šC*
+     C   KA                GOTO END                        ka
+    šC*
+    šC** cmd 03 = customer search
+    šC*
+     C   KC                DO
+     C                     CALL 'ARR830'
+     C                     PARM 0         XCUST#  90       customer #
+     C                     PARM 'Y'       ALLOW   1        allow inq?
+     C                     PARM 0         XINV#   80       invoice #
+     C           XCUST#    IFNE 0
+     C                     Z-ADDXCUST#    INCUST           customer#
+     C                     ENDIF                           xcust#<>0
+     C                     ENDDO                           kc
+    šC*
+    šC** to validate customer no.
+    šC*
+     C           INCUST    IFEQ 0
+     C                     SETON                     20
+     C                     MOVELERR,1     ERROR
+     C                     MOVEL*BLANK    NAME             cust name
+     C                     GOTO SCR1
+    šC*
+     C                     ELSE                            incust<>0
+    šC*
+     C                     MOVEL*BLANK    NAME             cust name
+     C           INCUST    CHAINARCUST               98
+     C   98                DO
+     C                     SETON                     20
+     C                     MOVELERR,2     ERROR
+     C                     MOVEL*BLANK    NAME             cust name
+     C                     GOTO SCR1
+     C                     ENDDO                           98
+    šC*
+     C  N98                DO
+    šC*
+    šC** to validate no maintenance allowed if transactions exist
+    šC**   for this customer
+    šC*
+     C                     MOVEL*BLANK    NAME             cust name
+     C           INCUST    CHAINARCNTRL1             93
+     C  N93                DO
+     C                     SETON                     20
+     C                     MOVELERR,5     ERROR
+     C                     MOVEL*BLANK    NAME             cust name
+     C                     GOTO SCR1
+     C                     ENDDO                           n93
+    šC*
+    šC** to retrieve customer name
+    šC*
+     C           CSBUSN    IFNE *BLANK
+     C                     MOVELCSBUSN    NAME             cust name
+     C                     ELSE                            csbusn=' '
+     C                     CALL 'ARR004'
+     C                     PARM           CSFRST           first name
+     C                     PARM           CSMAID           middle name
+     C                     PARM           CSLAST           last name
+     C                     PARM *BLANK    NAME             cust name
+     C                     ENDIF                           csbusn<>' '
+    šC*
+    šC** to retrieve currency code & description
+    šC*
+     C                     MOVEL*BLANK    ORGCUR  3        curr code
+     C                     MOVEL*BLANK    INCURC           curr code
+     C                     MOVEL*BLANK    ARCURC           curr code
+     C                     MOVEL*BLANK    CURDSC           curr desc
+     C           INCUST    CHAINARCUSX               97
+     C  N97                DO
+     C                     MOVELARCURC    ORGCUR           curr code
+     C                     MOVELARCURC    INCURC           curr code
+     C           INCURC    CHAINTBLCUR               96
+     C                     ENDDO                           n97
+     C                     ENDDO                           n98
+     C                     ENDIF                           incust=0
+    šC*
+     C  NKG                GOTO SCR1                       nkg
+    šC*
+    šC** cmd 07 = accept (at screen one)
+    šC*
+    šC** screen two
+    šC*
+    ˜C           SCR2      TAG
+     C                     EXFMTSCRN2
+     C                     MOVEL*BLANK    ERROR
+     C                     MOVEA'0'       *IN,21
+    šC*
+    šC** cmd 01 = return
+    šC*
+     C   KA                GOTO END                        ka
+    šC*
+    šC** cmd 03 = currency code search
+    šC*
+     C   KC                DO
+     C                     CALL 'TBL074'
+     C                     PARM *BLANK    CURRCD  3        curr code
+     C           CURRCD    IFNE *BLANK
+     C                     MOVEL*BLANK    INCURC           curr code
+     C                     MOVELCURRCD    INCURC           curr code
+     C                     ENDIF                           currcd<>' '
+     C                     ENDDO                           kc
+    šC*
+    šC** to validate currency code
+    šC*
+     C           INCURC    IFEQ *BLANK
+     C                     SETON                     21
+     C                     MOVELERR,3     ERROR
+     C                     MOVEL*BLANK    CURDSC           curr desc
+     C                     GOTO SCR2
+    šC*
+     C                     ELSE                            incurc<>' '
+    šC*
+     C                     MOVEL*BLANK    CURDSC           curr desc
+     C           INCURC    CHAINTBLCUR               95
+     C   95                DO
+     C                     SETON                     21
+     C                     MOVELERR,4     ERROR
+     C                     MOVEL*BLANK    CURDSC           curr desc
+     C                     GOTO SCR2
+     C                     ENDDO                           95
+     C                     ENDIF                           incurc=' '
+    šC*
+     C  NKG                GOTO SCR2                       nkg
+    šC*
+    šC** cmd 07 = accept (at screen two)
+    šC*
+     C   KG                DO
+    šC*
+    šC** to update arcusx record
+    šC*
+     C           INCUST    CHAINARCUSX               94
+     C  N94                DO
+     C                     MOVEL*BLANK    ARCURC           curr code
+     C                     MOVELINCURC    ARCURC           curr code
+     C                     UPDATRARCUSX                    upd arcusx
+     C                     ENDDO                           n94
+    šC*
+    šC** to write chglog record
+    šC*
+     C           INCURC    IFNE ORGCUR
+     C                     MOVEL'ARCUSX'  LOGFIL           file name
+     C                     MOVEL*BLANK    LOGKEY           file key
+     C                     MOVELINCUST    LOGKEY           file key
+     C                     MOVEL'ARCURC'  LOGFLD           field name
+     C                     Z-ADDCURCEN    LOGCEN           century code
+     C                     Z-ADDCURYMD    LOGDAT           date
+     C                     TIME           CHGTIM  60       time
+     C                     MOVELCHGTIM    LOGTIM           time
+     C                     MOVEL'ARR500'  LOGPGM           prog name
+     C                     MOVELUSERID    LOGUSR           user id
+     C                     MOVELJOBNAM    LOGJOB           job name
+     C                     Z-ADDJOBNUM    LOGNUM           job #
+     C                     MOVELORGCUR    LOGBEF           before
+     C                     MOVELINCURC    LOGAFT           after
+     C                     WRITERCHGLOG                    write chglog
+     C                     ENDIF                           incurc<>orgcur
+     C                     ENDDO                           kg
+    šC*
+    ˜C           END       TAG
+     C                     SETON                     LR
+    šC*
+    šC*****************************************************************
+** ERR
+                  Customer no. must be entered.                      01
+                  Invalid Customer no. entered.                      02
+                  Currency Code must be entered.                     03
+                  Invalid Currency Code entered.                     04
+No changes allowed as transactions for this Customer exist.          05

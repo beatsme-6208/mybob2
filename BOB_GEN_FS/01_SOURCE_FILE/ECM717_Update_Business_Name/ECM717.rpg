@@ -1,0 +1,445 @@
+    šH*****************************************************************
+     H** Program Name : ECM717                                       **
+    šH** Created On   : 16/06/2022                                   **
+    šH** Created By   : Chua Ee Shan                                 **
+    šH** Description  : Update Business Name (Used by AFD only)      **
+    šH*****************************************************************
+     FECM717FMCF  E                    WORKSTN
+     FARCUST  UF  E           K        DISK
+     FARSLSP  IF  E           K        DISK
+     FCUSINF  UF  E           K        DISK
+     FECMLCK  UF  E           K        DISK                      A
+     FECMMBR  UF  E           K        DISK
+     FECMMLG  O   E           K        DISK                      A
+     FGLCNTL  IF  E           K        DISK
+     FMENUCTL IF  E                    DISK                           UC
+     FMENUPRF IF  E           K        DISK                           UC
+     FMKTCID  UF  E           K        DISK
+     FMKTCIDL1IF  E           K        DISK
+     F            RMKTCID                           KRENAMECIDL1
+     FSYSEMP  IF  E           K        DISK
+    šE*****************************************************************
+     E                    ERR     1   5 65               error messages
+     E                    FLD     1   1  6               field names
+     E                    LAF         1 40               log aft arcust
+     E                    LBF         1 40               log bef arcust
+    šI*****************************************************************
+    šI** terminal id & user id
+     I           SDS
+     I                                      244 253 TERMID
+     I                                      254 263 USERID
+    šC*****************************************************************
+     C                     MOVEL*BLANK    CMPLIB  3        company name
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C  N99                MOVELCTLSHT    CMPLIB           company name
+     C                     CLOSEMENUCTL
+    šC*
+    šC** to retrieve current date
+    šC*
+     C                     CALL 'DATGET'
+     C                     PARM 0         SYSDMY  60       current date
+    šC*
+     C                     Z-ADD0         CURCEN  10       current cent
+     C                     Z-ADD0         CURYMD  60       current date
+     C                     CALL 'DATCHG'
+     C                     PARM SYSDMY    INDATE  60       in date
+     C                     PARM 'SYS'     INFORM  3        in format
+     C                     PARM 'YMD'     OTFORM  3        out format
+     C           CURYMD    PARM 0         OTDATE  60       out date
+     C           CURCEN    PARM 0         OTCENT  10       out century
+    šC*
+     C                     Z-ADD0         SYSDAT           current date
+     C                     CALL 'DATE10'
+     C                     PARM 0         SYSDAT           current date
+    šC*
+     C                     Z-ADD0         DATYMD  80       current date
+     C                     CALL 'DAT507'
+     C                     PARM SYSDAT    INDAT   80       in date
+     C                     PARM 'DMY'     INFORM           in format
+     C                     PARM 'YMD'     OTFORM           out format
+     C           DATYMD    PARM 0         OUTDAT  80       out date
+    šC*
+    šC** to retrieve user no.
+    šC*
+     C                     Z-ADD0         USERNO  50       user #
+     C                     OPEN MENUPRF
+     C           USERID    CHAINMENUPRF              99
+     C  N99                Z-ADDMENUSR    USERNO           user #
+     C                     CLOSEMENUPRF
+    šC*
+    šC** to retrieve company no.
+    šC*
+     C                     Z-ADD0         COMPNO  30       company #
+     C                     READ GLCNTL                   69
+     C  N69                Z-ADDGLCMP#    COMPNO           company #
+    šC*
+    šC** key lists
+    šC*
+     C           KEYCID    KLIST
+     C                     KFLD           SRCETP           source type
+     C                     KFLD           MBRREF           member ref #
+    šC*
+     C           KEYEMP    KLIST
+     C                     KFLD           COMPNO           company #
+     C                     KFLD           ELKUID           locked by
+    šC*
+    šC** to validate whether user has the authority to access
+    šC*
+    ˜C           SCR0      TAG
+    šC*
+    šC** cmd 01 = return
+    šC*
+     C   KA                GOTO END                        ka
+    šC*
+     C           USERNO    CHAINARSLSP               99
+     C   99                DO
+     C                     EXFMTSCRN3
+     C                     GOTO SCR0
+     C                     ENDDO                           99
+    šC*
+     C  N99                DO
+     C           SPSUPR    IFEQ 'R'
+     C                     EXFMTSCRN3
+     C                     GOTO SCR0
+     C                     ENDIF                           spsupr='r'
+     C                     ENDDO                           n99
+    šC*
+    ˜C           START     TAG
+     C                     Z-ADD0         INCUST           customer #
+     C                     MOVEL*BLANK    CUSNAM           cust name
+    šC*
+    šC** screen one
+    šC*
+    ˜C           SCR1      TAG
+     C                     EXFMTSCRN1
+     C                     MOVEL*BLANK    ERROR
+     C                     MOVEA'0'       *IN,20
+    šC*
+    šC** cmd 01 = return
+    šC*
+     C   KA                GOTO END                        ka
+    šC*
+    šC** cmd 03 = customer search
+    šC*
+     C   KC                DO
+     C                     CALL 'ARR830'
+     C                     PARM 0         XCUST#  90       customer #
+     C                     PARM 'Y'       ALLOW   1        allow inq?
+     C                     PARM 0         XINV#   80       invoice #
+     C           XCUST#    IFNE 0
+     C                     Z-ADDXCUST#    INCUST           customer#
+     C                     ENDIF                           xcust#<>0
+     C                     ENDDO                           kc
+    šC*
+     C                     MOVEL*BLANK    CUSNAM           cust name
+    šC*
+    šC** to validate customer no.
+    šC*
+     C                     MOVEL*BLANK    CUSNAM           cust name
+     C           INCUST    CHAINCUSINF              N98
+     C   98                DO
+     C                     SETON                     20
+     C                     MOVELERR,1     ERROR
+     C                     MOVEL*BLANK    CUSNAM           cust name
+     C                     GOTO SCR1
+     C                     ENDDO                           98
+    šC*
+     C  N98                DO
+     C           CUTOUR    IFNE '5'
+     C                     SETON                     20
+     C                     MOVELERR,2     ERROR
+     C                     MOVEL*BLANK    CUSNAM           cust name
+     C                     GOTO SCR1
+     C                     ENDIF                           cutour<>'5'
+    šC*
+     C                     MOVELCUNAME    CUSNAM           cust name
+     C                     MOVELCUNAME    INBUSN           biz name
+     C                     ENDDO                           n98
+    šC*
+     C  NKG                GOTO SCR1                       nkg
+    šC*
+    šC** cmd 07 = accept (at screen one)
+    šC*
+    šC** to check whether ecmmbr is currently in use by others
+    šC*
+     C                     MOVEL'B'       SRCETP  1        source type
+     C                     Z-ADDINCUST    MBRREF  90       member ref #
+    šC*
+     C                     Z-ADD0         MBRSHP  90       membership #
+     C           KEYCID    CHAINMKTCIDL1             97
+     C  N97                Z-ADDCIDNUM    MBRSHP           membership #
+     C   97                DO
+     C                     SETON                     20
+     C                     MOVELERR,3     ERROR
+     C                     GOTO SCR1
+     C                     ENDDO                           97
+    šC*
+     C           MBRSHP    CHAINECMLCK               96
+     C  N96                DO
+     C           ELKTID    IFEQ TERMID
+     C                     DELETRECMLCK                    del ecmlck
+     C                     EXSR WRTLCK                     write ecmlck
+    šC*
+     C                     ELSE                            elktid<>termid
+    šC*
+     C                     UNLCKECMLCK                     unlck ecmlck
+     C                     SETON                     20
+    šC*
+     C                     MOVEL*BLANK    ERR1   40        error
+     C                     MOVELERR,4     ERR1             error
+     C                     MOVE ELKTID    ERR1             error
+    šC*
+     C                     MOVEL*BLANK    ERR2   24        error
+     C           KEYEMP    CHAINSYSEMP               95
+     C  N95                MOVELEMPNAM    ERR2             error
+    šC*
+     C                     MOVEL*BLANK    ERROR
+     C                     MOVELERR1      ERROR
+     C                     MOVE ERR2      ERROR
+    šC*
+     C                     GOTO SCR1
+     C                     ENDIF                           elktid=termid
+     C                     ENDDO                           n96
+    šC*
+     C   96                EXSR WRTLCK                     write ecmlck
+    šC*
+    šC** screen two
+    šC*
+    ˜C           SCR2      TAG
+     C                     EXFMTSCRN2
+     C                     MOVEL*BLANK    ERROR
+     C                     MOVEA'0'       *IN,21
+    šC*
+    šC** cmd 01 = return
+    šC*
+     C   KA                DO
+     C                     UNLCKECMMBR                     unlck ecmmbr
+     C                     UNLCKCUSINF                     unlck cusinf
+     C                     UNLCKARCUST                     unlck arcust
+    šC*
+    šC** to delete ecmlck
+    šC*
+     C           MBRSHP    CHAINECMLCK               94
+     C  N94                DELETRECMLCK                    del ecmlck
+    šC*
+     C                     GOTO START
+     C                     ENDDO                           ka
+    šC*
+    šC** to validate business name
+    šC*
+     C           INBUSN    IFEQ *BLANK
+     C                     SETON                     21
+     C                     MOVELERR,5     ERROR
+     C                     GOTO SCR2
+     C                     ENDIF                           inbusn=' '
+    šC*
+     C  NKG                GOTO SCR2                       nkg
+    šC*
+    šC** cmd 07 = accept (at screen two)
+    šC*
+     C   KG                DO
+     C                     TIME           TTIME   60       current time
+    šC*
+    šC** to update ecmmbr
+    šC*
+     C           MBRSHP    CHAINECMMBR               93
+     C  N93                DO
+     C                     EXSR WRTMLG                     write ecmmlg
+    šC*
+     C                     MOVEL*BLANK    EMBNAM           name
+     C                     MOVELINBUSN    EMBNAM           name
+     C                     Z-ADDDATYMD    EMBUDT           updated date
+     C                     Z-ADDTTIME     EMBUTI           updated time
+     C                     Z-ADDUSERNO    EMBUID           updated by
+     C                     UPDATRECMMBR                    upd ecmmbr
+    šC*
+     C           MBRSHP    SETLLMKTCID
+     C           MBRSHP    READEMKTCID                   92
+     C           *IN92     DOWEQ'0'
+     C                     Z-ADDDATYMD    CIDUDT           updated date
+     C                     Z-ADDTTIME     CIDUTI           updated time
+     C                     Z-ADDUSERNO    CIDUIP           updated by
+     C                     UPDATRMKTCID                    upd mktcid
+    šC*
+    šC** to update source type = 'b' (cusinf & arcust)
+    šC*
+     C           CIDSRC    IFEQ 'B'
+    šC*
+    šC** to update cusinf
+    šC*
+     C           CIDREF    CHAINCUSINF               91
+     C  N91                DO
+     C                     MOVEL*BLANK    BEFBSN 40        biz name
+     C                     MOVELCUNAME    BEFBSN           biz name
+     C                     MOVEL*BLANK    CUBUSN           biz name
+     C                     MOVELEMBNAM    CUBUSN           biz name
+     C                     MOVEL*BLANK    CUNAME           cust name
+     C                     MOVELEMBNAM    CUNAME           cust name
+     C                     MOVEL*BLANK    CUUNAM           updated by
+     C                     MOVELUSERID    CUUNAM           updated by
+     C                     Z-ADDCURCEN    CUUPCN           updated cent
+     C                     Z-ADDCURYMD    CUUPDT           updated date
+     C                     UPDATRCUSINF                    upd cusinf
+     C                     ENDDO                           n91
+    šC*
+    šC** to update arcust
+    šC*
+     C           CIDREF    CHAINARCUST               90
+     C  N90                DO
+     C                     MOVEL*BLANK    CSBUSN           biz name
+     C                     MOVELEMBNAM    CSBUSN           biz name
+     C                     Z-ADDCURCEN    CSCDCN           last chg cnt
+     C                     Z-ADDCURYMD    CSCDAT           last chg dte
+     C                     UPDATRARCUST                    upd arcust
+     C                     ENDDO                           n90
+    šC*
+    šC** to write chglog records
+    šC*
+     C                     MOVEL*BLANK    LBF              log bef cust
+     C                     MOVEL*BLANK    LBF,1            biz name
+     C                     MOVELBEFBSN    LBF,1            biz name
+    šC*
+     C                     MOVEL*BLANK    LAF              log aft cust
+     C                     MOVEL*BLANK    LAF,1            biz name
+     C                     MOVELEMBNAM    LAF,1            biz name
+    šC*
+     C           1         DO   1         A       10       counter
+     C           LBF,A     IFNE LAF,A
+     C                     MOVEL*BLANK    LOGKEY           file key
+     C                     MOVELCIDREF    LOGKEY           file key
+    šC*
+     C                     CALL 'CHG001'
+     C                     PARM 'ARCUST'  LOGFIL 10        file name
+     C                     PARM           LOGKEY 15        file key
+     C                     PARM           FLD,A   6        field name
+     C                     PARM 'ECM717'  LOGPGM 10        program name
+     C                     PARM           LBF,A  40        before
+     C                     PARM           LAF,A  40        after
+     C                     ENDIF                           lbf,a<>laf,a
+     C                     ENDDO                           1 do 1 a
+    šC*
+     C                     MOVEL*BLANK    CUSNUM  9        customer #
+     C                     MOVE CIDREF    CUSNUM           customer #
+     C                     MOVEL*BLANK    USRNUM  5        user #
+     C                     MOVE USERNO    USRNUM           user #
+     C                     CALL 'ARR921CL'
+     C                     PARM           CUSNUM           customer #
+     C                     PARM           USRNUM           user #
+     C                     PARM 'ECM'     MODULE  3        module name
+     C                     PARM           CMPLIB           company name
+     C                     ENDIF                           cidsrc='b'
+    šC*
+     C           MBRSHP    READEMKTCID                   92
+     C                     ENDDO                           *in92='0'
+     C                     ENDDO                           n93
+    šC*
+     C                     UNLCKECMMBR                     unlck ecmmbr
+     C                     UNLCKMKTCID                     unlck mktcid
+     C                     UNLCKCUSINF                     unlck cusinf
+     C                     UNLCKARCUST                     unlck arcust
+    šC*
+    šC** to delete ecmlck
+    šC*
+     C           MBRSHP    CHAINECMLCK               89
+     C  N89                DELETRECMLCK                    del ecmlck
+     C                     ENDDO                           kg
+    šC*
+    ˜C           END       TAG
+     C                     SETON                     LR
+    šC*
+    šC*****************************************************************
+    šC** wrtlck - to write ecmlck                                    **
+    šC*****************************************************************
+     C           WRTLCK    BEGSR
+    šC*
+     C                     Z-ADDMBRSHP    ELKNUM           membership #
+     C                     MOVEL*BLANK    ELKTID           terminal id
+     C                     MOVELTERMID    ELKTID           terminal id
+     C                     MOVEL*BLANK    ELKPGM           program id
+     C                     MOVEL'ECM717'  ELKPGM           program id
+     C                     Z-ADDDATYMD    ELKDAT           locked date
+     C                     TIME           ELKTIM           locked time
+     C                     Z-ADDUSERNO    ELKUID           locked by
+     C                     WRITERECMLCK                    write ecmlck
+    šC*
+     C                     ENDSR                           wrtlck
+    šC*****************************************************************
+    šC** wrtmlg - to write ecmmlg                                    **
+    šC*****************************************************************
+     C           WRTMLG    BEGSR
+    šC*
+     C                     Z-ADDEMBNUM    EMLNUM           membership #
+     C                     MOVEL*BLANK    EMLTYP           cust type
+     C                     MOVELEMBTYP    EMLTYP           cust type
+     C                     Z-ADDEMBDGP    EMLDGP           disc group
+     C                     MOVEL*BLANK    EMLTTL           title
+     C                     MOVELEMBTTL    EMLTTL           title
+     C                     MOVEL*BLANK    EMLFNM           first name
+     C                     MOVELEMBFNM    EMLFNM           first name
+     C                     MOVEL*BLANK    EMLMNM           middle name
+     C                     MOVELEMBMNM    EMLMNM           middle name
+     C                     MOVEL*BLANK    EMLLNM           last name
+     C                     MOVELEMBLNM    EMLLNM           last name
+     C                     MOVEL*BLANK    EMLOTR           other name
+     C                     MOVELEMBOTR    EMLOTR           other name
+     C                     MOVEL*BLANK    EMLNAM           name
+     C                     MOVELEMBNAM    EMLNAM           name
+     C                     MOVEL*BLANK    EMLAD1           address 1
+     C                     MOVELEMBAD1    EMLAD1           address 1
+     C                     MOVEL*BLANK    EMLAD2           address 2
+     C                     MOVELEMBAD2    EMLAD2           address 2
+     C                     MOVEL*BLANK    EMLAD3           address 3
+     C                     MOVELEMBAD3    EMLAD3           address 3
+     C                     MOVEL*BLANK    EMLCTY           country
+     C                     MOVELEMBCTY    EMLCTY           country
+     C                     MOVEL*BLANK    EMLPST           postal code
+     C                     MOVELEMBPST    EMLPST           postal code
+     C                     MOVEL*BLANK    EMLTLH           home tel #
+     C                     MOVELEMBTLH    EMLTLH           home tel #
+     C                     MOVEL*BLANK    EMLTLF           office tel #
+     C                     MOVELEMBTLF    EMLTLF           office tel #
+     C                     MOVEL*BLANK    EMLTLO           other tel #
+     C                     MOVELEMBTLO    EMLTLO           other tel #
+     C                     MOVEL*BLANK    EMLPGR           pager/hp #
+     C                     MOVELEMBPGR    EMLPGR           pager/hp #
+     C                     MOVEL*BLANK    EMLMAL           email addr
+     C                     MOVELEMBMAL    EMLMAL           email addr
+     C                     MOVEL*BLANK    EMLGEN           gender code
+     C                     MOVELEMBGEN    EMLGEN           gender code
+     C                     MOVEL*BLANK    EMLMAG           marital sts
+     C                     MOVELEMBMAG    EMLMAG           marital sts
+     C                     MOVEL*BLANK    EMLRAC           race code
+     C                     MOVELEMBRAC    EMLRAC           race code
+     C                     MOVEL*BLANK    EMLOCC           occupation
+     C                     MOVELEMBOCC    EMLOCC           occupation
+     C                     MOVEL*BLANK    EMLNIC           nric/fin #
+     C                     MOVELEMBNIC    EMLNIC           nric/fin #
+     C                     Z-ADDEMBDOB    EMLDOB           birth date
+     C                     MOVEL*BLANK    EMLNTL           nationality
+     C                     MOVELEMBNTL    EMLNTL           nationality
+     C                     MOVEL*BLANK    EMLCTZ           citizenship
+     C                     MOVELEMBCTZ    EMLCTZ           citizenship
+     C                     MOVELEMBSTS    EMLSTS           mbrship sts
+     C                     MOVEL*BLANK    EMLCIP           updated ip
+     C                     MOVELEMBUIP    EMLCIP           updated ip
+     C                     Z-ADDEMBUDT    EMLCDT           prv upd date
+     C                     Z-ADDEMBUTI    EMLCTI           prv upd time
+     C                     Z-ADDEMBUID    EMLCID           prv upd by
+     C                     MOVEL'C'       EMLMOD           record type
+     C                     MOVEL*BLANK    EMLEMS           email status
+     C                     MOVELEMBEMS    EMLEMS           email status
+     C                     MOVEL*BLANK    EMLSMS           snail mail
+     C                     MOVELEMBSMS    EMLSMS           snail mail
+     C                     WRITERECMMLG                    write ecmmlg
+    šC*
+     C                     ENDSR                           wrtmlg
+    šC*****************************************************************
+** ERR 8901234567890123456789012345678901234567890123456789012345
+                  Invalid Customer no. entered.                      01
+          Only Business Customer can be maintained here.             02
+                This Number is no longer in use.                     03
+Member is currently in use by                                        04
+                       Name must be entered.                         05
+** FLD
+CSBUSN

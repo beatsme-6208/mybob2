@@ -1,0 +1,402 @@
+    šH*****************************************************************
+    šH* PROGRAM     : ARR985
+    šH* Created On  : 9 March 2011
+    šH* Created By  : TeeCH
+    šH* Description : AR Customer Credit Limit Override Listing
+    šH*****************************************************************
+    šH* Modified On : 20/04/2015                                      *
+    šH* Modified By : Chua Ee Shan                                    *
+    šH* Modification: to add without credit limit option              *
+    šH*****************************************************************
+    šH* Modified On : 28/07/2026                                      *
+    šH* Modified By : Chua Ee Shan                                    *
+    šH* Modification: to add customer status option                   *
+    šH*****************************************************************
+     FARR985FMCF  E                    WORKSTN
+     FMENUCTL IF  E                    DISK                           UC
+     F*BLSTR  IF  E           K        DISK
+     FMENUPRF IF  E           K        DISK
+     F*CHUAL  IF  E           K        DISK
+     F*RKCRL  UF  E           K        DISK                      A
+     E*****************************************************************
+     E                    ERR     1  22 60                ERROR MESSAGES
+     I*****************************************************************
+    šI** User Id
+     I           SDS
+     I                                      254 263 USERID
+     I            DS
+     I                                        1   80TEMDAT
+     I                                        1   60TEMMM
+     I                                        7   80TEMDD
+     C*****************************************************************
+     C           *ENTRY    PLIST
+     C                     PARM           WFRDT   80       Date From
+     C                     PARM           WTODT   80       Date To
+     C                     PARM           WTYPE   1        Item YM
+     C                     PARM           LMTYN            w/wout limit
+     C                     PARM           STSSEL           status sel
+     C                     PARM           WRUNDT  60       run at date
+     C                     PARM           WRUNTM           run at time
+     C                     PARM           CANCOD  2        Cancel/Accep
+      *
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+     C*
+     C           USERID    CHAINMENUPRF              97
+     C  N97                Z-ADDMENUSR    INUSR#  50
+     C   97                Z-ADD0         INUSR#
+      *
+     C                     EXSR INIT
+    ˜C           START     TAG
+     C                     EXFMTSCRN1
+     C                     MOVE *BLANKS   ERROR
+     C                     SETOF                     2123
+     C                     MOVEA'00000000'*IN,21
+     C                     MOVEA'0'       *IN,29
+    šI* Cmd 01 = Return
+     C           *INKA     IFEQ '1'
+     C                     MOVE 'KA'      CANCOD
+     C                     GOTO ENDPGM
+     C                     ENDIF
+    šC*
+    šC* Validate report date from
+     C                     Z-ADD0         ZFRDT   80
+     C           WFRDT     IFEQ *ZERO
+     C                     MOVELERR,9     ERROR
+     C                     SETON                     23
+     C                     GOTO START
+     C                     ENDIF
+     C                     CALL 'DAT507'
+     C                     PARM WFRDT     INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C           ZFRDT     PARM           OTDATE  80        DMY
+     C*
+    šC*  In valid DDMMYYYY format
+     C                     MOVEL*BLANKS   ERRFDT
+     C                     CALL 'SGM525'
+     C                     PARM WFRDT     INDATE  80       DMY
+     C                     PARM           ERRFDT  1
+     C           ERRFDT    IFEQ 'Y'
+     C                     MOVELERR,10    ERROR
+     C                     SETON                     23
+     C                     GOTO START
+     C                     ENDIF
+    šC*  in valid year range
+     C                     MOVEL*BLANKS   ERRFDT
+     C                     CALL 'DAT506'
+     C                     PARM WFRDT     INDATE  80       DMY
+     C                     PARM           ERRFDT  1
+     C                     PARM           ERROR
+     C           ERRFDT    IFEQ 'Y'
+     C                     SETON                     23
+     C                     GOTO START
+     C                     ENDIF
+    šC*
+    šC* Validate report date from < system date
+     C           ZFRDT     IFGT SYSDAT
+     C                     MOVELERR,17    ERROR
+     C                     SETON                     23
+     C                     GOTO START
+     C                     ENDIF
+    šC*
+    šC* Validate report date to
+     C                     Z-ADD0         ZTODT   80
+     C           WTODT     IFEQ *ZERO
+     C                     MOVELERR,11    ERROR
+     C                     SETON                     24
+     C                     GOTO START
+     C                     ENDIF
+     C                     CALL 'DAT507'
+     C                     PARM WTODT     INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C           ZTODT     PARM           OTDATE  80        DMY
+     C*
+    šC*  In valid DDMMYYYY format
+     C                     MOVEL*BLANKS   ERRFDT
+     C                     CALL 'SGM525'
+     C                     PARM WTODT     INDATE  80       DMY
+     C                     PARM           ERRFDT  1
+     C           ERRFDT    IFEQ 'Y'
+     C                     MOVELERR,12    ERROR
+     C                     SETON                     24
+     C                     GOTO START
+     C                     ENDIF
+    šC*  in valid year range
+     C                     MOVEL*BLANKS   ERRFDT
+     C                     CALL 'DAT506'
+     C                     PARM WTODT     INDATE  80       DMY
+     C                     PARM           ERRFDT  1
+     C                     PARM           ERROR
+     C           ERRFDT    IFEQ 'Y'
+     C                     SETON                     24
+     C                     GOTO START
+     C                     ENDIF
+    šC*
+    šC* Validate report date to   < system date
+     C*          ZTODT     IFGT SYSDAT
+     C*                    MOVELERR,18    ERROR
+     C*                    SETON                     24
+     C*                    GOTO START
+     C*                    ENDIF
+    šC*
+    šC* Validate report date from < date to
+     C           ZTODT     IFLT ZFRDT
+     C                     MOVELERR,13    ERROR
+     C                     SETON                     2324
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C           MODEA     IFEQ *BLANK
+     C           MODEB     ANDEQ*BLANK
+     C           MODEC     ANDEQ*BLANK
+     C                     SETON                     252627
+     C                     MOVELERR,19    ERROR
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C           MODEA     IFNE *BLANK
+     C           MODEB     ANDNE*BLANK
+     C                     SETON                     2526
+     C                     MOVELERR,20    ERROR
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C           MODEA     IFNE *BLANK
+     C           MODEC     ANDNE*BLANK
+     C                     SETON                     2527
+     C                     MOVELERR,20    ERROR
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C           MODEB     IFNE *BLANK
+     C           MODEC     ANDNE*BLANK
+     C                     SETON                     2627
+     C                     MOVELERR,20    ERROR
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C** to validate with or without credit limit option
+     C*
+     C           LMTYN     IFNE 'W'
+     C           LMTYN     ANDNE'O'
+     C                     SETON                     28
+     C                     MOVELERR,21    ERROR
+     C                     GOTO START
+     C                     ENDIF                           lmtyn<>w&o
+     C*
+     C** to validate customer status selection option
+     C*
+     C           STSSEL    IFNE *BLANK
+     C           STSSEL    IFNE 'A'
+     C           STSSEL    ANDNE'D'
+     C                     SETON                     29
+     C                     MOVELERR,22    ERROR
+     C                     GOTO START
+     C                     ENDIF                           stssel<>a&d
+     C                     ENDIF                           stssel<>' '
+     C*
+     C*To validate schedule date/time
+    šC** to skip validation if run at date & time are zero
+    šC*
+     C                     Z-ADD0         WRUNCN  10       run at cent
+     C                     Z-ADD0         WRUNDT  60       run at date
+     C           WWRUND    IFEQ 0
+     C           WRUNTM    ANDEQ0
+     C                     GOTO SKIP
+     C                     ENDIF                           wwrund=0
+    šC*
+    šC** to validate run at date
+    šC*
+     C           WWRUND    IFEQ 0
+     C                     SETON                     31
+     C                     MOVELERR,5     ERROR
+     C                     GOTO START
+     C                     ELSE                            wwrund<>0
+    šC*
+     C                     CALL 'DAT505'
+     C                     PARM 0         WRUNCN           run at cent
+     C                     PARM 0         WRUNDT           run at date
+     C                     PARM           WWRUND           run at date
+    šC*
+     C                     CALL 'IDATE'
+     C                     PARM           WRUNDT           run at date
+     C                     PARM *BLANK    ERRYN   1        error y/n?
+     C                     PARM 'SYS'     WNFORM           in format
+     C           ERRYN     IFEQ 'Y'
+     C                     SETON                     31
+     C                     MOVELERR,5     ERROR
+     C                     GOTO START
+     C                     ENDIF                           erryn='y'
+     C                     ENDIF                           WWrund=0
+    šC*
+    šC** to validate run at date year
+    šC*
+     C                     CALL 'DAT506'
+     C                     PARM           WWRUND           run at date
+     C                     PARM *BLANK    XERROR  1        error y/n?
+     C                     PARM *BLANK    ERRMSG 34        error msg
+     C           XERROR    IFEQ 'Y'
+     C                     MOVELERRMSG    ERROR
+     C                     SETON                     31
+     C                     GOTO START
+     C                     ENDIF                           xerror='y'
+    šC*
+     C                     Z-ADD0         SCHCEN  10       run at cent
+     C                     Z-ADD0         SCHDAT  60       run at date
+     C                     CALL 'DATCHG'
+     C                     PARM WRUNDT    WNDATE  60       in date
+     C                     PARM 'SYS'     WNFORM  3        in format
+     C                     PARM 'YMD'     OTFORX  3        out format
+     C           SCHDAT    PARM 0         OTDATX  60       out date
+     C           SCHCEN    PARM 0         OTCENT  10       out century
+    šC*
+    šC** to validate run at date <= current date
+    šC*
+     C           SCHCEN    IFLT XCENT
+     C                     SETON                     31
+     C                     MOVELERR,6     ERROR
+     C                     GOTO START
+     C                     ENDIF                           schcen<xcent
+    šC*
+     C           SCHCEN    IFEQ XCENT
+     C           SCHDAT    ANDLTXDATE
+     C                     SETON                     31
+     C                     MOVELERR,6     ERROR
+     C                     GOTO START
+     C                     ENDIF                           schcen=xcent
+    šC*
+    šC** To validate run at time
+    šC*
+     C           WRUNTM    IFEQ 0
+     C                     SETON                     32
+     C                     MOVELERR,7     ERROR
+     C                     GOTO START
+     C                     ENDIF                           wruntm=0
+    šC*
+     C           WRUNTM    IFLT 0
+     C           WRUNTM    ORGT 235959
+     C                     SETON                     32
+     C                     MOVELERR,8     ERROR
+     C                     GOTO START
+     C                     ENDIF                           wruntm<0
+    šC*
+     C           WRUNTM    DIV  100       XMINUT  20       minutes
+     C                     Z-ADDWRUNTM    XSECND  20       seconds
+    šC*
+     C           XMINUT    IFGT 59
+     C                     SETON                     32
+     C                     MOVELERR,8     ERROR
+     C                     GOTO START
+     C                     ENDIF                           xminut>59
+    šC*
+     C           XSECND    IFGT 59
+     C                     SETON                     32
+     C                     MOVELERR,8     ERROR
+     C                     GOTO START
+     C                     ENDIF                           xsecnd>59
+    šC*
+     C                     TIME           QTIME   60       system time
+     C           SCHCEN    IFEQ XCENT
+     C           SCHDAT    ANDEQXDATE
+     C           WRUNTM    ANDLTQTIME
+     C                     SETON                     32
+     C                     MOVELERR,8     ERROR
+     C                     GOTO START
+     C                     ENDIF                           schcen=xcent
+    šC*
+    ˜C           SKIP      TAG
+ ˆ    *
+     C  NKG                GOTO START
+     C*
+     C                     CALL 'ARR987'
+     C                     PARM           WFRDT
+     C                     PARM           WTODT
+     C                     PARM           CMDKY1  2
+ces  C                     PARM           LMTYN
+ces  C                     PARM           STSSEL
+     C*
+     C           CMDKY1    IFEQ 'KG'
+     C                     MOVE 'KG'      CANCOD
+     C                     ELSE
+     C                     MOVE 'KA'      CANCOD
+     C                     ENDIF
+     C*
+     C           MODEA     IFNE *BLANK
+     C                     MOVEL'1'       WTYPE
+     C                     ENDIF
+     C           MODEB     IFNE *BLANK
+     C                     MOVEL'2'       WTYPE
+     C                     ENDIF
+     C           MODEC     IFNE *BLANK
+     C                     MOVEL'3'       WTYPE
+     C                     ENDIF
+     C*
+     C                     GOTO ENDPGM
+ ˆ    *
+ ˆ   C           ENDPGM    TAG
+     C                     SETON                     LR
+     C                     RETRN
+ ˆ    *****************************************************************
+ ˆ    * INIT - Initialise all variable
+ ˆ    *****************************************************************
+     C           INIT      BEGSR
+ ˆ   C*
+    šC** to retrieve current system date
+    šC*
+     C                     CALL 'DATGET'
+     C                     PARM 0         QDATE   60       system date
+    šC*
+     C                     Z-ADD0         XCENT   10       system cent
+     C                     Z-ADD0         XDATE   60       system date
+    šC*
+     C                     CALL 'DATCHG'
+     C                     PARM QDATE     XNDATE  60       in date
+     C                     PARM 'SYS'     XNFORM  3        in format
+     C                     PARM 'YMD'     OTFORX  3        out format
+     C           XDATE     PARM 0         OTDATX  60       out date
+     C           XCENT     PARM 0         OTCENT  10       out century
+    šC* Get the screen system date with the century inclusive
+     C                     CALL 'DAT508'
+     C                     PARM           SCDATE           With Century
+     C*
+     C                     Z-ADD0         SYSDAT  80
+     C                     CALL 'DAT507'
+     C                     PARM SCDATE    INDATE  80
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C           SYSDAT    PARM           OTDATE  80       YYYYMMDD    d
+     C*
+     C                     Z-ADD0         WSYSYM  60
+     C           SYSDAT    DIV  100       WSYSYM
+     C*
+     C                     Z-ADD0         WFRDT
+     C                     Z-ADD0         WTODT
+     C*
+     C                     ENDSR
+ ˆ   C*****************************************************************
+** ERR
+                School selected does not exist.             01
+   You are not authorised to access this school.            02
+       At least one report must be selected.                03
+                   Please use 'X' only                      04
+                Invalid Run at Date entered.                05
+         Run at Date cannot be before Current Date.         06
+   Run at Time can only be 0 if the Run at Date is blank.   07
+               Invalid Run at Time entered.                 08
+   Date from must not be blank !                            09
+   Date from must be in DDMMYYYY format.                    10
+   Date to must not be blank !                              11
+   Date to must be in DDMMYYYY format.                      12
+   Date from must be <= date to.                            13
+   Item month must not be blank !                           14
+   Item month must be in YYYYMM format.                     15
+   Item month must be <= Date to month.                     16
+   Date from must be <= system date.                        17
+   Date to must be <= system date.                          18
+   At least one of the Option be selected !                 19
+          Please select one Option only !                   20
+Invalid With or Without Credit Limit option.                21
+       Invalid Customer Status option.                      22

@@ -1,0 +1,172 @@
+     F**************************************************************
+     F*  JDA SOFTWARE SERVICES                                     *
+     F*                                                            *
+     F*  PROGRAM NAME : AP0515                                     *
+     F*  PROGRAM USE  : A/P Matching Hash total override audit     *
+     F*                   File inquiry.                            *
+     F*  WRITTEN BY   : STACEY ROBINSON                            *
+     F*  DATE WRITTEN : SEPTEMBER 20, 1990                         *
+     F*                                                            *
+     F**************************************************************
+     F* Modified On  : 18/02/1999                                  *
+     F* Modified By  : Chua Ee Shan                                *
+     F* Modification : to display dates in dd/mm/yyyy format       *
+     F**************************************************************
+     FAP0515FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN2
+     FMENUCTL IF  E                    DISK                           UC
+     FAPUAUD  IF  E           K        DISK
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+     C*****************************************************************
+     C*
+     C                     Z-ADD13        SCRNSZ  30       SCREEN SIZE
+     C*
+     C           *LIKE     DEFN AINUM     INNUMX
+     C           *LIKE     DEFN AIINV     ININVX
+     C           *LIKE     DEFN AITYPE    TTYPE
+     C                     MOVE 1         TTYPE
+     C*
+     C                     OPEN MENUCTL                    OPEN AND
+     C           1         CHAINMENUCTL              99    READ ONCE
+     C                     CLOSEMENUCTL                    ONLY-TITLES
+     C*
+     C                     Z-ADD0         SYSDAT
+     C                     CALL 'DATE10'
+     C                     PARM 0         SYSDAT
+     C*
+     C                     CALL 'GETCMP'
+     C                     PARM           MENCMP  30
+     C*
+     C           MENCMP    IFEQ 999
+     C                     SETOF                     41
+     C                     Z-ADD0         INCMP
+     C                     ELSE
+     C                     SETON                     41
+     C                     Z-ADDMENCMP    INCMP
+     C                     END
+     C*
+     C                     EXSR NEWOPT                     POSITION AT
+     C*                                                    BEG/FILE
+     C           START     TAG
+     C                     WRITESCRN3                      BOTTOM/SCRN
+     C                     EXFMTSCRN1                      SCRN1/CNTRL
+     C   KA                GOTO END                        CMD 01-END
+     C*
+     C                     Z-ADDSFLLOC    SFSTRT           START DISPLY
+     C*
+     C*----- A/P Vendor Search
+     C*
+     C   KC                DO
+     C                     Z-ADDINNUM     INNUMX
+     C                     CALL 'AP0002CL'
+     C                     PARM           TTYPE
+     C                     PARM           INNUMX
+     C           INNUMX    IFNE INNUM
+     C                     Z-ADDINNUMX    INNUM
+     C                     SETON                     02
+     C                     END
+     C                     END
+     C*
+     C*----- Invoice search
+     C   KE                DO
+     C                     Z-ADDINCMP     CMPNY   30
+     C                     Z-ADDINNUM     INNUMX
+     C                     MOVE ININV     ININVX
+     C                     CALL 'AP0112'
+     C                     PARM           CMPNY
+     C                     PARM           TTYPE
+     C                     PARM           INNUMX
+     C                     PARM           ININVX
+     C           INNUMX    IFNE INNUM
+     C           ININVX    ORNE ININV
+     C                     Z-ADDINNUMX    INNUM
+     C                     MOVE ININVX    ININV
+     C                     SETON                     02
+     C                     END
+     C                     END
+     C*
+     C*-------------------------------------------------------
+     C* NEW SEARCH FIELD ENTERED?
+     C*
+     C* INDICATOR 02 - ONE OR MORE FIELDS ON SCRN1 CHANGED.
+     C*
+     C   02                DO                              02 = CHG ON SCR
+     C                     EXSR NEWOPT                     RESET FILE
+     C                     GOTO START
+     C                     END
+     C*
+     C*-------------------------------------------------------
+     C* ROLLUP KEY ACTIVATED, LOAD NEXT PAGE
+     C*
+     C* INDICATOR 03 MEANS THE ROLLUP KEY WAS PRESSED AND SUB-FILE
+     C* WAS FULL, THEREFORE, FILL UP ANOTHER SUBFILE PAGE.
+     C*
+     C   03                DO
+     C                     EXSR LDSFLE
+     C                     GOTO START
+     C                     END
+     C*
+     C*-------------------------------------------------------
+     C* SEE IF THERE WAS A SELECTION (IF SUBFILE NOT EMPTY)
+     C*
+     C  N51                GOTO START                       NO DETAIL
+     C*-------------------------------------------------------
+     C*
+     C                     GOTO START
+     C*
+     C           END       TAG
+     C                     SETON                     LR
+     C                     RETRN
+     C*****************************************************************
+     C* A NEW SELECTION OPTION WAS SPECIFIED SO GO AND REDISPLAY THE
+     C* SUBFILE
+     C*
+     C           NEWOPT    BEGSR
+     C*
+     C                     Z-ADD0         RRN     50
+     C                     Z-ADD0         SAVRRN  50
+     C                     SETON                     50    CLEAR SUBFILE
+     C                     WRITESCRN1
+     C                     SETOF                     505155
+     C*
+     C* SET THE FILE AT THE INPUTTED RECORD
+     C*
+     C           KEYAUD    SETLLAPUAUD
+     C*
+     C*    LOAD ONE PAGE OF SUBFILE
+     C*
+     C                     EXSR LDSFLE
+     C*
+     C                     ENDSR
+     C********************************************************************
+     C* LDSFLE - LOAD ONE PAGE OF SUBFILE.                               *
+     C********************************************************************
+     C           LDSFLE    BEGSR
+     C*
+     C                     Z-ADDSAVRRN    RRN
+     C           1         DO   SCRNSZ
+     C*
+     C           KEYAUD    KLIST
+     C                     KFLD           INCMP
+     C                     KFLD           TTYPE
+     C                     KFLD           INNUM
+     C                     KFLD           ININV
+     C*
+     C           READER    TAG
+     C                     SETOF                     55
+     C                     READ APUAUD                   55
+     C  N55                DO
+     C*
+     C  N51                SETON                     51
+     C                     ADD  1         RRN
+     C*
+     C                     WRITESCRN2
+     C                     END
+     C  N55                END
+     C*
+     C                     Z-ADDRRN       SFSTRT
+     C                     Z-ADDRRN       SAVRRN
+     C*
+     C                     ENDSR
+     C*****************************************************************

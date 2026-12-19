@@ -1,0 +1,602 @@
+    šH****************************************************************
+    šH*  CREATED  ON :  18/06/93                                     *
+    šH*  PROGRAMMER  :  NG YEN HING                                  *
+    šH*  YAMAHA REQ  :  Y09002                                       *
+    šH*  NOTES       :  A/R JOURNAL HEADER                           *
+    šH****************************************************************
+    šH*  MODIFIED ON :  17th Oct 1994                                *
+    šH*  MODIFIED BY :  Jacinta Kong                                 *
+    šH*  NOTES       :  Check that Journal Date entered must not be  *
+    šH*                 less than Current G/L Period                 *
+    šH****************************************************************
+    šH* Modified On   : 18 Jan 95                                    *
+    šH* Modified By   : Lee Lay Eng                                  *
+    šF* YAMAHA Req    : 960170                                       *
+    šH* Modification  : To display the description of reason code    *
+    šH*                 and remove Company Number.                   *
+    šH****************************************************************
+    šH** Modified On  : 13/10/1998                                   **
+    šH** Modified By  : Chua Ee Shan                                 **
+    šH** Modification : display/input dates in dd/mm/yyyy format;    **
+    šH**              : to validate year range                       **
+    šH****************************************************************
+    šH** Modified On  : 30/03/2005                                   **
+    šH** Modified By  : Chua Ee Shan                                 **
+    šH** Modification : to block foreign currency journals           **
+    šH****************************************************************
+    šH** Modified On  : 12/08/2014                                   **
+    šH** Modified By  : Chua Ee Shan                                 **
+    šH** Modification : to call GL0566 for Narration maintenance     **
+    šH*****************************************************************
+    šH** Modified On  : 02/10/2014                                   **
+    šH** Modified By  : Chua Ee Shan                                 **
+    šH** Modification : to pass description to Narration maintenance **
+    šH*****************************************************************
+    šH** Modified On  : 04/11/2014                                   **
+    šH** Modified By  : Chua Ee Shan                                 **
+    šH** Modification : to prompt department/location & reason text  **
+    šH**              : if reason code entered is bounced/invalid    **
+    šH**              : cheque                                       **
+    šH*****************************************************************
+     FARR851FMCF  E                    WORKSTN
+     FARCNRS  IF  E           K        DISK
+     FARJRND  UF  E           K        DISK
+     FARJRNH  UF  E           K        DISK
+ces  FARJRNX  IF  E           K        DISK
+ces  FARJRNZ  UF  E           K        DISK                      A
+     FGLCNTL  IF  E           K        DISK
+     FGLJNAR  UF  E           K        DISK
+     FMENUCTL IF  E                    DISK                           UC
+     FMENUPRF IF  E           K        DISK                           UC
+    šE****  Array Specifications  *************************************
+ces  E                    MSG     1  14 60               Error Messages
+    šI****  Input Specifications  *************************************
+     I            DS
+     I                                        1   40XYRMM
+     I                                        5   60XENDAY
+     I                                        1   60XENDDT
+     I            DS
+     I                                        1   10XCCENT
+     I                                        2   50XYRMTH
+     I                                        6   70XDAY
+     I                                        1   70XBEGDT
+     I            DS
+     I                                        1   10XJRCEN
+     I                                        2   70XJRDTE
+     I                                        1   70XJRDAT
+    šI** user id
+     I           SDS
+     I                                      254 263 USERID
+    šC****  Calculation Specifications  *******************************
+     C           *LIKE     DEFN JRNUMB    INJRN#
+     C           *LIKE     DEFN JRNUMB    JRNBR
+     C           *LIKE     DEFN JRDATE    STDATE
+     C           *LIKE     DEFN OTCENT    STCENT
+     C*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+     C*
+     C                     Z-ADD0         XCENT   10
+     C                     Z-ADD0         XDATE   60
+     C                     Z-ADD0         XXDATE  60
+     C* Get System Date
+     C                     CALL 'DATGET'
+     C                     PARM           XXDATE  60       DMY(Sys format)
+     C*
+     C                     CALL 'DATCHG'
+     C                     PARM           XXDATE           In Date
+     C                     PARM 'SYS'     INFORM           Format In
+     C                     PARM 'YMD'     OTFORM           Format Out
+     C           XDATE     PARM           OUTDAT           Out Date
+     C           XCENT     PARM           OTCENT           Out CENTRY
+     C*
+ces--C                     Z-ADD0         SYSDAT
+ |   C                     CALL 'DATE10'
+ces--C                     PARM 0         SYSDAT
+    šC*
+ces--C                     Z-ADD0         CUYYMD  80       current yymd
+ |   C                     CALL 'DAT507'
+ |   C                     PARM SYSDAT    INDAT   80       in date
+ |   C                     PARM 'DMY'     INFORM           in format
+ |   C                     PARM 'YMD'     OTFORM           out format
+ces--C           CUYYMD    PARM 0         OTDATE  80       out date
+    šC*
+ces-šC** to retrieve user no.
+ |  šC*
+ |   C                     Z-ADD0         USERNO  50       user #
+ |   C                     OPEN MENUPRF
+ |   C           USERID    CHAINMENUPRF              99
+ |   C  N99                Z-ADDMENUSR    USERNO           user #
+ces- C                     CLOSEMENUPRF
+     C*
+     C*----- Show the prompt screen
+   ˜ C           TAG01     TAG
+     C                     EXFMTSCRN1
+     C                     MOVEL*BLANKS   ERROR
+     C                     SETOF                     21
+     C*
+     C* CMD 01 = END
+     C   KA                GOTO END
+     C*
+     C* CMD 03 = SEARCH AR JOURNAL
+   --C   KC                DO
+  |  C                     CALL 'ARR852'
+  |  C                     PARM           INJRN#
+  |  C                     PARM 'A'       STATUS  1
+  |  C*
+  | -C           INJRN#    IFNE 0
+  || C                     Z-ADDINJRN#    INNUMB
+  | -C                     ENDIF
+   --C                     ENDDO
+     C*
+     C* CMD 09 = Add Journal No.
+    -C   KI                DO
+   | C                     CALL 'ARR853'
+   | C                     PARM           JRNBR
+   | C                     Z-ADDJRNBR     INNUMB
+   | C           INNUMB    CHAINARJRNH               99
+   | C                     SETON                     10
+    -C                     ENDDO                           KI
+     C*
+     C*---- ROLL FORWARD
+   --C   88                DO
+  |  C                     SETOF                     55
+  |  C                     READ ARJRNH              N    55
+  | -C           *IN55     IFEQ '1'
+  || C                     Z-ADD0         INNUMB
+  || C           INNUMB    SETLLARJRNH
+  || C                     READ ARJRNH              N    55
+  | -C                     ENDIF                           *IN55
+  |  C*
+  |  C  N55                Z-ADDJRNUMB    INNUMB
+  |  C                     GOTO TAG01
+   --C                     ENDDO                           88
+     C*
+     C*---- ROLL BACKWARD
+   --C   89                DO
+  |  C                     SETOF                     55
+  |  C                     READPARJRNH                   55
+  | -C           *IN55     IFEQ '1'
+  || C                     Z-ADD99999999  INNUMB
+  || C           INNUMB    SETGTARJRNH
+  || C                     READPARJRNH                   55
+  | -C                     ENDIF                           *IN55
+  |  C*
+  |  C  N55                Z-ADDJRNUMB    INNUMB
+  |  C                     GOTO TAG01
+   --C                     ENDDO                           89
+     C*
+     C*-----VALIDATE ENTRY
+     C*-----Journal No. must not be zero
+    -C           INNUMB    IFEQ 0
+   | C                     MOVELMSG,6     ERROR
+   | C                     SETON                     21
+   | C                     GOTO TAG01
+    -C                     ENDIF
+     C*
+     C*-----Journal no. is invalid
+     C           INNUMB    CHAINARJRNH               98
+    -C           *IN98     IFEQ '1'
+   | C                     MOVELMSG,7     ERROR
+   | C                     SETON                     21
+   | C                     GOTO TAG01
+    -C                     ENDIF
+     C*
+ces--C           INNUMB    CHAINARJRNX               97
+ |   C  N97                DO
+ |   C                     SETON                     21
+ |   C                     MOVELMSG,12    ERROR
+ |   C                     GOTO TAG01
+ces--C                     ENDDO                           n97
+     C*
+     C                     MOVEL*BLANKS   JRSTAT
+     C*-----If the journal has been confirmed OR posted, display of
+     C*-----information is allowed
+    -C           JREODF    IFEQ 'I'                        ;Confirmed
+   | C                     MOVEL'Confirme'JRSTAT
+   | C                     MOVE 'd '      JRSTAT
+   | C                     SETON                     40
+    -C                     ENDIF
+     C*
+     C*-----If the journal has been posted, only display of
+     C*-----information is allowed
+    -C           JREODF    IFEQ 'P'                        ;Completed
+   | C                     MOVEL'Posted  'JRSTAT
+   | C                     SETON                     40
+    -C                     ENDIF
+     C*
+     C*-----If the status of journal is still 'Working', entry
+     C*-----of journal is allowed
+    -C           JREODF    IFEQ 'W'                        ;Working
+   | C                     MOVEL'Work    'JRSTAT
+   | C                     SETOF                     40
+    -C                     ENDIF
+     C*
+     C*======Second Screen==================================================
+     C*-----Retrieve entry
+     C                     CALL 'DATCHG'
+     C                     PARM JRDATE    INDATE           In Date
+     C                     PARM 'YMD'     INFORM           Format In
+     C                     PARM 'DMY'     OTFORM           Format Out
+     C           DOCDAT    PARM           OUTDAT           Out Date
+     C                     PARM           OTCENT           Out CENTRY
+     C*
+ces--C                     Z-ADD0         XDOCDT
+ |   C                     CALL 'DAT505'
+ |   C                     PARM           JRCENT
+ |   C                     PARM           DOCDAT  60
+ces--C                     PARM 0         XDOCDT
+     C*
+JAC  C   10                DO
+ .   C                     CALL 'GETCMP'
+ .   C                     PARM           INDCMP  30
+JAC  C                     ENDDO                           10
+     C*
+     C  N10                Z-ADDJRDCMP    INDCMP
+     C                     MOVELJRDESC    INDESC
+     C                     Z-ADDJRDRSN    INDRSN
+     C                     Z-ADDJRTAMT    INTAMT
+     C*
+    šC* To get the Reason's Description
+     C                     MOVE *BLANKS   CNDESC
+     C           JRDRSN    CHAINARCNRS               99
+     C*
+ces-šC** bounced cheque
+ |   C*
+ |   C                     SETOF                     11
+ |   C                     MOVEL*BLANK    DPTLOC
+ |   C                     MOVEL*BLANK    REASON
+ |   C           JRNUMB    CHAINARJRNZ               95
+ |   C  N95                DO
+ |   C                     SETON                     11
+ |   C                     MOVELJRZDLC    DPTLOC
+ |   C                     MOVELJRZRSN    REASON
+ces--C                     ENDDO                           n95
+     C*
+   ˜ C           TAG02     TAG
+     C*
+     C                     EXFMTSCRN2
+     C                     MOVE *BLANKS   ERROR
+     C                     MOVEA'00000000'*IN,20
+     C*
+     C* Cmd 01 = RETURN TO SCREEN 1
+     C   KA                DO
+     C*
+     C*-----F1 without pressing F7
+   --C           *INKG     IFNE '1'
+  |  C           INNUMB    CHAINARJRND               99
+  | -C   99                DO                              Not Found
+  || C           INNUMB    CHAINARJRNH               98
+  || C  N98                DELETRARJRNH
+  || C           INNUMB    CHAINARJRNZ               91
+  || C  N91                DELETRARJRNZ
+  | -C                     ENDDO                           99
+  |  C  N99                EXCPTRELJRD
+   --C                     ENDIF                           *INKG
+     C*
+     C*-----If F7 is already pressed
+     C           *INKG     IFEQ '1'
+     C           *IN30     IFEQ '0'
+     C           INNUMB    CHAINARJRND               99
+     C   99                DO
+     C           INNUMB    CHAINARJRNH               98
+     C  N98                DELETRARJRNH
+ces  C           INNUMB    CHAINARJRNZ               93
+ces  C  N93                DELETRARJRNZ
+     C                     ENDDO
+     C  N99                EXCPTRELJRD
+     C                     ENDIF
+     C                     ENDIF
+     C*
+     C                     SETOF                     10
+     C                     GOTO TAG01
+     C                     ENDDO
+     C*
+     C* CMD 3 = SEARCH REASON CODE
+     C           *LIKE     DEFN CNRSN#    INRSN
+     C   KCN40             DO
+     C                     CALL 'ARR847'
+     C                     PARM           INRSN
+     C                     PARM 'Y'       PERMIT  1
+     C           INRSN     IFNE 0
+     C                     Z-ADDINRSN     INDRSN
+     C                     ENDIF
+     C                     ENDDO
+     C*
+     C* CMD 24 = DELETE JOURNAL
+     C   KYN40             DO
+     C           INNUMB    CHAINARJRND               99
+     C           *IN99     DOWEQ'0'
+     C                     DELETRARJRND
+     C           INNUMB    CHAINARJRND               99
+     C                     ENDDO
+     C           INNUMB    CHAINARJRNH               99
+     C           *IN99     IFEQ '0'
+     C                     DELETRARJRNH
+     C                     ENDIF
+     C*
+ces--C                     MOVEL*BLANK    NARBCH 40
+ |   C                     MOVELINNUMB    NARBCH
+ |   C           NARBCH    SETLLGLJNAR
+ |   C           NARBCH    READEGLJNAR                   96
+ |   C           *IN96     DOWEQ'0'
+ |   C                     DELETRGLJNAR                    del gljnar
+ |   C           NARBCH    READEGLJNAR                   96
+ces--C                     ENDDO                           *in96='0'
+     C*
+ces  C           INNUMB    CHAINARJRNZ               94
+ces  C  N94                DELETRARJRNZ                    del arjrnz
+     C*
+     C                     GOTO TAG01
+     C                     ENDDO
+     C*
+     C                     CALL 'DATCHG'
+     C                     PARM DOCDAT    INDATE           In Date
+     C                     PARM 'DMY'     INFORM  3        Format In
+     C                     PARM 'YMD'     OTFORM  3        Format Out
+     C           STDATE    PARM           OUTDAT  60       Out Date
+     C           STCENT    PARM           OTCENT  10       Out CENTRY
+     C*
+     C*-----Validate entry
+     C  N40                EXSR VALRTH
+     C*
+     C* CMD 7 = ACCEPT
+     C   KG                DO
+     C*
+     C*-----If invalid entry, display screen again
+     C  N40      ERROR     IFNE *BLANK
+     C                     GOTO TAG02
+     C                     ENDIF
+     C*
+     C*-----Update record to ARJRNH
+     C                     EXSR UPDRTH
+     C*
+     C*-----*IN40 = 0 if the status is working
+     C   40                MOVE 'Y'       INSTAT
+     C  N40                MOVE 'N'       INSTAT
+     C*
+     C*-----call program for entry of journal details
+     C                     CALL 'ARR850'
+     C                     PARM           JRNUMB
+     C                     PARM           INSTAT  1
+     C*
+ces  C** to call program for journal narration maintenance/inquiry
+     C*
+     C           JRNUMB    CHAINARJRNH               99
+     C  N99                DO
+     C           INSTAT    IFEQ 'N'
+     C                     MOVEL*BLANK    NARBCH
+     C                     MOVELJRNUMB    NARBCH
+     C                     MOVEL*BLANK    NARDSC 70
+     C                     MOVELJRDESC    NARDSC
+     C                     CALL 'GL0566'
+     C                     PARM           NARBCH
+     C                     PARM           NARDSC
+     C                     PARM INSTAT    DSPLAY  1        dsplay only?
+     C                     ENDIF                           instat='n'
+     C                     ENDDO                           n99
+     C*
+     C                     GOTO TAG01
+     C                     ENDDO
+     C*
+     C*----- Enter Key
+     C                     GOTO TAG02
+     C*
+     C*----- End the Program
+   ˜ C           END       TAG
+     C                     SETON                     LR
+    šC****************************************************************
+    šC*****  SUBROUTINE  :  VALRTH                               *****
+    šC*****  DESCRIPTION :  VALIDATE SCREEN 2 DATA               *****
+    šC****************************************************************
+     C           VALRTH    BEGSR
+     C*
+     C*-----Company must not be  zero
+     C*****      INDCMP    IFEQ 0
+     C*****                MOVELMSG,1     ERROR
+     C*****                SETON                     21
+     C*****                GOTO ENDRTH
+     C*****                ENDIF
+     C*
+     C*-----Company must not be invalid
+   --C           INDCMP    IFNE 0
+  |  C           INDCMP    CHAINGLCNTL               99
+  | -C           *IN99     IFEQ '1'
+  || C                     MOVELMSG,2     ERROR
+  || C                     SETON                     21
+  || C                     GOTO ENDRTH
+  ||-C                     ELSE
+  || C                     Z-ADDGLCNDT    XENDDT
+  || C                     Z-ADDGLCNCN    XCCENT
+  || C                     Z-ADDXYRMM     XYRMTH
+  || C                     Z-ADD01        XDAY
+  | -C                     ENDIF                           *IN99
+   --C                     ENDIF
+     C*
+     C*-----Description must not be blank
+     C           INDESC    IFEQ *BLANKS
+     C                     MOVELMSG,3     ERROR
+     C                     SETON                     22
+     C                     GOTO ENDRTH
+     C                     ENDIF
+     C*
+     C*-----Reason Code must not be blank
+     C           INDRSN    IFEQ 0
+     C                     MOVELMSG,4     ERROR
+     C                     SETON                     23
+     C                     GOTO ENDRTH
+     C                     ENDIF
+     C*
+     C*-----Reason Code must not be invalid
+     C                     MOVEL*BLANKS   CNDESC
+     C           INDRSN    IFNE 0
+     C           INDRSN    CHAINARCNRS               99
+     C   99                DO
+     C                     MOVELMSG,5     ERROR
+     C                     SETON                     23
+     C                     GOTO ENDRTH
+     C                     ENDDO
+     C                     ENDIF
+     C*
+ces--C                     SETOF                     11
+ |   C           INDRSN    IFEQ 12                         bounced chq
+ |   C           INDRSN    OREQ 13                         invalid chq
+ |   C                     SETON                     11
+ces--C                     ENDIF                           indrsn=12
+     C*
+     C*-----Total Amount must not be zero
+     C           INTAMT    IFLE 0
+     C                     MOVELMSG,8     ERROR
+     C                     SETON                     24
+     C                     GOTO ENDRTH
+     C                     ENDIF
+     C*
+     C*---Validate the date entry
+     C*-----The date entered must not be blank
+ces  C****       DOCDAT    IFEQ 0
+ces  C           XDOCDT    IFEQ 0
+     C                     SETON                     25
+     C                     MOVELMSG,9     ERROR
+     C                     GOTO ENDRTH
+ces  C                     ELSE                            xdocdt<>0
+     C*
+ces--C                     Z-ADD0         DOCCEN  10
+ |   C                     Z-ADD0         DOCDAT
+ |   C                     CALL 'DAT505'
+ |   C                     PARM 0         DOCCEN
+ |   C                     PARM 0         DOCDAT
+ces--C                     PARM           XDOCDT
+     C*
+     C*-----The date entered must be valid
+     C                     CALL 'DATCHG'
+     C                     PARM DOCDAT    INDATE  60       In Date
+     C                     PARM 'DMY'     INFORM  3        Format In
+     C                     PARM 'MDY'     OTFORM  3        Format Out
+     C           MDYDAT    PARM           OUTDAT  60       Out Date
+     C                     PARM           OTCENT  10       Out CENTRY
+     C*
+     C                     CALL 'IDATE '
+     C                     PARM           MDYDAT  60
+     C                     PARM           ERRYN   1
+     C           ERRYN     IFEQ 'Y'
+     C                     SETON                     25
+     C                     MOVELMSG,10    ERROR
+     C                     GOTO ENDRTH
+     C                     ENDIF
+ces  C                     ENDIF                           xdocdt=0
+     C*
+ces--C                     CALL 'DAT506'
+ |   C                     PARM           XDOCDT
+ |   C                     PARM *BLANK    XERROR  1
+ |   C                     PARM *BLANK    ERRMSG 34
+ |   C           XERROR    IFEQ 'Y'
+ |   C                     SETON                     25
+ |   C                     MOVELERRMSG    ERROR
+ |   C                     GOTO ENDRTH
+ces--C                     ENDIF
+     C*
+     C                     CALL 'DATCHG'
+     C                     PARM DOCDAT    INDATE           In Date
+     C                     PARM 'DMY'     INFORM           Format In
+     C                     PARM 'YMD'     OTFORM           Format Out
+     C           STDATE    PARM           OUTDAT           Out Date
+     C           STCENT    PARM           OTCENT           Out CENTRY
+     C*
+     C*-----The date entered must not be greater than the current date
+     C*
+     C           XCENT     IFLT STCENT
+     C                     MOVELMSG,10    ERROR
+     C                     SETON                     25
+     C                     GOTO ENDRTH
+     C                     ENDIF
+     C*
+     C           STCENT    IFEQ XCENT
+     C           STDATE    ANDGTXDATE
+     C                     MOVELMSG,10    ERROR
+     C                     SETON                     25
+     C                     GOTO ENDRTH
+     C                     ENDIF
+     C*
+     C*-- The date entered must not be before current G/L cycle
+     C                     Z-ADDSTCENT    XJRCEN
+     C                     Z-ADDSTDATE    XJRDTE
+     C           XJRDAT    IFLT XBEGDT
+     C                     SETON                     25
+     C                     MOVELMSG,11    ERROR
+     C                     GOTO ENDRTH
+     C                     ENDIF                           XJRDAT < XBEGDT
+     C*
+ces--C** to validate dept/location & reason text if bounced cheque
+ |   C*
+ |   C   11                DO
+ |   C           DPTLOC    IFEQ *BLANK
+ |   C                     SETON                     26
+ |   C                     MOVELMSG,13    ERROR
+ |   C                     GOTO ENDRTH
+ |   C                     ENDIF                           dptloc=' '
+ |   C*
+ |   C           REASON    IFEQ *BLANK
+ |   C                     SETON                     27
+ |   C                     MOVELMSG,14    ERROR
+ |   C                     GOTO ENDRTH
+ |   C                     ENDIF                           reason=' '
+ces--C                     ENDDO                           11
+     C*
+     C           ENDRTH    ENDSR
+    šC****************************************************************
+    šC*****  SUBROUTINE  :  UPDRTH                               *****
+    šC*****  DESCRIPTION :  UPDATE RECORD TO ARJRNH              *****
+    šC****************************************************************
+     C           UPDRTH    BEGSR
+     C*
+     C           INNUMB    CHAINARJRNH               99
+     C  N99                DO
+     C                     Z-ADDSTCENT    JRCENT
+     C                     Z-ADDSTDATE    JRDATE
+     C                     Z-ADDINNUMB    JRNUMB
+     C                     Z-ADDINDCMP    JRDCMP
+     C                     MOVELINDESC    JRDESC
+     C                     Z-ADDINDRSN    JRDRSN
+     C                     Z-ADDINTAMT    JRTAMT
+     C                     UPDATRARJRNH
+     C                     ENDDO
+     C*
+     C                     SETON                     30
+     C*
+ces--C** to update arjrnz
+ |   C*
+ |   C           JRDRSN    IFEQ 12
+ |   C           JRDRSN    OREQ 13
+ |   C           INNUMB    CHAINARJRNZ               92
+ |   C                     Z-ADDINNUMB    JRZNUM
+ |   C                     MOVEL*BLANK    JRZDLC
+ |   C                     MOVELDPTLOC    JRZDLC
+ |   C                     MOVEL*BLANK    JRZRSN
+ |   C                     MOVELREASON    JRZRSN
+ |   C                     Z-ADDCUYYMD    JRZUDT
+ |   C                     TIME           JRZUTI
+ |   C                     Z-ADDUSERNO    JRZUID
+ |   C  N92                UPDATRARJRNZ
+ |   C   92                WRITERARJRNZ
+ces--C                     ENDIF                           jrdrsn=12
+     C*
+     C           ENDUPD    ENDSR
+    šO****  Output Specifications  ************************************
+     ORARJRND E                RELJRD
+    š *****************************************************************
+** 4567890123456789012345678901234567899012345678901234567890
+                Company No. must not be zero.                 01
+                    Invalid Company No.                       02
+            Journal Description must not be blank.            03
+                Reason Code must not be blank.                04
+                    Invalid Reason Code.                      05
+                Journal No. must not be zero.                 06
+                    Invalid Journal No.                       07
+           Total Amount must be greater than zero.            08
+                   Date must NOT be zero.                     09
+                   Invalid Date entered.                      10
+          Date must not be before Current G/L Period.         11
+         Foreign Currency Journal is not allowed here.        12
+            Department/Location must not be blank.            13
+                 Reason Text must not be blank.               14

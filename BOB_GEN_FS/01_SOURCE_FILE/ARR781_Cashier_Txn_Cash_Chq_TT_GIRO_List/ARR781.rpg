@@ -1,0 +1,186 @@
+    šH*****************************************************************
+     H** Program Name : ARR781                                       **
+    šH** Created On   : 24/08/2015                                   **
+    šH** Created By   : Chua Ee Shan                                 **
+    šH** Description  : Print Cashiering Txn (Cash/Chq/TT/GIRO) List **
+    šH*****************************************************************
+     FARR781FMCF  E                    WORKSTN
+     FARCSHR  IF  E           K        DISK
+     FARDETLL2IF  E           K        DISK
+     FMENUCTL IF  E                    DISK                           UC
+     FTBLSTR  IF  E           K        DISK
+    šE*****************************************************************
+     E                    ERR     1   5 60               error messages
+    šI*****************************************************************
+    šI** user id
+     I           SDS
+     I                                      254 263 USERID
+    šC*****************************************************************
+     C           *ENTRY    PLIST
+     C                     PARM           CSHRNO           cashier #
+     C                     PARM           DRAWST           drw status
+     C                     PARM           DRAWNO           drawer #
+     C                     PARM           STORNO           store #
+     C                     PARM           TXDMYY           txn dmyy
+     C                     PARM           TXCENT           txn yy
+     C                     PARM           TXYMD            txn ymd
+     C                     PARM           COMCOD  2        command code
+    šC*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+    šC*
+    šC** to retrieve current date
+    šC*
+     C                     Z-ADD0         SYSDAT           current dmyy
+     C                     CALL 'DATE10'
+     C                     PARM 0         SYSDAT           current dmyy
+    šC*
+    šC** key list
+    šC*
+     C           KEYDET    KLIST
+     C                     KFLD           CSHRNO           cashier #
+     C                     KFLD           DRAWST           drw status
+     C                     KFLD           DRAWNO           drawer #
+     C                     KFLD           STORNO           store #
+     C                     KFLD           TXCENT           txn century
+     C                     KFLD           TXYMD            txn ymd
+    šC*
+    šC** to initialise program variables
+    šC*
+     C                     MOVEL'O'       DRAWST  1        drw status
+     C                     Z-ADD0         CSHRNO           cashier #
+     C                     Z-ADD0         DRAWNO           drawer #
+     C                     Z-ADD0         STORNO           store #
+     C                     Z-ADD0         TXDMYY           txn dmyy
+    šC*
+    ˜C           START     TAG
+     C                     EXFMTSCRN1
+     C                     MOVEL*BLANK    ERROR
+     C                     MOVEA'0000'    *IN,21
+    šC*
+    šC** cmd 01 = return
+    šC*
+     C   KA                DO
+     C                     MOVEL'KA'      COMCOD           command code
+     C                     GOTO END
+     C                     ENDDO                           ka
+    šC*
+    šC** to validate cashier no.
+    šC*
+     C                     MOVEL*BLANK    CHRNAM           cashier name
+     C           CSHRNO    IFEQ 0
+     C                     SETON                     21
+     C                     MOVELERR,1     ERROR
+     C                     GOTO START
+    šC*
+     C                     ELSE                            cshrno<>0
+    šC*
+     C           CSHRNO    CHAINARCSHR               98
+     C   98                DO
+     C                     SETON                     21
+     C                     MOVELERR,1     ERROR
+     C                     GOTO START
+     C                     ENDDO                           98
+     C                     ENDIF                           cshrno=0
+    šC*
+    šC** to validate drawer no.
+    šC*
+     C           DRAWNO    IFEQ 0
+     C                     SETON                     22
+     C                     MOVELERR,2     ERROR
+     C                     GOTO START
+     C                     ENDIF                           drawno=0
+    šC*
+    šC** to validate store no.
+    šC*
+     C                     MOVEL*BLANK    STRNAM           store name
+     C           STORNO    IFEQ 0
+     C                     SETON                     23
+     C                     MOVELERR,3     ERROR
+     C                     GOTO START
+    šC*
+     C                     ELSE                            storno<>0
+    šC*
+     C           STORNO    CHAINTBLSTR               97
+     C   97                DO
+     C                     SETON                     23
+     C                     MOVELERR,3     ERROR
+     C                     GOTO START
+     C                     ENDDO                           97
+     C                     ENDIF                           storno=0
+    šC*
+    šC** to validate txn date
+    šC*
+     C           TXDMYY    IFEQ 0
+     C                     SETON                     24
+     C                     MOVELERR,4     ERROR
+     C                     GOTO START
+    šC*
+     C                     ELSE                            txdmyy<>0
+    šC*
+     C                     CALL 'DAT514'
+     C                     PARM           TXDMYY           txn dmyy
+     C                     PARM *BLANK    ERRFLG  1        error flag
+     C           ERRFLG    IFEQ 'Y'
+     C                     SETON                     24
+     C                     MOVELERR,4     ERROR
+     C                     GOTO START
+     C                     ELSE                            errflg<>'y'
+     C                     CALL 'DAT506'
+     C                     PARM           TXDMYY           txn dmyy
+     C                     PARM *BLANK    ERFLAG  1        error flag
+     C                     PARM *BLANK    ERRMSG 34        error msg
+     C           ERFLAG    IFEQ 'Y'
+     C                     SETON                     24
+     C                     MOVELERRMSG    ERROR
+     C                     GOTO START
+     C                     ENDIF                           erflag='y'
+     C                     ENDIF                           errflg='y'
+    šC*
+     C                     Z-ADD0         TXYYMD  80       txn yymd
+     C                     CALL 'DAT507'
+     C                     PARM TXDMYY    INDATE  80       in date
+     C                     PARM 'DMY'     INFORM  3        in format
+     C                     PARM 'YMD'     OTFORM  3        out format
+     C           TXYYMD    PARM 0         OTDATE  80       out date
+    šC*
+     C           TXYYMD    DIV  1000000   TYRCEN  20       txn yy
+     C                     MVR            TXYMD   60       txn ymd
+    šC*
+     C                     Z-ADD0         TXCENT  10       txn century
+     C           TYRCEN    IFEQ 19
+     C                     Z-ADD0         TXCENT           txn century
+     C                     ELSE                            tyrcen<>19
+     C                     Z-ADD1         TXCENT           txn century
+     C                     ENDIF                           tyrcen=19
+     C                     ENDIF                           txdmyy=0
+    šC*
+    šC** to validate cashiering record must exist
+    šC*
+     C           KEYDET    CHAINARDETLL2             96
+     C   96                DO
+     C                     MOVEA'1111'    *IN,21
+     C                     MOVELERR,5     ERROR
+     C                     GOTO START
+     C                     ENDDO                           96
+    šC*
+     C  NKG                GOTO START                      nkg
+    šC*
+    šC** cmd 07 = accept
+    šC*
+     C   KG                DO
+     C                     MOVEL'KG'      COMCOD           command code
+     C                     GOTO END
+     C                     ENDDO                           kg
+    šC*
+    ˜C           END       TAG
+     C                     SETON                     LR
+    šC*
+    šC*****************************************************************
+** ERR 89012345678901234567890123456789012345678901234567890
+                Invalid Cashier no. entered.                01
+                Invalid Drawer no. entered.                 02
+                 Invalid Store no. entered.                 03
+                   Invalid Date entered.                    04
+                      No record found.                      05

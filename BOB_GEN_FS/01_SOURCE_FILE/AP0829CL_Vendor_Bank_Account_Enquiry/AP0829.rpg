@@ -1,0 +1,198 @@
+     H*****************************************************************
+     H* Created On   : 18/10/94                                       *
+     H* Created By   : Lee Lay Eng                                    *
+     H* Descriptions : - Vendor's Bank details enquiry.               *
+     H*****************************************************************
+     H* Modified On  : 07/11/94                                       *
+     H* Modified By  : Lee Lay Eng                                    *
+     H* Descriptions : - Instead of calling AP0002CL (CMD 03 - Vendor *
+     H*                  Search), used APBADD file to do searing.     *
+     H*****************************************************************
+     H* Modified On  : 10/11/94                                       *
+     H* Modified By  : Lee Lay Eng                                    *
+     H* Descriptions : - Add in APSUPP file in order to get vendor's  *
+     H*                  name.                                        *
+     H*****************************************************************
+     H* Modified On  : 23/02/1999                                     *
+     H* Modified By  : Chua Ee Shan                                   *
+     H* Modification : to display dates in dd/mm/yyyy format          *
+     H*****************************************************************
+     H* Modified On  : 27/04/2009                                     *
+     H* Modified By  : Chua Ee Shan                                   *
+     H* Modification : to pass vendor no. in & go to screen 2 straight*
+     H*****************************************************************
+     H* Modified On  : 22/11/2013                                     *
+     H* Modified By  : Chua Ee Shan                                   *
+     H* Modification : to display alternate payee & remarks           *
+     H*****************************************************************
+     H* Modified On  : 03/09/2019                                     *
+     H* Modified By  : Chua Ee Shan                                   *
+     H* Modification : to display IBAN number                         *
+     H*****************************************************************
+     F*--------------------------------------------------------------*
+     F*  File Specifications
+     F*--------------------------------------------------------------*
+      FAP0829FMCF  E                    WORKSTN      KINFDS CURSOR
+      FMENUCTL IF  E                    DISK
+      FAPBADD  IF  E           K        DISK
+      FAPFACT  IF  E           K        DISK
+      FAPSUPP  IF  E           K        DISK
+     E*--------------------------------------------------------------*
+     E*  Array Specifications
+     E*--------------------------------------------------------------*
+      E                    MS1     1   2 60
+     I*****************************************************************
+      ICURSOR      DS
+      I                                      370 370 BINA
+      I                                      371 371 BINB
+      I            DS
+      I                                    B   1   20BIN
+      I                                        2   2 CHAR
+     C*--------------------------------------------------------------*
+     C*  Calculation Specifications
+     C*--------------------------------------------------------------*
+ces   C           *ENTRY    PLIST
+ces   C                     PARM           VENNUM  60       vendor #
+      C*
+     C* Initialisation
+      C                     Z-ADD0         ABNUM
+      C           1         CHAINMENUCTL              99
+      C*
+     C* Get the Current System Date
+      C                     CALL 'DATGET'
+      C                     PARM           QDATE   60
+      C*
+ces--C                     Z-ADD0         SYSDAT
+ |   C                     CALL 'DATE10'
+ces--C                     PARM 0         SYSDAT
+      C*
+ces--C           VENNUM    IFNE 0
+ |   C                     Z-ADDVENNUM    ABNUM
+ |   C                     GOTO SCR02
+ces--C                     ENDIF                           vennum<>0
+      C*
+     C*===============================================================*
+     C* Main Processing
+     C*===============================================================*
+     C* Screen 1
+      C           START     TAG
+      C                     EXFMTSCRN1                      SCREEN ONE
+      C           ABNUM     CHAINAPBADD               99
+      C                     READ SCRN1                    99
+      C                     MOVE *BLANK    ERROR
+      C*
+     C*------------------------*
+     C* Command key processing *
+     C*------------------------*
+     C*  Cmd 01 (91) = Return
+      C           *IN91     IFEQ '1'
+      C                     GOTO END
+      C                     END
+      C*
+     C*  Cmd 03 = Vendor's Bank Details Search
+      C           *INKC     IFEQ '1'
+      C                     Z-ADD0         ABNUM
+      C                     CALL 'AP0830'
+      C                     PARM           ABNUM
+      C           ABNUM     CABEQ0         START
+      C                     END
+      C*
+     C*--------------------  Roll Up/Down Processing  ----------------*
+      C   88                DO
+      C                     SETOF                     55
+      C                     READ APBADD                   55
+      C   55                Z-ADD0         ABNUM
+      C   55      ABNUM     SETLLAPBADD
+      C   55                READ APBADD                   55
+      C                     GOTO START
+      C                     END
+      C*
+      C   89                DO
+      C                     SETOF                     55
+      C                     READPAPBADD                   55
+      C   55                Z-ADD999999    ABNUM
+      C   55      ABNUM     SETGTAPBADD
+      C   55                READPAPBADD                   55
+      C                     GOTO START
+      C                     END
+     C*---------------------------------------------------------------*
+      C*
+     C* If a number was entered, then validate it!
+      C           ABNUM     IFNE 0
+      C*
+      C           ABNUM     CHAINAPBADD               99
+      C           *IN99     IFEQ '1'
+      C                     MOVE MS1,1     ERROR
+      C                     GOTO START
+      C                     ENDIF
+      C*
+      C                     ELSE
+      C                     MOVE MS1,2     ERROR
+      C                     GOTO START
+      C                     ENDIF
+      C*
+     C*--------------------------------------------------------------*
+     C* Screen 2
+     C*--------------------------------------------------------------*
+ces   C           SCR02     TAG
+      C                     EXSR INIT02
+      C*
+      C           ABNUM     CHAINAPBADD               99
+      C           ABNUM     CHAINAPSUPP               98
+ces   C           ASVOTH    CHAINAPFACT               97
+      C*
+      C           TAG02     TAG
+      C                     EXFMTSCRN2                      SCRN2
+      C*
+     C*------------------------*
+     C* Command key processing *
+     C*------------------------*
+     C*  Cmd 01 (91) = Return
+      C           *IN91     IFEQ '1'
+      C                     MOVE *BLANKS   ERROR
+      C*
+ces   C           VENNUM    IFEQ 0
+      C                     GOTO START
+ces   C                     ELSE                            vennum<>0
+ces   C                     GOTO END
+ces   C                     ENDIF                           vennum=0
+      C*
+      C                     END
+      C*
+      C                     GOTO TAG02
+     C*--------------------------------------------------------------*
+     C* End of Program
+     C*--------------------------------------------------------------*
+      C           END       TAG
+      C                     SETON                     LR
+     C*--------------------------------------------------------------*
+     C* Subroutine INIT02 - To initialise the screen variables.
+     C*--------------------------------------------------------------*
+      C           INIT02    BEGSR
+      C                     MOVE *BLANKS   ABACNO
+      C                     MOVE *BLANKS   ABSWIF
+      C                     MOVE *BLANKS   ABCODE
+      C                     MOVE *BLANKS   ABSORU
+      C                     MOVE *BLANKS   ABACNM
+      C                     MOVE *BLANKS   ABADD1
+      C                     MOVE *BLANKS   ABADD2
+      C                     MOVE *BLANKS   ABADD3
+      C                     MOVE *BLANKS   ABSTAT
+      C                     MOVE *BLANKS   ABPSCD
+      C                     MOVE *BLANKS   ABPHON
+      C                     MOVE *BLANKS   ABFAX#
+      C                     MOVE *BLANKS   ABTELX
+      C                     MOVE *BLANKS   ABCONT
+      C                     MOVE *BLANKS   ABHOME
+ces   C                     MOVEL*BLANK    ABRMK1
+ces   C                     MOVEL*BLANK    ABRMK2
+ces   C                     MOVEL*BLANK    ABRMK3
+ces   C                     MOVEL*BLANK    ABRMK4
+ces   C                     MOVEL*BLANK    AFNAME
+ces   C                     MOVEL*BLANK    ABIBAN
+      C*
+      C                     ENDSR
+     C*--------------------------------------------------------------*
+**   MS1
+ Invalid Vendor# or Vendor does not have any Bank Details.
+                 Vendor Number cannot be blanks.

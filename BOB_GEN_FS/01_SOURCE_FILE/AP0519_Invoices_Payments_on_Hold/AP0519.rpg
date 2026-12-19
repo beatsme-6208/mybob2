@@ -1,0 +1,207 @@
+     F**************************************************************
+     F*  JDA SOFTWARE SERVICES                                     *
+     F*                                                            *
+     F*  PROGRAM NAME : AP0519                                     *
+     F*  PROGRAM USE  : Invoices held for payment inquiry          *
+     F*  WRITTEN BY   : STACEY ROBINSON                            *
+     F*  DATE WRITTEN : OCTOBER 15, 1990                           *
+     F*                                                            *
+     F**************************************************************
+     F* Modified On  : 18/02/1999                                  *
+     F* Modified By  : Chua Ee Shan                                *
+     F* Modification : to display dates in dd/mm/yyyy format       *
+     F**************************************************************
+     FAP0519FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN2
+     FMENUCTL IF  E                    DISK                           UC
+     FAPOPEN  IF  E           K        DISK
+     FAPOPENL7IF  E           K        DISK
+     F            RAPOPEN                           KRENAMEOPENL7
+     E                    ERR     1   5 60                ERROR MESSAGES
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+     C*****************************************************************
+     C                     Z-ADD12        SCRNSZ  30       SCREEN SIZE
+     C*
+     C           *LIKE     DEFN FCT       INFACT
+     C           *LIKE     DEFN VDR       INVDR
+     C*
+     C                     OPEN MENUCTL                    OPEN AND
+     C           1         CHAINMENUCTL              99    READ ONCE
+     C                     CLOSEMENUCTL                    ONLY-TITLES
+     C*
+     C                     Z-ADD0         SYSDAT
+     C                     CALL 'DATE10'
+     C                     PARM 0         SYSDAT
+     C*
+     C           OPNKEY    KLIST
+     C                     KFLD           CMP
+     C                     KFLD           TYP
+     C                     KFLD           FCT
+     C                     KFLD           VDR
+     C*
+     C           VDRKEY    KLIST
+     C                     KFLD           CMP
+     C                     KFLD           TYP
+     C                     KFLD           VDR
+     C*
+     C           KEYOPN    KLIST
+     C                     KFLD           CMP
+     C                     KFLD           TYP
+     C*
+     C                     CALL 'GETCMP'
+     C                     PARM           MENCMP  30
+     C*
+     C           MENCMP    IFEQ 999
+     C                     SETOF                     15
+     C                     Z-ADD0         CMP
+     C                     ELSE
+     C                     SETON                     15
+     C                     Z-ADDMENCMP    CMP
+     C                     END
+     C*
+     C                     EXSR NEWOPT                     POSITION AT
+     C*                                                    BEG/FILE
+     C           START     TAG
+     C                     WRITESCRN3                      BOTTOM/SCRN
+     C                     EXFMTSCRN1                      SCRN1/CNTRL
+     C                     MOVE *BLANKS   ERROR
+     C                     SETOF                     202122
+     C                     SETOF                     23
+     C*
+     C   KA                GOTO END                        CMD 01-END
+     C*
+     C                     Z-ADDSFLLOC    SFSTRT           START DISPLY
+     C*
+     C   KC                DO
+     C                     Z-ADDFCT       INFACT
+     C                     CALL 'AP0095'
+     C                     PARM           INFACT
+     C           INFACT    IFNE 0
+     C                     Z-ADDINFACT    FCT
+     C                     SETON                     02
+     C                     END
+     C                     END
+     C*
+     C   KE                DO
+     C                     Z-ADDVDR       INVDR
+     C                     CALL 'AP0002CL'
+     C                     PARM           TYP
+     C                     PARM           INVDR
+     C           INVDR     IFNE 0
+     C                     Z-ADDINVDR     VDR
+     C                     SETON                     02
+     C                     END
+     C                     END
+     C*
+     C*-------------------------------------------------------
+     C* NEW SEARCH FIELD ENTERED?
+     C*
+     C* INDICATOR 02 - ONE OR MORE FIELDS ON SCRN1 CHANGED.
+     C*
+     C   02                DO                              02 = CHG ON SCR
+     C                     EXSR NEWOPT                     RESET FILE
+     C                     GOTO START
+     C                     END
+     C*
+     C*-------------------------------------------------------
+     C* ROLLUP KEY ACTIVATED, LOAD NEXT PAGE
+     C*
+     C* INDICATOR 03 MEANS THE ROLLUP KEY WAS PRESSED AND SUB-FILE
+     C* WAS FULL, THEREFORE, FILL UP ANOTHER SUBFILE PAGE.
+     C*
+     C   03                DO
+     C                     EXSR LDSFLE
+     C                     GOTO START
+     C                     END
+     C*
+     C*-------------------------------------------------------
+     C* SEE IF THERE WAS A SELECTION (IF SUBFILE NOT EMPTY)
+     C*
+     C  N51                GOTO START                       NO DETAIL
+     C*
+     C*-------------------------------------------------------
+     C*
+     C                     GOTO START
+     C*
+     C           END       TAG
+     C                     SETON                     LR
+     C                     RETRN
+     C*****************************************************************
+     C* A NEW SELECTION OPTION WAS SPECIFIED SO GO AND REDISPLAY THE
+     C* SUBFILE
+     C*
+     C           NEWOPT    BEGSR
+     C*
+     C                     Z-ADD0         RRN     50
+     C                     Z-ADD0         SAVRRN  50
+     C                     SETON                     50    CLEAR SUBFILE
+     C                     WRITESCRN1
+     C                     SETOF                     505155
+     C                     SETOF                     3031
+     C*
+     C           TYP       IFNE '1'
+     C           TYP       ANDNE'2'
+     C           TYP       ANDNE'3'
+     C                     SETON                     20
+     C                     MOVE ERR,1     ERROR
+     C                     GOTO START
+     C                     END
+     C*
+     C**         VDR       IFNE 0
+     C**         FCT       ANDEQ0
+     C**                   SETON                     2122
+     C**                   MOVE ERR,2     ERROR
+     C**                   GOTO START
+     C**                   END
+     C*
+     C           VDR       IFNE 0
+     C           FCT       ANDEQ0
+     C                     SETON                     31
+     C                     ELSE
+     C                     SETON                     30
+     C                     END
+     C*
+     C* SET THE FILE AT THE INPUTTED RECORD
+     C*
+     C   30      OPNKEY    SETLLAPOPENL7
+     C   31      VDRKEY    SETLLAPOPEN
+     C*
+     C*    LOAD ONE PAGE OF SUBFILE
+     C*
+     C                     EXSR LDSFLE
+     C*
+     C                     ENDSR
+     C********************************************************************
+     C* LDSFLE - LOAD ONE PAGE OF SUBFILE.                               *
+     C********************************************************************
+     C           LDSFLE    BEGSR
+     C*
+     C                     Z-ADDSAVRRN    RRN
+     C           1         DO   SCRNSZ
+     C*
+     C           READER    TAG
+     C                     SETOF                     55
+     C   30      KEYOPN    READEAPOPENL7                 55
+     C   31      KEYOPN    READEAPOPEN                   55
+     C  N55                DO
+     C*
+     C           AIHOLD    IFNE 'Y'
+     C                     GOTO READER
+     C                     END
+     C*
+     C  N51                SETON                     51
+     C                     ADD  1         RRN
+     C*
+     C                     WRITESCRN2
+     C                     END
+     C  N55                END
+     C*
+     C                     Z-ADDRRN       SFSTRT
+     C                     Z-ADDRRN       SAVRRN
+     C*
+     C                     ENDSR
+     C*****************************************************************
+**
+                    Type is not valid.                      01
+         Factor must be entered if entering vendor.         02

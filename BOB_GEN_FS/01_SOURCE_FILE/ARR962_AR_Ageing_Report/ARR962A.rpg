@@ -1,0 +1,140 @@
+    šH*****************************************************************
+     H** Program Name : ARR962A                                      **
+    šH** Created On   : 15/10/2014                                   **
+    šH** Created By   : Chua Ee Shan                                 **
+    šH** Description  : to write ARAGEF to ARAWRK for ageing report  **
+    šH**              : printing by country code                     **
+    šH*****************************************************************
+     FARAGEF  IF  E           K        DISK
+     FARAWRK  UF  E           K        DISK                      A
+     FARCUSX  IF  E           K        DISK
+     FCUSINF  IF  E           K        DISK
+     FDELADD  IF  E           K        DISK
+    šC*****************************************************************
+     C           *ENTRY    PLIST
+     C                     PARM           CUSFLG  1        cust flag
+    šC*
+    šC** key lists
+    šC*
+     C           KEYDEL    KLIST
+     C                     KFLD           DOCTYP           docu type
+     C                     KFLD           CTNUMB           invoice #
+    šC*
+     C           KEYWRK    KLIST
+     C                     KFLD           ARWSDP           country code
+     C                     KFLD           ARWCUS           customer #
+    šC*
+    šC** to read aragef
+    šC*
+     C           *LOVAL    SETLLARAGEF
+     C                     READ ARAGEF                   99
+     C           *IN99     DOWEQ'0'
+    šC*
+    šC** to skip non-selected customers
+    šC*
+     C           CUSFLG    IFNE '3'                        not all cust
+     C                     MOVEL*BLANK    ARCURC           curr code
+     C           CSNUMB    CHAINARCUSX               98
+    šC*
+    šC** local customers only
+    šC*
+     C           CUSFLG    IFEQ '1'
+     C           ARCURC    ANDNE'SGD'                      not 'sgd'
+     C                     GOTO NXTGEF                     next aragef
+     C                     ENDIF                           cusflg='1'
+    šC*
+    šC** foreign customers only
+    šC*
+     C           CUSFLG    IFEQ '2'
+     C           ARCURC    ANDEQ'SGD'                      'sgd'
+     C                     GOTO NXTGEF                     next aragef
+     C                     ENDIF                           cusflg='2'
+     C                     ENDIF                           cusflg<>'3'
+    šC*
+    šC** to write/update arawrk
+    šC*
+     C                     MOVEL*BLANK    CTYCOD  5        country code
+     C                     MOVEL*BLANK    CUSTAT           country code
+     C           CSNUMB    CHAINCUSINF               97
+     C  N97                MOVELCUSTAT    CTYCOD           country code
+    šC*
+     C           DOCTYP    IFEQ 'I'
+     C                     MOVEL*BLANK    DVSTAT           country code
+     C           KEYDEL    CHAINDELADD               96
+     C  N96                MOVELDVSTAT    CTYCOD           country code
+     C                     ENDIF                           doctyp='i'
+    šC*
+     C           CONREF    IFNE *BLANK
+     C                     MOVE '1'       CTYCOD           country code
+    šC*
+     C                     MOVEL*BLANK    CONRNO  9        conref #
+     C                     MOVELCONREF    CONRNO           conref #
+    šC*
+     C                     MOVEL*BLANK    ALPHA  30        char
+     C                     MOVELCONRNO    ALPHA            char
+     C                     Z-ADD0         NUMRIC 284       numeric
+     C                     CALL 'GETDEC'
+     C                     PARM           ALPHA            char
+     C                     PARM           NUMRIC           numeric
+     C                     PARM           ERRYN   1        error y/n
+     C                     Z-ADD0         ARWCUS           customer #
+     C                     Z-ADDNUMRIC    ARWCUS           customer #
+    šC*
+     C                     ELSE                            conref=' '
+     C                     MOVE '0'       CTYCOD           country code
+     C                     Z-ADDCSNUMB    ARWCUS           customer #
+     C                     ENDIF                           conref<>' '
+    šC*
+     C                     MOVEL*BLANK    ARWSDP           country code
+     C                     MOVELCTYCOD    ARWSDP           country code
+    šC*
+     C           KEYWRK    CHAINARAWRK               95
+    šC*
+     C   95                DO
+     C                     Z-ADDAGE01     ARWAG1           age-current
+     C                     Z-ADDAGE02     ARWAG2           age-30 days
+     C                     Z-ADDAGE03     ARWAG3           age-60 days
+     C                     Z-ADDAGE04     ARWAG4           age-90 days
+     C                     Z-ADDAGE05     ARWAG5           age-90+ days
+     C                     Z-ADD0         ARWAF1           fage-current
+     C                     Z-ADD0         ARWAF2           fage-30 days
+     C                     Z-ADD0         ARWAF3           fage-60 days
+     C                     Z-ADD0         ARWAF4           fage-90 days
+     C                     Z-ADD0         ARWAF5           fage-90+days
+     C                     WRITERARAWRK                    write arawrk
+     C                     ENDDO                           95
+    šC*
+     C  N95                DO
+     C                     ADD  AGE01     ARWAG1           age-current
+     C                     ADD  AGE02     ARWAG2           age-30 days
+     C                     ADD  AGE03     ARWAG3           age-60 days
+     C                     ADD  AGE04     ARWAG4           age-90 days
+     C                     ADD  AGE05     ARWAG5           age-90+ days
+     C                     UPDATRARAWRK                    upd arawrk
+     C                     ENDDO                           n95
+    šC*
+    ˜C           NXTGEF    TAG
+     C                     READ ARAGEF                   99
+     C                     ENDDO                           *in99='0'
+    šC*
+    šC** to delete arawrk records with all 0 buckets
+    šC*
+     C           *LOVAL    SETLLARAWRK
+     C                     READ ARAWRK                   94
+     C           *IN94     DOWEQ'0'
+    šC*
+     C           ARWAG1    IFEQ 0
+     C           ARWAG2    ANDEQ0
+     C           ARWAG3    ANDEQ0
+     C           ARWAG4    ANDEQ0
+     C           ARWAG5    ANDEQ0
+     C                     DELETRARAWRK                    del arawrk
+     C                     ENDIF                           arwag1=0
+    šC*
+     C                     READ ARAWRK                   94
+     C                     ENDDO                           *in94='0'
+    šC*
+     C                     SETON                     LR
+     C                     RETRN
+    šC*
+    šC*****************************************************************

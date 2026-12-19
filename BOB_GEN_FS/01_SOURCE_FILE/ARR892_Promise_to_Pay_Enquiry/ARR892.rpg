@@ -1,0 +1,256 @@
+    šF**************************************************************
+    šF* CREATED  ON : 23/07/93                                     *
+    šF* PROGRAMMER  : NG YEN HING                                  *
+    šF* NOTES       : PROMISE TO PAY ENQUIRY                       *
+    šF**************************************************************
+    šH** Modified On  : 14/10/1998                                   **
+    šH** Modified By  : Chua Ee Shan                                 **
+    šH** Modification : display dates in dd/mm/yyyy format;          **
+    šH**              : make customer no. input to be mandatory      **
+    šF**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     FARR892FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN2
+     FMENUCTL IF  E                    DISK                           UC
+     FARPPAYL3IF  E           K        DISK
+     FARCNTR  IF  E           K        DISK
+     C*****************************************************************
+     E                    ERR     1   7 60
+     C*****************************************************************
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+     C*****************************************************************
+     C                     Z-ADD12        SCRNSZ  30
+     C*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+     C*
+ces--C                     Z-ADD0         SYSDAT
+ |   C                     CALL 'DATE10'
+ces--C                     PARM 0         SYSDAT
+     C*
+     C           START     TAG
+     C                     WRITESCRN3
+     C                     EXFMTSCRN1                      SCRN1
+     C*
+     C                     SETOF                     2021
+     C                     MOVEL*BLANKS   ERROR
+     C                     Z-ADDSFLLOC    SFSTRT
+     C*
+     C*-----Cmd 01 = Return
+     C   KA                GOTO END
+     C*
+     C*-----Cmd 03 = Customer Search
+     C   KC                DO
+     C                     MOVE 'Y'       ALOW    1
+     C                     CALL 'ARR830'
+     C                     PARM           INNUMB  90
+     C                     PARM           ALOW
+     C                     PARM           OUTINV  80
+     C*
+     C           INNUMB    IFNE 0
+     C                     Z-ADDINNUMB    INCUST
+     C                     ENDIF
+     C*
+     C                     GOTO START
+     C                     ENDDO
+     C*
+     C*-----Edit Entry
+     C*
+     C*----- Customer no. must not be blank if invoice no. is entered
+ces  C**         INCNTR    IFNE 0
+ces  C           INCUST    IFEQ 0
+     C                     MOVELERR,3     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C*----- Invoice no. must be belong to the customer no. entered
+     C           INCNTR    IFNE 0
+     C           INCNTR    CHAINARCNTR               95
+     C*
+     C           *IN95     IFEQ '1'
+     C                     MOVELERR,4     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C  N95      CSNUMB    IFNE INCUST
+     C                     MOVELERR,4     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     ENDIF
+     C                     ENDIF
+     C*
+     C*----- Validate display status field
+     C           INCUST    IFNE 0
+     C           INSTAT    IFEQ *BLANKS
+     C                     MOVELERR,1     ERROR
+     C                     SETON                     20
+     C                     GOTO START
+     C                     ENDIF
+     C                     ENDIF
+     C*
+     C*----- Status must be O(open invoice) or C(closed invoice) only
+     C           INCUST    IFNE 0
+     C           INSTAT    IFNE 'O'
+     C           INSTAT    ANDNE'C'
+     C                     MOVELERR,2     ERROR
+     C                     SETON                     20
+     C                     GOTO START
+     C                     ENDIF
+     C                     ENDIF
+     C*
+     C*-------------------------------------------------------
+     C* NEW SEARCH FIELD ENTERED?
+     C*
+     C   02                DO                              02 = CHG ON SCR
+     C                     EXSR NEWOPT
+     C                     GOTO START
+     C                     ENDDO
+     C*
+     C*-------------------------------------------------------
+     C* ROLLUP KEY ACTIVATED, LOAD NEXT PAGE
+     C*
+     C   03                DO
+     C           INCUST    IFNE 0
+     C                     EXSR LDSFLE
+     C                     ENDIF
+     C                     GOTO START
+     C                     ENDDO
+     C*
+     C                     GOTO START
+     C*
+     C           END       TAG
+     C                     SETON                     LR
+     C*****************************************************************
+     C* A NEW SELECTION OPTION WAS SPECIFIED SO GO AND REDISPLAY THE
+     C* SUBFILE
+     C*
+     C           NEWOPT    BEGSR
+     C*
+     C                     MOVE *ZEROS    RRN     50
+     C                     MOVE *ZEROS    SAVRRN  50
+     C                     SETON                     50
+     C                     WRITESCRN1
+     C                     SETOF                     3031
+     C                     SETOF                     505155
+     C*
+     C           INCUST    IFNE 0
+     C           INCNTR    ANDEQ0
+     C                     SETON                     30
+     C                     ENDIF
+     C*
+     C           INCUST    IFNE 0
+     C           INCNTR    ANDNE0
+     C                     SETON                     31
+     C                     ENDIF
+     C*
+     C*------If indicator 30 or 31 is not on, do not load subfile
+     C*
+     C           *IN30     IFEQ '0'
+     C           *IN31     ANDEQ'0'
+     C                     GOTO SKIP
+     C                     END
+     C*
+     C*------Check the display status
+     C           INSTAT    IFEQ 'O'
+     C                     SETON                     17
+     C                     ELSE
+     C                     SETOF                     17
+     C                     ENDIF
+     C*
+     C*
+     C   30      INCUST    SETLLRARPPAY
+     C   31      KEYPAY    SETLLRARPPAY
+     C*
+     C                     EXSR LDSFLE
+     C*
+     C           SKIP      TAG
+     C*
+     C                     ENDSR
+     C********************************************************************
+     C* LDSFLE - LOAD ONE PAGE OF SUBFILE.                               *
+     C********************************************************************
+     C           LDSFLE    BEGSR
+     C*
+     C           KEYPAY    KLIST
+     C                     KFLD           INCUST
+     C                     KFLD           INCNTR
+     C*
+     C                     Z-ADDSAVRRN    RRN
+     C*
+     C           1         DO   SCRNSZ    COUNT   20
+     C*
+     C                     SETOF                     55
+     C*
+     C           READER    TAG
+     C*
+     C                     READ RARPPAY                  55
+     C  N55                DO
+     C*
+     C  N17      PPSTAT    IFEQ 'O'
+     C                     GOTO READER
+     C                     ENDIF
+     C*
+     C   17      PPSTAT    IFEQ 'C'
+     C                     GOTO READER
+     C                     ENDIF
+     C*
+     C  N51                SETON                     51
+     C                     ADD  1         RRN
+     C*
+     C* Change date format to DMY
+     C                     CALL 'DATCHG'
+     C                     PARM PPMADE    DATEIN  60                   rt date
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           PPMADE    PARM           OTDATE  60
+     C                     PARM           OTCENT  10
+     C*
+ces--C                     Z-ADD0         XPPMAD
+ |   C                     CALL 'DAT505'
+ |   C                     PARM           PPMADC
+ |   C                     PARM           PPMADE
+ces--C                     PARM 0         XPPMAD
+     C*
+     C                     CALL 'DATCHG'
+     C                     PARM PPDATE    DATEIN                       rt date
+     C                     PARM 'YMD'     INFORM
+     C                     PARM 'DMY'     OTFORM
+     C           PPDATE    PARM           OTDATE
+     C                     PARM           OTCENT
+     C*
+ces--C                     Z-ADD0         XPPDAT
+ |   C                     CALL 'DAT505'
+ |   C                     PARM           PPDATC
+ |   C                     PARM           PPDATE
+ces--C                     PARM 0         XPPDAT
+     C*
+     C                     CALL 'DATCHG'
+     C                     PARM PDATE     DATEIN                       rt date
+     C                     PARM 'YMD'     INFORM
+     C                     PARM 'DMY'     OTFORM
+     C           PDATE     PARM           OTDATE
+     C                     PARM           OTCENT
+     C*
+ces--C                     Z-ADD0         XPDATE
+ |   C                     CALL 'DAT505'
+ |   C                     PARM           PDATCN
+ |   C                     PARM           PDATE
+ces--C                     PARM 0         XPDATE
+     C*
+     C                     WRITESCRN2
+     C                     ENDDO
+     C                     ENDDO
+     C*
+     C                     Z-ADDRRN       SFSTRT
+     C                     Z-ADDRRN       SAVRRN
+     C*
+     C                     ENDSR
+     C*****************************************************************
+** ERR Table.................v............60 LENGTH.........
+          Status must NOT be blank.                          01
+      Status must be either O(open) or C(closed) only.       02
+                Customer No. must be entered.                03
+  This invoice does not belong to the customer entered.      04

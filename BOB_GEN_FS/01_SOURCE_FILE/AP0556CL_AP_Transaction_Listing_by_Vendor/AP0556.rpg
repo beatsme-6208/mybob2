@@ -1,0 +1,700 @@
+    H*****************************************************************
+     H** Program Name : AP0556                                       **
+    H** Created On   : 18/02/2016                                   **
+    H** Created By   : Chua Ee Shan                                 **
+    H** Description  : Print AP Transaction Listing by Vendor PROMPT**
+    H*****************************************************************
+     FAP0556FMCF  E                    WORKSTN
+     FGLCNTL  IF  E           K        DISK
+     FMENUCTL IF  E                    DISK                           UC
+     FMENUPRF IF  E           K        DISK
+     FSFMCUS  UF  E           K        DISK                      A
+     FSFMHDR  UF  E           K        DISK                      A
+     FSYSEMP  IF  E           K        DISK
+     FWRKDPT  UF  E           K        DISK                      A
+    E*****************************************************************
+     E                    AR         40  1               title array
+     E                    DSC     1   2 22               multi vendor
+     E                    ERR     1  15 60               error messages
+     E                    OUT        40  1               title array
+     E                    TTL     1   1 40               report title
+    I*****************************************************************
+    I** user id
+     I           SDS
+     I                                      254 263 USERID
+    C*****************************************************************
+     C           *ENTRY    PLIST
+     C                     PARM           SELVDR  1        all/mult vdr
+     C                     PARM           FRCYMD  70       from cymd
+     C                     PARM           TOCYMD  70       to cymd
+     C                     PARM           RNDMYY           run at dmyy
+     C                     PARM           RNTIME           run at time
+     C                     PARM           CSVYN            download csv
+     C                     PARM           COMCOD  2        command code
+     C                     PARM           TITLE            report title
+    C*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+    C*
+    C** to retrieve current date
+    C*
+     C                     Z-ADD0         SYSDAT           current dmyy
+     C                     CALL 'DATE10'
+     C                     PARM 0         SYSDAT           current dmyy
+    C*
+     C                     Z-ADD0         QDATE   60       current ymd
+     C                     CALL 'DATGET'
+     C                     PARM 0         QDATE            current ymd
+    C*
+     C                     Z-ADD0         CURCEN  10       current cent
+     C                     Z-ADD0         CURYMD  60       current ymd
+     C                     CALL 'DATCHG'
+     C                     PARM QDATE     INDATE  60       in date
+     C                     PARM 'DMY'     INFORM  3        in format
+     C                     PARM 'YMD'     OTFORM  3        out format
+     C           CURYMD    PARM 0         OTDATE  60       out date
+     C           CURCEN    PARM 0         OTCENT  10       out century
+    C*
+     C           CURCEN    MULT 1000000   CUCYMD  70       current date
+     C                     ADD  CURYMD    CUCYMD           current date
+    C*
+    C** to initialise program variables
+    C*
+     C                     MOVEL'A'       SELVDR           all/mult vdr
+     C                     MOVELDSC,1     VDRDSC           sel vdr desc
+     C                     Z-ADD0         FRDMYY           from dmyy
+     C                     Z-ADD0         TODMYY           to dmyy
+     C                     MOVEL*BLANK    TITLE            report title
+     C                     Z-ADDSYSDAT    RNDMYY           run at date
+     C                     MOVEL'AP0566'  PROGNM  6        program name
+     C                     MOVEL'N'       CSVYN            download csv
+    C*
+     C           KEYEMP    KLIST
+     C                     KFLD           GLCMP#           company #
+     C                     KFLD           MENUSR           user #
+    C*
+     C           KEYSFM    KLIST
+     C                     KFLD           PROGNM           program name
+     C                     KFLD           REPTNM           report name
+    C*
+    C** to get company no.
+    C*
+     C                     Z-ADD0         GLCMP#           company #
+     C                     READ GLCNTL                   99
+    C*
+    C** to get user no.
+    C*
+     C                     Z-ADD0         MENUSR           user #
+     C           USERID    CHAINMENUPRF              99
+    C*
+    C           START     TAG
+     C                     EXFMTSCRN1
+     C                     MOVEL*BLANK    ERROR
+     C                     MOVEA'00000'   *IN,20
+    C*
+    C** cmd 01 = return
+    C*
+     C   KA                DO
+     C                     MOVEL'KA'      COMCOD           command code
+     C                     GOTO END
+     C                     ENDDO                           ka
+    C*
+    C** cmd 03 = multiple vendor selection
+    C*
+     C   KC                DO
+     C                     CALL 'POM572'
+     C                     PARM '0'       VDRTYP  1        vendor type
+     C                     PARM *BLANK    ENDCOD  2        end code
+     C           ENDCOD    IFEQ 'KY'
+     C                     MOVEL'A'       SELVDR           all/mult vdr
+     C                     MOVEL*BLANK    VDRDSC           sel vdr desc
+     C                     MOVELDSC,1     VDRDSC           sel vdr desc
+     C                     ELSE                            endcod<>'ky'
+     C                     MOVEL'M'       SELVDR           all/mult vdr
+     C                     MOVEL*BLANK    VDRDSC           sel vdr desc
+     C                     MOVELDSC,2     VDRDSC           sel vdr desc
+     C                     ENDIF                           endcod='ky'
+     C                     ENDDO                           kc
+    C*
+    C** cmd 10 = retrieve report format
+    C*
+     C   KJ                DO
+     C                     CALL 'SLS546'
+     C                     PARM           PROGNM           program name
+     C                     PARM           RPTNAM  8        report name
+     C           RPTNAM    IFNE *BLANK
+     C                     MOVEL*BLANK    REPTNM           report name
+     C                     MOVELRPTNAM    REPTNM           report name
+    C*
+     C                     MOVEL*BLANK    REPTDS           report desc
+     C                     MOVEL*BLANK    TITLE            report title
+     C           KEYSFM    CHAINSFMHDR               98
+     C  N98                DO
+     C                     MOVELREPDSC    REPTDS           report desc
+     C                     MOVELREPTTL    TITLE            report title
+    C*
+    C** multiple vendors
+    C*
+     C           MCUST     IFEQ 'M'
+     C                     MOVEL'M'       SELVDR           all/mult vdr
+     C                     MOVEL*BLANK    VDRDSC           sel vdr desc
+     C                     MOVELDSC,2     VDRDSC           sel vdr desc
+     C                     EXSR GETVDR
+     C                     ELSE                            mcust<>'m'
+    C*
+    C** all vendors
+    C*
+     C           MCUST     IFEQ 'A'
+     C                     MOVEL'A'       SELVDR           all/mult vdr
+     C                     MOVEL*BLANK    VDRDSC           sel vdr desc
+     C                     MOVELDSC,1     VDRDSC           sel vdr desc
+     C                     ENDIF                           mcust='a'
+     C                     ENDIF                           mcust='m'
+    C*
+    C** to display from date
+    C*
+     C           REPFRD    DIV  100       FRDDMM  40       from ddmm
+     C                     MVR            FRYY    20       from yy
+     C                     Z-ADD0         FRYYYY  40       from yyyy
+     C           FRYY      IFLE 40
+     C                     Z-ADD2000      FRYYYY           from yyyy
+     C                     ELSE                            fryy>40
+     C                     Z-ADD1900      FRYYYY           from yyyy
+     C                     ENDIF                           fryy<=40
+    C*
+     C                     ADD  FRYY      FRYYYY           from yyyy
+     C           FRDDMM    MULT 10000     FRDMYY           from dmyy
+     C                     ADD  FRYYYY    FRDMYY           from dmyy
+    C*
+    C** to display to date
+    C*
+     C           REPTOD    DIV  100       TODDMM  40       to ddmm
+     C                     MVR            TOYY    20       to yy
+     C                     Z-ADD0         TOYYYY  40       to yyyy
+     C           TOYY      IFLE 40
+     C                     Z-ADD2000      TOYYYY           to yyyy
+     C                     ELSE                            toyy>40
+     C                     Z-ADD1900      TOYYYY           to yyyy
+     C                     ENDIF                           toyy<=40
+    C*
+     C                     ADD  TOYY      TOYYYY           to yyyy
+     C           TODDMM    MULT 10000     TODMYY           to dmyy
+     C                     ADD  TOYYYY    TODMYY           to dmyy
+    C*
+     C                     GOTO START
+     C                     ENDDO                           n98
+     C                     ENDIF                           rptnam<>' '
+     C                     ENDDO                           kj
+    C*
+    C** to validate from date
+    C*
+     C           FRDMYY    IFEQ 0
+     C                     SETON                     20
+     C                     MOVELERR,1     ERROR
+     C                     GOTO START
+    C*
+     C                     ELSE                            frdmyy<>0
+    C*
+     C                     Z-ADD0         FRCEN   10       from century
+     C                     Z-ADD0         FRDMY   60       from dmy
+     C                     CALL 'DAT505'
+     C                     PARM 0         FRCEN            from century
+     C                     PARM 0         FRDMY            from dmy
+     C                     PARM           FRDMYY           from dmyy
+    C*
+     C                     CALL 'IDATE'
+     C                     PARM           FRDMY            from dmy
+     C                     PARM *BLANK    ERRYN   1        error y/n?
+     C                     PARM 'DMY'     INFORM           in format
+     C           ERRYN     IFEQ 'Y'
+     C                     SETON                     20
+     C                     MOVELERR,2     ERROR
+     C                     GOTO START
+     C                     ENDIF                           erryn='y'
+    C*
+     C                     CALL 'DAT506'
+     C                     PARM           FRDMYY           from dmyy
+     C                     PARM *BLANK    ERRFLG  1        error y/n?
+     C                     PARM *BLANK    ERRMSG 34        error msg
+     C           ERRFLG    IFEQ 'Y'
+     C                     SETON                     20
+     C                     MOVELERRMSG    ERROR
+     C                     GOTO START
+     C                     ENDIF                           errflg='y'
+    C*
+     C                     Z-ADD0         FRYMD   60       from ymd
+     C                     CALL 'DATCHG'
+     C                     PARM FRDMY     INDATE           in date
+     C                     PARM 'DMY'     INFORM           in format
+     C                     PARM 'YMD'     OTFORM           out format
+     C           FRYMD     PARM 0         OTDATE           out date
+     C                     PARM 0         OTCENT           out century
+    C*
+     C           FRCEN     MULT 1000000   FRCYMD           from cymd
+     C                     ADD  FRYMD     FRCYMD           from cymd
+    C*
+    C** to validate from date cannot > current date
+    C*
+     C           FRCYMD    IFGT CUCYMD
+     C                     SETON                     20
+     C                     MOVELERR,3     ERROR
+     C                     GOTO START
+     C                     ENDIF                           frcymd>cucymd
+     C                     ENDIF                           frdmyy=0
+    C*
+    C** to validate to date
+    C*
+     C           TODMYY    IFEQ 0
+     C                     SETON                     21
+     C                     MOVELERR,4     ERROR
+     C                     GOTO START
+    C*
+     C                     ELSE                            todmyy<>0
+    C*
+     C                     Z-ADD0         TOCEN   10       to century
+     C                     Z-ADD0         TODMY   60       to dmy
+     C                     CALL 'DAT505'
+     C                     PARM 0         TOCEN            to century
+     C                     PARM 0         TODMY            to dmy
+     C                     PARM           TODMYY           to dmyy
+    C*
+     C                     CALL 'IDATE'
+     C                     PARM           TODMY            to dmy
+     C                     PARM *BLANK    ERRYN            error y/n?
+     C                     PARM 'DMY'     INFORM           in format
+     C           ERRYN     IFEQ 'Y'
+     C                     SETON                     21
+     C                     MOVELERR,5     ERROR
+     C                     GOTO START
+     C                     ENDIF                           erryn='y'
+    C*
+     C                     CALL 'DAT506'
+     C                     PARM           TODMYY           to dmyy
+     C                     PARM *BLANK    ERRFLG           error y/n?
+     C                     PARM *BLANK    ERRMSG           error msg
+     C           ERRFLG    IFEQ 'Y'
+     C                     SETON                     21
+     C                     MOVELERRMSG    ERROR
+     C                     GOTO START
+     C                     ENDIF                           errflg='y'
+    C*
+     C                     Z-ADD0         TOYMD   60       to ymd
+     C                     CALL 'DATCHG'
+     C                     PARM TODMY     INDATE           in date
+     C                     PARM 'DMY'     INFORM           in format
+     C                     PARM 'YMD'     OTFORM           out format
+     C           TOYMD     PARM 0         OTDATE           out date
+     C                     PARM 0         OTCENT           out century
+    C*
+     C           TOCEN     MULT 1000000   TOCYMD           to cymd
+     C                     ADD  TOYMD     TOCYMD           to cymd
+    C*
+    C** to validate to date cannot > current date
+    C*
+     C           TOCYMD    IFGT CUCYMD
+     C                     SETON                     21
+     C                     MOVELERR,6     ERROR
+     C                     GOTO START
+     C                     ENDIF                           tocymd>cucymd
+     C                     ENDIF                           todmyy=0
+    C*
+    C** to validate date range
+    C*
+     C           FRCYMD    IFGT TOCYMD
+     C                     SETON                     2021
+     C                     MOVELERR,7     ERROR
+     C                     GOTO START
+     C                     ENDIF                           frcymd>tocymd
+    C*
+    C** to validate download in csv format
+    C*
+     C           CSVYN     IFNE 'Y'
+     C           CSVYN     ANDNE'N'
+     C                     SETON                     24
+     C                     MOVELERR,14    ERROR
+     C                     GOTO START
+     C                     ENDIF                           csvyn<>y&n
+    C*
+     C                     MOVEL*BLANK    EMPMAL           email addr
+     C           CSVYN     IFEQ 'Y'
+     C           KEYEMP    CHAINSYSEMP               89
+     C           EMPMAL    IFEQ *BLANK
+     C                     SETON                     24
+     C                     MOVELERR,15    ERROR
+     C                     GOTO START
+     C                     ENDIF                           empmal=' '
+     C                     ENDIF                           csvyn='y'
+    C*
+    C** cmd 11 = save report format
+    C*
+     C   KK                EXSR SAVRPT                     save rpt fmt
+    C*
+     C           RNDMYY    IFEQ 0
+     C           RNTIME    ANDEQ0
+     C                     GOTO SKIP                       skip check
+     C                     ENDIF                           rndmyy=0
+    C*
+    C** to validate run at date
+    C*
+     C           RNDMYY    IFEQ 0
+     C                     SETON                     22
+     C                     MOVELERR,8     ERROR
+     C                     GOTO START
+    C*
+     C                     ELSE                            rndmyy<>0
+    C*
+     C                     Z-ADD0         RUNCEN  10       run at cent
+     C                     Z-ADD0         RUNDMY  60       run at dmy
+     C                     CALL 'DAT505'
+     C                     PARM 0         RUNCEN           run at cent
+     C                     PARM 0         RUNDMY           run at dmy
+     C                     PARM           RNDMYY           run at dmyy
+    C*
+     C                     CALL 'IDATE'
+     C                     PARM           RUNDMY           run at dmy
+     C                     PARM *BLANK    ERRYN            error y/n?
+     C                     PARM 'DMY'     INFORM           in format
+     C           ERRYN     IFEQ 'Y'
+     C                     SETON                     22
+     C                     MOVELERR,8     ERROR
+     C                     GOTO START
+     C                     ENDIF                           erryn='y'
+    C*
+     C                     Z-ADD0         RUNYMD  60       run at ymd
+     C                     CALL 'DATCHG'
+     C                     PARM RUNDMY    INDATE           in date
+     C                     PARM 'DMY'     INFORM           in format
+     C                     PARM 'YMD'     OTFORM           out format
+     C           RUNYMD    PARM           OTDATE           out date
+     C                     PARM           OTCENT           out century
+    C*
+     C           RUNCEN    MULT 1000000   RUCYMD  70       run at cymd
+     C                     ADD  RUNYMD    RUCYMD           run at cymd
+    C*
+    C** to validate run at date cannot < current date
+    C*
+     C           RUCYMD    IFLT CUCYMD
+     C                     SETON                     22
+     C                     MOVELERR,9     ERROR
+     C                     GOTO START
+     C                     ENDIF                           rucymd<cucymd
+     C                     ENDIF                           rndmyy=0
+    C*
+    C** to validate run at time
+    C*
+     C           RNTIME    IFEQ 0
+     C                     SETON                     23
+     C                     MOVELERR,10    ERROR
+     C                     GOTO START
+     C                     ENDIF                           rntime=0
+    C*
+     C           RNTIME    IFLT 0
+     C           RNTIME    ORGT 235959
+     C                     SETON                     23
+     C                     MOVELERR,11    ERROR
+     C                     GOTO START
+     C                     ENDIF                           rntime<0
+    C*
+     C           RNTIME    DIV  100       RUNMIN  20       run at mins
+     C                     Z-ADDRNTIME    RUNSEC  20       run at secs
+    C*
+     C           RUNMIN    IFGT 59
+     C                     SETON                     23
+     C                     MOVELERR,11    ERROR
+     C                     GOTO START
+     C                     ENDIF                           runmin>59
+    C*
+     C           RUNSEC    IFGT 59
+     C                     SETON                     23
+     C                     MOVELERR,11    ERROR
+     C                     GOTO START
+     C                     ENDIF                           runsec>59
+    C*
+    C** to validate run at time cannot > current time
+    C*
+     C                     TIME           CURTIM  60       current time
+     C           RUCYMD    IFEQ CUCYMD
+     C           RNTIME    ANDLTCURTIM
+     C                     SETON                     23
+     C                     MOVELERR,11    ERROR
+     C                     GOTO START
+     C                     ENDIF                           rucymd=cucymd
+    C*
+    C           SKIP      TAG
+    C*
+     C  NKG                GOTO START                      nkg
+    C*
+    C** cmd 07 = accept
+    C*
+     C   KG                DO
+     C           TITLE     IFEQ *BLANK
+     C                     MOVELTTL,1     TITLE            report title
+     C                     ELSE                            title<>' '
+     C                     EXSR CNTTTL                     centre title
+     C                     ENDIF                           title=' '
+    C*
+     C                     MOVEL'KG'      COMCOD           command code
+     C                     GOTO END
+     C                     ENDDO                           kg
+    C*
+    C           END       TAG
+     C                     SETON                     LR
+    C*
+    C*****************************************************************
+    C** cntttl - to centralise report title                         **
+    C*****************************************************************
+     C           CNTTTL    BEGSR
+    C*
+     C                     MOVEATITLE     AR               title array
+     C                     Z-ADD41        X       20       counter
+     C                     MOVEL*BLANK    OUT              title array
+    C*
+    C           BLOOP     TAG
+     C                     SUB  1         X                counter
+     C           AR,X      CABEQ' '       BLOOP
+    C*
+     C           40        SUB  X         X                counter
+     C                     DIV  2         X                counter
+    C*
+     C                     Z-ADD0         Y       20       counter
+    C*
+     C           X         DOUEQ40
+     C                     ADD  1         Y                counter
+     C                     ADD  1         X                counter
+     C                     MOVE AR,Y      OUT,X            title array
+     C                     ENDDO                           x doueq 40
+    C*
+     C                     MOVEAOUT       TITLE            report title
+    C*
+     C                     ENDSR                           cntttl
+    C*****************************************************************
+    C** delvdr - to delete sfmcus                                   **
+    C*****************************************************************
+     C           DELVDR    BEGSR
+    C*
+     C           KEYSFM    SETLLSFMCUS
+     C           KEYSFM    READESFMCUS                   94
+     C           *IN94     DOWEQ'0'
+     C                     DELETRSFMCUS                    del sfmcus
+     C           KEYSFM    READESFMCUS                   94
+     C                     ENDDO                           *in94='0'
+    C*
+     C                     ENDSR                           delvdr
+    C*****************************************************************
+    C** getvdr - to write wrkdpt                                    **
+    C*****************************************************************
+     C           GETVDR    BEGSR
+    C*
+     C           *LOVAL    SETLLWRKDPT
+     C                     READ WRKDPT                   96
+     C           *IN96     DOWEQ'0'
+     C                     DELETRWRKDPT                    del wrkdpt
+     C                     READ WRKDPT                   96
+     C                     ENDDO                           *in96='0'
+    C*
+     C           KEYSFM    SETLLSFMCUS
+     C           KEYSFM    READESFMCUS                   96
+     C           *IN96     DOWEQ'0'
+     C                     Z-ADDCUS#      ASNUM            vendor #
+     C                     WRITERWRKDPT                    write wrkdpt
+     C           KEYSFM    READESFMCUS                   96
+     C                     ENDDO                           *in96='0'
+    C*
+     C                     ENDSR                           getvdr
+    C*****************************************************************
+    C** savrpt - to save report selections                          **
+    C*****************************************************************
+     C           SAVRPT    BEGSR
+    C*
+    C           SCR2      TAG
+     C                     SETOF                     10
+    C*
+    C           SCR2A     TAG
+     C                     EXFMTSCRN2
+     C                     MOVEL*BLANK    ERROR
+    C*
+    C** cmd 01 = return
+    C*
+     C   KA                GOTO START
+    C*
+    C** cmd 03 = report format search
+    C*
+     C   KCN10             DO
+     C                     CALL 'SLS546'
+     C                     PARM           PROGNM           program name
+     C                     PARM           RPTNAM           report name
+     C           RPTNAM    IFNE *BLANK
+     C                     MOVEL*BLANK    REPTNM           report name
+     C                     MOVELRPTNAM    REPTNM           report name
+    C*
+     C                     MOVEL*BLANK    REPTDS           report desc
+     C           KEYSFM    CHAINSFMHDR               98
+     C  N98                MOVELREPDSC    REPTDS           report desc
+     C                     ENDIF                           rptnam<>' '
+     C                     ENDDO                           kc n10
+    C*
+    C** cmd 20 = replace report format
+    C*
+     C   KU 10             DO
+     C                     SETOF                     10
+     C                     EXSR WRTHDR                     write sfmhdr
+     C                     EXSR WRTVDR                     write sfmcus
+     C                     GOTO START
+     C                     ENDDO                           ku 10
+    C*
+    C** cmd 24 = delete report format
+    C*
+     C   KY                DO
+    C*
+    C** to validate report name
+    C*
+     C           REPTNM    IFEQ *BLANK
+     C                     SETOF                     10
+     C                     MOVELERR,13    ERROR
+     C                     GOTO SCR2
+    C*
+     C                     ELSE                            reptnm<>' '
+    C*
+     C           KEYSFM    CHAINSFMHDR               91
+     C   91                SETOF                     10
+     C                     ENDIF                           reptnm=' '
+    C*
+    C** to delete sfmhdr / sfmcat / sfmloc
+    C*
+     C           KEYSFM    CHAINSFMHDR               90
+     C  N90                DELETRSFMHDR                    del sfmhdr
+    C*
+     C                     EXSR DELVDR                     del sfmcus
+    C*
+     C                     MOVEL*BLANK    REPTNM           report name
+     C                     MOVEL*BLANK    REPTDS           report desc
+     C                     GOTO START
+     C                     ENDDO                           ky
+    C*
+     C  N10                DO
+    C*
+    C** to validate report name
+    C*
+     C           REPTNM    IFEQ *BLANK
+     C                     MOVELERR,13    ERROR
+     C                     GOTO SCR2
+     C                     ENDIF                           reptnm=' '
+    C*
+     C           KEYSFM    CHAINSFMHDR               95
+     C  N95                DO
+     C           REPTDS    IFEQ *BLANK
+     C                     MOVELREPDSC    REPTDS           report desc
+     C                     ENDIF                           reptds=' '
+    C*
+     C                     SETON                     10
+     C                     MOVELERR,12    ERROR
+     C                     GOTO SCR2A
+     C                     ENDDO                           n95
+     C                     ENDDO                           n10
+    C*
+     C  NKG                GOTO SCR2                       nkg
+    C*
+    C** cmd 07 = accept
+    C*
+     C                     EXSR WRTHDR                     write sfmhdr
+     C                     EXSR WRTVDR                     write sfmcus
+     C                     GOTO START
+    C*
+     C                     ENDSR                           savrpt
+    C*****************************************************************
+    C** wrtvdr - to write sfmcus                                    **
+    C*****************************************************************
+     C           WRTVDR    BEGSR
+    C*
+     C                     EXSR DELVDR                     del sfmcus
+    C*
+     C           *LOVAL    SETLLWRKDPT
+     C                     READ WRKDPT                   94
+     C           *IN94     DOWEQ'0'
+     C                     MOVEL*BLANK    REPNUM           program #
+     C                     MOVELPROGNM    REPNUM           program #
+     C                     MOVEL*BLANK    REPNAM           report name
+     C                     MOVELREPTNM    REPNAM           report name
+     C                     Z-ADDASNUM     CUS#             vendor #
+     C                     Z-ADD0         CSTYPE           cust type
+     C                     WRITERSFMCUS                    write sfmcus
+     C                     READ WRKDPT                   94
+     C                     ENDDO                           *in94='0'
+    C*
+     C                     ENDSR                           wrtvdr
+    C*****************************************************************
+    C** wrthdr - to write sfmhdr                                    **
+    C*****************************************************************
+     C           WRTHDR    BEGSR
+    C*
+     C           KEYSFM    CHAINSFMHDR               92
+     C  N92                DELETRSFMHDR                    del sfmhdr
+    C*
+     C                     MOVEL*BLANK    REPNUM           program #
+     C                     MOVELPROGNM    REPNUM           program #
+     C                     MOVEL*BLANK    REPNAM           report name
+     C                     MOVELREPTNM    REPNAM           report name
+     C                     MOVEL*BLANK    REPDSC           report desc
+     C                     MOVELREPTDS    REPDSC           report desc
+     C                     MOVEL*BLANK    REPTTL           report title
+     C                     MOVELTITLE     REPTTL           report title
+     C                     MOVEL*BLANK    LOCLVL           store level
+     C                     MOVEL*BLANK    MLOC             all/mult str
+     C                     MOVEL*BLANK    CUSLVL           cust type
+     C                     MOVELSELVDR    MCUST            multi cust
+     C                     MOVEL*BLANK    MSKU             multi sku
+     C                     MOVEL*BLANK    MDPT             all/mult dpt
+     C                     MOVEL*BLANK    REPS01           summary sku
+     C                     MOVEL*BLANK    REPS02           summary scls
+     C                     MOVEL*BLANK    REPS03           summary cls
+     C                     MOVEL*BLANK    REPS04           summary sdpt
+     C                     MOVEL*BLANK    REPS05           summary dept
+     C                     MOVEL*BLANK    REPT01           sub at scls
+     C                     MOVEL*BLANK    REPT02           sub at class
+     C                     MOVEL*BLANK    REPT03           sub at sdept
+     C                     MOVEL*BLANK    REPT04           sub at dept
+     C                     MOVEL*BLANK    REPT05           sub at class
+     C                     MOVEL*BLANK    REPT06           sub at sdept
+     C                     MOVEL*BLANK    REPT07           sub at dept
+     C                     MOVEL*BLANK    REPT08           sub at sdept
+     C                     MOVEL*BLANK    REPT09           sub at dept
+     C                     MOVEL*BLANK    REPT10           sub at dept
+     C                     MOVEL*BLANK    REPCON           consolidate?
+     C                     MOVEL*BLANK    REPCMQ           time frame
+     C                     Z-ADDTODMY     REPTOD           to ymd
+     C                     Z-ADDFRDMY     REPFRD           from ymd
+     C                     MOVEL*BLANK    REPTYP           sku type
+     C                     MOVEL*BLANK    REPHED           prt header?
+     C                     Z-ADD0         REPCPY           # of copies
+     C                     MOVEL*BLANK    REPZRO           exc 0 recs?
+     C                     MOVEL*BLANK    REPCOM           exc intco $?
+     C                     MOVEL*BLANK    RESER1           reserve 1
+     C                     Z-ADD0         RESER2           reserve 2
+     C                     Z-ADD0         REPSRT           sorting fmt
+     C                     MOVEL*BLANK    REPUSR           user id
+     C                     WRITERSFMHDR                    write sfmhdr
+    C*
+     C                     ENDSR                           wrthdr
+    C*****************************************************************
+** DSC 890123456789012
+*** All Selected ***
+*** Multi Selected ***
+** ERR 89012345678901234567890123456789012345678901234567890
+                 From Date must be entered.                 01
+                 Invalid From Date entered.                 02
+       From Date cannot be greater than Current Date.       03
+                   To Date must be entered.                 04
+                   Invalid To Date entered.                 05
+         To Date cannot be greater than Current Date.       06
+                 Invalid Date Range entered.                07
+               Invalid 'Run at Date' entered.               08
+         'Run at Date' cannot be before Current Date.       09
+ 'Run at Time' can only be 0 if the 'Run at Date' is blank. 10
+               Invalid 'Run at Time' entered.               11
+Rpt Format Name already exists, pls press Cmd 20 to replace.12
+             Report Format Name cannot be blank.            13
+               Only 'Y' or 'N' can be entered.              14
+     Invalid option as you do not have an email address.    15
+** TTL 890123456789012345678901234567890
+    AP Transaction Listing by Vendor    01

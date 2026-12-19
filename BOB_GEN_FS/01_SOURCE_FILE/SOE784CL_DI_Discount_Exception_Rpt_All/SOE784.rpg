@@ -1,0 +1,184 @@
+    F*****************************************************************
+    F* Program Name : SOE784 - copy from SOE776                      *
+    F* Program Use  : TO PRINT OUT DISCOUNT EXCEPTION REPORT FOR DI  *
+    F* Written By   : LIM SWEE ANN                                   *
+    F* Date Written : 07/05/2018                                     *
+    F*****************************************************************
+    F*===  File Specifications  =====================================*
+     FSOE784FMCF  E                    WORKSTN
+     FMENUCTL IF  E                    DISK
+     FINVDAT  IF  E                    DISK                           UC
+    E*===  Array Specifications  ====================================*
+     E                    ERR     1  20 60               ERROR MESSAGES
+    I*===  Input Specifications  ====================================*
+     I            DS
+     I                                        1   70STRDT
+     I                                        1   10STRCEN
+     I                                        2   70STRDTE
+     I            DS
+     I                                        1   70ENDDT
+     I                                        1   10ENDCEN
+     I                                        2   70ENDDTE
+     I            DS
+     I                                        1   70CURDT
+     I                                        1   10CURCEN
+     I                                        2   70CURDTE
+     I*
+     I           SDS
+     I*           PROGRAM DATA STRUCTURE
+     I                                     *PROGRAM QPROG                 Screen
+     I                                     *PARMS   QPARMS                Number
+     I                                      244 253 QJOBN                 System
+     I                                      254 263 QUSER                 System
+    C*===  Calculation Specifications  ==============================*
+     C*=====================================================================
+     C           *ENTRY    PLIST
+     C                     PARM           INNUMB  50
+     C                     PARM           SDATE
+     C                     PARM           EDATE
+     C                     PARM           KEY
+     C*
+     C           1         CHAINMENUCTL              99
+     C*
+     C                     OPEN INVDAT
+     C           1         CHAININVDAT               99
+     C                     CLOSEINVDAT
+     C*
+    C* Get the screen system date with the century inclusive
+     C                     CALL 'DATE10'
+     C                     PARM           SCDATE           With Century
+     C*
+     C                     Z-ADDDATCEN    CURCEN
+     C                     Z-ADDDATCUR    CURDTE
+     C                     MOVEL'KA'      KEY     2
+     C*
+    C           START     TAG
+     C                     EXSR INITS1
+     C*
+    C           SCR01     TAG
+     C                     EXFMTSCRN1
+     C                     MOVEL*BLANKS   ERROR
+     C                     MOVEA'0000000' *IN,21
+     C*
+    C*--------------  Cmd 01 = Return  ------------------------------*
+     C   KA                GOTO END                        CMD 01
+     C*
+    C* V a l i d a t i o n s
+     C*
+     C           STRDAT    IFEQ *ZERO
+     C                     MOVELERR,1     ERROR
+     C                     SETON                     21
+     C                     GOTO SCR01
+     C                     ENDIF
+     C*
+    C* Reformat the event start date to exclude the century
+     C                     CALL 'DAT505'
+     C                     PARM 0         OTCENT
+     C                     PARM 0         STRDTD  60
+     C                     PARM           STRDAT
+     C*
+     C                     Z-ADD0         DATE1   60
+     C                     CALL 'DATCHG'
+     C                     PARM STRDTD    INDATE  60
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'MDY'     OTFORM  3
+     C           DATE1     PARM           OTDATE  60
+     C                     PARM           OTCENT  10
+     C*
+     C                     CALL 'IDATE'
+     C                     PARM           DATE1
+     C                     PARM           ERRYN   1
+     C*
+     C           ERRYN     IFEQ 'Y'
+     C                     SETON                     21
+     C                     MOVELERR,2     ERROR
+     C                     GOTO SCR01
+     C                     END
+     C*
+     C                     CALL 'DATCHG'
+     C                     PARM STRDTD    INDATE
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C           STRDTE    PARM           OTDATE
+     C           STRCEN    PARM           OTCENT  10
+     C*
+     C           STRDT     COMP CURDT                21
+     C   21                MOVELERR,3     ERROR
+     C   21                GOTO SCR01
+     C*
+     C           ENDDAT    IFEQ *ZERO
+     C                     MOVELERR,4     ERROR
+     C                     SETON                     22
+     C                     GOTO SCR01
+     C                     ENDIF
+     C*
+     C                     CALL 'DAT505'
+     C                     PARM 0         OTCENT
+     C                     PARM 0         ENDDTD  60
+     C                     PARM           ENDDAT
+     C*
+     C                     Z-ADD0         DATE2   60
+     C                     CALL 'DATCHG'
+     C                     PARM ENDDTD    INDATE  60
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'MDY'     OTFORM  3
+     C           DATE2     PARM           OTDATE  60
+     C                     PARM           OTCENT  10
+     C*
+     C                     CALL 'IDATE'
+     C                     PARM           DATE2
+     C                     PARM           ERRYN   1
+     C*
+     C           ERRYN     IFEQ 'Y'
+     C                     SETON                     22
+     C                     MOVELERR,5     ERROR
+     C                     GOTO SCR01
+     C                     END
+     C*
+     C                     CALL 'DATCHG'
+     C                     PARM ENDDTD    INDATE
+     C                     PARM 'DMY'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C           ENDDTE    PARM           OTDATE
+     C           ENDCEN    PARM           OTCENT  10
+     C*
+     C           ENDDT     COMP STRDT                  22
+     C   22                MOVELERR,6     ERROR
+     C   22                GOTO SCR01
+     C*
+     C           ENDDT     COMP CURDT                22
+     C   22                MOVELERR,7     ERROR
+     C   22                GOTO SCR01
+     C*
+     C  NKG                GOTO SCR01
+     C*
+     C                     Z-ADDSTRDTD    SDATE   60       DMY
+     C                     Z-ADDENDDTD    EDATE   60       DMY
+     C                     MOVEL'OK'      KEY
+    C           END       TAG
+     C                     SETON                     LR
+    C*---------------------------------------------------------------*
+    C* Subroutine  : INITS1                                          *
+    C* Description : Init Screen 1                                   *
+    C*---------------------------------------------------------------*
+     C           INITS1    BEGSR
+     C                     Z-ADD*ZEROS    STRDAT
+     C                     Z-ADD*ZEROS    ENDDAT
+     C                     ENDSR
+     C*
+    C*---------------------------------------------------------------*
+    O*===  Output Specifications  ==================================*
+**   ERROR MESSAGES TABLE........60 LENGTH..................
+       Start Date must be entered !                            01
+       Invalid Start Date !                                    02
+       Start Date cannot be greater than today !               03
+       End Date must be entered !                              04
+       Invalid End Date !                                      05
+       End Date cannot be lesser than Start Date !             06
+       End Date cannot be greater than today !                 07
+       Sales Type must be 'R' or 'W' Only !                    08
+       Discount Cutoff must be > 0                             09
+       Approval Staff not valid !                              10
+       Flag must be 'Y' or 'N'                                 11
+       Please enter Approval or On_Behalf Only!                12
+       On Behalf Staff not valid !                             13

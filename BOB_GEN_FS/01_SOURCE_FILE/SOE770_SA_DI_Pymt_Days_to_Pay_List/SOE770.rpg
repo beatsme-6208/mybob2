@@ -1,0 +1,404 @@
+    šH*****************************************************************
+     H** Program Name : SOE770                                       **
+    šH** Created On   : 29/07/2015                                   **
+    šH** Created By   : Chua Ee Shan                                 **
+    šH** Description  : Print SA with DI & Payment Listing PROMPT    **
+    šH*****************************************************************
+    šH** Modified On  : 26/07/2019                                   **
+    šH** Modified By  : Chua Ee Shan                                 **
+    šH** Modification : to validate only 1 year date range is allowed**
+    šH*****************************************************************
+     FSOE770FMCF  E                    WORKSTN
+     FMENUCTL IF  E                    DISK                           UC
+    šE*****************************************************************
+     E                    AR         40  1               title array
+     E                    DSC     1   2 22               multi str/ctyp
+     E                    ERR     1   6 60               error messages
+     E                    OUT        40  1               title array
+     E                    TTL     1   1 40               report title
+    šI*****************************************************************
+    šI** user id
+     I           SDS
+     I                                      254 263 USERID
+    šC*****************************************************************
+     C           *ENTRY    PLIST
+     C                     PARM           SELLOC  1        all/mult loc
+     C                     PARM           SELCTP  1        all/mult ctp
+     C                     PARM           SFCYMD           sa from cymd
+     C                     PARM           STCYMD           sa to cymd
+     C                     PARM           SFDMYY           sa from dmyy
+     C                     PARM           STDMYY           sa to dmyy
+     C                     PARM           RNDMYY           run at dmyy
+     C                     PARM           RUNTIM           run at time
+     C                     PARM           COMCOD  2        command code
+     C                     PARM           TITLE            report title
+    šC*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+    šC*
+    šC** to retrieve current date
+    šC*
+     C                     Z-ADD0         SYSDAT           current dmyy
+     C                     CALL 'DATE10'
+     C                     PARM 0         SYSDAT           current dmyy
+    šC*
+     C                     Z-ADD0         CUYYMD  80       current yymd
+     C                     CALL 'DAT507'
+     C                     PARM SYSDAT    INDAT   80       in date
+     C                     PARM 'DMY'     INFORM  3        in format
+     C                     PARM 'YMD'     OTFORM  3        out format
+     C           CUYYMD    PARM 0         OUTDAT  80       out date
+    šC*
+    šC** to initialise program variables
+    šC*
+     C                     MOVEL'A'       SELLOC           all/mult loc
+     C                     MOVELDSC,1     LOCDSC           sel loc desc
+     C                     MOVEL'A'       SELCTP           all/mult ctp
+     C                     MOVELDSC,1     CTPDSC           sel ctp desc
+     C                     Z-ADD0         SFDMYY           sa from dmyy
+     C                     Z-ADD0         STDMYY           sa to dmyy
+     C                     MOVEL*BLANK    TITLE            report title
+     C                     Z-ADDSYSDAT    RNDMYY           run at dmyy
+    šC*
+    ˜C           START     TAG
+     C                     EXFMTSCRN1
+     C                     MOVEL*BLANK    ERROR
+     C                     MOVEA'0000'    *IN,20
+    šC*
+    šC** cmd 01 = return
+    šC*
+     C   KA                DO
+     C                     MOVEL'KA'      COMCOD           command code
+     C                     GOTO END
+     C                     ENDDO                           ka
+    šC*
+    šC** cmd 03 = multiple location selection
+    šC*
+     C   KC                DO
+     C                     CALL 'INV870'
+     C                     PARM *BLANK    ANYSEL  1        any selectn?
+     C           ANYSEL    IFEQ 'Y'
+     C                     MOVEL'M'       SELLOC           all/mult loc
+     C                     MOVEL*BLANK    LOCDSC           sel loc desc
+     C                     MOVELDSC,2     LOCDSC           sel loc desc
+     C                     ELSE                            anysel<>'y'
+     C                     MOVEL'A'       SELLOC           all/mult loc
+     C                     MOVEL*BLANK    LOCDSC           sel loc desc
+     C                     MOVELDSC,1     LOCDSC           sel loc desc
+     C                     ENDIF                           anysel='y'
+     C                     ENDDO                           kc
+    šC*
+    šC** cmd 05 = multiple customer type selection
+    šC*
+     C   KE                DO
+     C                     CALL 'ARR706'
+     C                     PARM *BLANK    ANYSEL           any selectn?
+     C           ANYSEL    IFEQ 'Y'
+     C                     MOVEL'M'       SELCTP           all/mult ctp
+     C                     MOVEL*BLANK    CTPDSC           sel ctp desc
+     C                     MOVELDSC,2     CTPDSC           sel ctp desc
+     C                     ELSE                            anysel<>'y'
+     C                     MOVEL'A'       SELCTP           all/mult ctp
+     C                     MOVEL*BLANK    CTPDSC           sel ctp desc
+     C                     MOVELDSC,1     CTPDSC           sel ctp desc
+     C                     ENDIF                           anysel='y'
+     C                     ENDDO                           ke
+    šC*
+    šC** to validate 'sa date from'
+    šC*
+     C           SFDMYY    IFEQ 0
+     C                     SETON                     20
+     C                     MOVELERR,1     ERROR
+     C                     GOTO START
+    šC*
+     C                     ELSE                            sfdmyy<>0
+    šC*
+     C                     CALL 'DAT514'
+     C                     PARM           SFDMYY           sa from dmyy
+     C                     PARM *BLANK    ERRFLG  1        error flag
+     C           ERRFLG    IFEQ 'Y'
+     C                     SETON                     20
+     C                     MOVELERR,1     ERROR
+     C                     GOTO START
+     C                     ELSE                            errflg<>'y'
+     C                     CALL 'DAT506'
+     C                     PARM           SFDMYY           sa from dmyy
+     C                     PARM *BLANK    ERFLAG  1        error flag
+     C                     PARM *BLANK    ERRMSG 34        error msg
+     C           ERFLAG    IFEQ 'Y'
+     C                     SETON                     20
+     C                     MOVELERRMSG    ERROR
+     C                     GOTO START
+     C                     ENDIF                           erflag='y'
+     C                     ENDIF                           errflg='y'
+    šC*
+     C                     Z-ADD0         SFYYMD  80       sa from yymd
+     C                     CALL 'DAT507'
+     C                     PARM SFDMYY    INDAT            in date
+     C                     PARM 'DMY'     INFORM           in format
+     C                     PARM 'YMD'     OTFORM           out format
+     C           SFYYMD    PARM 0         OUTDAT           out date
+    šC*
+     C           SFYYMD    DIV  1000000   FYRCEN  20       sa from yy
+     C                     MVR            SFYMD   60       sa from ymd
+    šC*
+     C                     Z-ADD0         SFCYMD  70       sa from cymd
+     C           FYRCEN    IFEQ 19
+     C                     Z-ADDSFYMD     SFCYMD           sa from cymd
+     C                     ELSE                            fyrcen<>19
+     C           1000000   ADD  SFYMD     SFCYMD           sa from cymd
+     C                     ENDIF                           fyrcen=19
+     C                     ENDIF                           sfdmyy=0
+    šC*
+    šC** to validate 'sa date to'
+    šC*
+     C           STDMYY    IFEQ 0
+     C                     SETON                     21
+     C                     MOVELERR,1     ERROR
+     C                     GOTO START
+    šC*
+     C                     ELSE                            stdmyy<>0
+    šC*
+     C                     CALL 'DAT514'
+     C                     PARM           STDMYY           sa to dmyy
+     C                     PARM *BLANK    ERRFLG           error flag
+     C           ERRFLG    IFEQ 'Y'
+     C                     SETON                     21
+     C                     MOVELERR,1     ERROR
+     C                     GOTO START
+     C                     ELSE                            errflg<>'y'
+     C                     CALL 'DAT506'
+     C                     PARM           STDMYY           sa to dmyy
+     C                     PARM *BLANK    ERFLAG           error flag
+     C                     PARM *BLANK    ERRMSG           error msg
+     C           ERFLAG    IFEQ 'Y'
+     C                     SETON                     21
+     C                     MOVELERRMSG    ERROR
+     C                     GOTO START
+     C                     ENDIF                           erflag='y'
+     C                     ENDIF                           errflg='y'
+    šC*
+     C                     Z-ADD0         STYYMD  80       sa to yymd
+     C                     CALL 'DAT507'
+     C                     PARM STDMYY    INDAT            in date
+     C                     PARM 'DMY'     INFORM           in format
+     C                     PARM 'YMD'     OTFORM           out format
+     C           STYYMD    PARM 0         OUTDAT           out date
+    šC*
+     C           STYYMD    DIV  1000000   TYRCEN  20       sa to yy
+     C                     MVR            STYMD   60       sa to ymd
+    šC*
+     C                     Z-ADD0         SFMDY   60       sa from mdy
+     C                     CALL 'DATCHG'
+     C                     PARM SFYMD     INDATE  60       in date
+     C                     PARM 'YMD'     INFORM           in format
+     C                     PARM 'MDY'     OTFORM           out format
+     C           SFMDY     PARM 0         OTDATE  60       out date
+     C                     PARM 0         OTCENT  10       out century
+    šC*
+     C                     Z-ADD0         TSMDY   60       to sa mdy
+     C                     CALL 'DATE02'
+     C                     PARM SFMDY     BEGDAT  60       begin date
+     C                     PARM 0         ENDDAT  60       end date
+     C                     PARM 0         DIFDAT  60       date diff
+     C                     PARM 12        DIFMON  40       months diff
+     C                     PARM 0         DIFDAY  60       days diff
+     C                     Z-ADDENDDAT    TSMDY            to sa mdy
+    šC*
+     C                     Z-ADD0         TSCEN   10       to sa cent
+     C                     Z-ADD0         TSYMD   60       to sa ymd
+     C                     CALL 'DATCHG'
+     C                     PARM TSMDY     INDATE           in date
+     C                     PARM 'MDY'     INFORM           in format
+     C                     PARM 'YMD'     OTFORM           out format
+     C           TSYMD     PARM 0         OTDATE           out date
+     C           TSCEN     PARM 0         OTCENT           out century
+    šC*
+     C                     Z-ADD0         TSCYMD  70       to sa cymd
+     C           TSCEN     MULT 1000000   TSCYMD           to sa cymd
+     C                     ADD  TSYMD     TSCYMD           to sa cymd
+    šC*
+     C                     Z-ADD0         STCYMD  70       sa to cymd
+     C           TYRCEN    IFEQ 19
+     C                     Z-ADDSTYMD     STCYMD           sa to cymd
+     C                     ELSE                            tyrcen<>19
+     C           1000000   ADD  STYMD     STCYMD           sa to cymd
+     C                     ENDIF                           tyrcen=19
+    šC*
+    šC** only 1 year date range is allowed
+    šC*
+     C           STCYMD    IFGT TSCYMD
+     C                     SETON                     2021
+     C                     MOVELERR,6     ERROR
+     C                     GOTO START
+     C                     ENDIF                           stcymd>tscymd
+     C                     ENDIF                           stdmyy=0
+    šC*
+    šC** to validate date range
+    šC*
+     C           SFYYMD    IFGT STYYMD
+     C                     SETON                     2021
+     C                     MOVELERR,2     ERROR
+     C                     GOTO START
+     C                     ENDIF                           sfyymd>styymd
+    šC*
+     C           RNDMYY    IFEQ 0
+     C           RUNTIM    ANDEQ0
+     C                     GOTO SKIP                       skip check
+     C                     ENDIF                           rndmyy=0
+    šC*
+    šC** to validate 'run at date'
+    šC*
+     C           RNDMYY    IFEQ 0
+     C                     SETON                     22
+     C                     MOVELERR,1     ERROR
+     C                     GOTO START
+    šC*
+     C                     ELSE                            rndmyy<>0
+    šC*
+     C                     CALL 'DAT514'
+     C                     PARM           RNDMYY           run at dmyy
+     C                     PARM *BLANK    ERRFLG           error flag
+     C           ERRFLG    IFEQ 'Y'
+     C                     SETON                     22
+     C                     MOVELERR,1     ERROR
+     C                     GOTO START
+     C                     ELSE                            errflg<>'y'
+     C                     CALL 'DAT506'
+     C                     PARM           RNDMYY           run at dmyy
+     C                     PARM *BLANK    ERFLAG           error flag
+     C                     PARM *BLANK    ERRMSG           error msg
+     C           ERFLAG    IFEQ 'Y'
+     C                     SETON                     22
+     C                     MOVELERRMSG    ERROR
+     C                     GOTO START
+     C                     ENDIF                           erflag='y'
+     C                     ENDIF                           errflg='y'
+    šC*
+     C                     Z-ADD0         RNYYMD  80       run at yymd
+     C                     CALL 'DAT507'
+     C                     PARM RNDMYY    INDAT            in date
+     C                     PARM 'DMY'     INFORM           in format
+     C                     PARM 'YMD'     OTFORM           out format
+     C           RNYYMD    PARM 0         OUTDAT           out date
+    šC*
+     C           RNYYMD    DIV  1000000   RYRCEN  20       run at yy
+     C                     MVR            RNYMD   60       run at ymd
+    šC*
+     C                     Z-ADD0         RNCYMD  70       run at cymd
+     C           RYRCEN    IFEQ 19
+     C                     Z-ADDRNYMD     RNCYMD           run at cymd
+     C                     ELSE                            ryrcen<>19
+     C           1000000   ADD  RNYMD     RNCYMD           run at cymd
+     C                     ENDIF                           ryrcen=19
+    šC*
+    šC** to validate 'run at date' cannot < current date
+    šC*
+     C           RNYYMD    IFLT CUYYMD
+     C                     SETON                     22
+     C                     MOVELERR,3     ERROR
+     C                     GOTO START
+     C                     ENDIF                           rnyymd<cuyymd
+     C                     ENDIF                           rndmyy=0
+    šC*
+    šC** to validate 'run at time'
+    šC*
+     C           RUNTIM    IFEQ 0
+     C                     SETON                     23
+     C                     MOVELERR,4     ERROR
+     C                     GOTO START
+     C                     ENDIF                           runtim=0
+    šC*
+     C           RUNTIM    IFLT 0
+     C           RUNTIM    ORGT 235959
+     C                     SETON                     23
+     C                     MOVELERR,5     ERROR
+     C                     GOTO START
+     C                     ENDIF                           runtim<0
+    šC*
+     C           RUNTIM    DIV  100       RUNMIN  20       run at mins
+     C                     Z-ADDRUNTIM    RUNSEC  20       run at secs
+    šC*
+     C           RUNMIN    IFGT 59
+     C                     SETON                     23
+     C                     MOVELERR,5     ERROR
+     C                     GOTO START
+     C                     ENDIF                           runmin>59
+    šC*
+     C           RUNSEC    IFGT 59
+     C                     SETON                     23
+     C                     MOVELERR,5     ERROR
+     C                     GOTO START
+     C                     ENDIF                           runsec>59
+    šC*
+    šC** to validate 'run at time' cannot > current time
+    šC*
+     C                     TIME           CURTIM  60       current time
+     C           RNYYMD    IFEQ CUYYMD
+     C           RUNTIM    ANDLTCURTIM
+     C                     SETON                     23
+     C                     MOVELERR,5     ERROR
+     C                     GOTO START
+     C                     ENDIF                           rnyymd=cuyymd
+    šC*
+    ˜C           SKIP      TAG
+    šC*
+     C  NKG                GOTO START                      nkg
+    šC*
+    šC** cmd 07 = accept
+    šC*
+     C   KG                DO
+     C           TITLE     IFEQ *BLANK
+     C                     MOVELTTL,1     TITLE            report title
+     C                     ELSE                            title<>' '
+     C                     EXSR CNTTTL                     centre title
+     C                     ENDIF                           title=' '
+    šC*
+     C                     MOVEL'KG'      COMCOD           command code
+     C                     GOTO END
+     C                     ENDDO                           kg
+    šC*
+    ˜C           END       TAG
+     C                     SETON                     LR
+    šC*
+    šC*****************************************************************
+    šC** cntttl - to centralise report title                         **
+    šC*****************************************************************
+     C           CNTTTL    BEGSR
+    šC*
+     C                     MOVEATITLE     AR               title array
+     C                     Z-ADD41        X       20       counter
+     C                     MOVEL*BLANK    OUT              title array
+    šC*
+    ˜C           BLOOP     TAG
+     C                     SUB  1         X                counter
+     C           AR,X      CABEQ' '       BLOOP
+    šC*
+     C           40        SUB  X         X                counter
+     C                     DIV  2         X                counter
+    šC*
+     C                     Z-ADD0         Y       20       counter
+    šC*
+     C           X         DOUEQ40
+     C                     ADD  1         Y                counter
+     C                     ADD  1         X                counter
+     C                     MOVE AR,Y      OUT,X            title array
+     C                     ENDDO                           x doueq 40
+    šC*
+     C                     MOVEAOUT       TITLE            report title
+    šC*
+     C                     ENDSR                           cntttl
+    šC*****************************************************************
+** DSC 890123456789012
+*** All Selected ***                                       01
+*** Multi Selected ***                                     02
+** ERR 89012345678901234567890123456789012345678901234567890
+                   Invalid Date entered.                    01
+                 Invalid Date Range entered.                02
+         'Run at Date' cannot be before Current Date.       03
+ 'Run at Time' can only be 0 if the 'Run at Date' is blank. 04
+               Invalid 'Run at Time' entered.               05
+             Only 1 year date range is allowed.             06
+** TTL 890123456789012345678901234567890
+      SA with DI & Payment Listing

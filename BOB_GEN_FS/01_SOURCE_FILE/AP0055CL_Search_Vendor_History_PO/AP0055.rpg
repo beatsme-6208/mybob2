@@ -1,0 +1,226 @@
+     F*****************************************************************
+     F*    THIS PROGRAM WAS WRITTEN BY J.D. ARMSTRONG ON -  6/24/86   *
+     F*****************************************************************
+     F*  PROGRAM DOES THE FOLLOWING:                                  *
+     F*      INQUIRE INTO APHIST BY PURCHASE ORDER NUMBER             *
+     F*****************************************************************
+     H*****************************************************************
+     H* Modification: To call AP0831 if selection for the enquiry is  *
+     H*               selected                                        *
+     H* Modified On : 21 Jun 95                                       *
+     H* Modified By : Lee Lay Eng                                     *
+     H*****************************************************************
+     H* Modified On  : 8 Dec 95                                       *
+     H* Modified By  : Lee Lay Eng                                    *
+     H* Modification : To add parameter Chq#, Bank Account & Payment  *
+     H*                method when calling AP0831.                    *
+     H*****************************************************************
+     H*  DATE MODIFIED :  8th August 1997                             *
+     H*  MODIFIED BY   :  Jacinta Kong                                *
+     H*  NOTES         :  Add Batch# to parameter list of AP0831.     *
+     H*****************************************************************
+     H* MODIFIED ON    : 04 Jan 99                                    *
+     H* SA             : Bin Abdullah                                 *
+     H* REQ            : Y2K Modification                             *
+     F*****************************************************************
+     F*===  File Specifications  =====================================*
+     FAP0055FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN2
+     FMENUCTL IF  E                    DISK                           UC
+     FAPHISTL2IF  E           K        DISK
+     FAPSUPP  IF  E           K        DISK
+     FAPADDR  IF  E           K        DISK
+     FGLCNTL  IF  E           K        DISK
+     E*===  Array Specifications  ====================================*
+     E                    AR          6  1
+     I*===  Input Specifications  ====================================*
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+     C*===  Calculation Specifications  ==============================*
+     C* Parameter Passed List
+     C           *ENTRY    PLIST
+     C                     PARM           PASPON  60
+     C                     PARM           PASPOB  20
+     C*
+     C*--------------  Initialization  -------------------------------*
+     C           *LIKE     DEFN AIDTIV    INDATE
+     C           *LIKE     DEFN AIDTIV    OTDATE
+     C                     MOVELPASPON    INPO
+     C                     MOVE PASPOB    INPO
+     C                     Z-ADD13        SCRNSZ  30
+     C*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+     C***
+     C* Get the screen system date with the century inclusive
+     C                     CALL 'DATE10'
+     C                     PARM           SCDATE  80       With Century
+     C*
+     C* Key List
+     C           ADDKEY    KLIST
+     C                     KFLD           ASNUM
+     C                     KFLD           AATYPE
+     C*
+     C* Get default company
+     C                     CALL 'GETCMP'
+     C                     PARM           INCMP   30
+     C*
+     C                     EXSR NEWOPT
+     C*
+     C           START     TAG
+     C*
+     C                     WRITESCRN3
+     C                     EXFMTSCRN1                      SCRN1
+     C*
+     C*--------------  Cmd 01 = Return  ------------------------------*
+     C   KA                GOTO END
+     C*
+     C                     Z-ADDSFLLOC    SFSTRT
+     C*
+     C   02                DO
+     C                     EXSR NEWOPT
+     C                     GOTO START
+     C                     ENDDO
+     C*---------------------------------------------------------------*
+     C* See if there was a selection (if subfile not empty)
+     C           *IN51     IFEQ '1'
+     C                     SETOF                     90
+     C                     READCSCRN2                    90
+     C*
+     C           *IN90     DOWEQ'0'
+     C*
+     C           SEL       IFEQ 'I'
+     C           *INKA     ANDNE'1'
+     C*
+     C                     MOVE 'HIST'    APTYP   4
+     C*
+     C                     CALL 'AP0831'
+     C                     PARM           AICMP
+     C                     PARM           AITYPE
+     C                     PARM           AINUM
+     C                     PARM           AIINV
+     C                     PARM           AIPYNO
+     C                     PARM           APTYP
+     C                     PARM           AIBANK
+     C                     PARM           AICHQ
+     C                     PARM           AIMTHD
+     C                     PARM           AIBACH
+     C*
+     C                     ENDIF
+     C*
+     C                     MOVE ' '       SEL
+     C                     UPDATSCRN2
+     C*
+     C                     READCSCRN2                    90
+     C                     ENDDO                           END DO 90
+     C                     ENDIF                           END IF 51
+     C*
+     C                     GOTO START
+     C*
+     C           END       TAG
+     C                     SETON                     LR
+     C*
+     C*---------------------------------------------------------------*
+     C* Subroutine  : NEWOPT                                          *
+     C* Description : Reset new search field                          *
+     C*---------------------------------------------------------------*
+     C           NEWOPT    BEGSR
+     C*
+     C                     Z-ADD0         TOTCHK
+     C                     MOVE *BLANK    GLCNAM
+     C                     MOVE *BLANK    AITYPE
+     C*
+     C* Find the upper limits of search & set to 1st record
+     C           KEYH      SETLLAPHISTL2
+     C                     Z-ADD0         RRN     50
+     C                     SETON                     50
+     C                     WRITESCRN1
+     C                     SETOF                     505155
+     C                     EXSR LDSFLE
+     C*
+     C                     ENDSR
+     C*
+     C*---------------------------------------------------------------*
+     C* Subroutine  : LDSFLE                                          *
+     C* Description : Load 1 page of subfile                          *
+     C*---------------------------------------------------------------*
+     C           LDSFLE    BEGSR
+     C*
+     C           KEYH      KLIST
+     C                     KFLD           INCMP
+     C                     KFLD           INPO
+     C*
+     C           READER    TAG
+     C                     SETOF                     55
+     C           KEYH      READEAPHISTL2                 55
+     C*
+     C           *IN55     IFEQ '0'
+     C*
+     C                     CALL 'DATCHG'
+     C                     PARM AIDTIV    INDATE
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C                     PARM           OTDATE
+     C                     PARM           OTCENT  10
+     C*
+     C* Reformat the invoice date to include the century
+     C                     CALL 'DAT505'
+     C                     PARM           AICNIV
+     C                     PARM           OTDATE
+     C                     PARM 0         W0DTIV
+     C**
+     C                     CALL 'DATCHG'
+     C                     PARM AIDTPY    INDATE
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C                     PARM           OTDATE
+     C                     PARM           OTCENT  10
+     C*
+     C* Reformat the date to paid to include the century
+     C                     CALL 'DAT505'
+     C                     PARM           AICNPY
+     C                     PARM           OTDATE
+     C                     PARM 0         W0DTPY
+     C*
+     C                     ADD  1         RRN
+     C           AIAMT     SUB  AIDISC    AINET   92
+     C                     ADD  AINET     TOTCHK
+     C*
+     C* Allow Display of subfile if at least 1 record read
+     C           RRN       IFEQ 1
+     C           AICMP     CHAINGLCNTL               99
+     C                     SETON                     51
+     C                     ENDIF
+     C*
+     C           AITYPE    IFEQ '1'
+     C                     MOVE *BLANKS   ASNAME
+     C           AINUM     CHAINAPSUPP               99
+     C           ADDKEY    CHAINAPADDR               99
+     C*
+     C                     END
+     C                     MOVE *BLANK    SEL
+     C*
+     C***                  Z-ADD0         AIDSPR
+     C***        AIAMT     IFNE 0
+     C***        AIDISC    DIV  AIAMT     WORK54  54
+     C***        WORK54    MULT 100       AIDSPR    H
+     C***                  END
+     C*
+     C           AIOTH     IFNE 0
+     C                     MOVE '*'       FACTOR
+     C                     ELSE
+     C                     MOVE ' '       FACTOR
+     C                     ENDIF
+     C*
+     C                     WRITESCRN2
+     C                     GOTO READER
+     C                     ENDIF                           *IN55 = 0
+     C*
+     C                     Z-ADD1         SFSTRT
+     C*
+     C                     ENDSR
+     C*****************************************************************
+**
+                    Type is not valid.                      01
+         Factor must be entered if entering vendor.         02

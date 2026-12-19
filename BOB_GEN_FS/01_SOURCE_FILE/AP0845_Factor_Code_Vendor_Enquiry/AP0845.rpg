@@ -1,0 +1,187 @@
+     H**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     H* Yamaha Music (Asia) Pte Ltd, Information Technology Division  *
+     H**-------------------------------------------------------------**
+     H**                Financial Applications System                **
+     H**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+      H** Program Name  :  AP0845                                     **
+     H** Description   :  Factor Code Enquiry                        **
+     H** Created On    :  24/07/1998                                 **
+     H** Created By    :  Chua Ee Shan                               **
+     H**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     H** Modified On   :  24/02/1999                                 **
+     H** Modified By   :  Chua Ee Shan                               **
+     H** Modification  :  to display dates in dd/mm/yyyy format      **
+     F**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+      FAP0845FMCF  E                    WORKSTN      KINFDS INFDS
+      F                                        RRN   KSFILE SCRN2
+      FAPFACT  IF  E           K        DISK
+      FAPSUPPL6IF  E           K        DISK
+      FMENUCTL IF  E                    DISK                           UC
+     E**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+      E                    ERR     1   2 25                 error msg
+     I**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     I** subfile location
+      IINFDS       DS
+      I                                    B 378 3790SFLLOC
+     C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C*
+      C                     EXSR INIT                       initialise
+     C*
+     C           START     TAG
+      C                     WRITESCRN3
+      C                     EXFMTSCRN1
+     C*
+      C                     MOVEA'0'       *IN,20
+      C                     MOVEL*BLANK    ERROR            error msg
+     C*
+      C                     Z-ADDSFLLOC    SFSTRT           sfl start
+     C*
+     C** cmd 01 = return
+     C*
+      C   KA                GOTO END                        ka
+     C*
+     C** cmd 03 = factor code search
+     C*
+      C   KC                DO
+      C                     CALL 'AP0095'
+      C                     PARM 0         XFACT#  60       factor code
+     C*
+      C           XFACT#    IFNE 0
+      C                     Z-ADDXFACT#    INFACT           factor code
+      C                     ENDIF                           xfact#<>0
+     C*
+      C                     SETON                     02
+      C                     ENDDO                           kc
+     C*
+     C** validate factor no.
+     C*
+      C           INFACT    IFEQ 0
+      C                     SETON                     20
+      C                     MOVEL*BLANK    AFNAME           factor name
+      C                     MOVELERR,1     ERROR            error msg
+      C                     GOTO START
+     C*
+      C                     ELSE                            infact<>0
+     C*
+      C                     MOVEL*BLANK    AFNAME           factor name
+      C           INFACT    CHAINAPFACT               99
+      C   99                DO
+      C                     SETON                     2002
+      C                     MOVEL*BLANK    AFNAME           factor name
+      C                     MOVELERR,2     ERROR            error msg
+      C                     GOTO START
+      C                     ENDDO                           99
+      C                     ENDIF                           infact=0
+     C*
+     C** new search field
+     C*
+      C   02                DO
+      C                     EXSR NEWOPT                     new sel opt
+      C                     GOTO START
+      C                     ENDDO                           02
+     C*
+     C** rollup key activated, load next page of subfile
+     C*
+      C   03                DO
+      C                     EXSR LDSFLE                     load subfile
+      C                     GOTO START
+      C                     ENDDO                           03
+     C*
+     C** see if there is a selection
+     C*
+      C  N51                GOTO START                      n51
+     C*
+     C** process detail records - find out if any selection made
+     C*
+      C                     SETOF                     98
+      C                     READCSCRN2                    98
+      C           *IN98     DOWEQ'0'
+     C*
+      C           SEL       IFNE 'I'
+      C                     MOVEL*BLANK    SEL              sel field
+      C                     UPDATSCRN2
+     C*
+      C                     ELSE                            sel='i'
+     C*
+      C                     CALL 'AP0009'
+      C                     PARM ASTYPE    XSTYPE  1        vendor type
+      C                     PARM ASNUM     XSNUM   60       vendor #
+     C*
+      C                     MOVEL*BLANK    SEL              sel field
+      C                     UPDATSCRN2
+      C                     ENDIF                           sel<>'i'
+     C*
+      C                     READCSCRN2                    98
+      C                     ENDDO                           *in98='0'
+     C*
+      C                     GOTO START
+     C*
+     C           END       TAG
+      C                     SETON                     LR
+     C*
+     C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C** init -- initialise program variables                        **
+     C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+      C           INIT      BEGSR
+     C*
+     C** menu control file
+     C*
+      C                     OPEN MENUCTL
+      C           1         CHAINMENUCTL              99
+      C                     CLOSEMENUCTL
+     C*
+ces--C                     Z-ADD0         SYSDAT
+ |   C                     CALL 'DATE10'
+ces--C                     PARM 0         SYSDAT
+     C*
+      C                     Z-ADD0         INFACT           factor #
+      C                     MOVEL*BLANK    AFNAME           factor name
+     C*
+      C                     Z-ADD15        SCRNSZ  50       screen size
+     C*
+      C                     ENDSR                           init
+     C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C** ldsfle -- load one page of subfile                          **
+     C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+      C           LDSFLE    BEGSR
+     C*
+      C                     Z-ADDSAVRRN    RRN
+      C           1         DO   SCRNSZ
+     C*
+      C           INFACT    READEAPSUPPL6                 55
+      C  N55                DO
+     C*
+      C  N51                SETON                     51
+      C                     ADD  1         RRN
+     C*
+      C                     WRITESCRN2
+      C                     ENDDO                           n55
+      C                     ENDDO                           1 do scrnsz
+     C*
+      C                     Z-ADDRRN       SFSTRT           sfl start
+      C                     Z-ADDRRN       SAVRRN
+     C*
+      C                     ENDSR                           ldsfle
+     C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C** newopt -- new selection option                              **
+     C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+      C           NEWOPT    BEGSR
+     C*
+      C           INFACT    SETLLAPSUPPL6
+     C*
+      C                     Z-ADD0         RRN     50
+      C                     Z-ADD0         SAVRRN  50
+      C                     SETON                     50
+      C                     WRITESCRN1
+      C                     SETOF                     505155
+     C*
+     C** load subfile
+     C*
+      C                     EXSR LDSFLE                     load subfile
+      C                     Z-ADD1         SFSTRT           sfl start
+     C*
+      C                     ENDSR                           newopt
+     C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+** ERR 890123456789012345
+Please enter Factor Code.                                  01
+   Invalid Factor Code.                                    02

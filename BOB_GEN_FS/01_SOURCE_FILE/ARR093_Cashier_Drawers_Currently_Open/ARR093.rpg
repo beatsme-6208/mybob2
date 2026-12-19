@@ -1,0 +1,268 @@
+     F**************************************************************
+     F*  JDA SOFTWARE SERVICES                                     *
+     F*                                                            *
+     F*  PROGRAM NAME : ARR093                                     *
+     F*  PROGRAM USE  : Cashier Drawers Currently Open             *
+     F*  WRITTEN BY   : ALAN SCHENEMAN                             *
+     F*  DATE WRITTEN : JULY 19, 1988                              *
+     F*                                                            *
+     F**************************************************************
+    šH** Modified On  : 08/10/1998                                   **
+    šH** Modified By  : Chua Ee Shan                                 **
+    šH** Notes        : display dates in dd/mm/yyyy format           **
+    šF**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     FARR093FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN2
+     FMENUCTL IF  E                    DISK                           UC
+     FARCSHR  IF  E           K        DISK
+     FARDETL  IF  E           K        DISK
+     E                    ERR     1   1 60
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+     I            DS
+     I                                        1   20HR
+     I                                        3   40MIN
+     I                                        4   60SEC
+     I                                        1   60XTIME
+     I            DS
+     I                                        1   20ARHR
+     I                                        3   40ARMIN
+     I                                        1   40ARTIME
+     C*****************************************************************
+     C                     Z-ADD14        SCRNSZ  30
+     C*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+     C*
+ces--C                     Z-ADD0         SYSDAT
+ |   C                     CALL 'DATE10'
+ces--C                     PARM 0         SYSDAT
+     C*
+     C                     EXSR NEWOPT
+     C*
+     C           START     TAG
+     C                     WRITESCRN3
+     C                     EXFMTSCRN1                      SCRN1
+     C*
+     C*----- CMD 01 = END
+     C   KA                GOTO END
+     C*
+     C                     Z-ADDSFLLOC    SFSTRT
+     C*
+     C*----- CMD 10 = REDISPLAY
+     C   KJ                DO                                          SCR
+     C                     EXSR NEWOPT
+     C                     GOTO START
+     C                     END
+     C*
+     C*----- ROLLUP KEY ACTIVATED, LOAD NEXT PAGE
+     C   03                DO
+     C                     EXSR LDSFLE
+     C                     GOTO START
+     C                     END
+     C*
+     C*-------------------------------------------------------
+     C* SEE IF THERE WAS A SELECTION (IF SUBFILE NOT EMPTY)
+     C*
+     C  N51                GOTO START                       NO DETAIL
+     C*                                                     RECORDS
+     C*----------------------------------------------------------------
+     C* PROCESS DETAIL RECORDS - FIND OUT IF ANY WERE SELECTED
+     C*
+     C                     SETOF                     99
+     C                     READCSCRN2                    99
+     C           *IN,99    DOWEQ'0'
+     C*
+     C           SEL       IFNE 'I'                        Not Allowed
+     C                     MOVE ' '       SEL
+     C                     UPDATSCRN2
+     C                     END
+     C*
+     C           SEL       IFEQ 'I'
+     C                     Z-ADDCHRNBR    CASH#   50
+     C                     MOVE 'O'       STAT    1
+     C                     Z-ADDCHRDRW    DRAW#   30
+     C                     Z-ADDCHRSTR    INLOC   30
+     C*
+     C                     CALL 'ARR063'
+     C                     PARM           CASH#
+     C                     PARM           STAT
+     C                     PARM           DRAW#
+     C                     PARM           INDAT
+     C                     PARM           INLOC
+     C                     MOVE *BLANK    SEL
+     C                     UPDATSCRN2
+     C                     GOTO START
+     C                     END
+     C*
+     C                     READCSCRN2                    99
+     C                     END                             END DO 99
+     C*
+     C*-------------------------------------------------------
+     C*
+     C                     GOTO START
+     C*
+     C           END       TAG
+     C                     SETON                     LR
+     C                     RETRN
+     C*****************************************************************
+     C* A NEW SELECTION OPTION WAS SPECIFIED SO GO AND REDISPLAY THE
+     C* SUBFILE
+     C*
+     C           NEWOPT    BEGSR
+     C*
+     C*----- Set on the Non-Display for the Total Line
+     C                     SETON                     20
+     C*
+     C*----- Clear the Dollar total counters
+     C                     Z-ADD0         CASH
+     C                     Z-ADD0         CHECKS
+     C                     Z-ADD0         TOTAL
+     C                     Z-ADD0         BANKER
+     C*
+     C                     Z-ADD0         INCASH  50
+     C           KEYCSH    KLIST
+     C                     KFLD           INCASH
+     C*
+     C           KEYCSH    SETLLARCSHR
+     C                     Z-ADD0         RRN     50
+     C                     Z-ADD0         SAVRRN  50
+     C                     SETON                     50
+     C                     WRITESCRN1
+     C                     SETOF                     505155
+     C                     EXSR LDSFLE
+     C*
+     C                     ENDSR
+     C********************************************************************
+     C* LDSFLE - LOAD ONE PAGE OF SUBFILE.                               *
+     C********************************************************************
+     C           LDSFLE    BEGSR
+     C*
+     C                     Z-ADDSAVRRN    RRN
+     C           1         DO   SCRNSZ
+     C*
+     C           READER    TAG
+     C                     SETOF                     55
+     C                     READ ARCSHR                   55
+     C   55                SETOF                     20     Display
+     C*                                                      Totals
+     C  N55                DO
+     C*
+     C           CHRDRW    IFEQ 0
+     C                     GOTO READER
+     C                     END
+     C*
+     C                     MOVELCHRNAM    NAME
+     C                     Z-ADDDRWDAT    INDAT   60
+     C*
+     C*----- Flip the date format first
+     C                     CALL 'DATCHG'
+     C                     PARM INDAT     INDATE  60
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'SYS'     OTFORM  3
+     C           OPDATE    PARM           OTDATE  60
+     C                     PARM           OTCENT  10
+     C*
+ces--C                     Z-ADD0         XOPDAT
+ |   C                     CALL 'DAT505'
+ |   C                     PARM           DRWCEN
+ |   C                     PARM           OPDATE  60
+ces--C                     PARM 0         XOPDAT
+     C*
+     C  N51                SETON                     51
+     C                     ADD  1         RRN
+     C*
+     C                     MOVE *BLANK    SEL
+     C*
+     C*----- Display the Time as Standard Time
+     C                     Z-ADDDRWTIM    XTIME
+     C           HR        IFGE 13
+     C           HR        SUB  12        ARHR
+     C                     ELSE
+     C                     Z-ADDHR        ARHR
+     C                     END
+     C           HR        IFGT 11
+     C                     MOVE 'PM'      AMPM
+     C                     ELSE
+     C                     MOVE 'AM'      AMPM
+     C                     END
+     C                     Z-ADDMIN       ARMIN
+     C                     Z-ADDARTIME    TTIME
+     C*
+     C           KEYDTL    KLIST
+     C                     KFLD           CHRNB   50
+     C                     KFLD           DRWST   1
+     C                     KFLD           CHRDR   30
+     C                     KFLD           CHRTY   1
+     C                     Z-ADDCHRNBR    CHRNB
+     C                     MOVE 'O'       DRWST
+     C                     Z-ADDCHRDRW    CHRDR
+     C                     MOVE '0'       CHRTY
+     C           KEYDTL    CHAINARDETL               99
+     C   99                DO
+     C                     SETON                     40
+     C                     MOVELERR,1     NAME
+     C                     END
+     C  N99                DO
+     C                     SETOF                     40
+     C           CHAMT1    ADD  CHAMT2    AMOUNT
+     C                     ADD  CHAMT3    AMOUNT
+     C                     ADD  CHAMT4    AMOUNT
+     C                     ADD  CHAMT5    AMOUNT
+     C                     ADD  CHAMT6    AMOUNT
+     C                     ADD  CHAMT1    CASH
+     C                     ADD  CHAMT2    CASH
+     C                     ADD  CHAMT3    CHECKS
+     C                     ADD  CHAMT4    CHECKS
+     C                     ADD  CHAMT5    NETS
+     C                     ADD  CHAMT6    VOUCH
+     C                     ADD  CHAMT1    TOTAL
+     C                     ADD  CHAMT2    TOTAL
+     C                     ADD  CHAMT3    TOTAL
+     C                     ADD  CHAMT4    TOTAL
+     C                     ADD  CHAMT5    TOTAL
+     C                     ADD  CHAMT6    TOTAL
+     C                     END
+     C*
+     C                     WRITESCRN2
+     C*
+     C           CHRDRW    IFEQ 24
+     C                     EXSR DOBANK
+     C                     Z-ADD0         CHRNB
+     C                     MOVE 'O'       DRWST
+     C                     Z-ADD24        CHRDR
+     C                     MOVE '0'       CHRTY
+     C                     END
+     C*
+     C                     END
+     C  N55                END
+     C*
+     C                     Z-ADDRRN       SFSTRT
+     C                     Z-ADDRRN       SAVRRN
+     C*
+     C                     ENDSR
+     C*****************************************************************
+     C           DOBANK    BEGSR
+     C                     Z-ADD0         CHRNB
+     C                     MOVE 'O'       DRWST
+     C                     Z-ADD24        CHRDR
+     C                     MOVE '1'       CHRTY
+     C           READBK    TAG
+     C           KEYDTL    READEARDETL                   56
+     C   56                GOTO ENDBNK
+     C           TODRW     IFEQ 25
+     C                     ADD  CHAMT1    BANKER
+     C                     GOTO READBK
+     C                     END
+     C           FRMDRW    IFEQ 25
+     C                     SUB  CHAMT2    BANKER
+     C                     GOTO READBK
+     C                     END
+     C*
+     C                     GOTO READBK
+     C*
+     C           ENDBNK    ENDSR
+     C*****************************************************************
+**
+MISSING CASH TOTAL RECORD

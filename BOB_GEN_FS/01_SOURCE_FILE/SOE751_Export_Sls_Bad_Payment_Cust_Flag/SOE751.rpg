@@ -1,0 +1,285 @@
+    F**************************************************************
+    F* PROGRAM     : SOE751                                       *
+    F* CREATED ON  : 23/04/2012                                   *
+    F* PROGRAMMER  : LIM SWEE ANN                                 *
+    F* YAMAHA REQ  :                                              *
+    F* NOTES       : EXPORT SA FLAGGING FOR NO FULL PAYMENT       *
+    F**************************************************************
+     FSOE751FMCF  E                    WORKSTN
+     FMENUCTL IF  E                    DISK                           UC
+     FINVDAT  IF  E                    DISK                           UC
+     FARCMGR  IF  E           K        DISK
+     FARCNTR  IF  E           K        DISK
+     FARSLSP  IF  E           K        DISK
+     FECMMBR  IF  E           K        DISK
+     FMKTCIDL1IF  E           K        DISK
+     FSOEFFO  O   E           K        DISK                      A
+     FSOEBPM  IF  E           K        DISK
+     E*****************************************************************
+     E                    ERR     1  20 60
+     E*****************************************************************
+     C*
+     C                     OPEN MENUCTL                    Open and
+     C           1         CHAINMENUCTL              99    read once
+     C                     CLOSEMENUCTL                    only-Titles
+     C*
+     C                     OPEN INVDAT                     Open and
+     C           1         CHAININVDAT               99    read once
+     C                     CLOSEINVDAT                     only-Date
+     C*
+    C* Get the screen system date with the century inclusive
+     C                     CALL 'DATE10'
+     C                     PARM           SCDATE           With Century
+     C*
+     C** Main Program Routine...
+     C*
+     C           TAG01     TAG
+     C                     MOVEA'000'     *IN,21
+     C*
+     C*----- Screen one - Password Verification...
+     C*
+     C           START     TAG
+     C                     EXFMTSCRN1
+     C                     MOVEA'000'     *IN,21
+     C                     MOVE *BLANKS   ERROR
+     C*
+     C** Cmd 01 - Exit
+     C*
+     C   KA                DO
+     C                     GOTO END
+     C                     END
+     C*
+     C** Validate Credit Manager Number...
+     C*
+     C           CMGRNO    IFEQ *ZEROS
+     C                     MOVE ERR,4     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     END
+     C*
+     C           CMGRNO    CHAINARCMGR               99
+     C   99                DO
+     C                     MOVE ERR,1     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     END
+     C*
+     C           *IN19     IFEQ '0'
+     C           PASWRD    IFEQ *BLANKS
+     C                     MOVE ERR,2     ERROR
+     C                     SETON                     22
+     C                     GOTO START
+     C                     END
+     C*
+     C** Validate Password
+     C*
+     C           PASWRD    IFNE CMPASS
+     C                     MOVE *BLANKS   PASWRD
+     C                     MOVE ERR,3     ERROR
+     C                     SETON                     22
+     C                     GOTO START
+     C                     END
+     C                     END
+     C*
+     C*----- Screen two - Input Invoice Header Information
+     C*
+     C                     MOVEA'0000'    *IN,20
+     C                     Z-ADD0         CTNUMB
+     C                     Z-ADD0         CTAM01
+     C                     Z-ADD0         CTAM02
+     C                     Z-ADD0         CTAM03
+     C                     Z-ADD0         PAYAMT
+     C                     Z-ADD0         SPNUMB
+     C                     MOVEL*BLANK    STFNAM
+     C                     MOVEL*BLANK    CTSTAT
+     C                     Z-ADD0         CSNUMB
+     C                     MOVEL*BLANK    CUNAME
+     C                     MOVEL*BLANK    ADD1
+     C                     MOVEL*BLANK    ADD2
+     C                     MOVEL*BLANK    ADD3
+     C                     MOVEL*BLANK    CTY
+     C                     MOVEL*BLANK    POSTAL
+     C                     MOVEL*BLANK    FLGMOD
+     C*
+     C           TAG02     TAG
+     C                     EXFMTSCRN2
+     C                     MOVEA'0000'    *IN,20
+     C                     MOVEL*BLANKS   ERROR
+     C*
+     C** Cmd 01 - Return...
+     C*
+     C   KA                DO
+     C                     GOTO END
+     C                     END
+     C*
+     C** Cmd 03 - Invoice Search...
+     C*
+     C   KC                DO
+     C                     CALL 'SOE004'
+     C                     PARM           CTNUMB
+     C                     PARM           CSNUMB
+     C                     PARM 'Y'       ALLOWX  1
+     C                     PARM           CUSTYP
+     C           CTNUMB    CABEQ0         TAG02
+     C                     END
+     C*
+     C** Validate the Invoice entered...
+     C*
+     C                     Z-ADD0         CSNUMB
+     C                     Z-ADD0         CTAM01
+     C                     Z-ADD0         CTAM02
+     C                     Z-ADD0         CTAM03
+     C                     Z-ADD0         PAYAMT
+     C                     Z-ADD0         SPNUMB
+     C                     MOVEL*BLANK    STFNAM
+     C                     MOVEL*BLANK    CTSTAT
+     C                     Z-ADD0         CSNUMB
+     C                     MOVEL*BLANK    CUNAME
+     C                     MOVEL*BLANK    ADD1
+     C                     MOVEL*BLANK    ADD2
+     C                     MOVEL*BLANK    ADD3
+     C                     MOVEL*BLANK    CTY
+     C                     MOVEL*BLANK    POSTAL
+     C*
+     C           FLGMOD    IFEQ *BLANK
+     C                     MOVELERR,10    ERROR
+     C                     SETON                     20
+     C                     GOTO TAG02
+     C                     ENDIF
+     C*
+     C           FLGMOD    IFNE '1'
+     C           FLGMOD    ANDNE'2'
+     C                     MOVELERR,11    ERROR
+     C                     SETON                     20
+     C                     GOTO TAG02
+     C                     ENDIF
+     C*
+     C           CTNUMB    CHAINARCNTR               55
+     C   55                DO
+     C                     MOVELERR,5     ERROR
+     C                     SETON                     21
+     C                     GOTO TAG02
+     C                     END
+     C*
+     C  N55                DO
+     C*
+     C           CTSTAT    IFEQ '8'
+     C                     MOVELERR,6     ERROR
+     C                     SETON                     21
+     C                     GOTO TAG02
+     C                     ENDIF
+     C*
+     C           CTPRST    IFEQ 'Y'
+     C                     MOVELERR,7     ERROR
+     C                     SETON                     21
+     C                     GOTO TAG02
+     C                     ENDIF
+     C*
+     C           CTSTAT    IFNE '4'
+     C           CTSTAT    ANDNE'5'
+     C                     MOVELERR,8     ERROR
+     C                     SETON                     21
+     C                     GOTO TAG02
+     C                     ENDIF
+     C*
+     C           SPNUMB    CHAINARSLSP               99
+     C  N99                MOVELSPNAME    STFNAM
+     C*
+     C                     SETON                     22
+  C*
+     C** Retrieve Customer Info
+  C*
+     C           KEYCID    KLIST
+     C                     KFLD           SRC     1
+     C                     KFLD           MEM#    90
+     C*
+     C                     MOVEL'B'       SRC
+     C                     Z-ADDCSNUMB    MEM#
+     C           KEYCID    CHAINMKTCIDL1             99
+     C  N99                DO
+     C           CIDNUM    CHAINECMMBR               98
+     C  N98                DO
+     C                     MOVELEMBNAM    CUNAME
+     C                     MOVELEMBAD1    ADD1
+     C                     MOVELEMBAD2    ADD2
+     C                     MOVELEMBAD3    ADD3
+     C                     MOVELEMBCTY    CTY
+     C                     MOVELEMBPST    POSTAL
+     C                     ENDDO
+     C                     ENDDO
+    C*
+     C           FLGMOD    IFEQ '1'
+     C           CTY       IFEQ 'SG'
+     C                     MOVELERR,9     ERROR
+     C                     SETON                     21
+     C                     GOTO TAG02
+     C                     ENDIF
+     C                     ENDIF
+    C*
+     C           FLGMOD    IFEQ '2'
+     C           CSNUMB    CHAINSOEBPM               99
+     C   99                DO
+     C                     MOVELERR,11    ERROR
+     C                     SETON                     21
+     C                     GOTO TAG02
+     C                     ENDDO
+     C  N99                DO
+     C           BPMSTS    IFNE 'A'
+     C                     MOVELERR,13    ERROR
+     C                     SETON                     21
+     C                     GOTO TAG02
+     C                     ENDIF
+     C                     ENDDO
+     C                     ENDIF
+    C*
+     C           CTAM03    SUB  CTAM99    BAL     92
+     C                     Z-ADDBAL       PAYAMT
+    C*
+     C                     ENDDO
+     C*
+     C  NKG                GOTO TAG02
+     C*
+     C**  Cmd 07 = Accept - Update fields in ARCNTR...
+     C*
+     C   KG                DO
+     C*
+     C                     Z-ADDCTNUMB    FFOSA#
+     C                     Z-ADDCTAM03    FFOAMT
+     C                     Z-ADDDATCEN    FFOCEN
+     C                     Z-ADDDATCUR    FFODAT
+     C                     TIME           FFOTIM
+     C                     Z-ADDCMGRNO    FFOSTF
+     C                     Z-ADD0         FFBCEN
+     C                     Z-ADD0         FFBDAT
+     C                     Z-ADD0         FFBTIM
+     C                     Z-ADD0         FFBSTF
+     C                     MOVELRMK       FFORMK
+     C           FLGMOD    IFEQ '1'
+     C                     MOVEL'O'       FFOTYP
+     C                     ELSE
+     C                     MOVEL'L'       FFOTYP
+     C                     ENDIF
+     C                     WRITERSOEFFO
+     C*
+     C                     END
+     C*
+     C** End Program
+     C*
+     C           END       TAG
+     C                     SETON                     LR
+     C*
+     C*****************************************************************
+** ERROR MESSAGES
+               Credit Manager number is invalid.                01
+                  Please enter your password.                   02
+             Password is Invalid, please try again.             03
+            Please enter your Credit Manager number.            04
+                 This SA# is not valid.                         05
+     SA had been fully paid, flagging not required !            06
+     SA had been fully paid and delivered !                     07
+     SA must be in approved status !                            08
+      This is not an export customer !                          09
+    Please enter the flagging purpose !                         10
+    Please enter the valid choice '1' or '2' only               11
+    This order does not belong to bad_payment_customer !        12
+    This bad_payment_customer not active !                      13

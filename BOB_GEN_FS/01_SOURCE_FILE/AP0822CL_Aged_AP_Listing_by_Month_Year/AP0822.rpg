@@ -1,0 +1,526 @@
+     F****************************************************************
+     F*                 JDA SOFTWARE SERVICES                        *
+     F*--------------------------------------------------------------*
+     F* DATE: 10 SEPT 93    AUTHOR:  CATHERINE KONG C K              *
+     F*--------------------------------------------------------------*
+     F*          FINANCIAL APPLICATIONS SYSTEM                       *
+     F*                                                              *
+     F* THIS PROGRAM DOES THE FOLLOWING:                             *
+     F*                                                              *
+     F* PROMPTS FOR CYCLE FOR THE AGED LISTINGS.                     *
+     F****************************************************************
+     F****************************************************************
+     F* Modified On  : 14/08/94                                      *
+     F* Modified By  : Lee Lay Eng                                   *
+     F* Modification : - Disallow the different fiscal year's records*
+     F*                  appear on this ageing report. i.e. changing *
+     F*                  the comparision seqence from MMYY to YYMM.  *
+     F****************************************************************
+     H* Modified On  : 13 Jan 96                                      *
+     H* Modified By  : Lee Lay Eng                                    *
+     H* Modification : To high light and position the cursor to the   *
+     H*                field which is being high lighted.             *
+     H*****************************************************************
+     H** Modified On  : 19/06/1998                                   **
+     H** Modified By  : Chua Ee Shan                                 **
+     H** Modification : allow user to print another ageing report    **
+     H**                including foreign currency                   **
+     H**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     H** Modified On  : 23/02/1999                                   **
+     H** Modified By  : Chua Ee Shan                                 **
+     H** Modification : to display dates in dd/mm/yyyy format        **
+     H*****************************************************************
+     H** Modified On  : 06/09/2010                                   **
+     H** Modified By  : Chua Ee Shan                                 **
+     H** Modification : to cater multiple vendor selection           **
+     H*****************************************************************
+     H** Modified On  : 03/09/2014                                   **
+     H** Modified By  : Chua Ee Shan                                 **
+     H** Modification : to cater sort by country & currency code;    **
+     H**              : & csv format                                 **
+     H*****************************************************************
+     H** Modified On  : 23/10/2014                                   **
+     H** Modified By  : Chua Ee Shan                                 **
+     H** Modification : to check user cannot choose to receive report**
+     H**              : by email if no email address                 **
+     H*****************************************************************
+     H*  *IN45            To protect bucket fields of the age days    *
+     H*                   if it is a back print ageing report.        *
+     H*  *IN91 - *IN99    Read Files                                  *
+     H*****************************************************************
+     H** Modified On  : 06/08/2020                                   **
+     H** Modified By  : Chua Ee Shan                                 **
+     H** Modification : to cater breakdown by dept in summary listing**
+     H*****************************************************************
+     F*===  File Specifications  =====================================*
+     FAP0822FMCF  E                    WORKSTN
+     FAPSUPP  IF  E           K        DISK
+     FGLCNTL  IF  E           K        DISK
+     FMENUCTL IF  E                    DISK                           UC
+     FMENUPRF IF  E           K        DISK
+     FSYSEMP  IF  E           K        DISK
+     FWORKFILEO   F     512            DISK
+     E*===  Array Specifications  ====================================*
+     E                    DSC     1   2 22               all/multi vend
+     E                    ERR     1  14 70               Error Messages
+     E                    AR          3  3 0
+     I*===  Input Specifications  ====================================*
+     I            DS
+     I                                        1   20XCURMM
+     I                                        3   60XCURYY
+     I                                        1   60XCURYR
+     I            DS
+     I                                        1   20XMONTH
+     I                                        3   60XYEAR
+     I                                        1   60XMTHYR
+     I            DS
+     I                                        1   10XTXFCN
+     I                                        2   30XTXFYR
+     I                                        4   50XTXPER
+     I                                        1   50XTXNYR
+     I            DS
+     I                                        1   30BUCK02
+     I                                        4   60BUCK03
+     I                                        7   90BUCK04
+     I                                        1   9 AR
+     I           UDS
+     I                                        1   30GLMCMP
+     I** user id
+     I           SDS
+     I                                      254 263 USERID
+     C*===  Calculation Specifications  ==============================*
+     C* Parameter Passed List
+     C           *ENTRY    PLIST
+     C                     PARM           CANCOD  6
+     C                     PARM           TYPE    1
+     C                     PARM           REPDAT  6
+     C                     PARM           BACKPT  1
+     C                     PARM           LOCAL            local only
+     C                     PARM           INCFRG           incl foreign
+     C                     PARM           SORTBY           sort by
+     C                     PARM           CSVYN            csv y/n
+     C                     PARM           DEPTYN           dept y/n
+     C*
+     C*--------------  Initialization  -------------------------------*
+     C* Get Default Company
+     C                     CALL 'GETCMP'
+     C                     PARM           CMP#    30
+     C*
+     C                     Z-ADD0         XCURYR
+     C                     Z-ADD0         XMTHYR
+     C                     Z-ADD0         XTXNYR
+     C                     Z-ADD0         AR
+     C                     Z-ADD0         VENDOR  60
+     C                     Z-ADD30        BUCK02
+     C                     Z-ADD60        BUCK03
+     C                     Z-ADD90        BUCK04
+     C                     MOVE *BLANKS   REPDAT
+     C                     MOVE *BLANKS   BACKPT
+     C*
+     C           TYPE      IFEQ '0'
+     C                     MOVEA'0111'    *IN,26
+     C                     END
+     C*
+     C           TYPE      IFEQ '1'
+     C                     MOVEA'1100'    *IN,26
+     C                     END
+     C*
+     C           TYPE      IFEQ '2'
+     C                     MOVEA'0010'    *IN,26
+     C                     END
+     C*
+     C           TYPE      IFEQ '3'
+     C                     MOVEA'0001'    *IN,26
+     C                     END
+     C*
+     C                     MOVE *BLANKS   ERROR
+     C*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+     C*
+     C                     Z-ADD0         SYSDAT
+     C                     CALL 'DATE10'
+     C                     PARM 0         SYSDAT
+     C*
+     C           GLMCMP    CHAINGLCNTL               99
+     C*
+     C           GLCNDT    DIV  100       XCURMM
+     C           GLCNDT    DIV  10000     XWRKYY  20
+     C                     CALL 'GETYR'
+     C                     PARM           GLCNCN
+     C                     PARM           XWRKYY
+     C                     PARM           XYYYY   40
+     C*
+     C                     Z-ADDXYYYY     XCURYY
+     C                     Z-ADDXCURMM    XMONTH
+     C                     Z-ADDXCURYY    XYEAR
+     C*
+     C           KEYEMP    KLIST
+     C                     KFLD           GLCMP#           company #
+     C                     KFLD           MENUSR           user #
+     C*
+     C** to get user no.
+     C*
+     C                     Z-ADD0         MENUSR           user #
+     C           USERID    CHAINMENUPRF              99
+     C*
+     C*---------------------------------------------------------------*
+     C* Mainline Processing
+     C*---------------------------------------------------------------*
+     C           START     TAG
+     C                     EXFMTSCRN1
+     C                     SETOF                     303132
+     C                     MOVEA'0'       *IN,21
+     C                     MOVE *BLANKS   ERROR
+     C*
+     C*--------------  Cmd 01 = Return  ------------------------------*
+     C   91                DO
+     C                     MOVEL'CANCEL'  CANCOD
+     C                     GOTO END
+     C                     ENDDO                           91
+     C*
+     C*------------------------  Validations  ------------------------*
+     C* Validate the report as at Month/Year
+     C           XMONTH    IFLT 1
+     C           XMONTH    ORGT 12
+     C                     SETON                     21
+     C                     MOVELERR,9     ERROR
+     C                     GOTO START
+     C                     ENDIF                           XMONTH
+     C*
+     C           XYEAR     IFLT 1992
+     C                     SETON                     21
+     C                     MOVELERR,9     ERROR
+     C                     GOTO START
+     C                     ENDIF                           XYEAR
+     C*
+     C           XYEAR     IFGT XCURYY
+     C           XYEAR     OREQ XCURYY
+     C           XMONTH    ANDGTXCURMM
+     C                     SETON                     21
+     C                     MOVELERR,1     ERROR
+     C                     GOTO START
+     C                     ENDIF                           XMTHYR>XCURYR
+     C*
+     C* If the input cycle is less than current cycle, we consider it
+     C* is a back print ageing report
+     C           XYEAR     IFEQ XCURYY
+     C           XMONTH    ANDEQXCURMM
+     C                     MOVE 'N'       BACKPT
+     C                     SETOF                     45
+     C                     ELSE
+     C                     MOVE 'Y'       BACKPT
+     C                     SETON                     45
+     C                     ENDIF                           XMTHYR=XCURYR
+     C*
+     C           *IN45     IFEQ '0'
+     C* Shuffle left so that to default the bucket days as 0,30,60 & 90
+     C           1         DO   3
+     C           1         DO   3         X       20
+     C           AR,X      IFEQ 0
+     C           X         ADD  1         Y       20
+     C           Y         IFLE 3
+     C                     Z-ADDAR,Y      AR,X
+     C                     Z-ADD0         AR,Y
+     C                     ENDIF
+     C                     ENDIF
+     C                     ENDDO
+     C                     ENDDO
+     C*
+     C           1         DO   3         X
+     C           X         SUB  1         Y
+     C           Y         IFGT 0
+     C           AR,X      IFNE 0
+     C*
+     C           AR,X      IFLE AR,Y
+     C                     MOVELERR,2     ERROR
+     C           X         ADD  20        IN      20
+     C                     MOVE '11'      *IN,IN
+     C                     GOTO START
+     C                     ENDIF
+     C                     ENDIF
+     C                     ENDIF
+     C                     ENDDO
+     C                     ENDIF
+     C*
+     C           XYEAR     MULT 10000     XWRKDT  60
+     C           XMONTH    MULT 100       XWRKMM  40
+     C                     ADD  XWRKMM    XWRKDT
+     C                     ADD  1         XWRKDT
+     C*
+     C                     Z-ADD0         XWRKCN  10
+     C                     Z-ADD0         XWRKFY  20
+     C                     Z-ADD0         XWRKPR  20
+     C                     CALL 'GLPER'
+     C                     PARM           CMP#
+     C                     PARM           XWRKDT           YYMMDD
+     C                     PARM           XWRKCN
+     C                     PARM           XWRKFY
+     C                     PARM           XWRKPR
+     C                     PARM           CURLIT  3
+     C*
+     C                     Z-ADDXWRKCN    XTXFCN
+     C                     Z-ADDXWRKFY    XTXFYR
+     C                     Z-ADDXWRKPR    XTXPER
+     C*
+     C                     Z-ADD0         DDATE
+     C                     CALL 'GLPER'
+     C                     PARM           CMP#
+     C                     PARM           DDATE   60       YYMMDD
+     C                     PARM           XWRKCN
+     C                     PARM           XWRKFY
+     C                     PARM           XWRKPR
+     C                     PARM           CURLIT
+     C*
+     C                     Z-ADD0         XDDATE  60
+     C                     Z-ADD0         XDCENT  10
+     C                     CALL 'DATCHG'
+     C                     PARM DDATE     INDATE  60
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'SYS'     OTFORM  3
+     C           XDDATE    PARM           OTDATE  60
+     C           XDCENT    PARM           OTCENT  10
+     C*
+     C                     Z-ADD0         XXDDAT
+     C                     CALL 'DAT505'
+     C                     PARM           XDCENT
+     C                     PARM           XDDATE
+     C                     PARM 0         XXDDAT
+     C*
+     C   45                DO
+     C                     MOVE *BLANKS   XMBR    8
+     C                     MOVEL'AG'      XMBR
+     C                     MOVE DDATE     XMBR
+     C                     MOVE ' '       ERRFLG
+     C*
+     C                     CALL 'AP0843CL'
+     C                     PARM           XMBR
+     C                     PARM           ERRFLG  1
+     C                     PARM           APGDY3  30
+     C                     PARM           APGDY4  30
+     C                     PARM           APGDY5  30
+     C*
+     C           ERRFLG    IFEQ 'Y'
+     C                     SETON                     21
+     C                     MOVELERR,8     ERROR
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C           1         DO   3         X
+     C           APGDY3    IFNE 0
+     C           X         ANDEQ1
+     C                     SUB  1         APGDY3
+     C                     Z-ADDAPGDY3    AR,1
+     C                     ENDIF
+     C*
+     C           APGDY4    IFNE 0
+     C           X         ANDEQ2
+     C                     SUB  1         APGDY4
+     C                     Z-ADDAPGDY4    AR,2
+     C                     ENDIF
+     C*
+     C           APGDY5    IFNE 0
+     C           X         ANDEQ3
+     C                     SUB  1         APGDY5
+     C                     Z-ADDAPGDY5    AR,3
+     C                     ENDIF
+     C                     ENDDO                           DO (3 Times)
+     C                     ENDDO                           Do (*IN45)
+     C*
+     C                     MOVEL'A'       MVNR    1
+     C                     MOVELDSC,1     SELDSC
+     C                     MOVEL*BLANK    SELTU   1
+     C                     SETOF                     10
+     C                     MOVEL'1'       SORTBY
+     C                     MOVEL*BLANK    CSVYN
+     C                     MOVEL'N'       DEPTYN
+     C*
+     C           TAG02     TAG
+     C                     EXFMTSCRN2
+     C                     MOVEA'0000'    *IN,30
+     C                     MOVEA'00000'   *IN,21
+     C                     MOVEA'0'       *IN,20
+     C                     MOVEA'0'       *IN,34
+     C                     MOVE *BLANKS   ERROR
+     C*
+     C*--------------  Cmd 01 = Return  ------------------------------*
+     C   91                GOTO START
+     C*
+     C*--------------  Cmd 05 = Vendor Search  -----------------------*
+     C   95                DO
+     C*                    CALL 'AP0002CL'
+     C*                    PARM '0'       XTYPE   1
+     C*                    PARM           VENDOR
+     C*
+     C                     CALL 'POM572'
+     C                     PARM '0'       SUPTYP  1
+     C                     PARM *BLANK    ENDCOD  2
+     C*
+     C           ENDCOD    IFEQ 'KY'
+     C                     MOVE 'A'       MVNR
+     C                     MOVEL*BLANK    SELDSC
+     C                     MOVELDSC,1     SELDSC
+     C                     ELSE
+     C                     MOVE 'M'       MVNR
+     C                     MOVEL*BLANK    SELDSC
+     C                     MOVELDSC,2     SELDSC
+     C                     ENDIF                           ENDCOD='KY'
+     C                     ENDDO
+     C*
+     C* Validate payables type & print option
+     C*
+     C           SELTU     IFEQ 'X'
+     C           SELTX     ANDEQ'X'
+     C                     MOVELERR,3     ERROR
+     C                     GOTO TAG02
+     C                     ENDIF
+     C*
+     C           SELTU     IFEQ 'X'
+     C           SELTF     ANDEQ'X'
+     C                     MOVELERR,3     ERROR
+     C                     GOTO TAG02
+     C                     ENDIF
+     C*
+     C           SELTO     IFNE 'X'
+     C           SELTU     ANDNE'X'
+     C           SELTX     ANDNE'X'
+     C           SELTF     ANDNE'X'
+     C                     SETON                     31
+     C                     MOVELERR,4     ERROR
+     C                     GOTO TAG02
+     C                     ENDIF
+     C*
+     C                     SETOF                     1011
+     C           SUM       IFEQ 'X'
+     C           INCFRG    ANDEQ'X'
+     C                     SETON                     10
+     C*
+     C           SORTBY    IFEQ '2'
+     C           SORTBY    OREQ '3'
+     C                     SETON                     11
+     C                     ENDIF                           sortby=2/3
+     C                     ENDIF                           sum='x'
+     C*
+     C           SUM       IFNE 'X'
+     C           DET       ANDNE'X'
+     C                     SETON                     32
+     C                     MOVELERR,5     ERROR
+     C                     GOTO TAG02
+     C                     ENDIF
+     C*
+     C           LOCAL     IFNE 'X'
+     C           INCFRG    ANDNE'X'
+     C                     SETON                     33
+     C                     MOVELERR,10    ERROR            error msg
+     C                     GOTO TAG02
+     C                     ENDIF                           local<>'x'
+     C*
+     C   10      SORTBY    IFNE '1'
+     C           SORTBY    ANDNE'2'
+     C           SORTBY    ANDNE'3'
+     C                     SETON                     25
+     C                     MOVELERR,11    ERROR            error msg
+     C                     GOTO TAG02
+     C                     ENDIF                           sortby<>123
+     C*
+     C   10 11   CSVYN     IFNE 'Y'
+     C           CSVYN     ANDNE'N'
+     C                     SETON                     20
+     C                     MOVELERR,12    ERROR            error msg
+     C                     GOTO TAG02
+     C                     ENDIF                           csvyn<>y&n
+     C*
+     C   10 11             DO
+     C                     MOVEL*BLANK    EMPMAL           email addr
+     C           CSVYN     IFEQ 'Y'
+     C           KEYEMP    CHAINSYSEMP               98
+     C           EMPMAL    IFEQ *BLANK
+     C                     SETON                     20
+     C                     MOVELERR,13    ERROR
+     C                     GOTO TAG02
+     C                     ENDIF                           empmal=' '
+     C                     ENDIF                           csvyn='y'
+     C                     ENDDO                           10 11
+     C*
+     C           DEPTYN    IFNE 'Y'
+     C           DEPTYN    ANDNE'N'
+     C                     SETON                     34
+     C                     MOVELERR,12    ERROR
+     C                     GOTO TAG02
+     C                     ENDIF                           deptyn<>y&n
+     C*
+     C           DEPTYN    IFEQ 'Y'
+     C           SELTO     IFNE 'X'
+     C           SUM       ORNE 'X'
+     C                     SETON                     34
+     C                     MOVELERR,14    ERROR
+     C                     GOTO TAG02
+     C                     ENDIF                           selto<>'x'
+     C                     ENDIF                           deptyn='y'
+     C*
+     C* Validate Vendor
+     C                     MOVEL'* ALL *' ASNAME
+     C*
+     C           VENDOR    IFNE 0
+     C                     MOVE *BLANKS   ASNAME
+     C           VENDOR    CHAINAPSUPP               30
+     C   30                MOVELERR,6     ERROR
+     C   30                GOTO TAG02
+     C                     ENDIF
+     C*
+     C           VENDOR    IFGT 0
+     C           TYPE      ANDNE'0'
+     C           TYPE      ANDNEASTYPE
+     C                     MOVELERR,7     ERROR
+     C                     GOTO TAG02
+     C                     ENDIF
+     C*
+     C  N97                GOTO TAG02
+     C*
+     C*--------------  Cmd 07 = Accept  ------------------------------*
+     C           VENDOR    COMP 0                    66
+     C                     Z-ADD0         BUCK01  30
+     C                     EXCPTOUT
+     C*
+     C                     MOVE DDATE     REPDAT
+     C*---------------------------------------------------------------*
+     C* Exit Program
+     C*---------------------------------------------------------------*
+     C           END       TAG
+     C                     SETON                     LR
+     O****  Output Specifications  ************************************
+     OWORKFILEE                OUT
+     O                         BUCK01     3
+     O                         BUCK02     6
+     O                         BUCK03     9
+     O                         BUCK04    12
+     O                         SELTO     13
+     O                         SELTU     14
+     O                         SELTX     15
+     O                         SELTF     16
+     O                         SUM       17
+     O                         DET       18
+     O                         GLMCMP    21
+     O                         VENDOR    27
+     O                         XTXNYR    32
+     O                         MVNR      33
+      *****************************************************************
+** DSC 890123456789012
+*** All Selected ***                                       01
+*** Multi Selected ***                                     02
+** ERROR MESSAGES
+        Month/Year entered is greater than Current Month/Year.
+      Each Ageing bucket must be greater than the one before it.
+             Invalid combination of selections.
+           You must select at least one payables type.
+         You must select at least Detail or Summary Print.
+             Vendor Number selected is invalid.
+      Vendor selected is not belong to this Vendor Type.
+Invalid Back Print! Ageing File of the selected Mth/Year is not found.
+                Invalid Month/Year entered.
+You must select at least Local or Include Foreign Currency Print.
+                  Only '1' or '2' or '3' can be entered.
+                    Only 'Y' or 'N' can be entered.
+         Invalid option as you do not have an email address.
+Can only be 'Y'es if Trade Payables & Summary Listing are selected.

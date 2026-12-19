@@ -1,0 +1,381 @@
+    šH**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šH* MODIFIED ON  : 21 MARCH 2005                                  *
+    šH* SA           : LIM SWEE ANN                                   *
+    šH* REQ          : FOREIGN ORDER SEARCH                           *
+    šH*****************************************************************
+     FSOE602FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN2
+     FMENUCTL IF  E                    DISK                           UC
+     FARCUST  IF  E           K        DISK
+     FSOEFOHL2IF  E           K        DISK
+     FSOEFOHL1IF  E           K        DISK
+     F            RSOEFOH                           KRENAMEDUMMY
+     FSOEFOH  IF  E           K        DISK
+     F            RSOEFOH                           KRENAMEMASTR
+     FPOSTEM  IF  E           K        DISK
+    šE**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     E                    MSG     1   7 60
+     E                    IDX        26  1
+    šI**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+     I           SDS
+     I*           PROGRAM DATA STRUCTURE
+     I                                      244 253 QJOBN                 System
+     I                                      254 263 QUSER                 System
+     I*
+     C*****************************************************************
+     C*
+     C* PASS IN A PARAMATER THAT WILL BE FILLED WITH THE 'SELECTED'
+     C*
+     C           *ENTRY    PLIST
+     C                     PARM           INNBR   80
+     C                     PARM           INCUS#  90
+     C                     PARM           ALLOW   1
+     C*
+     C           TBLF03    PLIST
+     C                     PARM           TBLNAM  6
+     C                     PARM           TBLVAL  6
+     C*
+     C           TBLF04    PLIST
+     C                     PARM           TBLNAM
+     C                     PARM           TBLVAL
+     C                     PARM           TBLDSC 35
+     C                     PARM           TBLYN   1
+     C*
+     C           ALLOW     IFEQ 'N'
+     C                     SETON                     60    NO 'X'
+     C                     ELSE
+     C                     SETOF                     60
+     C                     END
+     C*
+    šC* Get the screen system date with the century inclusive
+     C                     CALL 'DATE10'
+     C                     PARM           SCDATE           With Century
+     C*
+     C*----- *IN30 Do not allow the 'I' to call SOE007 Invoice Inquiry
+     C                     SETOF                     30
+     C*
+     C           INCUS#    IFEQ 999999999
+     C                     Z-ADD0         INCUS#
+     C                     SETON                     30
+     C                     ENDIF
+     C*
+     C                     MOVEA'000'     *IN,20
+     C                     MOVEL*BLANKS   ERROR
+     C                     MOVEL*BLANKS   INSTAT
+     C*
+     C                     Z-ADDINNBR     INNUMB
+     C                     Z-ADDINCUS#    INCUST
+     C*
+     C           INCUST    IFNE 0
+     C                     MOVEL*BLANKS   INSTAT
+     C                     MOVELMSG,3     STATDC
+     C                     END
+     C*
+     C*
+     C                     Z-ADD10        SCRNSZ  30       SCREEN SIZE
+     C                     MOVE *ZEROS    RRN     50
+     C                     MOVE *ZEROS    SAVRRN  50
+     C                     SETON                     50
+     C                     WRITESCRN1
+     C                     SETOF                     505155
+     C*
+     C                     OPEN MENUCTL                    OPEN AND
+     C           1         CHAINMENUCTL              99    READ ONCE
+     C                     CLOSEMENUCTL                    ONLY-TITLES
+     C*
+     C           INNUMB    IFNE 0
+     C                     Z-ADD*ZEROS    INCUST
+     C                     EXSR NEWOPT                     POSITION AT
+     C                     Z-ADD1         SFSTRT
+     C                     END
+     C*                                                    BEG/FILE
+     C           INCUST    IFNE 0
+     C                     Z-ADD*ZEROS    INNUMB
+     C                     EXSR NEWOPT                     POSITION AT
+     C                     Z-ADD1         SFSTRT
+     C                     END
+     C*                                                    BEG/FILE
+     C           START     TAG
+     C                     WRITESCRN3
+     C                     EXFMTSCRN1
+     C*
+ces  C                     MOVEA'0'       *IN,70           n70
+     C*
+     C                     MOVEA'000'     *IN,20
+     C                     MOVE *BLANKS   ERROR
+     C   KA                GOTO END                        CMD 01-END
+     C*
+     C*  CMD 03 CUSTOMER ALPHA SEARCH
+     C*
+     C   KC                DO
+     C                     MOVE 'Y'       ALLOW   1
+     C                     CALL 'ARR830'
+     C                     PARM           INCUST
+     C                     PARM           ALLOW
+     C                     PARM           OUTINV  80
+     C           INCUST    IFNE 0
+     C                     Z-ADD*ZEROS    INNUMB
+     C                     EXSR NEWOPT                     POSITION AT
+     C                     Z-ADD1         SFSTRT
+     C                     GOTO START
+     C                     END
+     C                     END
+     C*
+     C           INNUMB    IFNE 0
+     C           INCUST    ANDNE0
+     C                     MOVELMSG,1     ERROR
+     C                     SETON                     22
+     C                     EXSR CLRSUB
+     C                     GOTO START
+     C                     END
+     C**
+     C           INSTAT    IFNE *BLANK
+     C           INSTAT    IFEQ '?'                         IF NOT
+     C                     MOVEL'FOHSTS'  TBLNAM
+     C                     MOVE *BLANKS   TBLVAL            GOOD, CALL
+     C                     CALL 'TBLF03'  TBLF03            THE SEARCH
+     C                     MOVELTBLVAL    INSTAT
+     C                     END
+     C*
+     C                     MOVEL'FOHSTS'  TBLNAM
+     C                     MOVE *BLANKS   TBLVAL
+     C                     MOVELINSTAT    TBLVAL
+     C                     CALL 'TBLF04'  TBLF04
+     C                     MOVELTBLDSC    STATDC
+     C                     MOVELTBLVAL    INSTAT
+     C*
+     C           TBLYN     IFNE 'Y'
+     C                     MOVELMSG,2     ERROR
+     C                     MOVEL'1'       *IN21
+     C                     MOVE *BLANK    INSTAT
+     C                     MOVE *BLANKS   STATDC
+     C                     EXSR CLRSUB
+     C                     GOTO START
+     C                     END
+     C                     ENDIF
+     C*
+     C           INCUST    IFNE 0
+     C                     MOVEL*BLANKS   INSTAT
+     C                     MOVELMSG,3     STATDC
+     C                     END
+     C*
+     C           INNUMB    IFEQ 0
+     C           INCUST    ANDEQ0
+     C                     EXSR CLRSUB
+     C                     GOTO START
+     C                     END
+     C*
+     C           LOAD      TAG
+     C                     Z-ADDSFLLOC    SFSTRT           START DISPLY
+     C                     Z-ADDINNUMB    FOHNUM
+     C*
+     C*-------------------------------------------------------
+     C* NEW SEARCH FIELD ENTERED?
+     C*
+     C* INDICATOR 02 - ONE OR MORE FIELDS ON SCRN1/4 CHANGED.
+     C*
+     C   02                DO                              02 = CHG ON SCR
+     C                     EXSR NEWOPT                     RESET FILE
+     C                     Z-ADD1         SFSTRT
+     C                     GOTO START
+     C                     END
+     C*
+     C*-------------------------------------------------------
+     C* ROLLUP KEY ACTIVATED, LOAD NEXT PAGE
+     C*
+     C* INDICATOR 03 MEANS THE ROLLUP KEY WAS PRESSED AND SUB-FILE
+     C* WAS FULL, THEREFORE, FILL UP ANOTHER SUBFILE PAGE.
+     C*
+     C   03                DO
+     C                     EXSR LDSFLE
+     C                     GOTO START
+     C                     END
+     C*
+     C*-------------------------------------------------------
+     C* SEE IF THERE WAS A SELECTION (IF SUBFILE NOT EMPTY)
+     C*
+     C  N51                GOTO START                       NO DETAIL
+     C*                                                     RECORDS
+     C*----------------------------------------------------------------
+     C* PROCESS DETAIL RECORDS - FIND OUT IF ANY WERE SELECTED
+     C*
+     C                     SETOF                     99
+     C                     READCSCRN2                    99
+     C           *IN,99    DOWEQ'0'
+     C*
+     C  N60      SEL       IFEQ 'X'
+     C           FOHNUM    ANDGT0
+     C                     Z-ADDFOHNUM    INNBR
+     C                     Z-ADDFOHCUS    INCUS#
+     C                     GOTO END
+     C                     END
+     C*
+     C   60      SEL       IFEQ 'X'
+     C                     MOVE *BLANK    SEL
+     C                     UPDATSCRN2
+     C                     GOTO START
+     C                     END
+     C*
+     C* PRINT HARD COPY
+     C*
+     C           SEL       IFEQ 'P'
+     C           FOHNUM    ANDGT0
+     C*
+     C           QJOBN     CHAINPOSTEM               99
+     C   99                MOVE *BLANK    POSPRT
+     C*
+     C                     CALL 'SOE617CL'
+     C                     PARM           FOHNUM
+     C                     PARM           POSPRT
+     C*
+     C                     MOVE *BLANK    SEL
+     C                     UPDATSCRN2
+     C                     GOTO START
+     C                     END
+     C*
+     C* INVOICE DETAIL INQUIRY
+     C  N30      SEL       IFEQ 'I'
+     C                     MOVE *BLANK    SEL
+     C                     CALL 'SOE604'
+     C                     PARM FOHNUM    INNUM   80
+     C                     UPDATSCRN2
+     C                     GOTO START
+     C                     END
+     C*
+     C                     READCSCRN2                    99
+     C                     END                             END DO 99
+     C*
+     C                     GOTO START
+     C*
+     C           END       TAG
+     C                     RETRN
+     C                     SETON                     LR
+      *================================================================
+     C* A NEW SELECTION OPTION WAS SPECIFIED SO GO AND REDISPLAY THE
+     C* SUBFILE
+     C*
+     C           NEWOPT    BEGSR
+     C*
+     C* SET THE FILE AT THE INPUTTED INVOICE/CUSTOMER
+     C*
+     C*----- INVOICE AND STATUS ORDER   *IN25
+     C*
+     C           KEYCNT    KLIST
+     C                     KFLD           INSTAT
+     C                     KFLD           INNUMB
+     C*
+     C           KEYCNT    SETLLSOEFOHL2
+     C*
+     C*----- CUSTOMER # ORDER            *IN26
+     C*
+     C           KEYCST    KLIST
+     C                     KFLD           INCUST
+     C           KEYCST    SETLLSOEFOHL1
+     C*
+     C*----- INVOICE ONLY, NO STATUS INPUT  *IN27
+     C*
+     C           INNUMB    SETLLSOEFOH
+     C*
+     C                     MOVEA'000'     *IN,25
+     C*
+     C           INNUMB    IFNE *ZEROS
+     C           INSTAT    ANDNE*BLANK
+     C           INCUST    ANDEQ*ZEROS
+     C                     SETON                     25
+     C                     END
+     C*
+     C           INCUST    IFNE *ZEROS
+     C           INNUMB    ANDEQ*ZEROS
+     C           INSTAT    ANDEQ*BLANK
+     C                     SETON                     26
+     C                     END
+     C*
+     C           INNUMB    IFNE *ZEROS
+     C           INCUST    ANDEQ*ZEROS
+     C           INSTAT    ANDEQ*BLANK
+     C                     SETON                     27
+     C                     END
+     C*
+     C                     MOVE *ZEROS    RRN     50
+     C                     MOVE *ZEROS    SAVRRN  50
+     C                     SETON                     50
+     C                     WRITESCRN1
+     C                     SETOF                     505155
+     C*
+     C                     EXSR LDSFLE
+     C*
+     C                     ENDSR
+      *================================================================
+     C* LDSFLE - LOAD ONE PAGE OF SUBFILE.                               *
+     C           LDSFLE    BEGSR
+     C*
+     C                     Z-ADDSAVRRN    RRN
+     C*
+     C           KEYSTS    KLIST
+     C                     KFLD           INSTAT
+     C*
+     C           READER    TAG
+     C                     SETOF                     55
+     C   25      KEYSTS    READESOEFOHL2                 55
+     C   26                READ SOEFOHL1                 55
+     C   27                READ SOEFOH                   55
+     C*
+     C  N55                DO
+     C*
+     C                     MOVEL*BLANK    INNAME
+     C           FOHCUS    CHAINARCUST               99
+     C  N99                DO
+     C                     MOVELCSBUSN    INNAME
+     C                     ENDDO
+     C*
+     C*
+     C                     Z-ADD0         TOTAMT
+     C           FOHPTM    IFEQ 'F'
+     C           FOHTGP    ADD  FOHTNP    TOTAMT
+     C                     ELSE
+     C           FOHTGP    ADD  FOHTNP    TOTAMT
+     C           FOHF$$    ADD  TOTAMT    TOTAMT
+     C           FOHI$$    ADD  TOTAMT    TOTAMT
+     C           FOHO$$    ADD  TOTAMT    TOTAMT
+     C                     ENDIF
+     C*
+ces  C           SKIP      TAG
+     C*
+     C  N51                SETON                     51
+     C                     ADD  1         RRN
+     C                     ADD  1         CNTR    20
+     C*
+     C                     MOVE *BLANK    SEL
+     C                     WRITESCRN2
+     C*
+     C           CNTR      IFLT 10
+     C                     GOTO READER
+     C                     END
+     C*
+     C  N55                END
+     C*
+     C           ENDLDS    TAG
+     C                     MOVE *ZEROS    CNTR
+     C                     Z-ADDRRN       SFSTRT
+     C                     Z-ADDRRN       SAVRRN
+     C*
+     C                     ENDSR
+      *================================================================
+     C           CLRSUB    BEGSR
+     C                     MOVE *ZEROS    RRN     50
+     C                     MOVE *ZEROS    SAVRRN  50
+     C                     SETON                     50
+     C                     WRITESCRN1
+     C                     SETOF                     505155
+     C                     ENDSR
+     C*================================================================
+**
+Invalid Foreign Order Number                                     01
+Foreign Order Status not Valid !                                 02
+All Customer Foreign Order                                       03
+       Please enter a valid invoice number                       04
+  Not authorise to view or update Intercompany Invoices          05
+ONLY Invoices with status '4','5','6' or '8' can be printed.     06
+  You have NO authority to make inquiry on this Invoice no.      07

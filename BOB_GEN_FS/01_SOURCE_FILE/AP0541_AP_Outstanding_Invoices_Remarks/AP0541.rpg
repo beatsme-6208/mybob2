@@ -1,0 +1,735 @@
+     H*****************************************************************
+     H** Program Name : AP0541                                       **
+     H** Created On   : 09/06/2010                                   **
+     H** Created By   : Chua Ee Shan                                 **
+     H** Description  : A/P Outstanding Invoices Remarks Maintenance **
+     H*****************************************************************
+     FAP0541FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN3
+     F                                        RRN1  KSFILE SCRN6
+     FAPOPENL9IF  E           K        DISK
+     FAPOREM  UF  E           K        DISK                      A
+     FAPSUPP  IF  E           K        DISK
+     FMENUCTL IF  E                    DISK                           UC
+     FMENUPRF IF  E           K        DISK
+     E*****************************************************************
+     E                    CUR     1   3 23               vendor curr
+     E                    ERR     1   8 65               error messages
+     E                    TYP     1   7 34               vendor type
+     I*****************************************************************
+     I** subfile location
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+     I** user id
+     I           SDS
+     I                                      254 263 USERID
+     C*****************************************************************
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+     C*
+     C** to get current system date
+     C*
+     C                     Z-ADD0         SYSDAT           current dmyy
+     C                     CALL 'DATE10'
+     C                     PARM 0         SYSDAT           current dmyy
+     C*
+     C                     Z-ADD0         CUYYMD  80       current yymd
+     C                     CALL 'DAT507'
+     C                     PARM SYSDAT    INDAT   80       in date
+     C                     PARM 'DMY'     INFORM  3        in format
+     C                     PARM 'YMD'     OTFORM  3        out format
+     C           CUYYMD    PARM 0         OTDAT   80       out date
+     C*
+     C                     CALL 'DATGET'
+     C                     PARM 0         QDATE   60       current dmy
+     C*
+     C                     Z-ADD0         CURCEN  10       current cent
+     C                     Z-ADD0         CURYMD  60       current ymd
+     C                     CALL 'DATCHG'
+     C                     PARM QDATE     INDATE  60       in date
+     C                     PARM 'SYS'     INFORM           in format
+     C                     PARM 'YMD'     OTFORM           out format
+     C           CURYMD    PARM 0         OTDATE  60       out date
+     C           CURCEN    PARM 0         OTCENT  10       out century
+     C*
+     C           CURCEN    MULT 1000000   CUCYMD  70       current cymd
+     C                     ADD  CURYMD    CUCYMD           current cymd
+     C*
+     C** to retrieve user no.
+     C*
+     C                     Z-ADD0         USERNO  50       user #
+     C           USERID    CHAINMENUPRF              99
+     C  N99                Z-ADDMENUSR    USERNO           user #
+     C*
+     C** key list
+     C*
+     C           KEYINV    KLIST
+     C                     KFLD           VENNUM           vendor #
+     C                     KFLD           INVNUM           invoice #
+     C*
+     C           KEYIVN    KLIST
+     C                     KFLD           STRVDR           vendor #
+     C                     KFLD           STRINV           invoice #
+     C*
+     C** to initialise program variables
+     C*
+     C           STR01     TAG
+     C                     Z-ADDSYSDAT    DADMYY           due as at dt
+     C                     MOVEL*BLANK    SELTRD           sel trade
+     C                     MOVEL*BLANK    SELEXP           sel expense
+     C                     MOVEL*BLANK    SELFRT           sel freight
+     C                     MOVEL*BLANK    SELLCL           sel local
+     C                     MOVEL*BLANK    SELFRG           sel foreign
+     C*
+     C           SCR01     TAG
+     C                     EXFMTSCRN1
+     C                     MOVEL*BLANK    ERROR
+     C                     MOVEA'000000'  *IN,21
+     C*
+     C** cmd 01 = return
+     C*
+     C   KA                GOTO END                        ka
+     C*
+     C** to validate invoice due as at date
+     C*
+     C           DADMYY    IFEQ 0
+     C                     SETON                     21
+     C                     MOVELERR,1     ERROR
+     C                     GOTO SCR01
+     C*
+     C                     ELSE                            dadmyy<>0
+     C*
+     C                     Z-ADD0         DACENT  10       as at cent
+     C                     Z-ADD0         DADMY   60       as at dmy
+     C                     CALL 'DAT505'
+     C                     PARM 0         DACENT           as at cent
+     C                     PARM 0         DADMY            as at dmy
+     C                     PARM           DADMYY           as at dmyy
+     C*
+     C                     CALL 'IDATE'
+     C                     PARM DADMY     INDATE           in date
+     C                     PARM *BLANK    ERRYN   1        error y/n?
+     C                     PARM 'DMY'     INFORM           in format
+     C           ERRYN     IFEQ 'Y'
+     C                     SETON                     21
+     C                     MOVELERR,1     ERROR
+     C                     GOTO SCR01
+     C                     ENDIF                           erryn='y'
+     C*
+     C                     Z-ADD0         DAYYMD  80       as at yymd
+     C                     CALL 'DAT507'
+     C                     PARM DADMYY    INDAT            in date
+     C                     PARM 'DMY'     INFORM           in format
+     C                     PARM 'YMD'     OTFORM           out format
+     C           DAYYMD    PARM 0         OTDAT            out date
+     C*
+     C                     Z-ADD0         DAYMD   60       as at ymd
+     C                     CALL 'DATCHG'
+     C                     PARM DADMY     INDATE           in date
+     C                     PARM 'SYS'     INFORM           in format
+     C                     PARM 'YMD'     OTFORM           out format
+     C           DAYMD     PARM 0         OTDATE           out date
+     C                     PARM 0         OTCENT           out century
+     C*
+     C           DACENT    MULT 1000000   DACYMD  70       as at cymd
+     C                     ADD  DAYMD     DACYMD           as at cymd
+     C*
+     C** to validate invoice due as at date must be >= current date
+     C*
+     C           DAYYMD    IFLT CUYYMD
+     C                     SETON                     21
+     C                     MOVELERR,2     ERROR
+     C                     GOTO SCR01
+     C                     ENDIF                           dayymd<cuyymd
+     C                     ENDIF                           dadmyy=0
+     C*
+     C** to validate select options
+     C*
+     C           SELTRD    IFEQ *BLANK
+     C           SELEXP    ANDEQ*BLANK
+     C           SELFRT    ANDEQ*BLANK
+     C                     SETON                     222324
+     C                     MOVELERR,3     ERROR
+     C                     GOTO SCR01
+     C                     ENDIF                           seltrd=' '
+     C*
+     C           SELLCL    IFEQ *BLANK
+     C           SELFRG    ANDEQ*BLANK
+     C                     SETON                     2526
+     C                     MOVELERR,4     ERROR
+     C                     GOTO SCR01
+     C                     ENDIF                           sellcl=' '
+     C*
+     C           SELTRD    IFNE *BLANK
+     C           SELTRD    ANDNE'X'
+     C                     SETON                     22
+     C                     MOVELERR,5     ERROR
+     C                     GOTO SCR01
+     C                     ENDIF                           seltrd<>' '
+     C*
+     C           SELEXP    IFNE *BLANK
+     C           SELEXP    ANDNE'X'
+     C                     SETON                     23
+     C                     MOVELERR,5     ERROR
+     C                     GOTO SCR01
+     C                     ENDIF                           selexp<>' '
+     C*
+     C           SELFRT    IFNE *BLANK
+     C           SELFRT    ANDNE'X'
+     C                     SETON                     24
+     C                     MOVELERR,5     ERROR
+     C                     GOTO SCR01
+     C                     ENDIF                           selfrt<>' '
+     C*
+     C           SELLCL    IFNE *BLANK
+     C           SELLCL    ANDNE'X'
+     C                     SETON                     25
+     C                     MOVELERR,5     ERROR
+     C                     GOTO SCR01
+     C                     ENDIF                           sellcl<>' '
+     C*
+     C           SELFRG    IFNE *BLANK
+     C           SELFRG    ANDNE'X'
+     C                     SETON                     26
+     C                     MOVELERR,5     ERROR
+     C                     GOTO SCR01
+     C                     ENDIF                           selfrg<>' '
+     C*
+     C  NKG                GOTO SCR01                      nkg
+     C*
+     C** cmd 07 = accept at screen 1 --> to display screen 2
+     C*
+     C                     MOVEL*BLANK    SELVDT           vendor type
+     C           SELTRD    IFEQ *BLANK
+     C           SELEXP    IFEQ *BLANK
+     C           SELFRT    IFNE *BLANK
+     C                     MOVELTYP,3     SELVDT           vendor type
+     C                     ENDIF                           selfrt<>' '
+     C*
+     C                     ELSE                            selexp<>' '
+     C*
+     C           SELFRT    IFEQ *BLANK
+     C                     MOVELTYP,2     SELVDT           vendor type
+     C                     ELSE                            selfrt<>' '
+     C                     MOVELTYP,6     SELVDT           vendor type
+     C                     ENDIF                           selfrt=' '
+     C                     ENDIF                           selexp=' '
+     C*
+     C                     ELSE                            seltrd<>' '
+     C*
+     C           SELEXP    IFEQ *BLANK
+     C           SELFRT    IFNE *BLANK
+     C                     MOVELTYP,5     SELVDT           vendor type
+     C                     ELSE                            selfrt=' '
+     C                     MOVELTYP,1     SELVDT           vendor type
+     C                     ENDIF                           selfrt<>' '
+     C*
+     C                     ELSE                            selexp<>' '
+     C*
+     C           SELFRT    IFEQ *BLANK
+     C                     MOVELTYP,4     SELVDT           vendor type
+     C                     ELSE                            selfrt<>' '
+     C                     MOVELTYP,7     SELVDT           vendor type
+     C                     ENDIF                           selfrt=' '
+     C                     ENDIF                           selexp=' '
+     C                     ENDIF                           seltrd=' '
+     C*
+     C                     MOVEL*BLANK    SELCUR           vendor curr
+     C           SELLCL    IFEQ *BLANK
+     C           SELFRG    IFNE *BLANK
+     C                     MOVELCUR,2     SELCUR           vendor curr
+     C                     ENDIF                           selfrg<>' '
+     C*
+     C                     ELSE                            sellcl<>' '
+     C*
+     C           SELFRG    IFEQ *BLANK
+     C                     MOVELCUR,1     SELCUR           vendor curr
+     C                     ELSE                            selfrg<>' '
+     C                     MOVELCUR,3     SELCUR           vendor curr
+     C                     ENDIF                           selfrg=' '
+     C                     ENDIF                           sellcl=' '
+     C*
+     C           STR02     TAG
+     C                     Z-ADD12        SCRNSZ  50       screen size
+     C                     Z-ADD0         STRVDR           vendor #
+     C                     MOVEL*BLANK    STRINV           invoice #
+     C*
+     C                     EXSR NEWOPT                     new sel optn
+     C*
+     C           SCR02     TAG
+     C                     WRITESCRN4
+     C                     EXFMTSCRN2
+     C*
+     C                     Z-ADDSFLLOC    SFSTRT           sfl start
+     C*
+     C** cmd 01 = return
+     C*
+     C   KA                GOTO STR01                      ka
+     C*
+     C** new search field
+     C*
+     C   02                DO
+     C                     EXSR NEWOPT                     new sel optn
+     C                     GOTO SCR02
+     C                     ENDDO                           02
+     C*
+     C** rollup key activated, load next page
+     C*
+     C   03                DO
+     C                     EXSR LDSFLE                     load subfile
+     C                     GOTO SCR02
+     C                     ENDDO                           03
+     C*
+     C** see if there was a selection (if subfile not empty)
+     C*
+     C  N51                GOTO SCR02
+     C*
+     C** process detail records - find out if any selection made
+     C*
+     C                     SETOF                     98
+     C                     READCSCRN3                    98
+     C           *IN98     DOWEQ'0'
+     C*
+     C           SEL       IFNE 'R'
+     C                     MOVEL*BLANK    SEL              select field
+     C                     UPDATSCRN3
+     C*
+     C                     ELSE                            sel='r'
+     C*
+     C                     Z-ADDAINUM     VENNUM           vendor #
+     C                     MOVEL*BLANK    VENNAM           vendor name
+     C                     MOVELASNAME    VENNAM           vendor name
+     C                     MOVEL*BLANK    INVNUM           invoice #
+     C                     MOVELAIINV     INVNUM           invoice #
+     C                     Z-ADDINDMYY    IVDMYY           invoice dmyy
+     C                     Z-ADDDEDMYY    DUDMYY           pyt due dmyy
+     C                     Z-ADDAIAMT     INVAMT           invoice $
+     C*
+     C                     MOVEL*BLANK    SEL              select field
+     C                     UPDATSCRN3
+     C                     GOTO STR03
+     C                     ENDIF                           sel<>'r'
+     C*
+     C                     READCSCRN3                    98
+     C                     ENDDO                           *in98='0'
+     C*
+     C                     GOTO SCR02                      nkg
+     C*
+     C** to display screen 3
+     C*
+     C           STR03     TAG
+     C*
+     C** to retrieve forex rate, forex date & value date
+     C*
+     C                     Z-ADD0         FXRATE           forex rate
+     C                     Z-ADD0         FXDMYY           forex dmyy
+     C                     Z-ADD0         VADMYY           value dmyy
+     C           KEYINV    CHAINAPOREM               93
+     C  N93                DO
+     C                     Z-ADDAORFXR    FXRATE           forex rate
+     C*
+     C                     Z-ADD0         FXDMYY           forex dmyy
+     C                     CALL 'DAT507'
+     C                     PARM AORFXD    INDAT            in date
+     C                     PARM 'YMD'     INFORM           in format
+     C                     PARM 'DMY'     OTFORM           out format
+     C           FXDMYY    PARM 0         OTDAT            out date
+     C*
+     C                     Z-ADD0         VADMYY           value dmyy
+     C                     CALL 'DAT507'
+     C                     PARM AORVDT    INDAT            in date
+     C                     PARM 'YMD'     INFORM           in format
+     C                     PARM 'DMY'     OTFORM           out format
+     C           VADMYY    PARM 0         OTDAT            out date
+     C                     ENDDO                           n93
+     C*
+     C                     EXSR NEWOP1                     new sel optn
+     C*
+     C           SCR03     TAG
+     C                     WRITESCRN7
+     C                     EXFMTSCRN5
+     C                     MOVEL*BLANK    ERROR
+     C                     MOVEA'000'     *IN,27
+     C*
+     C                     Z-ADDSFLLOC    SFSTR1           sfl start
+     C*
+     C** cmd 01 = return
+     C*
+     C   KA                GOTO STR02                      ka
+     C*
+     C** rollup key activated, load next page
+     C*
+     C   03                DO
+     C                     EXSR LDSFL1                     load subfile
+     C                     GOTO SCR03
+     C                     ENDDO                           03
+     C*
+     C           FXDMYY    IFEQ 0
+     C           FXRATE    ANDEQ0
+     C           VADMYY    ANDEQ0
+     C                     Z-ADD0         FXYYMD           forex yymd
+     C                     Z-ADD0         VAYYMD           value yymd
+     C                     GOTO SKIP
+     C                     ENDIF                           fxdmyy=0
+     C*
+     C** to validate forex date
+     C*
+     C           FXDMYY    IFEQ 0
+     C                     SETON                     27
+     C                     MOVELERR,1     ERROR
+     C                     GOTO SCR03
+     C*
+     C                     ELSE                            fxdmyy<>0
+     C*
+     C                     Z-ADD0         FXCENT  10       forex cent
+     C                     Z-ADD0         FXDMY   60       forex dmy
+     C                     CALL 'DAT505'
+     C                     PARM 0         FXCENT           forex cent
+     C                     PARM 0         FXDMY            forex dmy
+     C                     PARM           FXDMYY           forex dmyy
+     C*
+     C                     CALL 'IDATE'
+     C                     PARM FXDMY     INDATE           in date
+     C                     PARM *BLANK    ERRYN            error y/n?
+     C                     PARM 'DMY'     INFORM           in format
+     C           ERRYN     IFEQ 'Y'
+     C                     SETON                     27
+     C                     MOVELERR,1     ERROR
+     C                     GOTO SCR03
+     C                     ENDIF                           erryn='y'
+     C*
+     C                     Z-ADD0         FXYYMD  80       forex yymd
+     C                     CALL 'DAT507'
+     C                     PARM FXDMYY    INDAT            in date
+     C                     PARM 'DMY'     INFORM           in format
+     C                     PARM 'YMD'     OTFORM           out format
+     C           FXYYMD    PARM 0         OTDAT            out date
+     C*
+     C** to validate forex date cannot < current date
+     C*
+     C           FXYYMD    IFLT CUYYMD
+     C                     SETON                     27
+     C                     MOVELERR,7     ERROR
+     C                     GOTO SCR03
+     C                     ENDIF                           fxyymd>cuyymd
+     C                     ENDIF                           fxdmyy=0
+     C*
+     C** to validate forex rate
+     C*
+     C           FXRATE    IFEQ 0
+     C                     SETON                     28
+     C                     MOVELERR,6     ERROR
+     C                     GOTO SCR03
+     C                     ENDIF                           fxrate=0
+     C*
+     C** to validate value date
+     C*
+     C           VADMYY    IFEQ 0
+     C                     SETON                     29
+     C                     MOVELERR,1     ERROR
+     C                     GOTO SCR03
+     C*
+     C                     ELSE                            vadmyy<>0
+     C*
+     C                     Z-ADD0         VACENT  10       value cent
+     C                     Z-ADD0         VADMY   60       value dmy
+     C                     CALL 'DAT505'
+     C                     PARM 0         VACENT           value cent
+     C                     PARM 0         VADMY            value dmy
+     C                     PARM           VADMYY           value dmyy
+     C*
+     C                     CALL 'IDATE'
+     C                     PARM VADMY     INDATE           in date
+     C                     PARM *BLANK    ERRYN            error y/n?
+     C                     PARM 'DMY'     INFORM           in format
+     C           ERRYN     IFEQ 'Y'
+     C                     SETON                     29
+     C                     MOVELERR,1     ERROR
+     C                     GOTO SCR03
+     C                     ENDIF                           erryn='y'
+     C*
+     C                     Z-ADD0         VAYYMD  80       value yymd
+     C                     CALL 'DAT507'
+     C                     PARM VADMYY    INDAT            in date
+     C                     PARM 'DMY'     INFORM           in format
+     C                     PARM 'YMD'     OTFORM           out format
+     C           VAYYMD    PARM 0         OTDAT            out date
+     C*
+     C** to validate value date cannot < current date
+     C*
+     C           VAYYMD    IFLT CUYYMD
+     C                     SETON                     29
+     C                     MOVELERR,7     ERROR
+     C                     GOTO SCR03
+     C                     ENDIF                           vayymd>cuyymd
+     C                     ENDIF                           vadmyy=0
+     C*
+     C           SKIP      TAG
+     C*
+     C** to validate either forex date/forex rate/value date or
+     C**   remarks must be entered
+     C*
+     C                     SETOF                     10
+     C           1         DO   SAVRR1    RRN2    50
+     C           RRN2      CHAINSCRN6                9797
+     C           *IN97     IFEQ '0'
+     C           REMARK    ANDNE*BLANK
+     C                     SETON                     10
+     C                     ENDIF                           *in97='0'
+     C                     ENDDO                           1 do 99
+     C*
+     C           FXDMYY    IFEQ 0
+     C           FXRATE    ANDEQ0
+     C           VADMYY    ANDEQ0
+     C           *IN10     ANDEQ'0'
+     C                     MOVELERR,8     ERROR
+     C                     GOTO SCR03
+     C                     ENDIF                           fxdmyy=0
+     C*
+     C  NKG                GOTO SCR03                      nkg
+     C*
+     C** cmd 07 = accept
+     C*
+     C                     TIME           CURTIM  60       current time
+     C*
+     C** to delete aporem
+     C*
+     C           KEYINV    SETLLAPOREM
+     C           KEYINV    READEAPOREM                   95
+     C           *IN95     DOWEQ'0'
+     C                     DELETRAPOREM                    del aporem
+     C           KEYINV    READEAPOREM                   95
+     C                     ENDDO                           *in95='0'
+     C*
+     C** to write aporem
+     C*
+     C  N10                DO
+     C           FXDMYY    IFNE 0
+     C           FXRATE    ANDNE0
+     C           VADMYY    ANDNE0
+     C                     Z-ADDVENNUM    AORVDR           vendor #
+     C                     MOVEL*BLANK    AORINV           invoice #
+     C                     MOVELINVNUM    AORINV           invoice #
+     C                     Z-ADDFXYYMD    AORFXD           forex yymd
+     C                     Z-ADDFXRATE    AORFXR           forex rate
+     C                     Z-ADDVAYYMD    AORVDT           value yymd
+     C                     MOVEL*BLANK    AORRMK           remarks
+     C                     Z-ADDUSERNO    AORUID           updated by
+     C                     Z-ADDCUYYMD    AORDAT           updated date
+     C                     Z-ADDCURTIM    AORTIM           updated time
+     C                     WRITERAPOREM                    write aporem
+     C                     ENDIF                           fxdmyy<>0
+     C                     ENDDO                           n10
+     C*
+     C   10                DO
+     C           1         DO   99        RRN3    50
+     C           RRN3      CHAINSCRN6                9696
+     C           *IN96     IFEQ '0'
+     C           REMARK    ANDNE*BLANK
+     C*
+     C                     Z-ADDVENNUM    AORVDR           vendor #
+     C                     MOVEL*BLANK    AORINV           invoice #
+     C                     MOVELINVNUM    AORINV           invoice #
+     C                     Z-ADDFXYYMD    AORFXD           forex yymd
+     C                     Z-ADDFXRATE    AORFXR           forex rate
+     C                     Z-ADDVAYYMD    AORVDT           value yymd
+     C                     MOVEL*BLANK    AORRMK           remarks
+     C                     MOVELREMARK    AORRMK           remarks
+     C                     Z-ADDUSERNO    AORUID           updated by
+     C                     Z-ADDCUYYMD    AORDAT           updated date
+     C                     Z-ADDCURTIM    AORTIM           updated time
+     C                     WRITERAPOREM                    write aporem
+     C*
+     C                     ENDIF                           *in96='0'
+     C                     ENDDO                           1 do 99
+     C                     ENDDO                           10
+     C*
+     C                     GOTO STR02
+     C*
+     C           END       TAG
+     C                     SETON                     LR
+     C*
+     C*****************************************************************
+     C** ldsfle -- to load one page of subfile                       **
+     C*****************************************************************
+     C           LDSFLE    BEGSR
+     C*
+     C                     Z-ADDSAVRRN    RRN
+     C           1         DO   SCRNSZ
+     C*
+     C           NXTOPN    TAG
+     C                     SETOF                     55
+     C                     READ APOPENL9                 55
+     C  N55                DO
+     C*
+     C** to select outstanding invoices as at due date
+     C*
+     C           AICNPY    MULT 1000000   PYCYMD  70       pay due cymd
+     C                     ADD  AIDTPY    PYCYMD           pay due cymd
+     C*
+     C           PYCYMD    IFGT DACYMD
+     C                     GOTO NXTOPN                     next apopen
+     C                     ENDIF                           pycymd>dacymd
+     C*
+     C** to select required vendor type only
+     C*
+     C           SELTRD    IFEQ *BLANK
+     C           AITYPE    ANDEQ'1'
+     C                     GOTO NXTOPN                     next apopen
+     C                     ENDIF                           seltrd=' '
+     C*
+     C           SELEXP    IFEQ *BLANK
+     C           AITYPE    ANDEQ'2'
+     C                     GOTO NXTOPN                     next apopen
+     C                     ENDIF                           selexp=' '
+     C*
+     C           SELFRT    IFEQ *BLANK
+     C           AITYPE    ANDEQ'3'
+     C                     GOTO NXTOPN                     next apopen
+     C                     ENDIF                           selfrt=' '
+     C*
+     C** to select required vendor currency only
+     C*
+     C           SELLCL    IFEQ *BLANK
+     C           AICURC    ANDEQ'SGD'
+     C                     GOTO NXTOPN                     next apopen
+     C                     ENDIF                           sellcl=' '
+     C*
+     C           SELFRG    IFEQ *BLANK
+     C           AICURC    ANDNE'SGD'
+     C                     GOTO NXTOPN                     next apopen
+     C                     ENDIF                           selfrg=' '
+     C*
+     C** to display vendor name
+     C*
+     C                     MOVEL*BLANK    VDRNAM           vendor name
+     C           AINUM     CHAINAPSUPP               94
+     C  N94                MOVELASNAME    VDRNAM           vendor name
+     C*
+     C** to display invoice date
+     C*
+     C                     Z-ADD0         INVDMY  60       invoice dmy
+     C                     CALL 'DATCHG'
+     C                     PARM AIDTIV    INDATE           in date
+     C                     PARM 'YMD'     INFORM           in format
+     C                     PARM 'DMY'     OTFORM           out format
+     C           INVDMY    PARM 0         OTDATE           out date
+     C                     PARM 0         OTCENT           out century
+     C*
+     C                     Z-ADD0         INDMYY           invoice dmyy
+     C                     CALL 'DAT505'
+     C                     PARM           AICNIV           invoice cent
+     C                     PARM           INVDMY           invoice dmy
+     C                     PARM 0         INDMYY           invoice dmyy
+     C*
+     C** to display payment due date
+     C*
+     C                     Z-ADD0         DUEDMY  60       pyt due dmy
+     C                     CALL 'DATCHG'
+     C                     PARM AIDTPY    INDATE           in date
+     C                     PARM 'YMD'     INFORM           in format
+     C                     PARM 'DMY'     OTFORM           out format
+     C           DUEDMY    PARM 0         OTDATE           out date
+     C                     PARM 0         OTCENT           out century
+     C*
+     C                     Z-ADD0         DEDMYY           pyt due dmyy
+     C                     CALL 'DAT505'
+     C                     PARM           AICNPY           pyt due cent
+     C                     PARM           DUEDMY           pyt due dmy
+     C                     PARM 0         DEDMYY           pyt due dmyy
+     C*
+     C  N51                SETON                     51
+     C                     ADD  1         RRN
+     C*
+     C                     WRITESCRN3
+     C                     ENDDO                           n55
+     C                     ENDDO                           1 do scrnsz
+     C*
+     C                     Z-ADDRRN       SFSTRT           sfl start
+     C                     Z-ADDRRN       SAVRRN
+     C*
+     C                     ENDSR                           ldsfle
+     C*****************************************************************
+     C** ldsfl1 -- to load one page of subfile                       **
+     C*****************************************************************
+     C           LDSFL1    BEGSR
+     C*
+     C                     Z-ADDSAVRR1    RRN1
+     C           1         DO   99
+     C*
+     C                     SETOF                     55
+     C           KEYINV    READEAPOREM                   55
+     C   55                MOVEL*BLANK    REMARK           remarks
+     C*
+     C  N55                DO
+     C                     MOVEL*BLANK    REMARK           remarks
+     C                     MOVELAORRMK    REMARK           remarks
+     C                     ENDDO                           n55
+     C*
+     C  N51                SETON                     51
+     C                     ADD  1         RRN1
+     C*
+     C                     WRITESCRN6
+     C                     ENDDO                           1 do 99
+     C*
+     C                     Z-ADDRRN1      SFSTR1           sfl start
+     C                     Z-ADDRRN1      SAVRR1
+     C*
+     C                     ENDSR                           ldsfl1
+     C*****************************************************************
+     C** newopt -- new selection option specified                    **
+     C*****************************************************************
+     C           NEWOPT    BEGSR
+     C*
+     C           KEYIVN    SETLLAPOPENL9
+     C*
+     C                     Z-ADD0         RRN     50
+     C                     Z-ADD0         SAVRRN  50
+     C                     SETON                     50
+     C                     WRITESCRN2
+     C                     SETOF                     505155
+     C*
+     C                     EXSR LDSFLE
+     C                     Z-ADD1         SFSTRT           sfl start
+     C*
+     C                     ENDSR                           newopt
+     C*****************************************************************
+     C** newop1 -- new selection option specified                    **
+     C*****************************************************************
+     C           NEWOP1    BEGSR
+     C*
+     C           KEYINV    SETLLAPOREM
+     C*
+     C                     Z-ADD0         RRN1    50
+     C                     Z-ADD0         SAVRR1  50
+     C                     SETON                     50
+     C                     WRITESCRN5
+     C                     SETOF                     505155
+     C*
+     C                     EXSR LDSFL1
+     C                     Z-ADD1         SFSTR1           sfl start
+     C*
+     C                     ENDSR                           newop1
+     C*****************************************************************
+** CUR 8901234567890123
+Local Vendors Only       01
+Foreign Vendors Only     02
+Local & Foreign Vendors  03
+** ERR 8901234567890123456789012345678901234567890123456789012345
+                      Invalid Date entered.                       01
+     Date entered must be equal or greater than Current Date.     02
+            At least one Vendor Type must be selected.            03
+          At least one Vendor Currency must be selected.          04
+                  Please select with a 'X' only.                  05
+                   Forex Rate must be entered.                    06
+      Date entered must be greater or equal to Current Date.      07
+  EITHER Forex Date/Rate/Value Date OR Remarks must be entered.   08
+** TYP 890123456789012345678901234
+Trade Payables Only                 01
+Expense Payables Only               02
+Freight Payables Only               03
+Trade & Expense Payables            04
+Trade & Freight Payables            05
+Expense & Freight Payables          06
+Trade & Expense & Freight Payables  07

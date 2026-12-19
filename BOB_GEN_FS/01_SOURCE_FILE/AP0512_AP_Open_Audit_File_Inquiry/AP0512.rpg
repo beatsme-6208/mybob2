@@ -1,0 +1,242 @@
+     F**************************************************************
+     F*  JDA SOFTWARE SERVICES                                     *
+     F*                                                            *
+     F*  PROGRAM NAME : AP0512                                     *
+     F*  PROGRAM USE  : AP OPEN AUDIT FILE INQUIRY                 *
+     F*  WRITTEN BY   : BILL WAGNER                                *
+     F*  DATE WRITTEN : SETEMBER 14, 1990.                         *
+     F*                                                            *
+     F**************************************************************
+     F*  Modified On  : 03/11/1998                                 *
+     F*  Modified By  : Chua Ee Shan                               *
+     F*  Modification : include century code as part of key to     *
+     F*                 read APOAUDL1 file                         *
+     F*****************************************************************
+     F*  Modified On  : 12/02/1999                                    *
+     F*  Modified By  : Chua Ee Shan                                  *
+     F*  Modification : to display/input dates in dd/mm/yyyy format;  *
+     F*               : to validate year range                        *
+     F*****************************************************************
+     H** Modified On  : 11/07/2011                                   **
+     H** Modified By  : Chua Ee Shan                                 **
+     H** Modification : to display company name from glcnty file     **
+     H*****************************************************************
+     FAP0512FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN2
+     FMENUCTL IF  E                    DISK                           UC
+     FAPOAUDL1IF  E           K        DISK
+     FAPSUPP  IF  E           K        DISK
+     FGLCNTL  IF  E           K        DISK
+     FGLCNTY  IF  E           K        DISK
+     E*
+     E                    ERR     1   3 60
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+     C*****************************************************************
+     C*
+     C           *LIKE     DEFN AICMP     MENCMP
+     C           *LIKE     DEFN AUDATE    DATYMD
+     C           *LIKE     DEFN AUCENT    DATCEN
+     C*
+     C*----- Key list
+     C           KEYLL     KLIST
+     C                     KFLD           COMPNY
+     C                     KFLD           DATCEN
+     C                     KFLD           DATYMD
+     C                     KFLD           VENDOR
+     C                     KFLD           INVOIC
+     C*
+     C           KEY2      KLIST
+     C                     KFLD           COMPNY
+     C                     KFLD           DATCEN
+     C                     KFLD           DATYMD
+     C*
+     C                     Z-ADD0         SYSDAT
+     C                     CALL 'DATE10'
+     C                     PARM 0         SYSDAT
+     C*
+     C*----- Get default company number
+     C*
+     C                     CALL 'GETCMP'
+     C                     PARM           MENCMP
+     C*
+     C           MENCMP    IFEQ 999
+     C                     SETOF                     41
+     C                     Z-ADD0         COMPNY
+     C                     ELSE
+     C                     SETON                     41
+     C                     Z-ADDMENCMP    COMPNY
+     C                     END
+     C*
+     C                     Z-ADD4         SCRNSZ  30
+     C*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+     C*
+     C                     MOVEL*BLANK    GCYNAM
+     C           COMPNY    CHAINGLCNTY               98
+     C*
+     C*----- Display 1st screen
+     C           START     TAG
+     C*
+     C                     WRITESCRN3
+     C                     EXFMTSCRN1                      SCRN1
+     C                     MOVEA'000'     *IN,21
+     C                     MOVE *BLANKS   ERROR
+     C*
+     C   KA                GOTO END
+     C*
+     C*---- HELP for the first screen.
+     C   95                DO
+     C                     MOVEL'AP0512S1'HLPSRC 10
+     C                     CALL 'HELPCL'
+     C                     PARM           HLPSRC
+     C                     GOTO START
+     C                     END
+     C*
+     C                     Z-ADDSFLLOC    SFSTRT
+     C*
+     C*----- New search field entered?
+     C   02                DO                              02 = CHG ON SCR
+     C                     EXSR NEWOPT
+     C                     GOTO START
+     C                     END
+     C*
+     C*----- Rollup key activated, load next page
+     C   03                DO
+     C                     EXSR LDSFLE
+     C                     GOTO START
+     C                     END
+     C*
+     C*----- Start sequence over
+     C                     GOTO START
+     C*
+     C           END       TAG
+     C                     SETON                     LR
+     C                     RETRN
+     C*****************************************************************
+     C* A NEW SELECTION OPTION WAS SPECIFIED SO GO AND REDISPLAY THE
+     C* SUBFILE
+     C*
+     C           NEWOPT    BEGSR
+     C*
+     C*----- get company name
+     C           COMPNY    CHAINGLCNTL               99
+     C   99                DO
+     C                     MOVE *BLANKS   GLCNAM
+     C                     MOVE '1'       *IN21
+     C                     MOVELERR,1     ERROR
+     C                     END
+     C*
+     C                     MOVEL*BLANK    GCYNAM
+     C           COMPNY    CHAINGLCNTY               98
+     C*
+     C           VENDOR    IFEQ 0
+     C                     MOVE *BLANKS   NAME01
+     C                     ELSE
+     C           VENDOR    CHAINAPSUPP               99
+     C   99                DO
+     C                     MOVE *BLANKS   NAME01
+     C                     MOVE '1'       *IN22
+     C                     MOVELERR,2     ERROR
+     C                     END
+     C                     END
+     C*
+     C                     CALL 'DAT505'
+     C                     PARM 0         XCNDMY  10
+     C                     PARM 0         DATMDY  60
+     C                     PARM           XDTDMY
+     C*
+     C                     MOVE 'SYS'     INFORM
+     C                     MOVE 'YMD'     OTFORM
+     C                     Z-ADDDATMDY    INDATE
+     C                     EXSR SUB01
+     C                     Z-ADDOUTDAT    DATYMD
+     C                     Z-ADDOTCENT    DATCEN
+     C*
+     C           KEYLL     SETLLAPOAUDL1
+     C                     Z-ADD0         RRN     50
+     C                     Z-ADD0         SAVRRN  50
+     C                     SETON                     50
+     C                     WRITESCRN1
+     C                     SETOF                     505155
+     C                     EXSR LDSFLE
+     C                     Z-ADD1         SFSTRT
+     C*
+     C                     ENDSR
+     C********************************************************************
+     C* LDSFLE - LOAD ONE PAGE OF SUBFILE.                               *
+     C********************************************************************
+     C           LDSFLE    BEGSR
+     C*
+     C                     Z-ADDSAVRRN    RRN
+     C           1         DO   SCRNSZ
+     C*
+     C           READER    TAG
+     C                     MOVE *BLANKS   INVHED
+     C                     MOVE *BLANKS   VNDHED
+     C                     MOVE *BLANKS   WAS
+     C                     SETOF                     55
+     C           KEY2      READEAPOAUDL1                 55
+     C  N55                DO
+     C*
+     C  N51                SETON                     51
+     C                     ADD  1         RRN
+     C*
+     C                     MOVE 'Vendor'  VNDHED
+     C                     MOVE 'Invoice' INVHED
+     C                     MOVE 'WAS'     WAS
+     C           AINUM     CHAINAPSUPP               99
+     C*
+     C                     CALL 'DATCHG'
+     C                     PARM AIHLDT    INDATE
+     C                     PARM 'YMD'     INFORM
+     C                     PARM 'SYS'     OTFORM
+     C           AIHLDT    PARM           OUTDAT
+     C                     PARM           OTCENT
+     C*
+     C                     CALL 'DAT505'
+     C                     PARM           AIHLCN
+     C                     PARM           AIHLDT
+     C                     PARM 0         XIHLDT
+     C*
+     C                     CALL 'DATCHG'
+     C                     PARM AOHLDT    INDATE
+     C                     PARM 'YMD'     INFORM
+     C                     PARM 'SYS'     OTFORM
+     C           AOHLDT    PARM           OUTDAT
+     C                     PARM           OTCENT
+     C*
+     C                     CALL 'DAT505'
+     C                     PARM           AOHLCN
+     C                     PARM           AOHLDT
+     C                     PARM 0         XOHLDT
+     C*
+     C                     WRITESCRN2
+     C                     END
+     C  N55                END
+     C*
+     C                     Z-ADDRRN       SFSTRT
+     C                     Z-ADDRRN       SAVRRN
+     C*
+     C                     ENDSR
+     C*****************************************************************
+     C*  DATCNHGE  ROUTINE
+     C*****************************************************************
+     C*
+     C           SUB01     BEGSR
+     C*
+     C                     CALL 'DATCHG'
+     C                     PARM           INDATE  60       In Date
+     C                     PARM           INFORM  3        Format In
+     C                     PARM           OTFORM  3        Format Out
+     C                     PARM           OUTDAT  60       Out Date
+     C                     PARM           OTCENT  10       Century
+     C*
+     C                     ENDSR
+     C*
+     C*****************************************************************
+**   ** ERR - ERROR MESSAGES
+               Company number is not valid.                  01
+           Vendor not on file.                               02

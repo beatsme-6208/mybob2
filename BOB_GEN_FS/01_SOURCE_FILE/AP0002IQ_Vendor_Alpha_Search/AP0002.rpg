@@ -1,0 +1,199 @@
+     F*****************************************************************
+     F*    THIS PROGRAM WAS WRITTEN BY J.D. ARMSTRONG ON -  8/11/81   *
+     F*****************************************************************
+     F*  PROGRAM DOES THE FOLLOWING:                                  *
+     F*      ALPHA SEARCH OF SUPPLIER FILE                            *
+     F*  MODIFIED FOR BTI                         30TH MAY 1991       *
+     F*****************************************************************
+     H*****************************************************************
+     H* Modified On   : 6 Sept 95                                     *
+     H* Modified By   : Lee Lay Eng                                   *
+     H* YMA Req #     : 960080                                        *
+     H* Modification  : To change the screen layout.                  *
+     H****************************************************************
+     H* Modified On   : 25/01/1999                                  *
+     H* Modified By   : Chua Ee Shan                                *
+     H* Modification  : to display dates in dd/mm/yyyy format       *
+     H**************************************************************
+     H* Modified On   : 18/01/2002                                  *
+     H* Modified By   : Chua Ee Shan                                *
+     H* Modification  : to display registration reference no.       *
+     H*               : from APSUPX file                            *
+     H***************************************************************
+     H* Modified On   : 09/09/2002                                  *
+     H* Modified By   : LIM SWEE ANN                                *
+     H* Modification  : TO ALLOW LOWER CASE SERACH                  *
+     H***************************************************************
+     F*===  File Specifications  =====================================*
+      FAP0002FMCF  E                    WORKSTN      KINFDS INFDS
+      F                                        RRN   KSFILE SCRN2
+      FMENUCTL IF  E                    DISK                           UC
+      FAPSUPPL1IF  E           K        DISK
+      FAPADDR  IF  E           K        DISK
+ces   FAPSUPX  IF  E           K        DISK
+     E*===  Array Specifications  ====================================*
+      E****                AR          6  1
+     I*===  Input Specifications  ====================================*
+      IINFDS       DS
+      I                                    B 378 3790SFLLOC
+     C*===  Calculation Specifications  ==============================*
+     C* Parameter Passed List
+      C           *ENTRY    PLIST
+      C                     PARM           TYPE    1
+      C                     PARM           SUPP#   60
+      C*
+     C* Key Lists
+      C           KADDR     KLIST
+      C                     KFLD           ASNUM
+      C                     KFLD           ADTYP   1
+      C*
+      C           *LIKE     DEFN RRN       SAVRRN
+      C*
+      C           SUPP#     COMP -999999              4141
+      C  N41                Z-ADD0         SUPP#
+      C*
+      C           SUPP#     COMP -999998              4242
+      C  N42                Z-ADD0         SUPP#
+      C*
+      C                     MOVE '1'       ADTYP
+      C                     Z-ADD16        SCRNSZ  30
+      C*
+      C                     OPEN MENUCTL
+      C           1         CHAINMENUCTL              99
+      C                     CLOSEMENUCTL
+      C***
+     C* Get the screen system date with the century inclusive
+      C                     CALL 'DATE10'
+      C                     PARM           SCDATE           With Century
+      C*
+      C*   LOAD FIRST PAGE OF SUBFILE FIRST TIME INTO PGM
+      C*
+      C                     GOTO FIRST
+      C*
+     C           START     TAG
+      C                     WRITESCRN3
+      C                     EXFMTSCRN1                      SCRN1
+      C   99                GOTO END
+      C*
+     C*--------------  Cmd 05 = Fold/Turncate  -----------------------*
+      C   KE                DO
+      C           SCRNSZ    IFEQ 16
+      C                     Z-ADD04        SCRNSZ
+      C                     ELSE
+      C                     Z-ADD16        SCRNSZ
+      C                     END
+      C                     ENDDO
+      C*
+      C                     Z-ADDSFLLOC    SFSTRT
+      C*
+      C* SEE IF THERE WAS A SELECTION (IF SUBFILE NOT EMPTY)
+      C*
+      C                     SETOF                     99
+      C           *IN51     IFEQ '1'
+      C                     READCSCRN2                    99
+      C           *IN99     DOWEQ'0'
+      C*
+      C   41      SEL       IFEQ 'X'
+      C                     Z-ADDASNUM     SUPP#
+      C                     MOVE ASTYPE    TYPE
+      C           ASNUM     CABNE0         END
+      C                     END
+      C*
+      C   42      SEL       IFEQ 'I'
+      C                     CALL 'AP0003'
+      C                     PARM           ASNUM
+      C                     END
+      C*
+      C                     MOVE ' '       SEL
+      C                     UPDATSCRN2
+      C*
+      C                     READCSCRN2                    99
+      C                     END                             END DO 99
+      C                     END                             END IF 51
+      C*
+      C* NEW SEARCH FIELD ENTERED?
+      C           *IN02     IFEQ '1'                        02 = CHG ON SCR
+      C           FIRST     TAG
+      C*   FIND THE UPPER LIMITS OF SEARCH                              *
+      C*****                MOVEAALPHA     AR
+      C*****      1         DO   6         X       30
+      C*****      AR,X      COMP ' '                      10
+      C***10                MOVE '9'       AR,X
+      C****                 END
+      C****                 MOVEAAR        UPPER   6
+      C*   SET TO FIRST RECORD.
+      C           ALPHA     SETLLAPSUPPL1
+      C                     Z-ADD0         RRN     50
+      C                     Z-ADD0         SAVRRN
+      C                     SETON                     50
+      C                     WRITESCRN1
+      C                     SETOF                     505155
+      C*   LOAD FIRST PAGE OF SUBFILE.
+      C                     EXSR LDSFLE
+      C                     END
+      C/SPACE
+      C* ROLLUP KEY ACTIVATED, LOAD NEXT PAGE
+      C           *IN03     CASEQ'1'       LDSFLE
+      C                     END
+      C/SPACE
+      C                     GOTO START
+      C           END       TAG
+      C                     SETON                     LR
+      C/EJECT
+      C           LDSFLE    BEGSR
+      C********************************************************************
+      C* LDSFLE - LOAD ONE PAGE OF SUBFILE.                               *
+      C********************************************************************
+      C                     Z-ADDSAVRRN    RRN
+      C*
+      C           1         DO   SCRNSZ
+      C                     READ APSUPPL1                 55
+       *
+      C**N55      ASNAME    COMP UPPER                55
+      C           *IN55     IFEQ '0'
+      C                     ADD  1         RRN
+      C*
+     C* To assign the vendor type short description on the screen
+      C                     MOVE *BLANK    TBLVAL            RESET
+      C                     MOVEL*BLANK    TYPDSC
+      C                     MOVEL'ASTYPE'  TBLNAM            INSERT
+      C                     MOVELASTYPE    TBLVAL            VALUES
+      C*
+      C                     CALL 'TBLF04'                    SEE IF
+      C                     PARM           TBLNAM  6          VALUE IS
+      C                     PARM           TBLVAL  6          GOOD
+      C                     PARM           TBLDSC 35
+      C                     PARM           TBGOOD  1
+      C*
+      C                     MOVELTBLDSC    TYPDSC
+      C*
+      C*    ALLOW DISPLAY OF SUBFILE IF AT LEAST 1 RECORD READ.
+      C           RRN       IFEQ 1
+      C                     SETON                     51
+      C                     END
+       *
+       *   GET DEFAULT VENDOR ADDRESS TYPE 1 (RESET FIRST)
+      C                     MOVEL*BLANKS   AAPHON
+      C                     MOVEL*BLANKS   AAADD1
+      C                     MOVEL*BLANKS   AAADD2
+      C                     MOVEL*BLANKS   AAADD3
+      C                     MOVEL*BLANKS   AACONT
+      C                     MOVEL*BLANKS   AASTAT
+      C                     MOVEL*BLANKS   AAPSCD
+      C                     MOVEL*BLANKS   AAHOME
+      C                     MOVE ' '       SEL
+      C           KADDR     CHAINAPADDR               99
+      C                     MOVELAAPHON    PHONE#
+      C*
+ces--C** to retrieve registration reference no. from apsupx file
+ |   C*
+ |   C                     MOVEL*BLANK    AXRGRF
+ |   C           ASNUM     CHAINAPSUPX               98
+ces--C*
+      C                     WRITESCRN2
+      C                     END
+       *
+      C  N55                END                             END DO***
+      C                     Z-ADDRRN       SFSTRT
+      C                     Z-ADDRRN       SAVRRN
+      C                     ENDSR

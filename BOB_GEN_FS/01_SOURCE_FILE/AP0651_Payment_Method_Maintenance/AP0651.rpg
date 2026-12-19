@@ -1,0 +1,374 @@
+     F**************************************************************
+     F*JDA SOFTWARE SERVICES                                       *
+     F*  PROGRAM NAME : ARR701                                     *
+     F*  PROGRAM USE  : Customer Type Maintenance                  *
+     F*                                                            *
+     F*  WRITTEN BY   : Tracy Howes                                *
+     F*  DATE WRITTEN : 4th September 1991                         *
+     F********************************************************************
+     F**************************************************************
+     F* MODIFIED ON : 12/01/93                                     *
+     F* PROGRAMMER  : LIM SWEE ANN                                 *
+     F* YAMAHA REQ  : E03013                                       *
+     F* NOTES       : ADD IN PRE-PAID INDICATOR FIELD (AMPREP) FOR *
+     F*               THE SYSTEM TO IDENTIFY WHICH PAYMENT METHODS *
+     F*               ARE ASSOCIATED TO PRE-PAID PURCHASE ORDERS   *
+     F**************************************************************
+     H* Modified On   : 31 Oct 96                                  *
+     H* Modified By   : Lee Lay Eng                                *
+     H* Modification  : Change the Prepaid Indicator from input    *
+     H*                 field to display field on screen 2.        *
+     H*****************************************************************
+     H*  DATE MODIFIED :  26th November 1997                          *
+     H*  MODIFIED BY   :  Jacinta Kong                                *
+     H*  NOTES         :  Add new field AMVALC.                       *
+     H*****************************************************************
+     H*  Modified On   :  19/02/1999                                  *
+     H*  Modified By   :  Chua Ee Shan                                *
+     H*  Modification  :  to display dates in dd/mm/yyyy format       *
+     H*****************************************************************
+      FAP0651FMCF  E                    WORKSTN
+      FAPMTHD  UF  E           K        DISK                      A
+      FGLMSTR  IF  E           K        DISK
+     E*===  Array Specifications  ====================================*
+      E                    ERR     1  13 60               Error Messages
+     I*===  Input Specifications  ====================================*
+      I          E DSSYS001ED
+      I*           SYSTEM EXTERNAL DATA STRUCTURE
+      I                                        1 256 PARM1
+      I           SDS
+      I*           PROGRAM DATA STRUCTURE
+      I                                     *PROGRAM QPROG                 Screen
+     C*===  Calculation Specifications  ==============================*
+     C* Initialisation
+      C                     EXSR HSEKPG
+     C*---------------------------------------------------------------*
+     C* Main Processing                                               *
+     C*---------------------------------------------------------------*
+      C           STEP      DOUEQ'      '
+      C*
+      C           STEP      CASEQ'DSP01 '  DSP01            DSP SCR 01
+      C*
+      C           STEP      CASEQ'EDT01 '  EDT01            EDT SCR 01
+      C*
+      C           STEP      CASEQ'DSP02 '  DSP02            DSP SCR 02
+      C*
+      C           STEP      CASEQ'EDT02 '  EDT02            EDT SCR 02
+      C*
+      C           STEP      CASEQ'UPD02 '  UPD02            UPD REC
+      C*
+      C           STEP      CASEQ'EXIT  '  EXIT             XIT PGM
+      C*
+      C                     CAS            EXIT             ERR XIT RTN
+      C                     END
+      C*
+      C                     END
+      C*
+     C*---------------------------------------------------------------*
+     C* Subroutine  : DSP01                                           *
+     C* Description : Display Screen 1                                *
+     C*---------------------------------------------------------------*
+      C           DSP01     BEGSR
+      C*
+      C                     EXFMTSCRN1
+      C                     MOVE *BLANKS   ERROR
+      C                     MOVEA'00000000'*IN,20
+      C*
+     C*--------------  Cmd 01 = Return  ------------------------------*
+      C           *INKA     IFEQ '1'
+      C                     MOVE 'EXIT  '  STEP
+      C                     GOTO DSP01Z
+      C                     END
+      C*
+     C*--------------  Cmd 03 = Payment Method Search  ---------------*
+      C           *INKC     IFEQ '1'
+      C                     MOVE *BLANKS   IOCODE
+      C                     CALL 'AP0650'
+      C                     PARM           IOCODE  1
+      C                     PARM 'CALLCALL'CANCD8  8
+      C*
+      C           IOCODE    IFNE *BLANKS
+      C                     MOVE IOCODE    AMCODE
+      C                     MOVE 'EDT01 '  STEP
+      C                     END
+      C                     GOTO DSP01Z
+      C                     END
+      C*
+     C*--------------  Cmd 05 = Submit Print Program  ----------------*
+      C           *INKE     IFEQ '1'
+      C                     CALL 'SBMPGM'
+      C                     PARM 'AP0652'  P1SBM  10
+      C                     GOTO DSP01Z
+      C                     END
+      C*
+     C*--------------  Rollup Key Pressed  ---------------------------*
+      C           *IN88     IFEQ '1'
+      C                     SETOF                     55
+      C                     READ APMTHD                   55
+      C           *IN55     IFEQ '1'
+      C                     MOVELERR,1     ERROR
+      C           *LOVAL    SETLLRAPMTHD
+      C                     READ RAPMTHD                  55
+      C                     END
+      C                     GOTO DSP01Z
+      C                     END
+      C*
+     C*--------------  Rolldown Key Pressed  -------------------------*
+      C           *IN89     IFEQ '1'
+      C                     SETOF                     55
+      C                     READPRAPMTHD                  55
+      C           *IN55     IFEQ '1'                        BOF
+      C                     MOVELERR,1     ERROR
+      C           *HIVAL    SETGTRAPMTHD
+      C                     READPRAPMTHD                  55
+      C                     END
+      C                     GOTO DSP01Z
+      C                     END
+      C*
+      C                     MOVE 'EDT01 '  STEP
+      C*
+      C           DSP01Z    ENDSR
+      C*
+     C*---------------------------------------------------------------*
+     C* Subroutine  : EDT01                                           *
+     C* Description : Edit Screen 1                                   *
+     C*---------------------------------------------------------------*
+      C           EDT01     BEGSR
+      C*
+     C* Initialise the step to redisplay screen one
+      C                     MOVE 'DSP01 '  STEP
+      C*
+     C* Blank Type Not Allowed
+      C           AMCODE    IFEQ *BLANKS
+      C                     MOVELERR,5     ERROR
+      C                     SETON                     20
+      C                     GOTO EDT01Z
+      C                     END
+      C*
+     C* Get Record
+      C                     SETOF                     51
+      C           AMCODE    CHAINRAPMTHD              9998
+      C**N99                MOVE AMPREP    PREPAY
+      C*
+     C* Record Locked
+      C           *IN98     IFEQ '1'
+      C                     MOVELERR,2     ERROR
+      C                     GOTO EDT01Z
+      C                     END
+      C*
+     C* Add new record
+      C           *IN99     IFEQ '1'
+      C                     SETON                     51
+      C                     MOVE *BLANKS   AMDESC
+      C                     MOVE 'N'       AMPREP
+      C                     Z-ADDIOCOMP    AMGLCO
+      C                     Z-ADD0         AMGLA1
+      C                     Z-ADD0         AMGLA2
+      C                     Z-ADD0         AMGLA3
+      C                     END
+      C*
+      C                     MOVE 'DSP02 '  STEP
+      C*
+      C           EDT01Z    ENDSR
+      C*
+     C*---------------------------------------------------------------*
+     C* Subroutine  : DSP02                                           *
+     C* Description : Display Screen 2                                *
+     C*---------------------------------------------------------------*
+      C           DSP02     BEGSR
+      C*
+      C                     EXFMTSCRN2
+      C                     MOVE *BLANKS   ERROR
+      C                     MOVEA'00000'   *IN,21
+      C*
+     C*--------------  Cmd 01 = Return  ------------------------------*
+      C           *INKA     IFEQ '1'
+      C                     END
+      C*
+     C*--------------  Cmd 24 = Delete Record  -----------------------*
+      C           *INKY     IFEQ '1'
+      C                     DELETRAPMTHD
+      C                     MOVELERR,4     ERROR
+      C                     MOVE 'DSP01 '  STEP
+      C                     GOTO DSP02Z
+      C                     END
+      C*
+     C*--------------  Cmd 03 = Account Search  ----------------------*
+      C           *INKC     IFEQ '1'
+      C                     CALL 'GL0087'
+      C                     PARM           IOCOMP
+      C                     PARM 0         IOGLA1  40
+      C                     PARM 0         IOGLA2  30
+      C                     PARM 0         IOGLA3  30
+      C                     PARM '      '  CANCD6  6
+      C*
+      C           IOGLA1    IFNE 0
+      C                     Z-ADDIOGLA1    AMGLA1
+      C                     Z-ADDIOGLA2    AMGLA2
+      C                     Z-ADDIOGLA3    AMGLA3
+      C                     END
+      C*
+      C                     MOVE 'DSP02 '  STEP
+      C                     GOTO DSP02Z
+      C                     END
+      C*
+      C                     MOVE 'EDT02 '  STEP
+      C*
+      C           DSP02Z    ENDSR
+      C*
+     C*---------------------------------------------------------------*
+     C* Subroutine  : EDT02                                           *
+     C* Description : Edit Screen 2                                   *
+     C*---------------------------------------------------------------*
+      C           EDT02     BEGSR
+      C*
+      C                     MOVE 'DSP02 '  STEP
+      C*
+     C*--------------  Cmd 01 = Return  ------------------------------*
+      C           *INKA     IFEQ '1'
+      C                     MOVE 'DSP01 '  STEP
+      C                     GOTO EDT02Z
+      C                     END
+      C*
+     C* Description
+      C           AMDESC    IFEQ *BLANK
+      C                     MOVELERR,6     ERROR
+      C                     SETON                     21
+      C                     GOTO EDT02Z
+      C                     END
+      C*
+     C* GL Company
+      C           AMGLCO    CHAINGLMSTR               99
+  kgc C*          AMGLCO    IFEQ 0
+      C*                    MOVELERR,7     ERROR
+      C*                    SETON                     22
+      C*                    GOTO EDT02Z
+      C*                    END
+      C*
+      C*---  GL Major Account
+  kgc C*          AMGLA1    IFEQ 0
+      C*                    MOVELERR,8     ERROR
+      C*                    SETON                     23
+      C*                    GOTO EDT02Z
+      C*                    END
+      C*
+      C*---  GL Minor Account
+  kgc C*          AMGLA2    IFEQ 0
+      C*                    MOVELERR,9     ERROR
+      C*                    SETON                     24
+      C*                    GOTO EDT02Z
+      C*                    END
+      C*
+      C*---  GL Store/Location
+  kgc C*          AMGLA3    IFEQ 0
+      C*                    MOVELERR,10    ERROR
+      C*                    SETON                     25
+      C*                    GOTO EDT02Z
+      C*                    END
+      C*
+      C*--- Does GL Account Exist ?
+  kgc C*          KYACCT    CHAINGLMSTR               99
+      C*          *IN99     IFEQ '1'
+      C*                    MOVEA'111'     *IN,23
+      C*                    MOVELERR,11    ERROR
+      C*                    GOTO EDT02Z
+      C*                    END
+      C*
+      C*----Check that pre-pay can only be 'Y' or 'N'
+      C*
+      C**         PREPAY    IFNE 'Y'
+      C**         PREPAY    ANDNE'N'
+      C**                   MOVE '1'       *IN26
+      C**                   MOVELERR,12    ERROR
+      C***                  GOTO EDT02Z
+      C***                  ENDIF
+      C*
+     -C           AMVALC    IFNE 'Y'
+    | C           AMVALC    ANDNE'N'
+    | C                     SETON                     26
+    | C                     MOVELERR,13    ERROR
+    | C                     GOTO EDT02Z
+     -C                     ENDIF                           AMVALC
+      C*
+      C                     MOVE 'UPD02 '  STEP
+      C*
+      C           EDT02Z    ENDSR
+      C*
+     C*---------------------------------------------------------------*
+     C* Subroutine  : UPD02                                           *
+     C* Description : Update or Change the file                       *
+     C*---------------------------------------------------------------*
+      C           UPD02     BEGSR
+      C*
+      C******               MOVE PREPAY    AMPREP
+      C*
+      C           *IN51     IFEQ '1'
+      C                     WRITERAPMTHD
+      C                     ELSE
+      C                     UPDATRAPMTHD
+      C                     END
+      C*
+      C                     MOVE 'DSP01 '  STEP
+      C*
+      C           UPD02Z    ENDSR
+      C*
+     C*---------------------------------------------------------------*
+     C* Subroutine  : EXIT                                            *
+     C* Description : Exit Program Routine                            *
+     C*---------------------------------------------------------------*
+      C           EXIT      BEGSR
+      C*
+     C* Close files opened in called programs
+      C           CANCD8    IFEQ 'CALLCALL'
+      C                     MOVE 'LRLRLRLR'CANCD8
+      C                     CALL 'AP0650'
+      C                     PARM           AMCODE
+      C                     PARM           CANCD8
+      C                     END
+       *
+      C                     SETON                         LR
+      C                     RETRN
+      C*
+      C           EXITZ     ENDSR
+      C*
+     C*---------------------------------------------------------------*
+     C* Subroutine  : HSEKPG                                          *
+     C* Description : First Cycle subroutine                          *
+     C*---------------------------------------------------------------*
+      C           HSEKPG    BEGSR
+      C*
+      C           KYACCT    KLIST
+      C                     KFLD           AMGLCO
+      C                     KFLD           AMGLA1
+      C                     KFLD           AMGLA2
+      C                     KFLD           AMGLA3
+      C*
+      C                     CALL 'SYSGET'
+      C                     PARM           PARM1
+      C* Get Default Company
+      C                     CALL 'GETCMP'
+      C                     PARM           IOCOMP  30
+      C*
+ces--C                     Z-ADD0         SYSDAT
+ |   C                     CALL 'DATE10'
+ces--C                     PARM 0         SYSDAT
+      C*
+      C                     MOVE *BLANKS   AMCODE
+      C                     MOVE 'DSP01 '  STEP    6
+      C*
+      C           HSEKPZ    ENDSR
+       ********************************************************************
+**   ERROR MESSAGES TABLE........60 LENGTH..................
+       The beginning or end of file has been reached.               01
+           The requested record is not available.                   02
+                   This is a new record.                            03
+                  Record has been deleted.                          04
+             Payment Method must not be blank.                      05
+                Description must be entered.                        06
+                 Company must not be blank.                         07
+            G/L Major Account must be entered.                      08
+            G/L Minor Account must be entered.                      09
+            G/L Store/Location must be entered.                     10
+                  G/L Account is Invalid.                           11
+             Pre-Paid Flag must be 'Y' or 'N'.                      12
+                  Enter 'Y' or 'N' only.                            13

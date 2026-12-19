@@ -1,0 +1,315 @@
+    šF**************************************************************
+    šF* PROGRAM     : SOE665 (ALLOWANCE APPROVAL)                  *
+    šF* CREATED ON  : 01/05/2005                                   *
+    šF* PROGRAMMER  : LIM SWEE ANN                                 *
+    šF**************************************************************
+     FSOE665FMCF  E                    WORKSTN
+     FMENUCTL IF  E                    DISK                           UC
+     FINVDAT  IF  E                    DISK                           UC
+     FARCMGR  IF  E           K        DISK
+     FARCUST  IF  E           K        DISK
+     FSOEALW  IF  E           K        DISK
+     FSOEFOH  UF  E           K        DISK
+     FARCUSX  IF  E           K        DISK
+     F*****************************************************************
+     E                    ERR     1   9 60
+     E*****************************************************************
+     I*
+     I            DS
+     I                                        1   10STRCNT
+     I                                        2   70STRDAT
+     I                                        1   70STRALW
+     I            DS
+     I                                        1   10ENDCNT
+     I                                        2   70ENDDAT
+     I                                        1   70ENDALW
+     I            DS
+     I                                        1   10ORDCNT
+     I                                        2   70ORDDAT
+     I                                        1   70ORDALW
+     I*
+     I           SDS
+     I                                      254 263 USERID
+     C*****************************************************************
+     C*
+     C                     OPEN MENUCTL                    Open and
+     C           1         CHAINMENUCTL              99    read once
+     C                     CLOSEMENUCTL                    only-Titles
+     C*
+     C                     OPEN INVDAT                     Open and
+     C           1         CHAININVDAT               99    read once
+     C                     CLOSEINVDAT                     only-Date
+     C*
+    šC* Get the screen system date with the century inclusive
+     C                     CALL 'DATE10'
+     C                     PARM           SCDATE           With Century
+     C*
+     C** Main Program Routine...
+     C*
+     C           TAG01     TAG
+     C                     MOVEA'000'     *IN,21
+     C*
+     C*----- Screen one - Password Verification...
+     C*
+     C           START     TAG
+     C                     EXFMTSCRN1
+     C                     MOVEA'000'     *IN,21
+     C                     MOVE *BLANKS   ERROR
+     C*
+     C** Cmd 01 - Exit
+     C*
+     C   KA                DO
+     C                     GOTO END
+     C                     END
+     C*
+     C** Validate Credit Manager Number...
+     C*
+     C           CMGRNO    IFEQ *ZEROS
+     C                     MOVE ERR,4     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     END
+     C*
+     C           CMGRNO    CHAINARCMGR               99
+     C   99                DO
+     C                     MOVE ERR,1     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     END
+     C*
+     C           *IN19     IFEQ '0'
+     C           PASWRD    IFEQ *BLANKS
+     C                     MOVE ERR,2     ERROR
+     C                     SETON                     22
+     C                     GOTO START
+     C                     END
+     C*
+     C** Validate Password
+     C*
+     C           PASWRD    IFNE CMPASS
+     C                     MOVE *BLANKS   PASWRD
+     C                     MOVE ERR,3     ERROR
+     C                     SETON                     22
+     C                     GOTO START
+     C                     END
+     C                     END
+     C*
+     C*----- Screen two - Input Invoice Header Information
+     C*
+     C                     MOVEA'000'     *IN,21
+     C                     Z-ADD0         AMTEXD
+     C                     Z-ADD0         ALWUSE
+     C                     Z-ADD0         ALWBAL
+     C                     Z-ADD0         CURAMT
+     C                     Z-ADD0         ALWINI
+     C*
+     C           TAG02     TAG
+     C                     EXFMTSCRN2
+     C                     MOVEA'000'     *IN,21
+     C                     MOVEL*BLANKS   ERROR
+     C*
+     C** Cmd 01 - Return...
+     C*
+     C   KA                DO
+     C                     GOTO END
+     C                     END
+     C*
+     C** Cmd 03 - Invoice Search...
+     C*
+     C   KC                DO
+     C                     Z-ADD0         XNUM    80
+     C                     CALL 'SOE602'
+     C                     PARM           XNUM
+     C                     PARM           CNUM    90
+     C                     PARM 'Y'       ALLOWX  1
+     C           XNUM      IFNE 0                           RESTORE
+     C                     Z-ADDXNUM      FSA#              FIELDS
+     C                     END                              IF
+     C                     GOTO TAG02
+     C                     END
+     C*
+     C** Cmd 05 - CREDIT TERM INQUIRY
+     C*
+     C   KE                DO
+     C                     CALL 'SOE666'
+     C                     PARM           CUST#
+     C                     PARM 'Y'       INQURY  1
+     C                     PARM           SDATE   60
+     C                     GOTO TAG02
+     C                     END
+     C*
+     C           FSA#      IFEQ 0
+     C                     MOVELERR,8     ERROR
+     C                     SETON                     21
+     C                     GOTO TAG02
+     C                     ENDIF
+     C*
+     C           FSA#      CHAINSOEFOH               55
+     C   55                DO
+     C                     MOVELERR,5     ERROR
+     C                     SETON                     21
+     C                     GOTO TAG02
+     C                     END
+     C*
+     C           FOHSTS    IFNE 'P'
+     C                     MOVELERR,7     ERROR
+     C                     SETON                     21
+ LSA C                     EXCPTRELSA
+     C                     GOTO TAG02
+     C                     END
+     C*
+     C           FOHPTM    IFNE 'F'
+     C                     MOVELERR,9     ERROR
+     C                     SETON                     21
+ LSA C                     EXCPTRELSA
+     C                     GOTO TAG02
+     C                     END
+     C*
+     C           FOHFOC    ADD  FOHF$$    CURAMT
+     C           FOHI$$    ADD  CURAMT    CURAMT
+     C           FOHO$$    ADD  CURAMT    CURAMT
+     C*
+ LSA C                     EXCPTRELSA
+     C*
+     C                     SETON                     22
+     C*
+     C                     Z-ADDFOHCUS    CUST#
+     C                     MOVEL*BLANKS   CUSNAM
+     C                     MOVEL*BLANKS   CURCOD
+     C           FOHCUS    CHAINARCUST               99
+     C  N99                MOVELCSBUSN    CUSNAM
+     C           FOHCUS    CHAINARCUSX               98
+     C  N98                MOVELARCURC    CURCOD
+     C*
+     C                     Z-ADDFOHCUS    INCS#   90
+     C*
+     C                     Z-ADD0         ALWINI
+     C*
+     C           KEYALW    KLIST
+     C                     KFLD           INCS#
+     C                     KFLD           DATCEN
+     C                     KFLD           DATCUR
+     C*
+     C                     EXSR CHKALW
+     C*
+     C           ALWBAL    IFLT 0
+     C                     Z-ADDALWBAL    AMTEXD
+     C                     ENDIF
+     C*
+     C  NKG                GOTO TAG02
+     C*
+     C**  Cmd 07 = Accept - Update fields in ARCNTR...
+     C*
+     C   KG                DO
+     C           FSA#      CHAINSOEFOH               99
+     C  N99                DO
+     C                     MOVEL'A'       FOHSTS
+     C                     MOVEL'A'       FOHSTS
+     C                     MOVELUSERID    FOAPID
+     C                     Z-ADDDATCUR    FOAPDT
+     C                     Z-ADDDATCEN    FOAPCN
+     C                     TIME           FOAPTM
+     C                     MOVEL*BLANK    FOHREA
+     C                     UPDATRSOEFOH
+     C                     ENDDO
+     C*
+     C** Initialise indicator and fields...
+     C                     SETOF                     22
+     C                     Z-ADD*ZERO     FSA#
+     C                     Z-ADD*ZERO     CUST#
+     C                     Z-ADD*ZERO     AMTEXD
+     C                     Z-ADD0         ALWUSE
+     C                     Z-ADD0         ALWBAL
+     C                     Z-ADD0         CURAMT
+     C                     MOVEL*BLANKS   CUSNAM
+     C                     MOVEL*BLANKS   CURCOD
+     C                     Z-ADD0         ALWINI
+     C                     GOTO TAG02
+     C                     END
+     C*
+     C** End Program
+     C*
+     C           END       TAG
+     C                     SETON                     LR
+     C*=====================================================================
+     C           CHKALW    BEGSR
+     C*
+     C           KEYALW    SETGTSOEALW
+     C           NXTALW    TAG
+     C           INCS#     REDPESOEALW                   98
+     C  N98                DO
+     C*
+     C                     Z-ADDALWSCN    STRCNT
+     C                     Z-ADDALWSDT    STRDAT
+     C                     Z-ADDSTRALW    STDATE  70
+     C*
+     C                     Z-ADDALWECN    ENDCNT
+     C                     Z-ADDALWEDT    ENDDAT
+     C                     Z-ADDENDALW    EDDATE  70
+     C*
+     C                     Z-ADDDATCEN    ORDCNT
+     C                     Z-ADDDATCUR    ORDDAT
+     C                     Z-ADDORDALW    CMPDAT  70
+     C*
+     C           CMPDAT    IFGT EDDATE
+     C                     GOTO NXTALW
+     C                     ENDIF
+     C*
+     C           CMPDAT    IFLT STDATE
+     C                     GOTO NXTALW
+     C                     ENDIF
+     C*
+     C           ALWF$$    ADD  ALWI$$    ALWINI
+     C                     Z-ADDALWB$$    ALWBAL
+     C                     Z-ADDALWR$$    ALWRES
+     C                     Z-ADDALWU$$    ALWUSE
+     C*
+     C                     Z-ADD0         FRMDAT
+     C           ALWSDT    IFNE 0
+     C                     CALL 'DATCHG'
+     C                     PARM ALWSDT    INDATE  60
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C                     PARM           OTDATE  60
+     C                     PARM           OTCENT  10
+     C*
+     C                     CALL 'DAT505'
+     C                     PARM           OTCENT           Century
+     C                     PARM           OTDATE
+     C                     PARM 0         SAVENT  80       Ship By Date
+     C                     Z-ADDSAVENT    FRMDAT
+     C                     ENDIF
+     C*
+     C                     Z-ADD0         TODAT
+     C           ALWEDT    IFNE 0
+     C                     CALL 'DATCHG'
+     C                     PARM ALWEDT    INDATE  60
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C                     PARM           OTDATE  60
+     C                     PARM           OTCENT  10
+     C*
+     C                     CALL 'DAT505'
+     C                     PARM           OTCENT           Century
+     C                     PARM           OTDATE
+     C                     PARM 0         SAVENT  80       Ship By Date
+     C                     Z-ADDSAVENT    TODAT
+     C                     ENDIF
+     C*
+     C                     ENDDO
+     C*
+     C           ALWEND    ENDSR
+     C*=====================================================================
+     C*
+     C*****************************************************************
+     ORSOEFOH E                RELSA
+** ERROR MESSAGES
+               Credit Manager number is invalid.                01
+                  Please enter your password.                   02
+             Password is Invalid, please try again.             03
+            Please enter your Credit Manager number.            04
+                 This order is not valid                        05
+          This invoice does not belong to wholesale.            06
+          This order is not pending status                      07
+           Foreign Order number cannot be zero                  08
+          This order does not has a "F" Payment Type            09

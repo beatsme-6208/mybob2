@@ -1,0 +1,230 @@
+     H*****************************************************************
+     H** Program Name : AP0504                                       **
+     H** Created On   : 19/12/2007                                   **
+     H** Created By   : Chua Ee Shan                                 **
+     H** Description  : A/P Terms Code Maintenance                   **
+     H*****************************************************************
+      FAP0504FMCF  E                    WORKSTN
+      FAPSUPPL5IF  E           K        DISK
+      FAPTERM  UF  E           K        DISK                      A
+      FMENUCTL IF  E                    DISK                           UC
+     E*****************************************************************
+      E                    ERR     1   8 60               error messages
+     C*****************************************************************
+      C                     OPEN MENUCTL
+      C           1         CHAINMENUCTL              99
+      C                     CLOSEMENUCTL
+     C*
+     C** to retrieve current date
+     C*
+      C                     Z-ADD0         SYSDAT           current date
+      C                     CALL 'DATE10'
+      C                     PARM 0         SYSDAT           current date
+     C*
+     C** to initialise program variables
+     C*
+     C           START     TAG
+      C                     Z-ADD0         TRMCDE           terms code
+      C                     MOVEL*BLANK    TRMDSC           trm cde desc
+      C                     Z-ADD0         DAYDUE           days to due
+      C                     Z-ADD0         DUEDAY           due day
+      C                     Z-ADD0         CUTOFF           cutoff day
+     C*
+     C           SCR01     TAG
+      C                     EXFMTSCRN1
+      C                     MOVEL*BLANK    ERROR
+      C                     MOVEA'0'       *IN,20
+     C*
+     C** cmd 01 = return
+     C*
+      C   KA                GOTO END                        ka
+     C*
+     C** cmd 03 = terms code search
+     C*
+      C   KC                DO
+      C                     CALL 'AP0019'
+      C                     PARM 0         TRMCOD  30       terms code
+      C                     PARM 'N'       CNDYN   1
+      C           TRMCOD    IFNE 0
+      C                     Z-ADDTRMCOD    TRMCDE           terms code
+      C                     MOVEL*BLANK    TRMDSC           trm cde desc
+      C           TRMCDE    CHAINAPTERM              N99
+      C  N99                MOVELTMPDSC    TRMDSC           trm cde desc
+      C                     ENDIF                           trmcod<>0
+      C                     ENDDO                           kc
+     C*
+     C** cmd 05 = terms code listing
+     C*
+      C   KE                CALL 'AP0506'                   ke
+     C*
+     C** to validate terms code
+     C*
+      C           TRMCDE    IFEQ 0
+      C                     SETON                     20
+      C                     MOVELERR,1     ERROR
+      C                     GOTO SCR01
+     C*
+      C                     ELSE                            trmcde<>0
+     C*
+      C                     MOVEL*BLANK    TRMDSC           trm cde desc
+      C           TRMCDE    CHAINAPTERM              N98
+      C  N98                DO
+      C                     MOVEL*BLANK    TRMDSC           trm cde desc
+      C                     MOVELTMPDSC    TRMDSC           trm cde desc
+      C                     Z-ADDTMDUDA    DAYDUE           days to due
+      C                     Z-ADDTMPXCO    CUTOFF           cutoff day
+      C                     Z-ADDTMPXDT    DUEDAY           due day
+      C                     ENDDO                           n98
+     C*
+      C   98                SETOF                     10
+      C   98                GOTO SCR02
+      C                     ENDIF                           trmcde=0
+     C*
+      C                     SETOF                     10
+      C           TRMCDE    CHAINAPSUPPL5             96
+      C   96                SETON                     10
+     C*
+      C                     SETOF                     11
+     C*
+     C           SCR02     TAG
+      C                     EXFMTSCRN2
+      C                     MOVEL*BLANK    ERROR
+      C                     MOVEA'0000'    *IN,21
+     C*
+     C** cmd 01 = return
+     C*
+      C   KA                GOTO START                      ka
+     C*
+     C** help
+     C*
+      C   04                DO
+      C                     MOVEL'AP0504S1'HLPSRC           help source
+      C                     CALL 'HELPCL'
+      C                     PARM           HLPSRC 10        help source
+      C                     GOTO SCR02
+      C                     ENDDO                           04
+     C*
+     C** cmd 24 = delete
+     C*
+      C   KY 10             DO
+      C           *IN11     IFEQ '0'
+      C                     SETON                     11
+      C                     MOVELERR,8     ERROR
+      C                     GOTO SCR02
+     C*
+      C                     ELSE                            *in11<>'0'
+     C*
+      C           TRMCDE    CHAINAPTERM               95
+      C  N95                DELETRAPTERM                    n95
+      C                     GOTO START
+      C                     ENDIF                           *in11='0'
+      C                     ENDDO                           ky
+     C*
+      C                     SETOF                     11
+     C*
+     C** to validate description
+     C*
+      C           TRMDSC    IFEQ *BLANK
+      C                     SETON                     21
+      C                     MOVELERR,2     ERROR
+      C                     GOTO SCR02
+      C                     ENDIF                           trmdsc=' '
+     C*
+     C** to validate days to due or cutoff day/due day
+     C*
+      C           DAYDUE    IFEQ 0
+      C           CUTOFF    ANDEQ0
+      C           DUEDAY    ANDEQ0
+      C                     GOTO SKIP
+      C                     ENDIF                           daydue=0
+     C*
+      C           DAYDUE    IFNE 0
+      C           CUTOFF    ANDNE0
+      C                     SETON                     2223
+      C                     MOVELERR,3     ERROR
+      C                     GOTO SCR02
+      C                     ENDIF                           daydue<>0
+     C*
+      C           DAYDUE    IFNE 0
+      C           DUEDAY    ANDNE0
+      C                     SETON                     2224
+      C                     MOVELERR,3     ERROR
+      C                     GOTO SCR02
+      C                     ENDIF                           daydue<>0
+     C*
+     C** to validate cutoff day
+     C*
+      C           CUTOFF    IFNE 0
+      C           CUTOFF    IFLT 1
+      C           CUTOFF    ORGT 31
+      C                     SETON                     23
+      C                     MOVELERR,4     ERROR
+      C                     GOTO SCR02
+      C                     ENDIF                           cutoff<1
+      C                     ENDIF                           cutoff<>0
+     C*
+      C           CUTOFF    IFEQ 0
+      C           DUEDAY    ANDNE0
+      C                     SETON                     23
+      C                     MOVELERR,6     ERROR
+      C                     GOTO SCR02
+      C                     ENDIF                           cutoff=0
+     C*
+     C** to validate due day
+     C*
+      C           DUEDAY    IFNE 0
+      C           DUEDAY    IFLT 1
+      C           DUEDAY    ORGT 31
+      C                     SETON                     24
+      C                     MOVELERR,5     ERROR
+      C                     GOTO SCR02
+      C                     ENDIF                           dueday<1
+      C                     ENDIF                           dueday<>0
+     C*
+      C           DUEDAY    IFEQ 0
+      C           CUTOFF    ANDNE0
+      C                     SETON                     24
+      C                     MOVELERR,7     ERROR
+      C                     GOTO SCR02
+      C                     ENDIF                           dueday=0
+     C*
+     C           SKIP      TAG
+     C*
+      C  NKG                GOTO SCR02                      nkg
+     C*
+     C** cmd 07 = accept
+     C*
+      C   KG                DO
+      C           TRMCDE    CHAINAPTERM               97
+     C*
+      C                     Z-ADDTRMCDE    TMPCOD           terms code
+      C                     Z-ADD1         TMPYNO           payment #
+      C                     MOVEL*BLANK    TMPDSC           trm cde desc
+      C                     MOVELTRMDSC    TMPDSC           trm cde desc
+      C                     Z-ADD0         TMPDPR           disc %
+      C                     Z-ADDDAYDUE    TMDUDA           days to due
+      C                     Z-ADD0         TMDSDA           days to disc
+      C                     Z-ADD100       TMPPPR           payment %
+      C                     Z-ADD0         TMNOVN           #/vendors
+      C                     Z-ADDCUTOFF    TMPXCO           prox. cutoff
+      C                     Z-ADDDUEDAY    TMPXDT           prox. date
+     C*
+      C   97                WRITERAPTERM                    write apterm
+      C  N97                UPDATRAPTERM                    upd apterm
+     C*
+      C                     GOTO END
+      C                     ENDDO                           kg
+     C*
+     C           END       TAG
+      C                     SETON                     LR
+     C*
+     C*****************************************************************
+** ERR 89012345678901234567890123456789012345678901234567890
+                Terms Code must be entered.                 01
+                Description must be entered.                02
+ EITHER Days to Due OR Cutoff Day/Due Day must be entered.  03
+                Invalid Cutoff Day entered.                 04
+                  Invalid Due Day entered.                  05
+                Cutoff Day must be entered.                 06
+                  Due Day must be entered.                  07
+   Press CMD 24 again to confirm deletion of Terms Code.    08

@@ -1,0 +1,259 @@
+    šF**************************************************************
+    šF* PROGRAM     : SOE531 (FINANCE APPROVAL VERIFICATION)       *
+    šF* CREATED ON  : 06/04/93                                     *
+    šF* PROGRAMMER  : JULIE KUAH                                   *
+    šF* YAMAHA REQ  : Y08012                                       *
+    šF* NOTES       : THIS PROGRAM IS TO ENTER CREDIT MANAGER      *
+    šF*               PASSWORD AND TO RETRIEVE THE SALES ORDER     *
+    šF*               INVOICE THAT GO THRU FINANCE FOR THE         *
+    šF*               CREDIT MANAGER TO VERIFY AND APPROVE IT.     *
+    šF**************************************************************
+     F*                                                            *
+     FSOE531FMCF  E                    WORKSTN
+     FMENUCTL IF  E                    DISK                           UC
+     FINVDAT  IF  E                    DISK                           UC
+     FARCMGR  IF  E           K        DISK
+     FAROUTF  IF  E           K        DISK
+     FARCUST  IF  E           K        DISK
+     FOPTIONS IF  E           K        DISK
+     FARCNTR  UF  E           K        DISK
+     FARCNTX  UF  E           K        DISK
+     E                    ERR     1   9 60
+     C*****************************************************************
+     C           *ENTRY    PLIST
+     C                     PARM           INSLSP  50
+     C*
+     C                     OPEN MENUCTL                    Open and
+     C           1         CHAINMENUCTL              99    read once
+     C                     CLOSEMENUCTL                    only-Titles
+     C*
+     C                     OPEN INVDAT                     Open and
+     C           1         CHAININVDAT               99    read once
+     C                     CLOSEINVDAT                     only-Date
+     C**
+     C** retrieve the maximum amount for staff purchase checking
+     C**
+     C           9527      CHAINOPTIONS              99
+     C  N99                MOVE CTLQNV    HRDAMT  50
+     C*
+     C*
+    šC* Get the screen system date with the century inclusive
+     C                     CALL 'DATE10'
+     C                     PARM           SCDATE           With Century
+     C*
+     C                     GOTO SKIP
+     C*
+     C** Main Program Routine...
+     C*
+     C           TAG01     TAG
+     C                     MOVEA'000'     *IN,21
+     C*
+     C*----- Screen one - Password Verification...
+     C*
+     C           START     TAG
+     C                     EXFMTSCRN1
+     C                     MOVEA'000'     *IN,21
+     C                     MOVE *BLANKS   ERROR
+     C*
+     C** Cmd 01 - Exit
+     C*
+     C   KA                DO
+     C                     GOTO END
+     C                     END
+     C*
+     C** Validate Credit Manager Number...
+     C*
+     C           CMGRNO    IFEQ *ZEROS
+     C                     MOVE ERR,4     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     END
+     C*
+     C           CMGRNO    CHAINARCMGR               99
+     C   99                DO
+     C                     MOVE ERR,1     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     END
+     C*
+     C           *IN19     IFEQ '0'
+     C           PASWRD    IFEQ *BLANKS
+     C                     MOVE ERR,2     ERROR
+     C                     SETON                     22
+     C                     GOTO START
+     C                     END
+     C*
+     C** Validate Password
+     C*
+     C           PASWRD    IFNE CMPASS
+     C                     MOVE *BLANKS   PASWRD
+     C                     MOVE ERR,3     ERROR
+     C                     SETON                     22
+     C                     GOTO START
+     C                     END
+     C                     END
+     C*
+     C           SKIP      TAG
+     C*
+     C                     Z-ADDINSLSP    CMGRNO
+     C           INSLSP    CHAINARCMGR               99
+     C*
+     C*----- Screen two - Input Invoice Header Information
+     C*
+     C                     MOVEA'000'     *IN,21
+     C*
+     C           TAG02     TAG
+     C                     EXFMTSCRN2
+     C                     MOVEA'000'     *IN,21
+     C                     MOVEL*BLANKS   ERROR
+     C*
+     C** Cmd 01 - Return...
+     C*
+     C   KA                DO
+     C                     GOTO END
+     C                     END
+     C*
+     C** Cmd 03 - Invoice Search...
+     C*
+     C   KC                DO
+     C                     CALL 'SOE004'
+     C                     PARM           CTNUMB
+     C                     PARM           CSNUMB
+     C                     PARM 'Y'       ALLOWX  1
+     C                     PARM           CUSTYP
+     C           CTNUMB    CABEQ0         TAG02
+     C                     END
+     C*
+     C** Validate the Invoice entered...
+     C*
+     C           CTNUMB    CHAINARCNTR               55
+     C   55                DO
+     C                     MOVE ERR,5     ERROR
+     C                     SETON                     21
+     C                     GOTO TAG02
+     C                     END
+     C*
+     C** Check contract type and status:
+     C** It must be 'F' and '2' respectively...
+     C*
+     C           CTTYPE    IFNE 'F'
+     C           CTTYPE    ANDNE'L'
+     C                     MOVE ERR,6     ERROR
+     C                     SETON                     21
+     C                     GOTO TAG02
+     C                     END
+     C*
+     C           CTSTAT    IFNE '2'
+     C                     MOVE ERR,7     ERROR
+     C                     SETON                     21
+     C                     GOTO TAG02
+     C                     END
+     C*
+     C           CTNUMB    CHAINARCNTX               56
+     C  N56                DO
+     C           ARXATY    IFNE '5'
+     C                     MOVE ERR,9     ERROR
+     C                     SETON                     21
+     C                     EXCPTRELREC
+     C                     GOTO TAG02
+     C                     END
+     C                     EXCPTRELREC
+     C                     END
+     C*
+     C                     SETON                     22
+     C*
+     C** Retrieve Customer Name from ARCUST...
+     C*
+     C                     MOVE *BLANKS   NAME1
+     C                     MOVE *BLANKS   NAME2
+     C           CSNUMB    CHAINARCUST               99
+     C                     CALL 'ARR004'
+     C                     PARM           CSFRST
+     C                     PARM           CSLAST
+     C                     PARM           CSMAID
+     C                     PARM           NAME1
+     C*
+     C                     CALL 'ARR004'
+     C                     PARM           CSFRS2
+     C                     PARM           CSLST2
+     C                     PARM           CSMAD2
+     C                     PARM           NAME2
+     C*
+     C** Retrieve Finance Name from AROUTF...
+     C*
+     C                     MOVE *BLANKS   OFDESC
+     C           CECDAT    CHAINAROUTF               99
+     C*
+     C** Validate conditional comments - it must be entered...
+     C*
+     C           COMMEN    IFEQ *BLANKS
+     C                     MOVE ERR,8     ERROR
+     C                     SETON                     23
+     C                     GOTO TAG02
+     C                     END
+     C*
+     C  NKG                GOTO TAG02
+     C*
+     C**  Cmd 07 = Accept - Update fields in ARCNTR...
+     C*
+     C   KG                DO
+     C***                  Z-ADDCMGRNO    CMNBR2
+     C                     Z-ADDCMGRNO    CMNUMB
+     C                     Z-ADDDATCEN    CTCACN
+     C                     Z-ADDDATCUR    CTCOND
+     C                     Z-ADDDATCUR    CTPRE#
+     C                     MOVE '4'       CTSTAT
+     C                     MOVELCOMMEN    CTCMNT
+     C*
+     C           CUSTYP    IFEQ 2
+     C           CUSTYP    OREQ 3
+     C           CTAM01    IFGT HRDAMT
+     C                     MOVE '2'       CTSTAT
+     C                     ENDIF
+     C                     ENDIF
+     C*
+     C                     UPDATRARCNTR
+     C*
+     C           CTNUMB    CHAINARCNTX               97
+     C  N97                DO
+     C                     MOVEL' '       ARXATY
+     C*
+     C           CUSTYP    IFEQ 2
+     C           CUSTYP    OREQ 3
+     C           CTAM01    IFGT HRDAMT
+     C                     MOVE '7'       ARXATY
+     C                     ENDIF
+     C                     ENDIF
+     C*
+     C                     UPDATRARCNTX
+     C                     ENDDO
+     C*
+     C** Initialise indicator and fields...
+     C                     SETOF                     22
+     C                     Z-ADD*ZERO     CTNUMB
+     C                     Z-ADD*ZERO     CSNUMB
+     C                     Z-ADD*ZERO     CECDAT
+     C                     MOVE *BLANKS   NAME1
+     C                     MOVE *BLANKS   NAME2
+     C                     MOVE *BLANKS   OFDESC
+     C                     MOVE *BLANKS   COMMEN
+     C                     GOTO TAG02
+     C                     END
+     C*
+     C** End Program
+     C*
+     C           END       TAG
+     C                     SETON                     LR
+     C*
+     C*****************************************************************
+     ORARCNTX E                RELREC
+** ERROR MESSAGES
+               Credit Manager number is invalid.                01
+                  Please enter your password.                   02
+             Password is Invalid, please try again.             03
+            Please enter your Credit Manager number.            04
+                 This invoice is not valid.                     05
+          This invoice does not belong to finance type.         06
+          This invoice is not in approved/pending status.       07
+           The conditional comments must not be blank.          08
+ This invoice is not only finance pending, Pls Check.           09

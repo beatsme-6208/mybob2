@@ -1,0 +1,161 @@
+     F**************************************************************
+     F*  JDA SOFTWARE SERVICES                                     *
+     F*------------------------------------------------------------*
+     F*  PROGRAM NAME : ARR064                                     *
+     F*  PROGRAM USE  : PROMPT FOR CASHIER DETAIL TRANSACTIONS     *
+     F*  WRITTEN BY   : ALAN SCHENEMAN                             *
+     F*  DATE WRITTEN : JULY 18, 1988                              *
+    šF**************************************************************
+    šF* MODIFIED ON : 22/09/92                                     *
+    šF* MODIFIED BY : VINCENT BARNES                               *
+    šF* BTI MOD     : DATE INTERNATIONALISATION.                   *
+     F**************************************************************
+    šH** Modified On  : 08/10/1998                                   **
+    šH** Modified By  : Chua Ee Shan                                 **
+    šH** Notes        : display/input dates in dd/mm/yyyy format;    **
+    šH**              : to validate year range                       **
+    šF**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     FARR064FMCF  E                    WORKSTN
+     FMENUCTL IF  E                    DISK
+     FARCSHR  IF  E           K        DISK
+     FTBLSTR  IF  E           K        DISK
+     F*=====================================================================
+     E                    ERR     1   6 60
+     C*=====================================================================
+     C*----- Screen Titles
+     C           1         CHAINMENUCTL              99
+     C                     MOVEA'00000'   *IN,20
+     C                     SETOF                     30
+     C*
+ces--C                     Z-ADD0         SYSDAT
+ |   C                     CALL 'DATE10'
+ces--C                     PARM 0         SYSDAT
+     C*
+     C           START     TAG
+     C                     EXFMTSCRN1
+     C                     MOVE *BLANKS   ERROR
+     C                     MOVEA'000000'  *IN,20
+     C*
+     C*----- Cmd 01 = Cancel
+     C   KA                DO
+     C                     GOTO END
+     C                     END
+     C*
+     C* SEARCH FOR CASHIER FILE
+     C   KC                DO
+     C                     Z-ADD0         XCASH   50
+     C                     CALL 'ARR088'
+     C                     PARM           XCASH
+     C           XCASH     IFNE 0
+     C                     Z-ADDXCASH     CASH#
+     C                     SETON                     25    PC ON DRAWER
+     C                     END
+     C                     GOTO START
+     C                     END
+     C*
+     C*----- Cashier Number
+     C                     SETOF                     99
+     C           CASH#     CHAINARCSHR               99
+     C   99                DO
+     C                     MOVE ERR,5     ERROR
+     C                     SETON                     20
+     C                     GOTO START
+     C                     END
+     C*
+     C*----- Drawer Number
+     C           DRAW#     IFEQ 0
+     C                     MOVE ERR,2     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     END
+     C*
+     C*----- Status Code
+     C           TSTAT     IFNE 'C'
+     C           TSTAT     ANDNE'O'
+     C                     MOVE ERR,3     ERROR
+     C                     SETON                     22
+     C                     GOTO START
+     C                     END
+     C*
+     C*----- Date
+     C*
+ces--C           XTDATE    IFEQ 0
+ |   C                     MOVE ERR,4     ERROR
+ |   C                     SETON                     23
+ |   C                     GOTO START
+ |   C                     ELSE                            xtdate<>0
+ |   C*
+ |   C                     Z-ADD0         XTCENT  10
+ |   C                     Z-ADD0         TDATE
+ |   C                     CALL 'DAT505'
+ |   C                     PARM 0         XTCENT
+ |   C                     PARM 0         TDATE
+ces--C                     PARM           XTDATE
+     C*
+     C                     CALL 'IDATE'
+     C                     PARM TDATE     INDATE
+     C                     PARM           ERRYN   1
+     C                     PARM 'SYS'     INFORM
+     C*
+     C           ERRYN     IFEQ 'Y'
+     C                     MOVE ERR,4     ERROR
+     C                     SETON                     23
+     C                     GOTO START
+     C                     END
+ces  C                     ENDIF                           xtdate=0
+     C*
+ces--C                     CALL 'DAT506'
+ |   C                     PARM           XTDATE
+ |   C                     PARM *BLANK    XERROR  1
+ |   C                     PARM *BLANK    ERRMSG 34
+ |   C           XERROR    IFEQ 'Y'
+ |   C                     MOVELERRMSG    ERROR
+ |   C                     SETON                     23
+ |   C                     GOTO START
+ces--C                     ENDIF
+     C*
+     C*----- Store
+     C           INLOC     CHAINTBLSTR               99
+     C   99                DO
+     C                     MOVE ERR,6     ERROR
+     C                     SETON                     24
+     C                     GOTO START
+     C                     END
+     C*
+     C*----- Call Inquiry Program
+     C*----- Flip the date format first
+     C                     CALL 'DATCHG'
+     C                     PARM TDATE     INDATE  60
+     C                     PARM 'SYS'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C           TDATE     PARM           OTDATE  60
+     C                     PARM           OTCENT  10
+     C*
+     C                     CALL 'ARR063'
+     C                     PARM CASH#     INCSH   50
+     C                     PARM TSTAT     INSTAT  1
+     C                     PARM DRAW#     INDRW   30
+     C                     PARM TDATE     INDAT   60
+     C                     PARM           INLOC   30
+     C*
+     C*----- CLR  Screen for Next Entry
+     C                     Z-ADD0         CASH#
+     C                     Z-ADD0         DRAW#   30
+     C                     MOVE ' '       TSTAT
+     C                     Z-ADD0         TDATE   60
+ces  C                     Z-ADD0         XTDATE
+     C                     Z-ADD0         INLOC
+     C*
+     C                     GOTO START
+     C*
+     C*---------------------------------------------------------------------
+     C           END       TAG
+     C                     SETON                     LR
+     C**********************************************************************
+** ERROR MESSAGE
+Cashier Number Cannot be Blank.                             01
+Drawer Number Cannot be Blank.                              02
+Status Code must be 'C' or 'O'.                             03
+The date entered is invalid.                                04
+Cashier Number is Invalid.                                  05
+Location Number is Invalid.                                 06

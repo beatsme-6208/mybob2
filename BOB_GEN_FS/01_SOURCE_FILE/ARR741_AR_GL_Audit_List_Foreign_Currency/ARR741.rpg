@@ -1,0 +1,271 @@
+    šH*****************************************************************
+     H** Program Name : ARR741                                       **
+    šH** Created On   : 29/03/2005                                   **
+    šH** Created By   : Chua Ee Shan                                 **
+    šH** Description  : Listing Prior to AR to GL - Foreign Currency **
+    šH**              : Transactions PROMPT                          **
+    šH****************************************************************
+    šH** Modified On  : 21/04/2005                                   **
+    šH** Modified By  : Janice Tay                                   **
+    šH** Modification : Add foreign currency code                    **
+    šH*****************************************************************
+     FARR741FMCF  E                    WORKSTN
+     FTBLCUR  IF  E           K        DISK
+     FGLCNTL  IF  E           K        DISK
+     FMENUCTL IF  E                    DISK                           UC
+    šE*****************************************************************
+     E                    DSC     1   1 20
+     E                    ERR     1   7 58               error messages
+    šC*****************************************************************
+     C           *ENTRY    PLIST
+     C                     PARM           CURCD   3        Currency Cde
+     C                     PARM           STDATE  70       start date
+     C                     PARM           EDDATE  70       end date
+     C                     PARM           COMCOD  2        command code
+    šC*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+    šC*
+    šC** to retrieve current system date
+    šC*
+     C                     Z-ADD0         SYSDAT           system date
+     C                     CALL 'DATE10'
+     C                     PARM 0         SYSDAT           system date
+    šC*
+     C                     CALL 'DATGET'
+     C                     PARM           QDATE   60       system date
+    šC*
+     C                     Z-ADD0         CURDAT  60       system date
+     C                     Z-ADD0         CURCEN  10       system cent
+     C                     CALL 'DATCHG'
+     C                     PARM QDATE     INDATE  60       in date
+     C                     PARM 'SYS'     INFORM  3        in format
+     C                     PARM 'YMD'     OTFORM  3        out format
+     C           CURDAT    PARM 0         OTDATE  60       out date
+     C           CURCEN    PARM 0         OTCENT  10       out century
+    šC*
+     C           CURCEN    MULT 1000000   CUDATE  70       system date
+     C                     ADD  CURDAT    CUDATE           system date
+    šC*
+    šC** to retrieve company no.
+    šC*
+     C                     READ GLCNTL                   99
+     C  N99                Z-ADDGLCMP#    DFTCMP  30       company #
+    šC*
+    šC** to initialise program variables
+    šC*
+     C                     Z-ADDSYSDAT    STRDAT           start date
+     C                     Z-ADDSYSDAT    ENDDAT           end date
+     C                     MOVEL'KA'      COMCOD  2        command code
+     C*
+     C* set default foreign currency to 'USD'
+     C                     MOVEL'USD'     XCURCD
+     C                     MOVELXCURCD    ZCURCD  3
+     C           XCURCD    CHAINTBLCUR               99
+     C  N99                MOVELCURDSC    XCURDS
+     C   99                MOVEL*BLANK    XCURDS
+    šC*
+    ˜C           START     TAG
+     C                     EXFMTSCRN1
+     C                     MOVEA'000'     *IN,20
+     C                     MOVEL*BLANK    ERROR
+    šC*
+    šC** cmd 01 = return
+    šC*
+     C   KA                DO
+     C                     MOVEL'KA'      COMCOD           command code
+     C                     GOTO END
+     C                     ENDDO                           ka
+    šC*
+    šC** Currency Code Search
+     C           XCURCD    IFEQ *BLANK
+     C                     MOVELDSC,1     XCURDS
+     C                     ELSE
+    -C           XCURCD    IFEQ '?'
+   | C                     MOVE *BLANK    INCURC
+   | C                     CALL 'TBL074'
+   | C                     PARM XCURCD    INCURC  3
+   | C           INCURC    IFNE *BLANK
+   | C                     MOVELINCURC    XCURCD
+     C                     ELSE
+   | C                     MOVELZCURCD    XCURCD
+     C                     ENDIF
+    -C                     END
+     C           XCURCD    CHAINTBLCUR               99
+     C   99                DO
+     C                     MOVELERR,5     ERROR
+     C                     SETON                     22
+     C                     GOTO START
+     C                     ENDDO
+     C  N99                DO
+     C                     MOVELCURDSC    XCURDS
+     C           CURHOM    IFEQ 'Y'
+     C                     MOVELERR,6     ERROR
+     C                     SETON                     22
+     C                     GOTO START
+     C                     ENDIF
+     C                     ENDDO
+     C                     MOVELXCURCD    ZCURCD
+     C                     ENDIF
+    šC*
+    šC** to validate from date
+    šC*
+     C                     Z-ADD0         FRCENT  10       start cent
+     C                     Z-ADD0         FRDATE  60       start date
+     C                     CALL 'DAT505'
+     C                     PARM 0         FRCENT           start cent
+     C                     PARM 0         FRDATE           start date
+     C                     PARM           STRDAT           start date
+    šC*
+     C                     CALL 'IDATE'
+     C                     PARM FRDATE    OUTDAT  60       out date
+     C                     PARM 'N'       ERRYN   1        error y/n?
+     C                     PARM 'SYS'     FORMAT  3        date format
+     C           ERRYN     IFEQ 'Y'
+     C                     SETON                     20
+     C                     MOVELERR,1     ERROR
+     C                     GOTO START
+     C                     ENDIF                           erryn='y'
+    šC*
+    šC** to validate from date's year range
+    šC*
+     C                     CALL 'DAT506'
+     C                     PARM           STRDAT           start date
+     C                     PARM *BLANK    XERROR  1        error y/n?
+     C                     PARM *BLANK    ERRMSG 34        error msg
+    šC*
+     C           XERROR    IFEQ 'Y'
+     C                     SETON                     20
+     C                     MOVELERRMSG    ERROR
+     C                     GOTO START
+     C                     ENDIF                           xerror='y'
+    šC*
+    šC** to convert start date from sys to ymd
+    šC*
+     C                     Z-ADD0         FRMDAT  60       start date
+     C                     CALL 'DATCHG'
+     C                     PARM FRDATE    INDATE           in date
+     C                     PARM 'SYS'     INFORM           in format
+     C                     PARM 'YMD'     OTFORM           out format
+     C           FRMDAT    PARM 0         OTDATE           out date
+     C                     PARM 0         OTCENT           out century
+    šC*
+     C           FRCENT    MULT 1000000   FDATE   70       start date
+     C                     ADD  FRMDAT    FDATE            start date
+    šC*
+    šC** to validate to date
+    šC*
+     C                     Z-ADD0         TOCENT  10       end cent
+     C                     Z-ADD0         TODATE  60       end date
+     C                     CALL 'DAT505'
+     C                     PARM 0         TOCENT           end cent
+     C                     PARM 0         TODATE           end date
+     C                     PARM           ENDDAT           end date
+    šC*
+     C                     CALL 'IDATE'
+     C                     PARM TODATE    OUTDAT           out date
+     C                     PARM 'N'       ERRYN            error y/n?
+     C                     PARM 'SYS'     FORMAT           date format
+     C           ERRYN     IFEQ 'Y'
+     C                     SETON                     21
+     C                     MOVELERR,1     ERROR
+     C                     GOTO START
+     C                     ENDIF                           erryn='y'
+    šC*
+    šC** to validate to date's year range
+    šC*
+     C                     CALL 'DAT506'
+     C                     PARM           ENDDAT           end date
+     C                     PARM *BLANK    XERROR           error y/n?
+     C                     PARM *BLANK    ERRMSG           error msg
+    šC*
+     C           XERROR    IFEQ 'Y'
+     C                     SETON                     21
+     C                     MOVELERRMSG    ERROR
+     C                     GOTO START
+     C                     ENDIF                           xerror='y'
+    šC*
+    šC** to convert to date from sys to ymd
+    šC*
+     C                     Z-ADD0         TODAT   60       end date
+     C                     CALL 'DATCHG'
+     C                     PARM TODATE    INDATE           in date
+     C                     PARM 'SYS'     INFORM           in format
+     C                     PARM 'YMD'     OTFORM           out format
+     C           TODAT     PARM 0         OTDATE           out date
+     C                     PARM 0         OTCENT           out century
+    šC*
+     C           TOCENT    MULT 1000000   TDATE   70       end date
+     C                     ADD  TODAT     TDATE            end date
+    šC*
+    šC** to validate to date cannot >= current system date
+    šC*
+     C           TDATE     IFGT CUDATE
+     C                     SETON                     21
+     C                     MOVELERR,2     ERROR
+     C                     GOTO START
+     C                     ENDIF                           tdate>=cudate
+    šC*
+    šC** to validate from date cannot > to date
+    šC*
+     C           FDATE     IFGT TDATE
+     C                     SETON                     2021
+     C                     MOVELERR,3     ERROR
+     C                     GOTO START
+     C                     ENDIF                           fdate>tdate
+    šC*
+    šC** to validate dates entered must be in same fiscal period/year
+    šC*
+    šC** to get from date's fiscal period & year
+    šC*
+     C                     CALL 'GLPER'
+     C                     PARM           DFTCMP           company #
+     C                     PARM           FRMDAT           start date
+     C                     PARM 0         XFRCN#  10       fiscal cent
+     C                     PARM 0         XFRFYR  20       fiscal year
+     C                     PARM 0         XFRPER  20       fiscal perd
+     C                     PARM           LIT     3        literal
+    šC*
+    šC** to get to date's fiscal period & year
+    šC*
+     C                     CALL 'GLPER'
+     C                     PARM           DFTCMP           company #
+     C                     PARM           TODAT            end date
+     C                     PARM 0         XTOCN#  10       fiscal cent
+     C                     PARM 0         XTOFYR  20       fiscal year
+     C                     PARM 0         XTOPER  20       fiscal perd
+     C                     PARM           LIT              literal
+    šC*
+     C           XFRFYR    IFNE XTOFYR
+     C           XFRPER    ORNE XTOPER
+     C                     SETON                     2021
+     C                     MOVELERR,4     ERROR
+     C                     GOTO START
+     C                     ENDIF                           xfrfyr<>xtofyr
+    šC*
+     C  NKG                GOTO START                      nkg
+    šC*
+    šC** cmd 07 = accept
+    šC*
+     C   KG                DO
+     C                     Z-ADDFDATE     STDATE           start date
+     C                     Z-ADDTDATE     EDDATE           end date
+     C                     MOVELXCURCD    CURCD            Currency Cde
+     C                     MOVEL'KG'      COMCOD           command code
+     C                     ENDDO                           kg
+    šC*
+    ˜C           END       TAG
+     C                     SETON                     LR
+     C                     RETRN
+    šC*
+    šC*****************************************************************
+** DSC
+(Blank = all)                                               01
+** ERR 890123456789012345678901234567890123456789012345678
+                  Invalid Date entered.                           01
+    To Date cannot be greater or equal to Current Date.           02
+           'From' Date must be before 'To' Date.                  03
+ Dates entered must belong to the same Fiscal Period/Year.        04
+      Invalid currency code entered.                              05
+      This program only allow for foreign currency code.          06

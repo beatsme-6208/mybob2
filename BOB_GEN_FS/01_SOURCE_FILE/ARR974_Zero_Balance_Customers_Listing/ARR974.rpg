@@ -1,0 +1,231 @@
+    šH*****************************************************************
+     H** Program Name : ARR974                                       **
+    šH** Created On   : 12/12/2003                                   **
+    šH** Created By   : Chua Ee Shan                                 **
+    šH** Description  : Zero Balance Customers Listing PROMPT        **
+    šH*****************************************************************
+     FARR974FMCF  E                    WORKSTN
+     FMENUCTL IF  E                    DISK                           UC
+    šE*****************************************************************
+     E                    ERR     1   8 60               error messages
+    šC*****************************************************************
+     C           *ENTRY    PLIST
+     C                     PARM           RPTDTE  6        as at date
+     C                     PARM           REPROC           reprocess?
+     C                     PARM           COMCOD  2        command code
+     C                     PARM           RUNDMY           run at date
+     C                     PARM           RUNTIM           run at time
+    šC*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+    šC*
+    šC** to retrieve current system date
+    šC*
+     C                     Z-ADD0         SYSDAT           system date
+     C                     CALL 'DATE10'                   system date
+     C                     PARM 0         SYSDAT
+    šC*
+     C                     Z-ADD0         CUYYMD  80       system date
+     C                     CALL 'DAT507'
+     C                     PARM           SYSDAT           system date
+     C                     PARM 'DMY'     INFORM  3        in format
+     C                     PARM 'YMD'     OTFORM  3        out format
+     C           CUYYMD    PARM 0         OTDATE  80       out date
+    šC*
+    šC** to initialise program variables
+    šC*
+     C                     Z-ADDSYSDAT    ASDTE            as at date
+     C                     MOVEL'N'       REPROC           reprocess?
+     C                     Z-ADDSYSDAT    RUNDTE           run at date
+     C                     Z-ADD0         RUNTIM           run at time
+    šC*
+    ˜C           START     TAG
+     C                     EXFMTSCRN1
+     C                     MOVEA'0000'    *IN,21
+     C                     MOVEL*BLANK    ERROR
+    šC*
+    šC** cmd 01 = return
+    šC*
+     C   KA                DO
+     C                     MOVEL'KA'      COMCOD           command code
+     C                     GOTO END
+     C                     ENDDO                           ka
+    šC*
+    šC** to validate as at date
+    šC*
+     C           ASDTE     IFEQ 0
+     C                     SETON                     21
+     C                     MOVELERR,1     ERROR
+     C                     GOTO START
+    šC*
+     C                     ELSE                            asdte<>0
+    šC*
+     C                     Z-ADD0         ASYYMD  80       as at date
+     C                     CALL 'DAT507'
+     C                     PARM           ASDTE            as at date
+     C                     PARM 'DMY'     INFORM           in format
+     C                     PARM 'YMD'     OTFORM           out format
+     C           ASYYMD    PARM 0         OTDATE           out date
+    šC*
+     C                     Z-ADDASYYMD    ASYMD   60       as at date
+     C                     CALL 'IDATE '
+     C                     PARM           ASYMD            as at date
+     C                     PARM *BLANK    ERRYN   1        error y/n?
+     C                     PARM 'YMD'     INFORM           in format
+     C           ERRYN     IFEQ 'Y'
+     C                     SETON                     21
+     C                     MOVELERR,1     ERROR
+     C                     GOTO START
+     C                     ENDIF                           erryn='y'
+     C                     ENDIF                           asdte=0
+    šC*
+    šC** to validate as at date must not > current system date
+    šC*
+     C           ASYYMD    IFGT CUYYMD
+     C                     SETON                     21
+     C                     MOVELERR,2     ERROR
+     C                     GOTO START
+     C                     ENDIF                           asyymd>cuyymd
+    šC*
+    šC** to validate reprocess report y/n
+    šC*
+     C           REPROC    IFNE 'Y'
+     C           REPROC    ANDNE'N'
+     C                     SETON                     22
+     C                     MOVELERR,3     ERROR
+     C                     GOTO START
+     C                     ENDIF                           reproc<>y/n
+    šC*
+    šC** if reprocess report='n' & report has not been processed
+    šC**   before, run at date & time must be entered
+    šC*
+     C           REPROC    IFEQ 'N'
+     C           RUNDTE    ANDEQ0
+     C           RUNTIM    ANDEQ0
+    šC*
+    šC** to check if member exists
+    šC*
+     C                     CALL 'ARR831CL'
+     C                     PARM           ASYMD            as at date
+     C                     PARM *BLANK    XEXIST  1        member exist
+     C           XEXIST    IFEQ 'N'
+     C                     SETON                     2324
+     C                     MOVELERR,8     ERROR
+     C                     GOTO START
+     C                     ENDIF                           xexist='n'
+    šC*
+     C                     GOTO SKIP
+     C                     ENDIF                           reproc='n'
+    šC*
+    šC** to validate run at date
+    šC*
+     C           RUNDTE    IFEQ 0
+     C                     SETON                     23
+     C                     MOVELERR,4     ERROR
+     C                     GOTO START
+    šC*
+     C                     ELSE                            rundte<>0
+    šC*
+     C                     Z-ADD0         RNYYMD  80       run at date
+     C                     CALL 'DAT507'
+     C                     PARM           RUNDTE           run at date
+     C                     PARM 'DMY'     INFORM           in format
+     C                     PARM 'YMD'     OTFORM           out format
+     C           RNYYMD    PARM 0         OTDATE           out date
+    šC*
+     C                     Z-ADDRNYYMD    RUNYMD  60       run at date
+     C                     CALL 'IDATE '
+     C                     PARM           RUNYMD           run at date
+     C                     PARM *BLANK    ERRYN            error y/n?
+     C                     PARM 'YMD'     INFORM           in format
+     C           ERRYN     IFEQ 'Y'
+     C                     SETON                     23
+     C                     MOVELERR,4     ERROR
+     C                     GOTO START
+     C                     ENDIF                           erryn='y'
+     C                     ENDIF                           rundte=0
+    šC*
+    šC** to validate run at date must not > current system date
+    šC*
+     C           RNYYMD    IFGT CUYYMD
+     C                     SETON                     23
+     C                     MOVELERR,5     ERROR
+     C                     GOTO START
+     C                     ENDIF                           rnyymd>cuyymd
+    šC*
+    šC** to validate run at time
+    šC*
+     C           RUNTIM    IFEQ 0
+     C                     SETON                     24
+     C                     MOVELERR,6     ERROR
+     C                     GOTO START
+     C                     ENDIF                           runtim=0
+    šC*
+     C           RUNTIM    IFLT 0
+     C           RUNTIM    ORGT 235959
+     C                     SETON                     24
+     C                     MOVELERR,7     ERROR
+     C                     GOTO START
+     C                     ENDIF                           runtim<0
+    šC*
+     C           RUNTIM    DIV  100       XMINUT  20       minutes
+     C                     Z-ADDRUNTIM    XSECND  20       seconds
+    šC*
+     C           XMINUT    IFGT 59
+     C                     SETON                     24
+     C                     MOVELERR,7     ERROR
+     C                     GOTO START
+     C                     ENDIF                           xminut>59
+    šC*
+     C           XSECND    IFGT 59
+     C                     SETON                     24
+     C                     MOVELERR,7     ERROR
+     C                     GOTO START
+     C                     ENDIF                           xsecnd>59
+    šC*
+     C                     Z-ADD0         QTIME            system time
+     C                     TIME           QTIME   60       system time
+     C           RUNDTE    IFEQ SYSDAT
+     C           RUNTIM    ANDLTQTIME
+     C                     SETON                     24
+     C                     MOVELERR,7     ERROR
+     C                     GOTO START
+     C                     ENDIF                           rundte=sysdat
+    šC*
+    ˜C           SKIP      TAG
+    šC*
+     C  NKG                GOTO START                      nkg
+    šC*
+    šC** cmd 07 = accept
+    šC*
+     C   KG                DO
+     C                     MOVEL*BLANK    RPTDTE           as at date
+     C                     MOVELASYMD     RPTDTE           as at date
+    šC*
+     C           RUNDTE    IFNE 0
+     C                     Z-ADD0         RUNCEN  10       run at cent
+     C                     Z-ADD0         RUNDMY  60       run at date
+     C                     CALL 'DAT505'
+     C                     PARM 0         RUNCEN           run at cent
+     C                     PARM 0         RUNDMY           run at date
+     C                     PARM           RUNDTE           run at date
+     C                     ENDIF                           rundte<>0
+    šC*
+     C                     MOVEL'KG'      COMCOD           command code
+     C                     ENDDO                           kg
+    šC*
+    ˜C           END       TAG
+     C                     SETON                     LR
+     C                     RETRN
+    šC*
+    šC*****************************************************************
+** ERR 89012345678901234567890123456789012345678901234567890
+                   Invalid Date entered.                            01
+    Date entered must not be greater than today's date.             02
+                   Enter 'Y' or 'N' only.                           03
+               Invalid Schedule Date entered.                       04
+       Schedule Date cannot be before Current Date.                 05
+ Schedule Time can only be 0 if the Schedule Date is blank.         06
+               Invalid Schedule Time entered.                       07
+Date&Time must be entered as Report not previously processed.       08

@@ -1,0 +1,1029 @@
+     H****************************************************************
+     H*                 JDA SOFTWARE SERVICES                        *
+     H*--------------------------------------------------------------*
+     H* DATE: JUNE 21,1986  AUTHOR:  YUEY LOW                        *
+     H* DATE: FEB. 24,1988  REVISED: KEN DESMARCHAIS                 *
+     H* DATE: MAY. 18,1989  REVISED: R KLUCK
+     H*--------------------------------------------------------------*
+     H*          FINANCIAL APPLICATIONS SYSTEM                       *
+     H*                                                              *
+     H* THIS PROGRAM DOES THE FOLLOWING:                             *
+     H* ORIGINAL PROGRAM: CHQ001
+     H* MAINTENANCE ON CHECK  RECONCILATION FILE   JD ARMSTRONG NOV 18/81
+     H* REVISION: ALLOW CLEARANCE OF CHECKS ONLY                     *
+    H*****************************************************************
+    H* MODIFIED ON  : 18-21 Aug'93                                   *
+    H* MODIFIED BY  : CATHERINE KONG C K                             *
+    H* MODIFICATION : - Add company & bank account field to prompt   *
+    H*                  screen in order to retrieve correct cheque;  *
+    H*                - Replace APCRECL1 with APCREC;                *
+    H*                - Add in addition files APBANK, GLCNTL, GLMSTR *
+    H*                  & TBLSTR to retrieve bank name, company name *
+    H*                  and store description;                       *
+    H*                - Change program logic, not to retrieve cheque *
+    H*                  which has been cleared.                      *
+    H*****************************************************************
+    H* MODIFIED ON  : 13/10/93                                       *
+    H* MODIFIED BY  : CATHERINE KONG C K                             *
+    H* MODIFICATION : - Replace APCREC to APCRECL1 (modify);         *
+    H*                - Check if vendor is entered, use VNDKEY chain *
+    H*                  to APCRECL1, if not use CHQKEY;              *
+    H*                - After clear amount has been entered, dislay  *
+    H*                  screen 2 again to confirm amount entered.    *
+    H*****************************************************************
+    H* Modified On  : 16/07/94                                       *
+    H* Modified By  : Lee Lay Eng                                    *
+    H* Modification : - To change the variables of Cheque Date and   *
+    H*                  Clear Date from screen to others rather than *
+    H*                  using same variables from file record.       *
+    H*                  * Change CHQDAT to W0QDAT                    *
+    H*                  * Change CHQCDT to W0CDAR                    *
+    H*****************************************************************
+    H* Modified On  : 10th Oct 1994                                  *
+    H* Modified By  : Lee Lay Eng                                    *
+    H* Modification : - To allow cheque clearance for different      *
+    H*                  invoices under the same cheque number and    *
+    H*                  vendor.                                      *
+    H*****************************************************************
+    H* Modified On  : 12th Oct 1994                                  *
+    H* Modified By  : Lee Lay Eng                                    *
+    H* Modification : - To validate the clear cheque date on screen  *
+    H*                  1 and defalt it on screen 2.                 *
+    H*****************************************************************
+    H* Modified On  : 27 Feb 95 / 11 July 95                         *
+    H* Modified By  : Lee Lay Eng                                    *
+    H* Modification : - Write record to BNKSTD file and update BNKTXN*
+    H*                  file (change the Reconcile Status = 9) when  *
+    H*                  processing Clear Cheque                      *
+    H*                - To update Reconciliation Date to BNKTXN file *
+    H*                  when cheque is being cleared                 *
+    H*****************************************************************
+    H*  DATE AMENDED :  6th June 1995                                *
+    H*  AMENDED BY   :  Jacinta Kong                                 *
+    H*  NOTES        :  Amend Validation of Cleared Cheque Amt with  *
+    H*                  BNKTXN Amount                                *
+    H*                  APCREC -->  Amount is Positive (+)           *
+    H*                  BNKTXN -->  Amount is Negative (-)           *
+    H*****************************************************************
+    H* Modified On  : 21 Sept 95                                     *
+    H* Modified By  : Lee Lay Eng                                    *
+    H* Modification : User must enter payment method in order to     *
+    H*                clear the right cheque.                        *
+    H*****************************************************************
+    H* Modified On   : 31 Oct 96                                     *
+    H* Modified By   : Lee Lay Eng                                   *
+    H* Modification  : Payment Method is valid only if Prepaid       *
+    H*                 indicator is 'N'.  Also, add in a seach       *
+    H*                 'Cmd 05 = Vendor Search' at the first screen. *
+    H*****************************************************************
+    H* Modified On   : 13/03/1998                                    *
+    H* Modified By   : Chua Ee Shan                                  *
+    H* Modification  : do not accept payment method = 'r'            *
+    H*****************************************************************
+    H* Modified On   : 24/03/1999                                    *
+    H* Modified By   : Chua Ee Shan                                  *
+    H* Modification  : to display/input dates in dd/mm/yyyy format;  *
+    H*               : to validate year range                        *
+    H*****************************************************************
+    H* Modified On   : 16/04/2005                                    *
+    H* Modified By   : Chua Ee Shan                                  *
+    H* Modification  : to cater foreign amount                       *
+    H*****************************************************************
+    H* Modified On   : 13/08/2007                                    *
+    H* Modified By   : Chua Ee Shan                                  *
+    H* Modification  : to write lines for total foreign amt cleared  *
+    H*****************************************************************
+    H* Modified On   : 18/09/2007                                    *
+    H* Modified By   : Chua Ee Shan                                  *
+    H* Modification  : to change report title from 'Cleared Cheque   *
+    H*               : Reconciliation Listing' to 'Cleared Payment   *
+    H*               : Reconciliation Listing'                       *
+    H*****************************************************************
+    H* Modified On   : 05/12/2008                                    *
+    H* Modified By   : Chua Ee Shan                                  *
+    H* Modification  : to add vendor search by bank account/cheque   *
+    H*               : no./payment method                            *
+    H*****************************************************************
+    H** Modified On  : 11/07/2011                                   **
+    H** Modified By  : Chua Ee Shan                                 **
+    H** Modification : to display company name from glcnty file     **
+    H*****************************************************************
+     FCHQ006FMCF  E                    WORKSTN
+     F                                        SFRRN KSFILE SCRN3
+     FAPCRECL1UF  E           K        DISK
+     FAPCRECL2IF  E           K        DISK
+     F            RAPCREC                           KRENAMERCRECL2
+ces  FAPCREX  UF  E           K        DISK
+     FAPBANK  IF  E           K        DISK
+     FAPMTHD  IF  E           K        DISK
+     FAPSUPP  IF  E           K        DISK
+ces  FBNKMST  IF  E           K        DISK
+     FBNKSTH  IF  E           K        DISK
+     FBNKSTD  UF  E           K        DISK                      A
+ces  FBNKSTY  O   E           K        DISK                      A
+     FBNKTXNL1UF  E           K        DISK
+ces  FBNKTXX  IF  E           K        DISK
+     FGLCNTL  IF  E           K        DISK
+ces  FGLCNTY  IF  E           K        DISK
+     FGLMSTR  IF  E           K        DISK
+     FMENUCTL IF  E                    DISK
+     FOPTIONS IF  E           K        DISK                           UC
+ces  FTBLCUR  IF  E           K        DISK
+     FTBLSTR  IF  E           K        DISK
+     FREPORT  O   F     132     OF    LPRINTER                        UC
+    E*===  Array Specifications  ====================================*
+     E                    MSG     1  17 60
+     E                    DSC     1   2 30
+     E                    HLINE     132  1
+    L*===  Printer Control  =========================================*
+     LREPORT  066FL058OL
+    I*===  Input Specifications  ====================================*
+     I            DS
+     I                                        1  100ACCT
+     I                                        1   40W0MAC1
+     I                                        5   70W0MAC2
+     I                                        8  100W0MAC3
+     I            DS
+     I                                        1   70FRDATE
+     I                                        1   10W0CENT
+     I                                        2   70W0DATE
+     I            DS
+     I                                        1   70TODATE
+     I                                        1   10W1CENT
+     I                                        2   70W1DATE
+     I** Cleared Cheque Date
+     I            DS
+     I                                        1   70CLRDAT
+     I                                        1   10W0CCEN
+     I                                        2   70W0CDAT
+     I** BNKTXN Date
+     I            DS
+     I                                        1   70CQDATE
+     I                                        1   10XCQCEN
+     I                                        2   70XCQDAT
+     I** Cheque Date
+     I            DS
+     I                                        1   70XAPDTE
+     I                                        1   10XHQCEN
+     I                                        2   70XHQDAT
+     I            DS
+     I                                        1   70SYDATE
+     I                                        1   10SYSCEN
+     I                                        2   70SYSDAT
+     I           SDS
+     I                                      244 253 WSID
+     I                                      254 263 USERID
+     I                                      264 273 JOBNUM
+     C*
+    C*===  Calculation Specifications  ==============================*
+     C           *LIKE     DEFN CHQDAT    INDATE
+     C           *LIKE     DEFN CHQDAT    OTDATE
+     C           *LIKE     DEFN CHQCMP    MENCMP
+     C           *LIKE     DEFN CHQCMP    APCMPX
+     C           *LIKE     DEFN ACCT      APBK#X
+     C                     MOVE ' '       METHOD  1
+     C                     MOVE 'Q'       INMTHD
+     C                     MOVE ' '       W0CLR   1
+     C                     Z-ADD0         ACCT
+     C*
+    C** Define LISTS
+     C           BNKKEY    KLIST
+     C                     KFLD           CHQCMP
+     C                     KFLD           BNKACT
+     C*
+     C           CHQKEY    KLIST
+     C                     KFLD           CHQCMP
+     C                     KFLD           W0MAC1
+     C                     KFLD           W0MAC2
+     C                     KFLD           W0MAC3
+     C                     KFLD           W0QNUM
+     C                     KFLD           INMTHD
+     C*
+     C           CR2KEY    KLIST
+     C                     KFLD           CHQCMP
+     C                     KFLD           W0MAC1
+     C                     KFLD           W0MAC2
+     C                     KFLD           W0MAC3
+     C                     KFLD           W0CLR
+     C                     KFLD           CHQNUM
+     C*
+     C           MSTKEY    KLIST
+     C                     KFLD           CHQCMP
+     C                     KFLD           W0MAC1
+     C                     KFLD           W0MAC2
+     C                     KFLD           W0MAC3
+     C*
+     C           STDKEY    KLIST
+     C                     KFLD           W0MAC1
+     C                     KFLD           W0MAC2
+     C                     KFLD           W0MAC3
+     C                     KFLD           W0STID
+     C                     KFLD           XBKSEQ  50
+     C*
+     C           STHKEY    KLIST
+     C                     KFLD           CHQCMP
+     C                     KFLD           W0MAC1
+     C                     KFLD           W0MAC2
+     C                     KFLD           W0MAC3
+     C                     KFLD           W0STID
+     C*
+     C           TXNKEY    KLIST
+     C                     KFLD           W0MAC1
+     C                     KFLD           W0MAC2
+     C                     KFLD           W0MAC3
+     C                     KFLD           XSTS
+     C                     KFLD           XRECID
+     C                     KFLD           CHQTXN
+     C*
+     C           KEYTXX    KLIST
+     C                     KFLD           BNKCMP
+     C                     KFLD           W0MAC1
+     C                     KFLD           W0MAC2
+     C                     KFLD           W0MAC3
+     C                     KFLD           BKTXNO
+     C*
+     C           VNDKEY    KLIST
+     C                     KFLD           CHQCMP
+     C                     KFLD           W0MAC1
+     C                     KFLD           W0MAC2
+     C                     KFLD           W0MAC3
+     C                     KFLD           W0QNUM
+     C                     KFLD           INMTHD
+     C                     KFLD           VENDOR
+     C*
+     C                     MOVE '-'       HLINE
+     C                     MOVE *BLANK    W0REF  10
+     C                     Z-ADD0         W0RCEN  10
+     C                     Z-ADD0         W0RDAT  60
+     C                     Z-ADD0         XSTS    10
+     C*
+     C                     CALL 'DATGET'
+     C                     PARM           QDATE   60
+     C                     TIME           W0TIME  60
+     C*
+     C                     CALL 'DATCHG'
+     C                     PARM QDATE     INDATE
+     C                     PARM 'SYS'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C           SYSDAT    PARM           OTDATE
+     C           SYSCEN    PARM           OTCENT  10
+     C*
+ces--C                     Z-ADD0         XSYSDT
+ |   C                     CALL 'DATE10'
+ces--C                     PARM 0         XSYSDT
+     C*
+   --C                     OPEN OPTIONS
+  |  C*
+  |  C                     MOVE 'N'       AMTYN   1
+  |  C           5003      CHAINOPTIONS              99
+  |  C                     MOVE CTLQST    AMTYN
+  |  C*
+  |  C                     MOVE 'N'       PRTYN   1
+  |  C           5006      CHAINOPTIONS              99
+  |  C                     MOVE CTLQST    PRTYN
+  |  C           PRTYN     COMP 'Y'                      73PRINT LIST
+  |  C*
+  | C* Is Bank Reconciliation Module used ?
+  |  C           8120      CHAINOPTIONS              99
+  | -C  N99      CTLQST    IFEQ 'Y'
+  || C                     SETON                     65
+  || C                     ELSE
+  || C                     SETOF                     65
+  | -C                     ENDIF
+  |  C*
+ces C** get payment method for giro fedi
+ces  C           8165      CHAINOPTIONS              99
+ces  C  N99                MOVELCTLQAL    XXMTHD  1
+  |  C*
+   --C                     CLOSEOPTIONS
+     C           1         CHAINMENUCTL              99
+     C*
+---- C***    Get the default company number.
+     C                     CALL 'GETCMP'
+     C                     PARM           CHQCMP
+     C*
+     C****                 Z-ADDCHQCMP    SAVCMP
+---- C*
+     C                     SETON                     70
+     C                     WRITESCRN4
+     C                     SETOF                     707172
+     C                     Z-ADD1         SFRRN   30
+     C                     Z-ADDQDATE     SAVCDT  60
+ces  C                     Z-ADDXSYSDT    XAVCDT
+     C*
+    C*** Screen One
+    C           START     TAG
+     C                     MOVE *BLANKS   AMDESC
+     C           INMTHD    CHAINAPMTHD               99
+     C                     EXFMTSCRN1
+ ck  C                     SETOF                     9899
+ ck  C                     MOVEA'00000000'*IN,29
+     C                     MOVE *BLANK    ERROR
+     C*
+    C*--------------  Cmd 01 = Return  ------------------------------*
+     C   KA                GOTO END
+     C*
+    C*--------------  Cmd 02 = Review Session  ----------------------*
+   --C           *INKB     IFEQ '1'
+  |  C*
+  | -C           *IN71     IFEQ '1'
+  || C                     EXSR SESDSP
+  || C                     ELSE
+  || C                     MOVE MSG,1     ERROR
+  | -C                     ENDIF
+  |  C*
+  |  C                     GOTO START
+   --C                     ENDIF
+ ck  C*
+    C*--------------  Cmd 03 = Bank Account Search  -----------------*
+   --C   KC                DO
+  |  C                     MOVE CHQCMP    APCMPX
+  |  C                     MOVE BNKACT    APBK#X
+  |  C                     CALL 'AP0114'
+  |  C                     PARM           APCMPX
+  |  C                     PARM           APBK#X
+  |  C*
+  | -C           APBK#X    IFNE *ZEROS
+  || C                     MOVE APBK#X    BNKACT
+  | -C                     ENDIF
+  |  C*
+  |  C                     GOTO START
+   --C                     ENDDO
+     C*
+     C                     Z-ADDBNKACT    ACCT
+     C*
+    C*--------------  Cmd 05 = Bank Account Search  -----------------*
+    -C   KE                DO
+   | C                     CALL 'AP0002CL'
+   | C                     PARM ' '       TYPE    1
+   | C                     PARM 0         XAINUM  60
+   | C*
+   | C           XAINUM    IFNE 0
+   | C                     Z-ADDXAINUM    VENDOR
+   | C                     MOVEL*BLANKS   ASNAME
+   | C           VENDOR    CHAINRAPSUPP              99
+   | C                     GOTO START
+   | C                     ENDIF
+    -C                     ENDDO
+     C*
+ces-C** cmd 06 = vendor search by cheque
+ |   C*
+ |   C   KF                DO
+ |   C                     CALL 'CHQ500'
+ |   C                     PARM           BNKACT           bank a/c #
+ |   C                     PARM           CHQNUM           cheque #
+ |   C                     PARM           INMTHD           paymt method
+ |   C                     PARM 0         OUTVEN  60       vendor #
+ |  C*
+ |   C           OUTVEN    IFNE 0
+ |   C                     Z-ADDOUTVEN    VENDOR           vendor #
+ |   C                     MOVEL*BLANK    ASNAME           vendor name
+ |   C           VENDOR    CHAINRAPSUPP              99
+ |   C                     GOTO START
+ |   C                     ENDIF                           outven<>0
+ces- C                     ENDDO                           kf
+     C*
+    C*------------------  Roll Key Processing    ---------------*
+    -C   88                DO
+   | C                     SETOF                     55
+   | C                     READ APCRECL2                 55
+   | C   55                Z-ADD*LOVAL    ACCT
+   | C   55                Z-ADD*LOVAL    CHQNUM
+   | C   55      CR2KEY    SETLLAPCRECL2
+   | C   55                READ APCRECL2                 55
+   | C  N55                Z-ADDGLMAC1    W0MAC1
+   | C  N55                Z-ADDGLMAC2    W0MAC2
+   | C  N55                Z-ADDGLMAC3    W0MAC3
+   | C  N55                Z-ADDACCT      BNKACT
+   | C  N55                Z-ADDCHQSUP    VENDOR
+   | C  N55                MOVE CQMTHD    INMTHD
+   | C                     GOTO START
+    -C                     ENDDO                           88
+     C*
+    -C   89                DO
+   | C                     SETOF                     55
+   | C                     READPAPCRECL2                 55
+   | C   55                Z-ADD*HIVAL    ACCT
+   | C   55                Z-ADD*HIVAL    CHQNUM
+   | C   55      CR2KEY    SETLLAPCRECL2
+   | C   55                READ APCRECL2                 55
+   | C  N55                Z-ADDGLMAC1    W0MAC1
+   | C  N55                Z-ADDGLMAC2    W0MAC2
+   | C  N55                Z-ADDGLMAC3    W0MAC3
+   | C  N55                Z-ADDACCT      BNKACT
+   | C  N55                Z-ADDCHQSUP    VENDOR
+   | C  N55                MOVE CQMTHD    INMTHD
+   | C                     GOTO START
+    -C                     ENDDO                           89
+     C*
+    C* Reset
+     C                     Z-ADD0         CHQSUP
+     C                     Z-ADD0         XAPDTE
+     C                     Z-ADD0         W0QDAT  60
+ces  C                     Z-ADD0         X0QDAT
+     C                     Z-ADD0         XCLDAT  60
+ces  C                     Z-ADD0         XXLDAT
+     C                     Z-ADD0         CHQAMT
+     C                     Z-ADD0         CLRAMT
+     C                     Z-ADD0         W0QAMT
+ces  C                     Z-ADD0         XCQAMT
+ces  C                     Z-ADD0         WCXCQA
+     C                     Z-ADD0         W0CAMT
+     C                     MOVE *BLANK    CHQCLR
+     C                     MOVE *BLANK    CHQNAM
+     C*----------------------------------------------------------------
+     C* SCREEN CHANGES
+     C*----------------------------------------------------------------
+    C*  Company Number Changed
+ ck  C*
+     C***02                MOVE CHQCMP    SAVCMP
+     C*
+     C           CHQCMP    CHAINGLCNTL               21
+     C   21                GOTO START
+     C*
+ces  C                     MOVEL*BLANK    GCYNAM
+ces  C           CHQCMP    CHAINGLCNTY               85
+     C*
+    C*  Bank Account and Cheque Number Changed
+     C                     SETOF                         22
+     C           VENDOR    COMP 0                        22
+     C                     Z-ADDCHQNUM    W0QNUM  60
+     C                     MOVELCHQNUM    XRECID 12
+     C   86 87 22CHQKEY    SETLLAPCRECL1
+     C   86 87N22VNDKEY    SETLLAPCRECL1
+     C*
+    C* -------------------  Validations  -------------------------*
+    C* Bank Account Number
+     C           BNKKEY    CHAINAPBANK               99
+    -C   99                DO
+   | C                     SETON                     30
+   | C                     MOVE MSG,7     ERROR
+   | C                     GOTO START
+    -C                     ENDDO
+     C*
+   --C           INMTHD    IFEQ '?'
+  |  C                     CALL 'AP0650'
+  |  C                     PARM ' '       METHOD
+  |  C                     PARM           CANCOD  8
+  |  C*
+  | -C           METHOD    IFNE *BLANK
+  || C                     MOVELMETHOD    INMTHD
+  | -C                     ENDIF
+  |  C*
+  |--C                     ELSE
+  | -C           INMTHD    IFNE *BLANK
+     C*
+ces--C** do not accept payment method = 'r' - giro fedi
+ |   C*
+ |   C           ASMTHD    IFNE XXMTHD
+ |   C           INMTHD    ANDEQXXMTHD
+ |   C                     SETON                     33
+ |   C                     MOVE MSG,17    ERROR
+ |   C                     GOTO START
+ces--C                     ENDIF                           asmthd<>xxmthd
+     C*
+ces  C                     MOVEL*BLANK    AMVALC
+  || C           INMTHD    CHAINAPMTHD               99
+  || C*
+  || C           *IN99     IFEQ '1'
+  || C                     MOVE *BLANKS   AMDESC
+  || C                     SETON                     33
+  || C                     MOVE MSG,16    ERROR
+  || C                     GOTO START
+  || C                     ELSE
+  || C           AMPREP    IFEQ 'Y'
+  || C                     SETON                     33
+  || C                     MOVE MSG,16    ERROR
+  || C                     GOTO START
+  || C                     ENDIF
+  || C                     ENDIF
+  || C*
+  | -C                     ENDIF
+   --C                     ENDIF
+     C*
+ces  C           AMVALC    IFEQ 'Y'
+     C*
+    C* Cheque Number
+     C   22      CHQKEY    CHAINAPCRECL1             97
+     C  N22      VNDKEY    CHAINAPCRECL1             98
+    -C           *IN97     IFEQ '1'
+   | C                     SETON                     303133
+   | C                     MOVE MSG,2     ERROR
+   | C                     GOTO START
+    -C                     ENDIF
+     C*
+    -C           *IN98     IFEQ '1'
+   | C                     SETON                     303133
+   | C                     SETON                     34
+   | C                     MOVE MSG,9     ERROR
+   | C                     GOTO START
+   |-C                     ELSE
+   | C                     Z-ADDCHQSUP    VENDOR
+    -C                     ENDIF
+     C*
+ces  C                     ENDIF                           amvalc='y'
+     C*
+     C                     MOVEL*BLANKS   ASNAME
+     C           VENDOR    CHAINAPSUPP               99
+     C*
+ces  C                     SETOF                     12
+ces  C           MSTKEY    CHAINBNKMST               90
+ces  C  N90      BKCURC    CHAINTBLCUR               93
+ces  C  N93      CURHOM    COMP 'Y'                  1212
+     C*
+     C*********            MOVE CHQTYP    W0TYPE  2
+     C*
+    -C           CHQCLR    IFEQ 'C'
+   | C                     MOVE MSG,8     ERROR
+   | C                     GOTO START
+    -C                     ENDIF
+     C*
+     C   65      TXNKEY    CHAINBNKTXNL1            N96
+    -C   65      *IN96     IFEQ '1'
+   | C                     MOVE MSG,15    ERROR
+   | C                     GOTO START
+    -C                     ENDIF
+     C*
+    -C           CHQCLR    IFNE ' '
+   | C           CHQCLR    ANDNE'C'
+   | C                     SETON                     31
+   | C                     MOVE MSG,3     ERROR
+   | C                     GOTO START
+    -C                     ENDIF
+     C*
+ +-> C           CHQCLR    IFEQ ' '
+ |   C           VNDKEY    SETLLAPCRECL1
+ces  C   12      VNDKEY    SETLLAPCREX
+ |   C*
+ |  C           READAP    TAG
+ |   C           VNDKEY    READEAPCRECL1                 98
+ces  C   12      VNDKEY    READEAPCREX                   94
+ |  -C           *IN98     DOWEQ'0'
+     C*
+ces  C   12N94             ADD  ACXCQA    WCXCQA
+     C*
+ | | C                     ADD  CHQAMT    W0QAMT  92
+ces  C   12N94             ADD  ACXCQA    W0CAMT  92
+ces  C  N12                ADD  CHQAMT    W0CAMT
+ | | C                     GOTO READAP
+ |  -C                     ENDDO
+ |   C*
+ +-> C                     ENDIF
+     C*
+    -C           CHQCLR    IFEQ ' '
+   | C                     MOVE CHQCLR    SAVCLR  1
+   | C                     MOVE 'C'       CHQCLR
+   | C                     Z-ADDSAVCDT    XCLDAT
+ces  C                     Z-ADDXAVCDT    XXLDAT
+    -C                     ENDIF
+     C*
+     C                     Z-ADDCHQDAT    XHQDAT
+     C                     CALL 'DATCHG'
+     C                     PARM CHQDAT    INDATE
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'SYS'     OTFORM  3
+     C           W0QDAT    PARM           OTDATE
+ JK  C           XHQCEN    PARM           OTCENT  10
+     C*
+ces--C                     Z-ADDXHQCEN    X0QCEN  10
+ |   C                     Z-ADD0         X0QDAT
+ |   C                     CALL 'DAT505'
+ |   C                     PARM           X0QCEN
+ |   C                     PARM           W0QDAT
+ces--C                     PARM 0         X0QDAT
+     C*
+ces--C                     CALL 'DAT505'
+ |   C                     PARM 0         XAVCCN  10
+ |   C                     PARM 0         SAVCDT
+ces--C                     PARM           XAVCDT
+     C*
+     C                     CALL 'DATCHG'
+     C                     PARM SAVCDT    INDATE
+     C                     PARM 'SYS'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C           W0CDAT    PARM           OTDATE
+     C           W0CCEN    PARM           OTCENT  10
+     C*
+ces--C                     CALL 'DAT505'
+ |   C                     PARM 0         XXLCEN  10
+ |   C                     PARM 0         XCLDAT
+ces--C                     PARM           XXLDAT
+     C*
+     C                     CALL 'IDATE'
+     C                     PARM           XCLDAT
+     C                     PARM           ERRYN   1
+     C                     PARM 'SYS'     FORMAT  3
+     C*
+    -C           ERRYN     IFEQ 'Y'
+   | C                     SETON                     32
+   | C                     MOVE MSG,6     ERROR
+   | C                     GOTO START
+    -C                     ENDIF
+     C*
+ces--C                     CALL 'DAT506'
+ |   C                     PARM           XXLDAT
+ |   C                     PARM *BLANK    XERROR  1
+ |   C                     PARM *BLANK    ERRMSG 34
+ |   C           XERROR    IFEQ 'Y'
+ |   C                     SETON                     32
+ |   C                     MOVELERRMSG    ERROR
+ |   C                     GOTO START
+ces--C                     ENDIF
+     C*
+    -C           SYDATE    IFLT CLRDAT
+   | C                     MOVE MSG,10    ERROR
+   | C                     SETON                     32
+   | C                     GOTO START
+    -C                     ENDIF
+     C*
+    C* To check whether the Clear Date is within the Bank Statement
+    C* 'From' & 'To' Date if the Status is 'OPEN'
+     C                     Z-ADD*HIVAL    W0STID  80
+     C   65      STHKEY    SETGTBNKSTH
+     C   65                READPBNKSTH                   97
+     C*
+  ---C  N97 65             DO
+ |   C*
+ |   C                     Z-ADDBKFRCN    W0CENT
+ |   C                     Z-ADDBKFRDT    W0DATE
+ |   C                     Z-ADDBKTOCN    W1CENT
+ |   C                     Z-ADDBKTODT    W1DATE
+ |   C*
+ |   C           W0MAC1    IFEQ BNKMAJ
+ |   C           W0MAC2    ANDEQBNKMIN
+ |   C           W0MAC3    ANDEQBNKSTR
+ | --C           BKSSTS    IFEQ 'O'
+ ||  C*
+ || -C           CLRDAT    IFGE FRDATE
+ ||| C           CLRDAT    ANDLETODATE
+ ||| C                     GOTO NEXT
+ |||-C                     ELSE
+ ||| C                     SETON                     3032
+ ||| C                     MOVE MSG,11    ERROR
+ ||| C                     GOTO START
+ || -C                     ENDIF
+ ||  C*
+ ||--C                     ELSE
+ ||  C                     SETON                     3032
+ ||  C                     MOVE MSG,12    ERROR
+ ||  C                     GOTO START
+ | --C                     ENDIF
+ |   C*
+ |   C                     ELSE
+ |   C                     SETON                     30
+ |   C                     MOVE MSG,13    ERROR
+ |   C                     GOTO START
+ |   C                     ENDIF
+ |   C*
+  ---C                     ENDDO
+     C*
+    -C   97 65             DO
+   | C                     SETON                     30
+   | C                     MOVE MSG,13    ERROR
+   | C                     GOTO START
+    -C                     ENDDO
+     C*
+    C           NEXT      TAG
+     C                     Z-ADDBKSTDN    W0STID
+     C*
+    C*  Get Store Description
+     C           CHQST#    CHAINTBLSTR               99
+     C*
+    C*  Get Bank Name
+     C           MSTKEY    CHAINGLMSTR               99
+     C*
+     C   65      TXNKEY    CHAINBNKTXNL1            N96
+     C  N96                Z-ADDBKTCEN    XCQCEN
+     C  N96                Z-ADDBKTDAT    XCQDAT
+     C*
+ces--C                     Z-ADD0         XCQAMT  92
+ |   C   12                Z-ADDWCXCQA    XCQAMT
+ces--C  N12                Z-ADDW0QAMT    XCQAMT
+     C*
+    C* Screen 2
+    C           OVER2     TAG
+     C*
+     C                     EXFMTSCRN2
+     C                     MOVEA'0000000' *IN,31
+     C                     MOVE *BLANK    ERROR
+     C                     SETOF                     1011
+     C*
+    C*--------------  Cmd 01 = Return  ------------------------------*
+     C   KA                GOTO START
+     C*
+    C* Validations
+   --C  N10                DO
+ces  C****       W0CAMT    IFNE W0QAMT
+ces  C           W0CAMT    IFNE XCQAMT
+  || C           W0CAMT    ANDNE0
+  || C                     SETON                     33
+  || C                     MOVE MSG,5     ERROR
+  || C                     SETON                     10
+  || C                     GOTO OVER2
+  | -C                     ENDIF
+   --C                     ENDDO                           N10
+     C*
+    -C  N96 65   CLRDAT    IFLT CQDATE
+   | C                     SETON                     37
+   | C                     MOVE MSG,14    ERROR
+   | C                     GOTO OVER2
+    -C                     ENDIF
+     C*
+JK   C  N65
+ .  -COR 96 65   CLRDAT    IFLT XAPDTE
+ . | C                     SETON                     37
+ . | C                     MOVE MSG,14    ERROR
+ . | C                     GOTO OVER2
+JK  -C                     ENDIF
+     C*
+    -C           CHQCLR    IFNE ' '
+   | C           CHQCLR    ANDNE'C'
+   | C                     SETON                     32
+   | C                     MOVE MSG,4     ERROR
+   | C                     GOTO OVER2
+    -C                     ENDIF
+     C*
+    -C           CHQCLR    IFEQ ' '
+   | C           SAVCLR    ANDEQ' '
+   | C           W0CAMT    ANDNE0
+   | C                     SETON                     32
+   | C                     MOVE MSG,4     ERROR
+   | C                     GOTO OVER2
+    -C                     ENDIF
+     C*
+     C  NKG                GOTO OVER2
+     C*
+    C*--------------  Cmd 07 = Accept  ------------------------------*
+     C           W0CAMT    IFNE 0
+     C           *IN31     ANDEQ'0'
+     C           SAVCLR    ANDEQ' '
+     C                     EXSR SESLOG
+     C                     ENDIF
+     C*
+     C                     GOTO START
+     C*
+    C*--------------------------------------------------------------*
+    C*  End Of Program
+    C*--------------------------------------------------------------*
+    C           END       TAG
+     C   73 72             EXCPTTOTLIN
+     C   73 72             CLOSEREPORT
+     C                     SETON                     LR
+    C*---------------------------------------------------------------*
+    C* Subroutine  : SESDSP                                          *
+    C* Description : To display screen 4 & 5                         *
+    C*---------------------------------------------------------------*
+     C           SESDSP    BEGSR
+     C*
+     C                     WRITESCRN5
+     C                     EXFMTSCRN4
+     C*
+     C                     ENDSR
+    C*---------------------------------------------------------------*
+    C* Subroutine  : SESLOG                                          *
+    C* Description : Log session detail in both display & printed    *
+    C*               form                                            *
+    C*---------------------------------------------------------------*
+     C           SESLOG    BEGSR
+     C*
+     C                     SETON                     71
+     C                     ADD  1         SESTOT
+     C***                  ADD  CLRAMT    SESAMT
+ces  C  N12                ADD  W0CAMT    SESAMT
+ces  C   12                ADD  W0QAMT    SESAMT
+ces  C   12                ADD  W0CAMT    SESAMF 112
+     C                     WRITESCRN3                    95
+     C                     ADD  1         SFRRN
+     C*
+    -C           *IN73     IFEQ '1'
+   | C           *IN72     IFEQ '0'
+   | C                     OPEN REPORT
+   | C                     EXCPTHDGLIN
+   | C                     SETON                     72
+   | C                     ENDIF
+   | C                     EXCPTDTLLIN
+    -C                     ENDIF
+     C*
+    C* To update APCREC File
+     C           VNDKEY    SETLLAPCRECL1
+ces  C   12      VNDKEY    SETLLAPCREX
+     C*
+    C           RDAPC     TAG
+     C           VNDKEY    READEAPCRECL1                 98
+ces  C   12      VNDKEY    READEAPCREX                   92
+     C*
+     C           *IN98     DOWEQ'0'
+     C*
+     C                     CALL 'DATCHG'
+     C                     PARM W0QDAT    INDATE
+     C                     PARM 'SYS'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C           CHQDAT    PARM           OTDATE
+     C           CHQCEN    PARM           OTCENT  10
+     C*
+     C                     CALL 'DATCHG'
+     C                     PARM XCLDAT    INDATE
+     C                     PARM 'SYS'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C           CHQCDT    PARM           OTDATE
+     C           CHQCCN    PARM           OTCENT  10
+     C*
+     C                     Z-ADDCHQAMT    CLRAMT
+     C                     MOVE 'C'       CHQCLR
+     C                     UPDATRAPCREC
+     C*
+ces--C   12N92             DO
+ |   C                     Z-ADDACXCQA    ACXCLA
+ |   C                     UPDATRAPCREX
+ces--C                     ENDDO
+     C*
+  ---C   65                DO
+ |   C           TXNKEY    CHAINBNKTXNL1             96
+ |  -C           *IN96     IFEQ '0'
+ | | C                     Z-ADDSYSCEN    BKRCEN
+ | | C                     Z-ADDSYSDAT    BKRDAT
+ | | C                     Z-ADDSYSCEN    BKTUCN
+ | | C                     Z-ADDSYSDAT    BKTUDT
+ | | C                     Z-ADD1         BKRSTS
+ | | C                     MOVELUSERID    BKTUNM
+ | | C                     Z-ADDW0STID    BKSTID
+ | | C                     UPDATRBNKTXN
+ | | C                     MOVELBKTREF    W0REF
+ | | C                     Z-ADDBKRCCN    W0RCEN
+ | | C                     Z-ADDBKRCDT    W0RDAT
+ | | C                     Z-ADDBKTAMT    W0AMT   92
+ | | C                     MOVELBKREID    W0REID 12
+     C*
+ces--C   12      KEYTXX    CHAINBNKTXX               91
+ |   C   12N91             DO
+ |   C                     Z-ADDBXXRAT    W0RATE 125
+ |   C                     Z-ADDBXXAMT    W0AMTL  92
+ces--C                     ENDDO
+     C*
+ |  -C                     ENDIF
+ |   C*
+ |   C                     Z-ADD*HIVAL    XBKSEQ
+ |   C           STDKEY    SETGTBNKSTD
+ |   C                     READPBNKSTD              N    95
+ |   C*
+ | --C           *IN95     IFEQ '0'
+ ||  C*
+ || -C           W0MAC1    IFEQ BNKMAJ
+ ||| C           W0MAC2    ANDEQBNKMIN
+ ||| C           W0MAC3    ANDEQBNKSTR
+ ||| C           BKSTDN    IFNE W0STID
+ ||| C                     Z-ADD1         BKSSEQ  50
+ |||-C                     ELSE
+ ||| C                     ADD  1         BKSSEQ
+ ||| C                     ENDIF
+ ||| C                     ELSE
+ ||| C                     Z-ADD1         BKSSEQ
+ || -C                     ENDIF
+ ||  C*
+ ||--C                     ELSE
+ ||  C                     Z-ADD1         BKSSEQ
+ | --C                     ENDIF
+ |   C*
+ |   C                     MOVEL*BLANKS   BKSTYP
+ |   C                     MOVEL*BLANKS   BKREF#
+ |   C                     MOVEL*BLANKS   BKSREC
+ |   C                     MOVEL*BLANKS   BKTDSC
+ |   C                     MOVEL*BLANKS   BKCDNM
+ |   C                     Z-ADDW0MAC1    BNKMAJ
+ |   C                     Z-ADDW0MAC2    BNKMIN
+ |   C                     Z-ADDW0MAC3    BNKSTR
+ |   C                     Z-ADDW0STID    BKSTDN
+ |   C                     Z-ADDW0CCEN    BKSDCN
+ |   C                     Z-ADDW0CDAT    BKSDDT
+ |   C                     MOVELCHQTYP    BKSTYP
+ |   C                     MOVELW0REF     BKREF#
+ |   C                     Z-ADDW0RCEN    BKRFCN
+ |   C                     Z-ADDW0RDAT    BKRFDT
+ |   C                     Z-ADDW0AMT     BKDAMT
+ |   C                     MOVELW0REID    BKSREC
+ |   C                     Z-ADDSYSCEN    BKSCEN
+ |   C                     Z-ADDSYSDAT    BKSDAT
+ |   C                     Z-ADD1         BKSRST
+ |   C                     MOVELUSERID    BKCDNM
+ |   C                     Z-ADDSYSCEN    BKCDCN
+ |   C                     Z-ADDSYSDAT    BKCDDT
+ |   C*
+ |  -C           CHQTYP    IFEQ 'CA'
+ | | C                     MOVELDSC,1     BKTDSC
+ | | C                     ELSE
+ | | C                     MOVELDSC,2     BKTDSC
+ |  -C                     ENDIF
+ |   C*
+ |   C                     WRITERBNKSTD
+     C*
+ces--C   12                DO
+ |   C                     Z-ADDBNKMAJ    BTYMAJ
+ |   C                     Z-ADDBNKMIN    BTYMIN
+ |   C                     Z-ADDBNKSTR    BTYSTR
+ |   C                     Z-ADDBKSTDN    BTYSID
+ |   C                     Z-ADDBKSSEQ    BTYSEQ
+ |   C                     Z-ADDW0RATE    BTYRAT
+ |   C                     Z-ADDW0AMTL    BTYAMT
+ |   C                     WRITERBNKSTY
+ces--C                     ENDDO
+     C*
+  ---C                     ENDDO
+     C*
+     C                     GOTO RDAPC
+     C                     ENDDO
+     C*
+     C                     ENDSR
+    O*===  Output Specifications  ===================================*
+     OREPORT  E   02           HDGLIN
+     O       OR        OF
+     O                                  006 'CHQ006'
+     O                         CTLCTR   086
+     O                                  121 'Date.:'
+ces  O                         XSYSDT   132 '  /  /    '
+     OREPORT  E 1              HDGLIN
+     O       OR        OF
+     O                         WSID     010
+     O                                  012 '-'
+     O                         USERID   023
+ces  O*********                         069 ' Cleared Cheque Reconcil'
+ces  O                                  069 ' Cleared Payment Reconci'
+ces  O*********                         086 'iation Listing   '
+ces  O                                  087 'liation Listing   '
+     O                                  121 'Time.:'
+     O                         W0TIME   132 '  :  :  '
+     OREPORT  E 1              HDGLIN
+     O       OR        OF
+     O                                  121 'Page.:'
+     O                         PAGE     132
+     OREPORT  E 1              HDGLIN
+     O       OR        OF
+     O                         HLINE    132
+     OREPORT  E 1              HDGLIN
+     O       OR        OF
+     O                                  003 'Cmp'
+     O                                  008 'Str'
+     O                                  022 'Bank-Account'
+     O                                  030 'Cheque'
+     O                                  038 'Vendor'
+     O                                  050 'Payee-Name'
+     O                                  086 'Chq-Date'
+     O                                  099 'Clear-Date'
+     O                                  114 'Cheque-Amount'
+     OREPORT  E 1              HDGLIN
+     O       OR        OF
+     O                         HLINE    132
+     OREPORT  E 1              HDGLIN
+     O       OR        OF
+     OREPORT  EF1              DTLLIN
+     O                         CHQCMP     3
+     O                         CHQST#     8
+     O                         W0MAC1    14
+     O                                   15 '-'
+     O                         W0MAC2    18
+     O                                   19 '-'
+     O                         W0MAC3    22
+     O                         CHQNUMZ   30
+     O                         CHQSUPZ   38
+     O                         CHQNAM    75
+ces  O                         X0QDAT    87 '  /  /    '
+ces  O                         XXLDAT    99 '  /  /    '
+ces  O                 12      W0QAMT3  114
+ces  O                N12      W0CAMT3  114
+ces  O                                  116 'L'
+ces  O                 12      W0CAMT3  130
+ces  O                 12               132 'F'
+     OREPORT  EF2              TOTLIN
+     O                                  114 '------------'
+ces  O                 12               130 '------------'
+     OREPORT  EF1              TOTLIN
+     O                                  087 'Total Cleared:'
+     O                         SESTOT3  097
+     O                         SESAMT3  114
+ces  O                                  116 'L'
+ces  O                 12      SESAMF3  130
+ces  O                 12               132 'F'
+     OREPORT  EF1              TOTLIN
+     O                                  114 '============'
+ces  O                 12               130 '============'
+     *****************************************************************
+** MSG -- Error message
+              No Session Activity to display.                    1
+                  Cheque # not on file.                          2
+                      Cheque Voided.                             3
+                 Clear Code must be 'C'.                         4
+   Warning: Clear Amt does not match with Cheque Amt.            5
+                  Invalid Date entered.                          6
+          A valid Bank Account Number must be entered.           7
+                Cheque has been cleared.                         8
+                   Record not found.                             9
+       Clear Date cannot be greater than Today's Date.          10
+    Clear Date must lie within the Bank Statement Date Range.   11
+           Bank Statement Status must be 'OPEN'.                12
+        Bank Statement Header is not been created yet.          13
+        Clear Date cannot be less than Cheque Date.             14
+      You must create the record in Bank Cashbook Txn file.     15
+                Payment Method is Invalid.                      16
+               Payment Method 'I' is NOT allowed.               17
+** DSC -- Description
+Auto Cheque
+Manual Cheque

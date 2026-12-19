@@ -1,0 +1,211 @@
+     F**************************************************************
+     F*  JDA SOFTWARE SERVICES                                     *
+     F*                                                            *
+     F*  PROGRAM NAME : ARR347                                     *
+     F*  PROGRAM USE  : Deactivate/Activate Customer Number        *
+     F*  WRITTEN BY   : STACEY ROBINSON                            *
+     F*  DATE WRITTEN : JUNE 5, 1990                               *
+     F*                                                            *
+    š***************************************************************
+    šF*MODIFIED ON : 22nd June, 1992                                *
+    šF*MODIFIED BY : Sara Newenham                                  *
+    šF*BTI MOD     : Include the deactivate reason from ARRACT on   *
+    šF*              screen.                                        *
+    šF*****************************************************************
+    šF*****************************************************************
+    šF* MODIFIED ON : 12/07/93                                        *
+    šF* PROGRAMMER  : KONG CHEE KWAN (CATHERINE)                      *
+    šF* YAMAHA REQ  : E09000                                          *
+    šF* NOTES       : REPLACED 'ARR003' BY 'ARR830' AS ALPHA SEARCH   *
+    šF*               PROGRAM                                         *
+    šF*****************************************************************
+    šH*  Modified On   :  01/10/1998                                  *
+    šH*  Modified By   :  Chua Ee Shan                                *
+    šH*  Modification  :  display system date in dd/mm/yyyy format;   *
+    šH*                :  move change date century code to CACENT     *
+    šH*                :  field to ARRDAD file                        *
+    šH*****************************************************************
+     FARR347FMCF  E                    WORKSTN
+     FMENUCTL IF  E                    DISK
+     FARRACT  IF  E           K        DISK
+     FARRUSR  IF  E           K        DISK
+     FARCUST  UF  E           K        DISK
+     FARRDAD  O   E           K        DISK                      A
+     E                    ERR     1  10 60
+     C*****************************************************************
+     C           *ENTRY    PLIST
+     C                     PARM           INUSER
+     C*
+     C           *LIKE     DEFN CDEUSR    INUSER
+     C           *LIKE     DEFN CDERSN    REASON
+     C           *LIKE     DEFN CDERSN    HLDRSN
+     C           *LIKE     DEFN CSNUMB    INNBR
+     C*
+     C                     CALL 'DATGET'
+     C                     PARM           QDATE   60
+     C*
+     C                     Z-ADDQDATE     INDATE
+     C                     Z-ADD0         OUTDAT
+ces  C                     Z-ADD0         OTCENT
+     C                     CALL 'DATCHG'
+     C                     PARM           INDATE  60       In Date
+     C                     PARM 'SYS'     INFORM  3        Format In
+     C                     PARM 'YMD'     OTFORM  3        Format Out
+     C                     PARM           OUTDAT  60       Out Date
+     C                     PARM           OTCENT  10       Century
+     C                     Z-ADDOUTDAT    HLDDAT  60
+ces  C                     Z-ADDOTCENT    HLDCEN  10       century
+     C*
+ces--C                     Z-ADD0         SYSDAT
+ |   C                     CALL 'DATE10'
+ces--C                     PARM 0         SYSDAT
+     C*
+     C                     MOVE *BLANKS   ARNAME
+     C           INUSER    CHAINARRUSR               99
+     C*
+     C           1         CHAINMENUCTL              99
+     C*
+     C           START     TAG
+     C                     EXFMTSCRN1
+     C                     MOVE *BLANKS   ERROR
+     C                     SETOF                     20
+     C*
+     C*----- Cmd 01 = End
+     C   KA                GOTO END
+     C*
+     C*---- HELP TEXT
+     C   95                DO
+     C                     MOVEL'ARR347S1'HLPSRC 10
+     C                     CALL 'HELPCL'
+     C                     PARM           HLPSRC
+     C                     GOTO START
+     C                     END
+     C*
+     C*----- Cmd 03 = Alpha Search
+     C   KC                DO
+     C                     MOVE CSNUMB    INNBR
+     C                     MOVE 'Y'       ALOW    1
+ ck  C****                 CALL 'ARR003'
+ ck  C                     CALL 'ARR830'
+     C                     PARM           INNBR
+     C                     PARM           ALOW
+     C                     PARM           OUTINV  80
+     C           INNBR     IFEQ 0
+     C                     GOTO START
+     C                     END
+     C                     Z-ADDINNBR     CSNUMB
+     C                     END
+     C*
+     C*----- If Customer is zero, goto back to START
+     C           CSNUMB    CABEQ0         START
+     C*
+     C*----- Customer 1 do not allow deactivation
+     C           CSNUMB    IFEQ 1
+     C           CSNUMB    OREQ 2
+     C                     MOVELERR,1     ERROR
+     C                     SETON                     20
+     C                     GOTO START
+     C                     END
+     C*
+     C*----- Validate the Number that was input
+     C           CSNUMB    CHAINARCUST               98
+     C   98                DO
+     C                     MOVELERR,2     ERROR
+     C                     SETON                     20
+     C                     GOTO START
+     C                     END
+     C*
+     C*----- if cust# is active then put Deactivate in the cmd key
+     C*----- description, else, put activate in the description
+     C           CACTIV    IFEQ 'A'
+     C                     MOVELERR,3     ACTION
+     C                     ELSE
+     C                     MOVELERR,4     ACTION
+     C                     END
+     C*
+     C                     MOVE CDERSN    HLDRSN
+     C           CDERSN    CHAINARRACT               99
+     C*
+     C           TAG02     TAG
+     C                     EXFMTSCRN2
+     C                     MOVE *BLANKS   ERROR
+     C                     SETOF                     20
+     C*
+     C*---- HELP TEXT
+     C   95                DO
+     C                     MOVEL'ARR347S2'HLPSRC 10
+     C                     CALL 'HELPCL'
+     C                     PARM           HLPSRC
+     C                     GOTO TAG02
+     C                     END
+     C*
+     C*----- Cancel
+     C   KA                GOTO START
+     C*
+     C*----- Cmd 03 = Employer Data
+     C   KC                DO
+     C                     CALL 'ARR349'
+     C                     PARM           REASON
+     C           REASON    IFNE ' '
+     C                     MOVE REASON    CDERSN
+     C                     END
+     C                     END
+     C*
+     C           CDERSN    IFEQ *BLANKS
+     C                     MOVELERR,5     ERROR
+     C                     SETON                     20
+     C                     GOTO TAG02
+     C                     END
+     C*
+     C           CDERSN    CHAINARRACT               20
+     C   20                DO
+     C                     MOVEL*BLANKS   DEDESC
+     C                     MOVELERR,6     ERROR
+     C                     GOTO TAG02
+     C                     END
+     C*
+     C  NKG                GOTO TAG02
+     C*
+     C*
+     C                     MOVE HLDRSN    CORESN
+     C                     MOVE CDERSN    CNRESN
+     C                     MOVE CACTIV    COACTV
+     C*
+     C           CACTIV    IFEQ 'A'
+     C                     MOVE 'D'       CACTIV
+     C                     MOVE 'D'       CNACTV
+     C                     ELSE
+     C                     MOVE 'A'       CACTIV
+     C                     MOVE 'A'       CNACTV
+     C                     END
+     C*
+ces  C                     Z-ADDHLDCEN    CACENT
+     C                     Z-ADDHLDDAT    CADATE
+ces  C                     Z-ADDHLDCEN    CDEDCN
+     C                     Z-ADDHLDDAT    CDEDAT
+     C                     Z-ADDINUSER    CDEUSR
+     C                     Z-ADDINUSER    CCUSER
+     C                     MOVELARNAME    CCNAME
+     C*
+     C                     EXCPTUPDREC
+     C                     WRITERARRDAD
+     C*
+     C                     GOTO START
+     C*
+     C           END       TAG
+     C                     SETON                     LR
+     C*****************************************************************
+     ORARCUST E                UPDREC
+     O                         CACTIV
+     O                         CDERSN
+ces  O                         CDEDCN
+     O                         CDEDAT
+     O                         CDEUSR
+     O*****************************************************************
+**
+   Maintenance is not allowed for the Cash Sales number               1
+               The Customer Number is not valid                       2
+DEACTIVATE                                                            3
+ACTIVATE                                                              4
+       Must enter Deactivate/Activate Reason                          5
+       Deactivate/Activate Reason is not valid                        6

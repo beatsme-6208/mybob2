@@ -1,0 +1,502 @@
+    šH*****************************************************************
+     H** Program Name : ARR506                                       **
+    šH** Created On   : 24/02/2006                                   **
+    šH** Created By   : Chua Ee Shan                                 **
+    šH** Description  : Foreign Currency LC Payment Application      **
+    šH**              : Confirm Detachment                           **
+    šH*****************************************************************
+    šH** Modified On  : 24/07/2006                                   **
+    šH** Modified By  : Chua Ee Shan                                 **
+    šH** Modification : to write ARLCDT (detachment file)            **
+    šH*****************************************************************
+    šH** Modified On  : 17/12/2007                                   **
+    šH** Modified By  : Chua Ee Shan                                 **
+    šH** Modification : to allow user to detach PIs from attached    **
+    šH**              : or confirmed LC                              **
+    šH*****************************************************************
+     FARR506FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN3
+     FARCUST  IF  E           K        DISK
+     FARCUSX  IF  E           K        DISK
+     FARLCDT  O   E           K        DISK                      A
+     FARLCRD  UF  E           K        DISK
+     FINVDAT  IF  E                    DISK                           UC
+     FMENUCTL IF  E                    DISK                           UC
+     FMENUPRF IF  E           K        DISK                           UC
+     FOPTIONS IF  E           K        DISK                           UC
+     FSOEPIHL1UF  E           K        DISK
+     FSOEPIHL3IF  E           K        DISK
+     F            RSOEPIH                           KRENAMEPIHL3
+     FTBLCURL1IF  E           K        DISK
+    šE*****************************************************************
+     E                    ERR     1   7 60               error messages
+    šI*****************************************************************
+    šI** subfile location
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+    šI** user id
+     I           SDS
+     I                                      254 263 USERID
+    šC*****************************************************************
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+    šC*
+    šC** to retrieve current date
+    šC*
+     C                     Z-ADD0         SYSDAT           current date
+     C                     CALL 'DATE10'
+     C                     PARM 0         SYSDAT           current date
+    šC*
+     C                     OPEN INVDAT
+     C           1         CHAININVDAT               99
+     C                     CLOSEINVDAT
+    šC*
+    šC** to retrieve current user no.
+    šC*
+     C                     Z-ADD0         USERNO  50       user #
+     C                     OPEN MENUPRF
+     C           USERID    CHAINMENUPRF              99
+     C  N99                Z-ADDMENUSR    USERNO           user #
+     C                     CLOSEMENUPRF
+    šC*
+    šC** to initialise program variables
+    šC*
+     C                     Z-ADD12        SCRNSZ  30       screen size
+     C                     Z-ADD0         LCSQNO  30       lc seq #
+    šC*
+    šC** key list
+    šC*
+     C           KEYLC     KLIST
+     C                     KFLD           INCUST           customer #
+     C                     KFLD           INLCNO           lc ref #
+     C                     KFLD           LCSQNO           lc seq #
+    šC*
+     C           KEYPIH    KLIST
+     C                     KFLD           INCUST           customer #
+     C                     KFLD           INLCNO           lc ref #
+    šC*
+     C           KEYPI1    KLIST
+     C                     KFLD           INCUST           customer #
+     C                     KFLD           PIHNUM           pi #
+    šC*
+     C                     MOVEL*BLANK    USER01 10        user 1
+     C                     MOVEL*BLANK    USER02 10        user 2
+     C                     MOVEL*BLANK    USER03 10        user 3
+     C                     MOVEL*BLANK    USER04 10        user 4
+    šC*
+     C                     OPEN OPTIONS
+    šC*
+    šC** to retrieve users accessible to this program
+    šC*
+     C           9517      CHAINOPTIONS              99
+     C  N99                MOVELCTLQAL    USER01           user 1
+     C           9518      CHAINOPTIONS              99
+     C  N99                MOVELCTLQAL    USER02           user 2
+     C           9519      CHAINOPTIONS              99
+     C  N99                MOVELCTLQAL    USER03           user 3
+     C           9520      CHAINOPTIONS              99
+     C  N99                MOVELCTLQAL    USER04           user 4
+     C                     CLOSEOPTIONS
+    šC*
+    ˜C           SCR0      TAG
+    šC*
+    šC** cmd 01 = return
+    šC*
+     C   KA                GOTO END                        ka
+    šC*
+    šC** to validate whether user can access to this program
+    šC*
+     C           USERID    IFNE USER01
+     C           USERID    ANDNEUSER02
+     C           USERID    ANDNEUSER03
+     C           USERID    ANDNEUSER04
+     C                     EXFMTSCRN5
+     C                     GOTO SCR0
+     C                     ENDIF                           userid<>user01
+    šC*
+    ˜C           START     TAG
+     C                     Z-ADD0         INCUST           customer #
+     C                     MOVEL*BLANK    CUSNAM           cust name
+     C                     MOVEL*BLANK    INLCNO           lc ref #
+    šC*
+    ˜C           SCR1      TAG
+     C                     EXFMTSCRN1
+     C                     MOVEA'00'      *IN,20
+     C                     MOVEL*BLANK    ERROR
+    šC*
+    šC** cmd 01 = return
+    šC*
+     C   KA                GOTO END                        ka
+    šC*
+    šC** cmd 03 = customer search
+    šC*
+     C   KC                DO
+     C                     CALL 'ARR830'
+     C                     PARM 0         CUSNUM  90       customer #
+     C                     PARM 'Y'       ALLOW   1        flag
+     C                     PARM 0         INVOCE  80       invoice #
+     C           CUSNUM    IFNE 0
+     C                     Z-ADDCUSNUM    INCUST           customer #
+     C                     ENDIF                           cusnum<>0
+     C                     ENDDO                           kc
+    šC*
+    šC** cmd 05 = lc reference search
+    šC*
+     C   KE                DO
+     C                     CALL 'ARR762'
+     C                     PARM INCUST    CUSTNO  90       customer #
+     C                     PARM *BLANK    LCRFNO 16        lc ref #
+     C           CUSTNO    IFNE 0
+     C           LCRFNO    ANDNE*BLANK
+     C                     Z-ADDCUSTNO    INCUST           customer #
+     C                     MOVEL*BLANK    INLCNO           lc ref #
+     C                     MOVELLCRFNO    INLCNO           lc ref #
+     C                     ENDIF                           custno<>0
+     C                     ENDDO                           ke
+    šC*
+    šC** to validate customer no.
+    šC*
+     C           INCUST    IFEQ 0
+     C                     SETON                     20
+     C                     MOVELERR,1     ERROR
+     C                     MOVEL*BLANK    CUSNAM           cust name
+     C                     GOTO SCR1
+    šC*
+     C                     ELSE                            incust<>0
+    šC*
+     C                     MOVEL*BLANK    CUSNAM           cust name
+     C           INCUST    CHAINARCUST               98
+     C   98                DO
+     C                     SETON                     20
+     C                     MOVELERR,2     ERROR
+     C                     GOTO SCR1
+     C                     ENDDO                           98
+    šC*
+     C  N98                DO
+    šC*
+    šC** to disallow 'd'e-activated customer
+    šC*
+     C           CACTIV    IFNE 'A'
+     C                     SETON                     20
+     C                     MOVELERR,3     ERROR
+     C                     MOVEL*BLANK    CUSNAM
+     C                     GOTO SCR1
+     C                     ENDIF                           cactiv<>'a'
+    šC*
+    šC** to disallow local currency customer no.
+    šC*
+     C           INCUST    CHAINARCUSX               97
+     C   97                DO
+     C                     SETON                     20
+     C                     MOVELERR,2     ERROR
+     C                     MOVEL*BLANK    CUSNAM
+     C                     GOTO SCR1
+     C                     ENDDO                           97
+    šC*
+     C  N97                DO
+     C                     MOVEL'Y'       HOMCUR  1        home curr
+     C           HOMCUR    CHAINTBLCURL1             96
+     C  N96      ARCURC    IFEQ CURCOD
+     C                     SETON                     20
+     C                     MOVELERR,4     ERROR
+     C                     GOTO SCR1
+     C                     ENDIF                           arcurc=curcod
+     C                     ENDDO                           n97
+    šC*
+    šC** to retrieve customer name
+    šC*
+     C           CSBUSN    IFNE *BLANK
+     C                     MOVELCSBUSN    CUSNAM           cust name
+     C                     ELSE                            csbusn=' '
+     C                     CALL 'SVC540'
+     C                     PARM           CSFRST           first name
+     C                     PARM           CSLAST           last name
+     C                     PARM           CSMAID           maiden name
+     C                     PARM *BLANK    CUSNAM           cust name
+     C                     ENDIF                           csbusn<>' '
+     C                     ENDDO                           n98
+     C                     ENDIF                           incust=0
+    šC*
+    šC** to validate lc reference no.
+    šC*
+     C           INLCNO    IFEQ *BLANK
+     C                     SETON                     21
+     C                     MOVELERR,5     ERROR
+     C                     GOTO SCR1
+    šC*
+     C                     ELSE                            inlcno<>' '
+    šC*
+     C                     Z-ADD0         LCAPDT           lc appl date
+     C                     Z-ADD0         LCEPDT           lc expiry dt
+     C                     Z-ADD0         LCAMNT           lc amount
+     C           KEYLC     CHAINARLCRD              N95
+     C  N95                DO
+    šC*
+    šC** to validate lc must be in 'c'ompleted status
+    šC*
+     C           ALCSTS    IFNE 'C'
+     C                     SETON                     21
+     C                     MOVELERR,6     ERROR
+     C                     GOTO SCR1
+     C                     ENDIF                           alcsts<>'c'
+    šC*
+    šC** to validate if there are any pis under this lc not shipped
+    šC*
+     C                     SETON                     10
+     C           KEYPIH    SETLLSOEPIHL3
+     C           KEYPIH    READESOEPIHL3                 94
+     C           *IN94     DOWEQ'0'
+    šC*
+     C           PIHSTS    IFEQ 'C'
+     C           PIHPST    ANDEQ'C'
+     C                     SETOF                     10
+     C                     GOTO ENDPIH                     end soepih
+     C                     ENDIF                           pihsts='c'
+    šC*
+     C           KEYPIH    READESOEPIHL3                 94
+     C                     ENDDO                           *in94='0'
+    šC*
+    ˜C           ENDPIH    TAG
+     C   10                DO
+     C                     SETON                     21
+     C                     MOVELERR,7     ERROR
+     C                     GOTO SCR1
+     C                     ENDDO                           10
+    šC*
+    šC** to retrieve lc application date
+    šC*
+     C                     Z-ADD0         INLCCD  60       lc appl date
+     C                     CALL 'DATCHG'
+     C                     PARM ALCLCD    INDATE  60       in date
+     C                     PARM 'YMD'     INFORM  3        in format
+     C                     PARM 'SYS'     OTFORM  3        out format
+     C           INLCCD    PARM 0         OTDATE  60       out date
+     C                     PARM 0         OTCENT  10       out century
+    šC*
+     C                     CALL 'DAT505'
+     C                     PARM           ALCLCC           lc appl cent
+     C                     PARM           INLCCD           lc appl date
+     C                     PARM 0         LCAPDT           lc appl date
+    šC*
+    šC** to retrieve lc expiry date
+    šC*
+     C                     Z-ADD0         INLCCE  60       lc expiry dt
+     C                     CALL 'DATCHG'
+     C                     PARM ALCLED    INDATE           in date
+     C                     PARM 'YMD'     INFORM           in format
+     C                     PARM 'SYS'     OTFORM           out format
+     C           INLCCE    PARM 0         OTDATE           out date
+     C                     PARM 0         OTCENT           out century
+    šC*
+     C                     CALL 'DAT505'
+     C                     PARM           ALCLEC           lc expiry cn
+     C                     PARM           INLCCE           lc expiry dt
+     C                     PARM 0         LCEPDT           lc expiry dt
+    šC*
+     C                     Z-ADDALCLCA    LCAMNT           lc amount
+     C                     ENDDO                           n95
+     C                     ENDIF                           inlcno=' '
+    šC*
+     C  NKG                GOTO SCR1                       nkg
+    šC*
+    šC** new selection option
+    šC*
+     C                     EXSR NEWOPT                     new sel optn
+    šC*
+    ˜C           SCR2      TAG
+     C                     WRITESCRN4
+     C                     EXFMTSCRN2
+    šC*
+     C                     Z-ADDSFLLOC    SFSTRT           sfl start
+    šC*
+    šC** cmd 01 = return
+    šC*
+     C   KA                GOTO END                        ka
+    šC*
+    šC** to load next page of subfile if rollup key is activated
+    šC*
+     C   03                DO
+     C                     EXSR LDSFLE                     load subfile
+     C                     GOTO SCR2
+     C                     ENDDO                           03
+    šC*
+     C  N51                GOTO SCR2                       n51
+    šC*
+    šC** to process detail records if selection made
+    šC*
+     C           1         DO   SAVRRN    RRN
+     C           RRN       CHAINSCRN3                93
+     C           *IN93     IFEQ '0'
+    šC*
+     C           SEL       IFNE 'X'
+     C           SEL       ANDNE'I'
+     C                     MOVEL*BLANK    SEL              sel field
+     C                     UPDATSCRN3
+    šC*
+     C                     ELSE                            sel=x/i
+    šC*
+    šC** sel = 'i' - inquiry
+    šC*
+     C           SEL       IFEQ 'I'
+     C                     CALL 'SOE615'
+     C                     PARM           PIHNUM           pi #
+     C                     MOVEL*BLANK    SEL              sel field
+     C                     UPDATSCRN3
+     C                     ENDIF                           sel='i'
+    šC*
+     C                     ENDIF                           sel<>x&i
+     C                     ENDIF                           *in93='0'
+     C                     ENDDO                           1 do savrrn
+    šC*
+     C  NKG                GOTO SCR2                       nkg
+    šC*
+    šC** cmd 07 = accept
+    šC*
+     C   KG                DO
+     C                     TIME           TTIME   60       current time
+    šC*
+     C                     Z-ADD0         TOTPI   92       pi $ detach
+     C           1         DO   SAVRRN    RRN
+     C           RRN       CHAINSCRN3                9292
+     C           *IN92     IFEQ '0'
+     C           SEL       ANDEQ'X'
+    šC*
+     C           KEYPI1    CHAINSOEPIHL1             91
+     C  N91                DO
+     C                     MOVEL*BLANK    PIHLC#           lc ref #
+     C                     Z-ADD0         PIHLCC           lc appl cent
+     C                     Z-ADD0         PIHLCD           lc appl date
+     C                     Z-ADD0         PIHLEC           lc expiry cn
+     C                     Z-ADD0         PIHLED           lc expiry dt
+     C                     MOVEL*BLANK    PIHPST           paid status
+     C                     MOVEL*BLANK    PIHUID           updated by
+     C                     MOVELUSERID    PIHUID           updated by
+     C                     Z-ADDDATCEN    PIHUCN           updated cent
+     C                     Z-ADDDATCUR    PIHUDT           updated date
+     C                     Z-ADDTTIME     PIHUTM           updated time
+     C                     UPDATRSOEPIH                    upd soepih
+     C                     ENDDO                           n91
+    šC*
+     C                     ADD  PIHFTA    TOTPI            pi $ detach
+    šC*
+    šC** to write detached pi to arlcdt file
+    šC*
+     C                     Z-ADDINCUST    ALDCUS           customer #
+     C                     MOVEL*BLANK    ALDLCR           lc ref #
+     C                     MOVELINLCNO    ALDLCR           lc ref #
+     C                     Z-ADDPIHNUM    ALDPI            pi #
+     C                     Z-ADDPIHFTA    ALDDTA           detach amt
+     C                     Z-ADDUSERNO    ALDDTB           detach by
+     C                     Z-ADDDATCEN    ALDDTC           detach cent
+     C                     Z-ADDDATCUR    ALDDTD           detach date
+     C                     Z-ADDTTIME     ALDDTM           detach time
+     C                     WRITERARLCDT                    write arlcdt
+    šC*
+     C                     ENDIF                           *in92='0'
+     C                     ENDDO                           1 do savrrn
+    šC*
+    šC** to update arlcrd record
+    šC*
+     C           KEYPIH    SETLLARLCRD
+     C           KEYPIH    READEARLCRD                   90
+     C           *IN90     DOWEQ'0'
+    šC*
+     C**********           SUB  TOTPI     ALCLCA           lc amount
+     C                     MOVEL*BLANK    ALCUID           updated by
+     C                     MOVELUSERID    ALCUID           updated by
+     C                     Z-ADDDATCEN    ALCUCN           updated cent
+     C                     Z-ADDDATCUR    ALCUDT           updated date
+     C                     Z-ADDTTIME     ALCUTM           updated time
+     C                     UPDATRARLCRD                    upd arlcrd
+    šC*
+     C           KEYPIH    READEARLCRD                   90
+     C                     ENDDO                           *in90='0'
+    šC*
+     C                     GOTO END
+     C                     ENDDO                           kg
+    šC*
+    ˜C           END       TAG
+     C                     SETON                     LR
+     C                     RETRN
+    šC*
+    šC*****************************************************************
+    šC** ldsfle -- to load one page of subfile                       **
+    šC*****************************************************************
+     C           LDSFLE    BEGSR
+    šC*
+     C                     Z-ADDSAVRRN    RRN
+     C           1         DO   SCRNSZ
+    šC*
+     C                     SETOF                     55
+    ˜C           NXTPIH    TAG
+     C           KEYPIH    READESOEPIHL3                 55
+     C  N55                DO
+    šC*
+    šC** pi must be 'c'onfirmed (paid status)
+    šC*
+     C           PIHPST    IFNE 'C'
+     C                     GOTO NXTPIH                     next soepih
+     C                     ENDIF                           pihpst<>'c'
+    šC*
+    šC** pi must be 'c'ompleted (record status)
+    šC*
+     C           PIHSTS    IFNE 'C'
+     C                     GOTO NXTPIH                     next soepih
+     C                     ENDIF                           pihsts<>'c'
+    šC*
+    šC** to retrieve pi date
+    šC*
+     C                     Z-ADD0         PIDATE           pi date
+     C                     Z-ADD0         INPIDT  60       pi date
+     C                     CALL 'DATCHG'
+     C                     PARM PIHDAT    INDATE           in date
+     C                     PARM 'YMD'     INFORM           in format
+     C                     PARM 'SYS'     OTFORM           out format
+     C           INPIDT    PARM 0         OTDATE           out date
+     C                     PARM 0         OTCENT           out century
+    šC*
+     C                     CALL 'DAT505'
+     C                     PARM           PIHDCN           pi date
+     C                     PARM           INPIDT           pi date
+     C                     PARM 0         PIDATE           pi date
+    šC*
+     C                     MOVEL*BLANK    SEL              sel field
+    šC*
+     C  N51                SETON                     51
+     C                     ADD  1         RRN
+    šC*
+     C                     WRITESCRN3
+     C                     ENDDO                           n55
+     C  N55                ENDDO                           1 do scrnsz
+    šC*
+     C                     Z-ADDRRN       SFSTRT           sfl start
+     C                     Z-ADDRRN       SAVRRN
+    šC*
+     C                     ENDSR                           ldsfle
+    šC*****************************************************************
+    šC** newopt -- new selection option                              **
+    šC*****************************************************************
+     C           NEWOPT    BEGSR
+    šC*
+     C           KEYPIH    SETLLSOEPIHL3
+    šC*
+     C                     Z-ADD0         RRN     50
+     C                     Z-ADD0         SAVRRN  50
+     C                     SETON                     50
+     C                     WRITESCRN2
+     C                     SETOF                     505155
+    šC*
+     C                     EXSR LDSFLE                     load subfile
+     C                     Z-ADD1         SFSTRT           sfl start
+    šC*
+     C                     ENDSR                           newopt
+    šC*****************************************************************
+** ERR 89012345678901234567890123456789012345678901234567890
+              Customer no. must be entered.                 01
+              Invalid Customer no. entered.                 02
+        This Customer Account has been De-activated.        03
+           Local Currency Customer not allowed.             04
+            LC Reference no. must be entered.               05
+            LC must be in 'C'ompleted Status.               06
+      No Outstanding PIs can be detached from this LC.      07

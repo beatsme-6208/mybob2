@@ -1,0 +1,611 @@
+    H*****************************************************************
+    H* YAMAHA MUSIC (ASIA) PTE LTD, INFORMATION TECHNOLOGY DIVISION  *
+    H*---------------------------------------------------------------*
+    H*                    ACCOUNTS PAYABLE SYSTEM                    *
+    H*****************************************************************
+    H*  Program Name  :  AP0840                                      *
+    H*  Description   :  AP Auditor Confirmation Letter.             *
+    H*                   This program will extract the Vendor's      *
+    H*                   balances from APAGEF file which are         *
+    H*                   selected by the user to APCLET file.        *
+    H*                   APCLET file will then download to PC & will *
+    H*                   make use of MS-Word to merge with Text file *
+    H*                   in order to produce Confirmation Letters    *
+    H*                   for suppliers.                              *
+    H*  Written On    :  12 June 1996                                *
+    H*  Written By    :  Lee Lay Eng                                 *
+    H*****************************************************************
+    H*  Modified On   :  24/02/1999                                  *
+    H*  Modified By   :  Chua Ee Shan                                *
+    H*  Modification  :  to display/input dates in dd/mm/yyyy format;*
+    H*                :  to validate year range                      *
+    H*****************************************************************
+    H*  *IN21 - *IN22    Error Indicators                            *
+    H*  *IN91 - *IN99    Read Files                                  *
+    H*****************************************************************
+    F*===  File Specifications  =====================================*
+     FAP0840FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN4
+     FAPSUPP  IF  E           K        DISK
+     FWRKCUS  O   E           K        DISK
+     FLIMITS  O   F     512            DISK
+     FMENUCTL IF  E                    DISK                           UC
+    E*===  Array Specifications  ====================================*
+     E                    ERR     1  12 60               Error Messages
+     E                    MSG     1   4 30               Description
+    I*===  Input Specifications  ====================================*
+     I            DS
+     I                                        1   10XASCEN
+     I                                        2   70XASDAT
+     I                                        1   70XASDAY
+     I            DS
+     I                                        1   10XCURCN
+     I                                        2   70XCURDT
+     I                                        1   70XCURDY
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+    C*===  Calculation Specifications  ==============================*
+    C* Parameter Passed List
+     C           *ENTRY    PLIST
+     C                     PARM           CANCOD  8
+     C                     PARM           SEL1    1
+     C                     PARM           SEL2    1
+     C                     PARM           SEL3    1
+     C                     PARM           XMBR    8
+     C                     PARM           XFRVDR  6
+     C                     PARM           XTOVDR  6
+     C                     PARM           TYPVDR  1
+     C*
+    C*--------------  Initialization  -------------------------------*
+     C                     MOVE ' '       SEL1
+     C                     MOVE ' '       SEL2
+     C                     MOVE ' '       SEL3
+     C                     Z-ADD0         FRVDR
+     C                     Z-ADD0         TOVDR
+     C                     MOVE *BLANKS   XFRVDR
+     C                     MOVE *BLANKS   XTOVDR
+     C                     MOVE *BLANKS   TYPVDR
+     C                     Z-ADD0         OSAMT  112
+     C                     Z-ADD0         RRN     50
+     C                     Z-ADD0         CHKRRN  50
+     C                     Z-ADD0         SAVRRN  50
+     C                     Z-ADD0         CURCEN  10
+     C                     Z-ADD0         XCENT   10
+     C                     Z-ADD0         CURDAT  60
+     C                     Z-ADD0         INDATE  60
+     C                     Z-ADD0         OTDATE  60
+     C                     Z-ADD0         XDATE   60
+     C                     Z-ADD11        SCRNSZ  30
+     C                     Z-ADD0         XSEQ#
+     C                     MOVE *BLANKS   REPDAT  6
+     C*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              90
+     C                     CLOSEMENUCTL
+     C*
+ces--C                     Z-ADD0         SYSDAT
+ |   C                     CALL 'DATE10'
+ces--C                     PARM 0         SYSDAT
+     C*
+    C* Get default company number
+     C                     CALL 'GETCMP'
+     C                     PARM           XCMP#   30
+     C*
+    C* Get Current System Date
+     C                     CALL 'DATGET'
+     C                     PARM           QDATE   60
+     c*
+     C                     CALL 'DATCHG'
+     C                     PARM QDATE     INDATE
+     C                     PARM 'SYS'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C           CURDAT    PARM           OTDATE
+     C           CURCEN    PARM           OTCENT
+     C*
+     C                     Z-ADDCURCEN    XCURCN
+     C                     Z-ADDCURDAT    XCURDT
+     C*
+    C* Key Lists
+     C           KEYCAL    KLIST
+     C                     KFLD           XCMP#
+     C                     KFLD           XFISCN
+     C                     KFLD           XFISYR
+     C*
+    C*---------------------------------------------------------------*
+    C* Mainline Processing
+    C*---------------------------------------------------------------*
+    C*====================================*
+    C* Screen 1 - Selection Prompt Screen *
+    C*====================================*
+    C           START     TAG
+     C                     EXFMTSCRN1
+     C                     MOVE *BLANKS   ERROR
+     C                     MOVEA'0000'    *IN,21
+     C*
+    C*--------------  Cmd 01 = Return  ------------------------------*
+    -C   KA                DO
+   | C                     MOVE 'CANCEL  'CANCOD
+   | C                     GOTO END
+    -C                     ENDDO
+     C*
+    C*===== Validations =====*
+    C*-- As At Date keyed by user must be the last day of the Month.
+    -C**         ASDATE    IFEQ 0
+ces  C           XSDATE    IFEQ 0
+   | C                     SETON                     21
+   | C                     MOVELERR,1     ERROR
+   | C                     GOTO START
+    -C                     ENDIF
+     C*
+ces--C                     Z-ADD0         ASCENT  10
+ |   C                     Z-ADD0         ASDATE  60
+ |   C                     CALL 'DAT505'
+ |   C                     PARM 0         ASCENT
+ |   C                     PARM 0         ASDATE
+ces--C                     PARM           XSDATE
+     C*
+     C                     CALL 'IDATE'
+     C                     PARM           ASDATE
+     C                     PARM           ERRYN   1
+     C                     PARM 'SYS'     INFORM  3
+     C*
+    -C           ERRYN     IFEQ 'Y'
+   | C                     MOVELERR,2     ERROR
+   | C                     SETON                     21
+   | C                     GOTO START
+    -C                     ENDIF                           ERRYN = 'Y'
+     C*
+ces--C                     CALL 'DAT506'
+ |   C                     PARM           XSDATE
+ |   C                     PARM *BLANK    XERROR  1
+ |   C                     PARM *BLANK    ERRMSG 34
+ |   C           XERROR    IFEQ 'Y'
+ |   C                     MOVELERRMSG    ERROR
+ |   C                     SETON                     21
+ |   C                     GOTO START
+ces--C                     ENDIF                           xerror='y'
+     C*
+     C                     CALL 'DATCHG'
+     C                     PARM ASDATE    INDATE
+     C                     PARM 'SYS'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C           XDATE     PARM           OTDATE
+     C           XCENT     PARM           OTCENT  10
+     C*
+     C                     Z-ADDXCENT     XASCEN
+     C                     Z-ADDXDATE     XASDAT
+     C*
+    -C           XASDAY    IFGT XCURDY
+   | C                     MOVELERR,3     ERROR
+   | C                     SETON                     21
+   | C                     GOTO START
+    -C                     ENDIF                           XASDAY<XCURDY
+     C*
+    C*-- To get the Fiscal Year & Period of the input As At Date
+     C                     CALL 'GLPER'
+     C                     PARM           XCMP#
+     C                     PARM           XDATE            YYMMDD
+     C                     PARM           XFISCN  10
+     C                     PARM           XFISYR  20
+     C                     PARM           XFISPR  20
+     C                     PARM           CURLIT  3
+     C*
+    C*-- To get the End Date of the Fiscal Year & Period
+     C                     Z-ADD0         ENDDAT  60
+     C                     CALL 'GLPER'
+     C                     PARM           XCMP#
+     C                     PARM           ENDDAT           YYMMDD
+     C                     PARM           XFISCN  10
+     C                     PARM           XFISYR  20
+     C                     PARM           XFISPR  20
+     C                     PARM           CURLIT  3
+     C*
+    -C           XDATE     IFNE ENDDAT
+   | C                     SETON                     21
+   | C                     MOVELERR,4     ERROR
+   | C                     GOTO START
+    -C                     ENDIF
+     C*
+    C*-- To validate Audit Confirmation Letter By
+    -C           SEL1      IFNE 'X'
+   | C           SEL1      ANDNE' '
+   | C                     SETON                     22
+   | C                     MOVELERR,5     ERROR
+   | C                     GOTO START
+    -C                     ENDIF
+     C*
+    -C           SEL2      IFNE 'X'
+   | C           SEL2      ANDNE' '
+   | C                     SETON                     23
+   | C                     MOVELERR,5     ERROR
+   | C                     GOTO START
+    -C                     ENDIF
+     C*
+    -C           SEL3      IFNE 'X'
+   | C           SEL3      ANDNE' '
+   | C                     SETON                     24
+   | C                     MOVELERR,5     ERROR
+   | C                     GOTO START
+    -C                     ENDIF
+     C*
+    -C           SEL1      IFEQ 'X'
+   | C           SEL2      ANDEQ'X'
+   | C           SEL3      ANDEQ'X'
+   | C                     SETON                     2223
+   | C                     MOVELERR,6     ERROR
+   | C                     GOTO START
+    -C                     ENDIF
+     C*
+   --C           SEL1      IFEQ 'X'
+  | -C           SEL2      IFEQ 'X'
+  || C           SEL3      ANDEQ' '
+  || C                     SETON                     2223
+  || C                     MOVELERR,6     ERROR
+  || C                     GOTO START
+  | -C                     ENDIF
+  |  C*
+  | -C           SEL2      IFEQ ' '
+  || C           SEL3      ANDEQ'X'
+  || C                     SETON                     2224
+  || C                     MOVELERR,6     ERROR
+  || C                     GOTO START
+  | -C                     ENDIF
+   --C                     ENDIF
+     C*
+    -C           SEL2      IFEQ 'X'
+   | C           SEL3      ANDEQ'X'
+   | C                     SETON                     2324
+   | C                     MOVELERR,6     ERROR
+   | C                     GOTO START
+    -C                     ENDIF
+     C*
+    -C           SEL1      IFEQ ' '
+   | C           SEL2      ANDEQ' '
+   | C           SEL3      ANDEQ' '
+   | C                     SETON                     222324
+   | C                     MOVELERR,7     ERROR
+   | C                     GOTO START
+    -C                     ENDIF
+     C*
+     C  NKG                GOTO START
+     C*
+    C*--------------  Cmd 07 = Accept  ------------------------------*
+     C                     MOVE XDATE     REPDAT
+     C                     MOVEL*BLANKS   XMBR    8
+     C                     MOVEL'AG'      XMBR
+     C                     MOVE REPDAT    XMBR
+     C*
+     C                     CALL 'AP0841CL'
+     C                     PARM           XMBR
+     C                     PARM 'N'       ERRFLG  1
+     C*
+    -C           ERRFLG    IFEQ 'Y'
+   | C                     SETON                     21
+   | C                     MOVELERR,8     ERROR
+   | C                     GOTO START
+    -C                     ENDIF
+     C*
+    -C           SEL1      IFEQ 'X'
+   | C                     GOTO DSPLY2
+   | C                     ELSE
+   | C           SEL2      IFEQ 'X'
+   | C                     GOTO DSPLY3
+   | C                     ELSE
+   | C           SEL3      IFEQ 'X'
+   | C                     GOTO DSPLY4
+   | C                     ENDIF
+   | C                     ENDIF
+    -C                     ENDIF
+     C*
+    C*=============================*
+    C* Screen 2 - By Customer Type *
+    C*=============================*
+    C           DSPLY2    TAG
+     C                     EXFMTSCRN2
+     C                     MOVE *BLANKS   ERROR
+     C                     MOVEA'0000'    *IN,21
+     C*
+    C*--------------  Cmd 01 = Return  ------------------------------*
+     C   KA                GOTO START
+     C*
+    C*===== Validations =====*
+    C*-- Validate the Vendor Type field
+     C*
+     C                     MOVEL'ASTYPE'  TBLNAM
+     C*
+    -C           TYPVDR    IFEQ '?'
+   | C                     MOVEL*BLANKS   TBLVAL
+   | C                     CALL 'TBLF03'                    THE SEARCH
+   | C                     PARM           TBLNAM
+   | C                     PARM           TBLVAL
+   | C                     MOVELTBLVAL    TYPVDR
+    -C                     ENDIF
+     C*
+     C                     MOVEL*BLANKS   TYPDSC
+     C                     MOVE ' '       TBGOOD
+    -C           TYPVDR    IFEQ *BLANKS
+   | C                     MOVELMSG,1     TYPDSC
+   | C                     MOVE 'Y'       TBGOOD
+   |-C                     ELSE
+   | C                     MOVE *BLANK    TBLVAL            RESET
+   | C                     MOVELTYPVDR    TBLVAL            VALUES
+   | C                     CALL 'TBLF04'                    SEE IF
+   | C                     PARM           TBLNAM  6          VALUE IS
+   | C                     PARM           TBLVAL  6          GOOD
+   | C                     PARM           TBLDSC 35
+   | C                     PARM           TBGOOD  1
+   | C                     MOVELTBLDSC    TYPDSC
+    -C                     ENDIF
+     C*
+    -C           TBGOOD    IFNE 'Y'
+   | C                     MOVE ERR,9     ERROR
+   | C                     SETON                     21
+   | C                     GOTO DSPLY2
+    -C                     ENDIF                           *IN99
+     C*
+     C  NKG                GOTO DSPLY2
+     C*
+    C*--------------  Cmd 07 = Accept & Submit  ---------------------*
+     C                     Z-ADDOSAMT1    OSAMT
+     C                     EXCPTADDREC
+     C                     GOTO END
+     C*
+    C*=================================*
+    C* Screen 3 - By Vendor No. Ranges *
+    C*=================================*
+    C           DSPLY3    TAG
+     C                     EXFMTSCRN3
+     C                     MOVE *BLANKS   ERROR
+     C                     MOVEA'0000'    *IN,21
+     C*
+    C*--------------  Cmd 01 = Return  ------------------------------*
+     C   KA                GOTO START
+     C*
+    C*--------------  Cmd 03 = Vendor Search  -----------------------*
+    -C   KC                DO
+   | C                     MOVE ' '       TYPE    1
+   | C                     Z-ADD0         XAINUM  60
+   | C                     CALL 'AP0002CL'
+   | C                     PARM           TYPE
+   | C                     PARM           XAINUM
+   | C*
+   | C           XAINUM    IFNE 0
+   | C           XAINUM    CHAINAPSUPP               99
+   | C                     SELEC
+   | C           XFLD#     WHEQ 'FRVDR'
+   | C                     Z-ADDXAINUM    FRVDR
+   | C                     MOVEL*BLANKS   FRNAME
+   | C                     MOVELASNAME    FRNAME
+   | C           XFLD#     WHEQ 'TOVDR'
+   | C                     Z-ADDXAINUM    TOVDR
+   | C                     MOVEL*BLANKS   TONAME
+   | C                     MOVELASNAME    TONAME
+   | C                     ENDSL
+   | C                     ENDIF
+   | C*
+   | C                     GOTO DSPLY3
+    -C                     ENDDO
+     C*
+    C*===== Validations =====*
+    C*-- Validate the Customer No and the range
+   --C           FRVDR     IFNE 0
+  |  C           FRVDR     CHAINAPSUPP               99
+  | -C           *IN99     IFEQ '1'
+  || C                     MOVELERR,10    ERROR
+  || C                     SETON                     21
+  || C                     MOVEL*BLANKS   FRNAME
+  || C                     GOTO DSPLY3
+  ||-C                     ELSE
+  || C                     MOVELASNAME    FRNAME
+  | -C                     ENDIF                           *IN98
+   --C                     ENDIF                           FRVDR <> 0
+     C*
+   --C           TOVDR     IFNE 0
+  |  C           TOVDR     CHAINAPSUPP               99
+  | -C           *IN99     IFEQ '1'
+  || C                     MOVELERR,10    ERROR
+  || C                     SETON                     21
+  || C                     MOVEL*BLANKS   TONAME
+  || C                     GOTO DSPLY3
+  ||-C                     ELSE
+  || C                     MOVELASNAME    TONAME
+  | -C                     ENDIF                           *IN97
+  |  C*
+  |  C           FRVDR     COMP TOVDR                30
+  |  C   30                MOVELERR,11    ERROR
+  |  C   30                SETON                     2122
+  |--C                     ELSE
+  |  C                     MOVEL*BLANKS   TONAME
+   --C                     ENDIF                           TOVDR <> 0
+     C*
+   --C           FRVDR     IFEQ 0
+  | -C           TOVDR     IFEQ 0
+  || C                     MOVE MSG,2     FRNAME
+  ||-C                     ELSE
+  || C                     MOVE MSG,3     FRNAME
+  | -C                     ENDIF                           TOVDR = 0
+  |--C                     ELSE
+  | -C           TOVDR     IFEQ 0
+  || C                     MOVE MSG,4     TONAME
+  | -C                     ENDIF                           TOVDR = 0
+   --C                     ENDIF
+     C*
+     C  NKG                GOTO DSPLY3
+     C*
+    C*--------------  Cmd 07 = Accept & Submit  ---------------------*
+    -C           TOVDR     IFEQ 0
+   | C                     Z-ADD*HIVAL    TOVDR
+    -C                     ENDIF
+     C*
+     C                     MOVE FRVDR     XFRVDR
+     C                     MOVE TOVDR     XTOVDR
+     C*
+     C                     Z-ADDOSAMT2    OSAMT
+     C                     EXCPTADDREC
+     C                     GOTO END
+     C*
+    C*==================================*
+    C* Screen 4,5 & 6 - By Maunal Entry *
+    C*==================================*
+    C           DSPLY4    TAG
+     C                     EXSR LDBLNK
+    C           TAG04     TAG
+     C                     WRITESCRN6
+     C                     EXFMTSCRN5
+     C                     MOVE *BLANKS   ERROR
+     C                     MOVEA'0000'    *IN,21
+     C                     Z-ADDSFLLOC    SFSTRT
+     C*
+    C*--------------  Cmd 01 = Return  ------------------------------*
+     C   KA                GOTO START
+     C*
+    C*--------------  Cmd 03 = Vendor Search  -----------------------*
+   --C   KC                DO
+  |  C                     MOVE *BLANKS   XAINUM
+  |  C                     CALL 'AP0002CL'
+  |  C                     PARM ' '       TYPE
+  |  C                     PARM           XAINUM
+  |  C*
+  |  C           XAINUM    IFNE 0
+  |  C           XRRN      CHAINSCRN4                91
+  | -C  N91                DO
+  || C                     Z-ADDXAINUM    XVENDR
+  || C                     MOVEL*BLANKS   XNAME
+  || C                     MOVEL*BLANKS   XDESC
+  || C           XAINUM    CHAINRAPSUPP              99
+  || C  N99                MOVELASNAME    XNAME
+  || C  N99                EXSR GETDSC
+  || C                     UPDATSCRN4
+  | -C                     ENDDO
+  |  C                     ENDIF
+  |  C*
+  |  C                     GOTO TAG04
+  | -C                     ENDDO
+     C*
+    C*--------------  Rollup Key Activated, Load Next Page  ---------*
+    -C   03                DO
+   | C                     EXSR LDBLNK
+   | C                     GOTO TAG04
+    -C                     ENDDO                           03
+     C*
+  ---C           1         DO   SAVRRN    CHKRRN
+ |   C           CHKRRN    CHAINSCRN4                91
+ |   C                     MOVE *BLANKS   XNAME
+ |   C                     MOVE *BLANKS   XDESC
+ | --C           *IN91     IFEQ '0'
+ || -C           XVENDR    ANDNE0
+ ||| C           XVENDR    CHAINAPSUPP               99
+ ||| C           *IN99     IFEQ '1'
+ ||| C                     SETON                     22
+ ||| C                     MOVE ERR,10    ERROR
+ ||| C                     Z-ADDRRN       SFSTRT
+ ||| C                     UPDATSCRN4
+ ||| C                     GOTO TAG04
+ |||-C                     ELSE
+ ||| C                     EXSR GETDSC
+ ||| C                     MOVE *BLANKS   XNAME
+ ||| C                     MOVELASNAME    XNAME
+ || -C                     ENDIF                           *IN92 = '1'
+ | --C                     ENDIF                           *IN91=1/XCUST#<>0
+ |   C                     UPDATSCRN4
+  ---C                     ENDDO                           1 DO SAVRRN
+     C*
+     C  NKG                GOTO TAG04
+     C*
+    C*--------------  Cmd 07 = Accept & Submit  ---------------------*
+     C                     SETOF                     3091
+  ---C           1         DO   SAVRRN    CHKRRN
+ |   C           CHKRRN    CHAINSCRN4                91
+ | --C           *IN91     IFEQ '0'
+ || -C           XVENDR    IFNE 0
+ ||| C                     SETON                     30
+ ||| C                     GOTO SKIPLP
+ || -C                     ENDIF                           INTEXT = ' '
+ | --C                     ENDIF                           *IN98 = '0'
+  ---C                     ENDDO                           1 DO SAVRRN
+     C*
+    C           SKIPLP    TAG
+    -C           *IN30     IFEQ '0'
+   | C                     MOVELERR,12    ERROR
+   | C                     GOTO TAG04
+    -C                     ENDIF                           *IN30/10
+     C*
+     C                     SETOF                     91
+   --C           1         DO   SAVRRN    CHKRRN
+  |  C           CHKRRN    CHAINSCRN4                91
+  | -C           *IN91     IFEQ '0'
+  || C           XVENDR    ANDNE0
+  || C                     Z-ADDXVENDR    CSNUMB
+  || C                     MOVE ' '       FLAG
+  || C                     WRITERWRKCUS
+  | -C                     ENDIF                           XCUST# = ' '
+   --C                     ENDDO                           1 DO SAVRRN
+     C*
+     C                     Z-ADDOSAMT3    OSAMT
+     C                     EXCPTADDREC
+     C*
+    C           END       TAG
+     C                     SETON                     LR
+     C*
+    C*---------------------------------------------------------------*
+    C* Subroutine  : GETDSC                                          *
+    C* Description : To get the Vendor Type Description              *
+    C*---------------------------------------------------------------*
+     C           GETDSC    BEGSR
+     C*
+     C                     MOVEL'ASTYPE'  TBLNAM
+     C                     MOVELASTYPE    TBLVAL            VALUES
+     C*
+     C                     CALL 'TBLF04'                    SEE IF
+     C                     PARM           TBLNAM  6          VALUE IS
+     C                     PARM           TBLVAL  6          GOOD
+     C                     PARM           TBLDSC 35
+     C                     PARM           TBGOOD  1
+     C                     MOVELTBLDSC    XDESC
+     C*
+     C                     ENDSR
+    C*---------------------------------------------------------------*
+    C* Subroutine  : LDBLNK                                          *
+    C* Description : Load Blank data to subfile                      *
+    C*---------------------------------------------------------------*
+     C           LDBLNK    BEGSR
+     C*
+     C                     Z-ADDSAVRRN    RRN
+     C*
+    -C           1         DO   SCRNSZ
+   | C                     Z-ADD0         XVENDR
+   | C                     MOVEL*BLANKS   XNAME
+   | C                     MOVEL*BLANKS   XDESC
+   | C                     ADD  1         XSEQ#
+   | C                     ADD  1         RRN
+   | C  N51                SETON                     51
+   | C                     WRITESCRN4
+    -C                     ENDDO                           HLDRRN
+     C*
+    C           ENDSFL    TAG
+     C                     Z-ADDRRN       SFSTRT
+     C                     Z-ADDRRN       SAVRRN
+     C*
+     C                     ENDSR
+    O*****************************************************************
+    O*===  Output Specifications  ===================================*
+     OLIMITS  E                ADDREC
+     O                         OSAMT     11
+** Error Messages
+              As At Date cannot be blanks.                   1
+              Invalid As At Date entered.                    2
+   As At Date cannot be greater than Current System Date.    3
+        As At Date must be the last day of the month.        4
+              Only 'X' or ' ' is accepted.                   5
+            Only 1 of the Types is allowed.                  6
+             Must select one of the Types.                   7
+   Ageing File of the selected As At Date is not found.      8
+              Invalid Customer Type entered.                 9
+             Invalid Customer Number entered.               10
+          Invalid Customer Number Range entered.            11
+       There must be at least one A/C Number entered.       12
+** MSG
+***  All Vendor Types  ***                                   1
+***  All Vendors  ***                                        2
+***  From All Vendors  ***                                   3
+***  To All Vendors  ***                                     4

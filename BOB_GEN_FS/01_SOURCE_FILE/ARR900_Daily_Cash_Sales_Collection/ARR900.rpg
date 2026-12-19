@@ -1,0 +1,139 @@
+    šF**************************************************************
+    šF* CREATED  ON : 29/07/93                                     *
+    šF* PROGRAMMER  : NG YEN HING                                  *
+    šF* YAMAHA REQ  : E09008                                       *
+    šF* NOTES       : COD/LESS THAN 30 DAYS TERM COLLECTION/       *
+    šF*             : EXCEPTION REPORT                             *
+    šF**************************************************************
+    šF* Modified On  : 01/10/1998                                  *
+    šF* Modified By  : Chua Ee Shan                                *
+    šF* Modification : display/input dates in dd/mm/yyyy format;   *
+    šF*              : pass out century code of date desired to    *
+    šF*              : calling program;                            *
+    šF*              : to validate year range                      *
+    šF**************************************************************
+     FARR900FMCF  E                    WORKSTN
+     FMENUCTL IF  E                    DISK
+     FTBLSTR  IF  E           K        DISK
+     E*=====================================================================
+     E                    ERR     1   2 60               Error messages
+     E                    MSG     1   1 60
+     C*=====================================================================
+     C*   INITIAL PROCESSING
+     C*=====================================================================
+     C           *ENTRY    PLIST
+     C                     PARM           CANCOD  8
+ces  C                     PARM           NEWCEN  10
+     C                     PARM           NEWDAT  60
+     C                     PARM           INSTR#
+     C*
+     C           1         CHAINMENUCTL              99
+      *
+     C                     CALL 'DATGET'
+     C                     PARM           QDATE   60
+      *
+ces--C                     Z-ADD0         SYSDAT
+ |   C                     CALL 'DATE10'
+ces--C                     PARM 0         SYSDAT
+      *
+     C*=====================================================================
+     C*   MAINLINE PROCESSING
+     C*=====================================================================
+     C           START     TAG
+     C                     EXFMTSCRN1
+     C                     MOVE *BLANKS   ERROR
+     C                     SETOF                     2122
+     C*
+     C*----- Cmd 01 = End
+     C   KA                DO
+     C                     MOVE 'CANCEL  'CANCOD
+     C                     GOTO END
+     C                     END
+     C*
+     C*----- Cmd 03 = Store search
+     C   KC                DO
+     C                     CALL 'TBL009'
+     C                     PARM           INNUMB  30
+     C*
+     C           INNUMB    IFEQ 0
+     C                     GOTO START
+     C                     ENDIF
+     C*
+     C           INSTR#    IFNE 0
+     C                     Z-ADDINNUMB    INSTR#
+     C                     ENDIF
+     C*
+     C                     ENDDO
+     C*
+     C*----- Zero Date is okay!
+ces  C***        INDATE    IFEQ *ZEROS
+ces  C           XINDAT    IFEQ *ZEROS
+ces  C***                  Z-ADDQDATE     INDATE
+ces  C                     Z-ADDSYSDAT    XINDAT
+     C                     GOTO START
+     C                     END
+     C*
+     C*----- Check FROM DATE Validity
+     C*
+ces--C                     Z-ADD0         INCENT  10
+ |   C                     Z-ADD0         XXIND   60
+ |   C                     CALL 'DAT505'
+ |   C                     PARM 0         INCENT
+ |   C                     PARM 0         XXIND
+ces--C                     PARM           XINDAT
+     C*
+     C                     CALL 'IDATE'
+ces  C                     PARM XXIND     INDATE  60
+     C                     PARM           ERRYN   1
+     C                     PARM 'SYS'     FORMAT  3
+     C*
+     C           ERRYN     IFEQ 'Y'
+     C                     MOVELERR,1     ERROR
+     C                     SETON                     21
+     C                     GOTO START
+     C                     END
+     C*
+ces--C                     CALL 'DAT506'
+ |   C                     PARM           XINDAT
+ |   C                     PARM *BLANK    XERROR  1
+ |   C                     PARM *BLANK    ERRMSG 34
+ |   C           XERROR    IFEQ 'Y'
+ |   C                     MOVELERRMSG    ERROR
+ |   C                     SETON                     21
+ |   C                     GOTO START
+ces--C                     ENDIF
+     C*
+     C*---Validate the store entered and get description
+     C           INSTR#    IFNE *ZEROS
+     C           INSTR#    CHAINTBLSTR               99
+     C           *IN99     IFEQ '1'
+     C                     MOVE ERR,2     ERROR
+     C                     SETON                     22
+     C                     GOTO START
+     C                     ENDIF
+     C                     ENDIF
+     C*
+     C*   000 = all stores selected
+     C           INSTR#    IFEQ *ZEROS
+     C                     MOVEL*BLANKS   STRNAM
+     C                     MOVELMSG,1     STRNAM
+     C                     ENDIF
+     C*
+      *----- Cmd 07 = Accept  (Reformat the request date to YMD)
+     C  NKG                GOTO START
+      *
+     C                     CALL 'DATCHG'
+ces  C                     PARM XXIND     INDATE           In Date
+     C                     PARM 'SYS'     INFORM  3        Format In
+     C                     PARM 'YMD'     OTFORM  3        Format Out
+     C           NEWDAT    PARM           OUTDAT  60       Out Date
+ces  C           NEWCEN    PARM           OTCENT  10       Out CENTRY
+     C*
+     C           END       TAG
+     C                     SETON                     LR
+     C**********************************************************
+** ERR - ERROR MESSAGES TO BE DISPLAYED
+         The date is invalid - try again.                            01
+         The store entered is invalid - try again.                   02
+** MSG
+***  All Stores  ***                                         01

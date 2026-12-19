@@ -1,0 +1,405 @@
+    šH*****************************************************************
+     H** Program Name : ARR590                                       **
+    šH** Created On   : 23/02/2018                                   **
+    šH** Created By   : Chua Ee Shan                                 **
+    šH** Description  : Reinstate Discount Voucher                   **
+    šH*****************************************************************
+    šH** Modified On  : 07/09/2018                                   **
+    šH** Modified By  : Chua Ee Shan                                 **
+    šH** Modification : to add journal date entry                    **
+    šH*****************************************************************
+     FARR590FMCF  E                    WORKSTN
+     FARHOLD  O   E           K        DISK                      A
+     FARJRND  IF  E           K        DISK                      A
+     FARJRNH  UF  E           K        DISK
+     FGLCNTL  IF  E           K        DISK
+     FGSTAUD  O   E           K        DISK                      A
+     FGSTGLI  IF  E           K        DISK
+     FMENUCTL IF  E                    DISK                           UC
+     FMENUPRF IF  E           K        DISK                           UC
+     FOPTIONS UF  E           K        DISK                           UC
+    šE*****************************************************************
+     E                    DSC     1   4 29
+     E                    ERR     1   5 65               error messages
+    šI*****************************************************************
+     I            DS
+     I                                        1  130GSTACT
+     I                                        1   30GSTCMP
+     I                                        4  130GSTAC
+     I            DS
+     I                                        1   30GLMCMP
+     I                                        4   70GLMAC1
+     I                                        8  100GLMAC2
+     I                                       11  130GLMAC3
+     I                                        1  130JDTACT
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+     I           SDS
+     I                                      254 263 USERID
+    šC*****************************************************************
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+    šC*
+    šC** to retrieve current date
+    šC*
+     C                     Z-ADD0         SYSDAT           system date
+     C                     CALL 'DATE10'
+     C                     PARM 0         SYSDAT           system date
+    šC*
+     C                     Z-ADD0         CUYYMD  80       current yymd
+     C                     CALL 'DAT507'
+     C                     PARM SYSDAT    INDAT   80       in date
+     C                     PARM 'DMY'     INFORM  3        in format
+     C                     PARM 'YMD'     OTFORM  3        out format
+     C           CUYYMD    PARM 0         OUTDAT  80       out date
+    šC*
+     C                     Z-ADD0         CUCENT  10       current cent
+     C                     Z-ADD0         CUYMD   60       current ymd
+     C                     CALL 'DAT512'
+     C                     PARM 0         CUCENT           current cent
+     C                     PARM 0         CUYMD            current ymd
+     C                     PARM           CUYYMD           current yymd
+    šC*
+     C                     Z-ADD0         CUMDY   60
+     C                     CALL 'DATCHG'
+     C                     PARM CUYMD     INDATE  60
+     C                     PARM 'YMD'     INFORM
+     C                     PARM 'MDY'     OTFORM
+     C           CUMDY     PARM 0         OTDATE  60
+     C                     PARM 0         OTCENT  10
+    šC*
+    šC** to retrieve company no.
+    šC*
+     C                     Z-ADD0         GLCMP#
+     C                     READ GLCNTL                   99
+    šC*
+    šC** to retrieve user no.
+    šC*
+     C                     Z-ADD0         USERNO  50       user #
+     C                     OPEN MENUPRF
+     C           USERID    CHAINMENUPRF              99
+     C  N99                Z-ADDMENUSR    USERNO           user #
+     C                     CLOSEMENUPRF
+    šC*
+     C                     OPEN OPTIONS
+    šC*
+    šC** to retrieve default gst code
+    šC*
+     C                     MOVEL*BLANK    DFTGST  2        gst code
+     C           7503      CHAINOPTIONS              99
+     C  N99                MOVELCTLQAL    DFTGST           gst code
+    šC*
+    šC** to retrieve default cash discount code
+    šC*
+     C                     MOVEL*BLANK    DFTCDC  2        cash disc cd
+     C           9342      CHAINOPTIONS              99
+     C  N99                MOVELCTLQAL    DFTCDC           cash disc cd
+    šC*
+    šC*** to retrieve gst output account
+    šC*
+     C                     Z-ADD0         GSTACC 100
+     C           7505      CHAINOPTIONS             N99
+     C  N99                MOVELCTLQNV    GSTACC
+     C                     CLOSEOPTIONS
+    šC*
+     C                     Z-ADD0         GSTACT 130
+     C                     Z-ADDGLCMP#    GSTCMP  30
+     C                     Z-ADDGSTACC    GSTAC  100
+    šC*
+     C                     Z-ADD0         JRNO             journal #
+     C                     MOVEL*BLANK    JRDESC           journal desc
+     C                     Z-ADDSYSDAT    JRDMYY           journal dmyy
+    šC*
+    šC** screen one
+    šC*
+    ˜C           START     TAG
+     C                     EXFMTSCRN1
+     C                     MOVEA'00'      *IN,21
+     C                     MOVEL*BLANK    ERROR
+    šC*
+    šC** cmd 01 = return
+    šC*
+     C   KA                GOTO END
+    šC*
+    šC** cmd 03 = journal search
+    šC*
+     C   KC                DO
+     C                     CALL 'ARR852'
+     C                     PARM           INJRN#  80       journal #
+     C                     PARM 'A'       STATUS  1        status
+     C           INJRN#    IFNE 0
+     C                     Z-ADDINJRN#    JRNO             journal #
+     C                     MOVEL*BLANK    JRDESC           journal desc
+     C           JRNO      CHAINARJRNH               98
+     C                     ENDIF                           injrn#<>0
+     C                     ENDDO                           kc
+    šC*
+    šC** to validate journal no.
+    šC*
+     C           JRNO      IFEQ 0
+     C                     SETON                     21
+     C                     MOVELERR,1     ERROR
+     C                     MOVEL*BLANK    JRDESC           journal desc
+     C                     GOTO START
+    šC*
+     C                     ELSE                            jrno<>0
+    šC*
+     C                     MOVEL*BLANK    JRDESC           journal desc
+     C           JRNO      CHAINARJRNH               97
+     C   97                DO
+     C                     SETON                     21
+     C                     MOVELERR,2     ERROR
+     C                     GOTO START
+     C                     ENDDO                           97
+    šC*
+     C  N97                DO
+     C           JRDESC    IFNE DSC,1
+     C           JRDESC    ANDNEDSC,4
+     C                     SETON                     21
+     C                     MOVELERR,2     ERROR
+     C                     GOTO START
+     C                     ENDIF                           jrdesc<>dsc,1
+     C                     ENDDO                           n97
+    šC*
+     C                     Z-ADDJRTAMT    OJRAMT  92
+    šC*
+     C                     Z-ADDJRNO      XNUMBR
+     C                     MOVEL*BLANK    XALPHA
+     C                     CALL 'GETALP'
+     C                     PARM           XNUMBR 284       input
+     C                     PARM           XALPHA 30        output
+     C                     PARM 'L'       JUST    1        l/r justify
+     C                     MOVEL*BLANK    OJRNUM  8
+     C                     MOVELXALPHA    OJRNUM
+     C                     ENDIF                           jrno=0
+    šC*
+    šC** to validate journal date
+    šC*
+     C           JRDMYY    IFEQ 0
+     C                     SETON                     22
+     C                     MOVELERR,3     ERROR
+     C                     GOTO START
+    šC*
+     C                     ELSE                            jrdmyy<>0
+    šC*
+     C                     CALL 'DAT514'
+     C                     PARM JRDMYY    INDAT
+     C                     PARM *BLANK    ERRYN   1
+     C           ERRYN     IFEQ 'Y'
+     C                     SETON                     22
+     C                     MOVELERR,3     ERROR
+     C                     GOTO START
+     C                     ENDIF                           erryn='y'
+    šC*
+     C                     Z-ADD0         JRYYMD  80       journal yymd
+     C                     CALL 'DAT507'
+     C                     PARM JRDMYY    INDAT            in date
+     C                     PARM 'DMY'     INFORM           in format
+     C                     PARM 'YMD'     OTFORM           out format
+     C           JRYYMD    PARM 0         OUTDAT           out date
+    šC*
+     C           JRYYMD    IFGT CUYYMD
+     C                     SETON                     22
+     C                     MOVELERR,5     ERROR
+     C                     GOTO START
+     C                     ENDIF                           jryymd>cuyymd
+    šC*
+     C                     Z-ADD0         JRCEN   10       journal cent
+     C                     Z-ADD0         JRYMD   60       journal ymd
+     C                     CALL 'DAT512'
+     C                     PARM 0         JRCEN            journal cent
+     C                     PARM 0         JRYMD            journal ymd
+     C                     PARM           JRYYMD           journal yymd
+    šC*
+     C                     Z-ADD0         JRMDY   60
+     C                     CALL 'DATCHG'
+     C                     PARM JRYMD     INDATE
+     C                     PARM 'YMD'     INFORM
+     C                     PARM 'MDY'     OTFORM
+     C           JRMDY     PARM 0         OTDATE
+     C                     PARM 0         OTCENT
+    šC*
+     C                     CALL 'DATE02'
+     C                     PARM JRMDY     BEGDAT  60       begin date
+     C                     PARM CUMDY     ENDDAT  60       end date
+     C                     PARM 0         DIFDAT  60       in format
+     C                     PARM 0         DIFMON  40       months diff
+     C                     PARM 0         DIFDAY  60       days diff
+    šC*
+     C           DIFDAY    IFGT 3
+     C                     SETON                     22
+     C                     MOVELERR,4     ERROR
+     C                     GOTO START
+     C                     ENDIF                           difday>3
+     C                     ENDIF                           jrdmyy=0
+    šC*
+     C  NKG                GOTO START                      nkg
+    šC*
+    šC** cmd 07 = accept
+    šC*
+     C   KG                DO
+    šC*
+    šC** to get customer no. from old journal
+    šC*
+     C                     Z-ADD0         CUSTNO  90       customer #
+     C           JRNO      SETLLARJRND
+     C           JRNO      READEARJRND                   92
+     C           *IN92     DOWEQ'0'
+     C           JDCUS#    IFNE 0
+     C                     Z-ADDJDCUS#    CUSTNO           customer #
+     C                     ENDIF                           jdcus#<>0
+     C           JRNO      READEARJRND                   92
+     C                     ENDDO                           *in92='0'
+    šC*
+    šC** to get new journal no. & create arjrnh
+    šC*
+     C                     CALL 'ARR853'
+     C                     PARM           NJRNUM  80
+    šC*
+     C                     Z-ADDNJRNUM    XNUMBR           tech inv #
+     C                     MOVEL*BLANK    XALPHA           tech inv #
+     C                     CALL 'GETALP'
+     C                     PARM           XNUMBR           input
+     C                     PARM           XALPHA           output
+     C                     PARM 'L'       JUST             l/r justify
+     C                     MOVEL*BLANK    NJRNO
+     C                     MOVELXALPHA    NJRNO   8
+    šC*
+     C           NJRNUM    CHAINARJRNH               96
+     C  N96                DO
+     C                     Z-ADDJRCEN     JRCENT
+     C                     Z-ADDJRYMD     JRDATE
+     C                     MOVEL*BLANK    JRDESC
+     C           'REV DJ'  CAT  OJRNUM:0  JRDESC
+     C           JRDESC    CAT  DSC,2:1   JRDESC
+     C                     Z-ADDOJRAMT    JRTAMT
+     C                     Z-ADD10        JRDRSN
+     C                     MOVEL'I'       JREODF
+     C                     UPDATRARJRNH
+     C                     ENDDO                           n96
+    šC*
+     C                     CALL 'GETGST'
+     C                     PARM           DFTGST
+     C                     PARM           JRCENT
+     C                     PARM           JRDATE
+     C                     PARM           GSTRAT
+     C                     PARM           IVALID  1
+    šC*
+    šC** to create arjrnd
+    šC*
+     C           JRNO      SETLLARJRND
+     C           JRNO      READEARJRND                   95
+     C           *IN95     DOWEQ'0'
+    šC*
+     C                     Z-ADDNJRNUM    JRNUMB
+     C                     Z-ADDJRCENT    JDTCEN
+     C                     Z-ADDJRDATE    JDTDAT
+     C                     Z-SUBJDTAMT    JDTAMT
+     C                     MOVEL*BLANK    JDTDSC
+     C                     MOVELJRDESC    JDTDSC
+     C                     WRITERARJRND
+    šC*
+    šC** to create gstaud
+    šC*
+     C           JDTACT    IFEQ GSTACT
+     C                     Z-ADD34        GSTTXN
+     C                     MOVEL*BLANK    GSTTIO           gst type
+     C                     MOVEL*BLANK    GSTTYP           gst type
+     C           GSTTXN    CHAINGSTGLI               94
+     C  N94                MOVELGSTTIO    GSTTYP           gst type
+    šC*
+     C                     MOVEL*BLANK    GSTCDE           gst code
+     C                     MOVELDFTGST    GSTCDE           gst code
+     C                     Z-ADD0         GSTCDR           add csh disc
+     C                     Z-ADDCUSTNO    GSTCVN           customer #
+     C                     MOVEL*BLANK    GSTRA#           ra #
+     C                     Z-ADD0         GSTRAC           ra century
+     C                     Z-ADD0         GSTRAD           ra date
+     C                     MOVEL*BLANK    GSTINV           invoice #
+     C           'DJ'      CAT  NJRNO:0   GSTINV           invoice #
+     C                     Z-ADDJRCENT    GSTICT           invoice cent
+     C                     Z-ADDJRDATE    GSTIDT           invoice date
+     C                     MOVEL*BLANK    GSTREF           po/cntr #
+     C                     Z-ADD0         GSTRCT           po/cntr cent
+     C                     Z-ADD0         GSTRDT           po/cntr date
+     C                     MOVEL*BLANK    GSTDSC           desc
+     C           DSC,3     CAT  'DJ':1    GSTDSC           desc
+     C           GSTDSC    CAT  OJRNUM:0  GSTDSC           desc
+     C                     Z-SUBJDTAMT    GSTAMT           gst amt
+     C           OJRAMT    SUB  JDTAMT    GSTTAM           tot tax amt
+     C                     Z-SUBGSTTAM    GSTTAM           tot tax amt
+     C                     MOVEL*BLANK    GSTSTS           process sts
+     C                     Z-SUBOJRAMT    GSTTOT           gst tot $
+     C                     Z-ADD0         GSTADJ           gst adj amt
+     C                     Z-ADDGSTAMT    GSTTAX           gst tax amt
+     C                     Z-ADD0         GSPCEN           process cent
+     C                     Z-ADD0         GSPDAT           process date
+     C                     MOVEL*BLANK    GSPUSR           process by
+     C                     Z-ADD0         GSTDPT           dept #
+     C                     Z-ADD0         GSTSTR           store #
+     C                     Z-ADD0         GSTDPS           dep amt ap
+     C                     WRITERGSTAUD                    write gstaud
+     C                     ENDIF
+    šC*
+    šC** to create arhold
+    šC*
+     C           JDCUS#    IFNE 0
+     C                     Z-ADDNJRNUM    HVCONT           documt #
+     C                     MOVEL'J'       HVTYPE           documt type
+     C                     Z-ADDJDCUS#    HVCUST           customer #
+     C                     Z-ADDOJRAMT    HVBAL            unapplied $
+     C                     Z-ADDJRCENT    HVCENT           void century
+     C                     Z-ADDJRDATE    HVDATE           void date
+     C                     MOVEL*BLANK    HTRANS           applied y/n?
+     C                     Z-ADD0         HTCONT           applied doc#
+     C                     MOVEL*BLANK    HTTYPE           applied type
+     C                     Z-ADD0         HTCUST           applied cust
+     C                     Z-ADDOJRAMT    HTBAL            balance $
+     C                     Z-ADD0         HTCENT           applied cent
+     C                     Z-ADD0         HTDATE           applied date
+    šC*
+     C                     Z-ADD0         HVNUMB           arhold #
+     C                     OPEN OPTIONS
+     C           9309      CHAINOPTIONS              93
+     C  N93                DO
+     C                     MOVE CTLQNV    HVNUMB           arhold #
+     C                     ADD  1         HVNUMB           arhold #
+     C                     MOVE HVNUMB    CTLQNV           numeric val
+     C                     UPDATROPTIONS                   upd options
+     C                     ENDDO                           n93
+     C                     CLOSEOPTIONS
+    šC*
+     C                     MOVEL*BLANK    HVGSTC           gst code
+     C                     MOVEL'NA'      HVGSTC           gst code
+     C                     Z-ADD0         HVGSTR           gst rate
+     C                     Z-ADD0         HVGSTA           gst amount
+     C                     MOVEL*BLANK    HVCDCD           add csh code
+     C                     MOVELDFTCDC    HVCDCD           add csh code
+     C                     Z-ADD0         HVCDCR           add csh rate
+     C                     Z-ADDJDSLSP    HVSLSP           salesperson#
+     C                     WRITERARHOLD                    write arhold
+     C                     ENDIF
+    šC*
+     C           JRNO      READEARJRND                   95
+     C                     ENDDO                           *in95='0'
+    šC*
+     C                     GOTO END
+     C                     ENDDO                           kg
+    šC*
+    ˜C           END       TAG
+     C                     SETON                     LR
+     C                     RETRN
+    šC*
+    šC*****************************************************************
+** DSC 8901234567890123456789
+Rev Disc Voucher - Void SA
+DISC VOUCHER
+GST ADJ-VOUCHER DISC.
+Rev Disc Voucher - DI SLS RTN
+** ERR 8901234567890123456789012345678901234567890123456789012345
+                  Please enter AR Journal no.                    01
+                Invalid AR Journal no. entered.                  02
+               Invalid AR Journal Date entered.                  03
+AR Journal Date can only be back-dated 3 days from Current Date. 04
+       AR Journal Date cannot be greater than Current Date.      05

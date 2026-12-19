@@ -1,0 +1,367 @@
+     F**************************************************************
+     F*  JDA SOFTWARE SERVICES                                     *
+     F*                                                            *
+     F*  PROGRAM NAME : EVN620                                     *
+     F*  THIS PROGRAM WAS COPY FROM EVN540                         *
+     F*                                                            *
+     F*  PROGRAM USE  : FVE Event Detail Inquiry                   *
+    šF**++++++++++++++++++++++++++++++++++++++++++**++++++++++++++**
+     FEVN620FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN2
+     F                                        RRK   KSFILE SCRN5
+     F                                        RRX   KSFILE SCRN8
+     FMENUCTL IF  E                    DISK                           UC
+     FTBLSTR  IF  E           K        DISK
+     FFREEVH  IF  E           K        DISK
+     FFREEVD  IF  E           K        DISK
+     FFREEVS  IF  E           K        DISK
+     FFREEVP  IF  E           K        DISK
+     FARSLSP  IF  E           K        DISK
+     FINVDPT  IF  E           K        DISK
+     F*****************************************************************
+     E                    DSC     1   6 20               SELECTIONS
+     E*****************************************************************
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+     I                                    B 478 4790SFLLOK
+     I                                    B 578 5790SFLLOX
+     I            DS
+     I                                        1  30 DSTEXT
+     I                                       12  12 DSCDE
+     I                                       16  18 DSLOC
+     I                                       21  27 DSPR1
+     I                                       28  28 DSPR2
+     I                                       29  30 DSPR3
+     C*****************************************************************
+     C           *ENTRY    PLIST
+     C                     PARM           FVE#    80
+     C*
+     C                     Z-ADD6         SCRNSZ  30       SCREEN SIZE
+     C*
+     C           FVE#      IFNE 0
+     C                     Z-ADDFVE#      INFVE
+     C                     ELSE
+     C                     Z-ADD0         INFVE
+     C                     ENDIF
+     C*
+     C                     OPEN MENUCTL                    OPEN AND
+     C           1         CHAINMENUCTL              99    READ ONCE
+     C                     CLOSEMENUCTL                    ONLY-TITLES
+     C*
+    šC* Get the screen system date with the century inclusive
+     C                     CALL 'DATE10'
+     C                     PARM           SCDATE  80       With Century
+    šC*
+     C                     EXSR NEWOPT                     POSITION AT
+     C*                                                    BEG/FILE
+     C           START     TAG
+     C                     WRITESCRN3                      BOTTOM/SCRN
+     C                     EXFMTSCRN1                      SCRN1/CNTRL
+     C*
+     C                     Z-ADDSFLLOC    SFSTRT           START DISPLY
+     C*
+     C   KA                GOTO END                        CMD 01-END
+     C*
+     C*----- Cmd 03 = PWP search
+     C   KC                DO
+     C                     CALL 'EVN601'
+     C                     PARM INFVE     TMPFVE  80
+     C                     PARM 'YYYY'    INSTS   4
+     C                     PARM           NAME   40        SCREEN NAME
+     C*
+     C           TMPFVE    IFNE 0
+     C                     Z-ADDTMPFVE    INFVE
+     C                     SETON                     02
+     C                     END
+     C           TMPFVE    CABEQ0         START
+     C                     END
+     C*
+     C*-------------------------------------------------------
+     C* NEW SEARCH FIELD ENTERED?
+     C*
+     C* INDICATOR 02 - ONE OR MORE FIELDS ON SCRN1 CHANGED.
+     C*
+     C   02                DO                              02 = CHG ON SCR
+     C                     EXSR NEWOPT                     RESET FILE
+     C                     GOTO START
+     C                     END
+     C*
+     C  N51                GOTO START
+     C*
+     C*----- Cmd 05 = Display Location Involved
+     C   KE                EXSR DSPLOC
+     C*
+     C*
+     C*----- Cmd 04 = Display DPT Involved
+     C   KD                EXSR DSPDPT
+     C*
+     C*-------------------------------------------------------
+     C* ROLLUP KEY ACTIVATED, LOAD NEXT PAGE
+     C*
+     C* INDICATOR 03 MEANS THE ROLLUP KEY WAS PRESSED AND SUB-FILE
+     C* WAS FULL, THEREFORE, FILL UP ANOTHER SUBFILE PAGE.
+     C*
+     C   03                DO
+     C                     EXSR LDSFLE
+     C                     GOTO START
+     C                     END
+     C*
+     C*-------------------------------------------------------
+     C*
+     C                     GOTO START
+     C*
+     C           END       TAG
+     C                     SETON                     LR
+     C                     RETRN
+     C*****************************************************************
+     C* A NEW SELECTION OPTION WAS SPECIFIED SO GO AND REDISPLAY THE
+     C* SUBFILE
+     C*
+     C           NEWOPT    BEGSR
+     C*
+     C                     Z-ADD0         SCNSKU  60
+     C                     Z-ADD0         RRN     50
+     C                     Z-ADD0         CNTRRN  50
+     C                     Z-ADD0         SAVRRN  50
+     C                     Z-ADD0         CNTRR7  50
+     C                     SETON                     50    CLEAR SUBFILE
+     C                     WRITESCRN1
+     C                     SETOF                     505155
+     C                     SETOF                     18
+     C*
+     C*  GET THE NAME OF THE STARTING RECORD
+     C*
+     C                     MOVEL*BLANKS   INDSC
+     C*
+     C                     MOVEL*BLANK    APPNAM
+     C*
+     C           INFVE     CHAINFREEVH               21
+     C   21                MOVELDSC,3     INDSC
+     C   21                GOTO ENDOPT
+     C           *IN21     IFEQ '0'
+     C           FVESTS    IFEQ '1'
+     C                     MOVE 'OPEN   ' STATUS
+     C                     END
+     C           FVESTS    IFEQ '2'
+     C                     MOVE 'RELEASE' STATUS
+     C                     END
+     C           FVESTS    IFEQ '3'
+     C                     MOVE 'ACTIVE ' STATUS
+     C                     END
+     C*
+     C****** STATUS 4, NEWLY ADDED
+     C*
+     C                     ELSE
+     C                     MOVE 'ENDED  ' STATUS
+     C                     END
+     C*
+     C                     MOVELFVEDSC    INDSC
+     C                     Z-ADD0         USRJDA
+     C*
+     C           FVAPID    IFNE *BLANK
+     C*
+     C                     CALL 'GETUSR'
+IN   C                     PARM 'SLP'     USRGRP  3        USER GROUP
+IN   C                     PARM FVAPID    USR400 10        AS/400 ID
+IN   C                     PARM 'S'       MINLVL  1        MIN ACCESS LVL
+  OUTC                     PARM           USRJDA  50       JDA USER ID
+INOUTC                     PARM           USRLVL  1        USER ACCESS LVL
+IN   C                     PARM           TITLE  40
+INOUTC                     PARM           CANCO1  2
+     C*
+     C           USRJDA    IFNE *ZERO
+     C           USRJDA    CHAINARSLSP               94
+     C  N94                DO
+     C                     MOVELSPNAME    APPNAM
+     C                     ENDDO
+     C                     ENDIF
+     C*
+     C                     ENDIF
+     C*
+     C                     CALL 'DATCHG'
+     C                     PARM FVESDT    INDATE  60
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C                     PARM           OTDATE  60
+     C                     PARM           OTCENT  10
+     C*
+    šC* Reformat the event start date to include the century
+     C                     CALL 'DAT505'
+     C                     PARM           OTCENT
+     C                     PARM           OTDATE
+     C                     PARM 0         STRDTD  80       EvStrDate
+     C*
+     C                     CALL 'DATCHG'
+     C                     PARM FVEEDT    INDATE  60
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C                     PARM           OTDATE  60
+     C                     PARM           OTCENT  10
+     C*
+    šC* Reformat the event end date to include the century
+     C                     CALL 'DAT505'
+     C                     PARM           OTCENT
+     C                     PARM           OTDATE
+     C                     PARM 0         ENDDTD           EvEndDate
+     C*
+     C           INFVE     SETLLFREEVD
+     C*
+     C*    LOAD ONE PAGE OF SUBFILE
+     C*
+     C                     EXSR LDSFLE
+     C*
+     C           ENDOPT    ENDSR
+     C********************************************************************
+     C* LDSFLE - LOAD ONE PAGE OF SUBFILE.                               *
+     C********************************************************************
+     C           LDSFLE    BEGSR
+     C*
+     C                     Z-ADDSAVRRN    RRN
+     C                     Z-ADD0         CNTRRN
+     C*
+     C           READER    TAG
+     C*
+     C           INFVE     READEFREEVD                   55
+     C*
+     C  N55                DO
+     C*
+     C  N51                SETON                     51
+     C                     ADD  1         RRN
+     C                     ADD  1         CNTRRN
+     C*
+     C                     WRITESCRN2
+     C*
+     C           ENDSFL    TAG
+     C           CNTRRN    CABLTSCRNSZ    READER
+     C*
+     C                     END
+     C*
+     C                     Z-ADDRRN       SFSTRT
+     C                     Z-ADDRRN       SAVRRN
+     C*
+     C                     ENDSR
+     C*****************************************************************
+     C           DSPLOC    BEGSR
+     C*
+     C           INFVE     SETLLFREEVS
+     C                     SETON                     70
+     C                     WRITESCRN4
+     C                     MOVEA'000000'  *IN,70
+     C                     Z-ADD7         SCR5SZ  20
+     C                     Z-ADD0         SAVRRK  30
+     C                     EXSR LDSLOC
+     C                     Z-ADD1         SFSTRK
+     C*
+     C           SCR4      TAG
+     C                     EXFMTSCRN4
+     C                     Z-ADDSFLLOK    SFSTRK
+     C*
+     C   78                DO
+     C                     EXSR LDSLOC
+     C                     GOTO SCR4
+     C                     END
+     C*
+     C                     Z-ADD0         CNTRRN
+     C                     Z-ADDSAVRRK    SFSTRK
+     C                     Z-ADDRRK       SAVRRK
+     C                     Z-ADDRRK       SFSTRK
+     C  NKA                GOTO SCR4
+     C*
+     C           ENDDSP    ENDSR
+     C*****************************************************************
+     C           LDSLOC    BEGSR
+     C*
+     C                     Z-ADDSAVRRK    RRK     30
+     C                     Z-ADD0         CNTRRN
+     C                     Z-ADDRRK       SAVRRK
+     C                     Z-ADDRRK       SFSTRK
+     C*
+     C           LOPLOC    TAG
+     C           INFVE     READEFREEVS                   75
+     C*
+     C*   ALLOW DISPLAY OF SUBFILE IF AT LEAST 1 RECORD READ.
+     C*
+     C  N75                DO
+     C  N71                SETON                     71
+     C                     ADD  1         RRK
+     C                     ADD  1         CNTRRN
+     C                     MOVEL*BLANKS   DESCR
+     C           FVESTR    CHAINTBLSTR               99
+     C  N99                MOVELSTRNAM    DESCR
+     C  N99                MOVELSTRNAM    DESCR
+     C*
+     C                     WRITESCRN5
+     C*
+     C           CNTRRN    CABLTSCR5SZ    LOPLOC
+     C                     END
+     C*
+     C                     Z-ADDRRK       SAVRRK
+     C                     Z-ADDRRK       SFSTRK
+     C*
+     C                     ENDSR
+     C*****************************************************************
+     C           DSPDPT    BEGSR
+     C*
+     C           INFVE     SETLLFREEVP
+     C                     SETON                     70
+     C                     WRITESCRN7
+     C                     MOVEA'000000'  *IN,70
+     C                     Z-ADD7         SCR8SZ  20
+     C                     Z-ADD0         SAVRRX  30
+     C                     EXSR LDSDPT
+     C                     Z-ADD1         SFSTRK
+     C*
+     C           SCR7      TAG
+     C                     EXFMTSCRN7
+     C                     Z-ADDSFLLOX    SFSTRK
+     C*
+     C   78                DO
+     C                     EXSR LDSDPT
+     C                     GOTO SCR7
+     C                     END
+     C*
+     C                     Z-ADD0         CNTRRN
+     C                     Z-ADDSAVRRX    SFSTRK
+     C                     Z-ADDRRX       SAVRRX
+     C                     Z-ADDRRX       SFSTRK
+     C  NKA                GOTO SCR7
+     C*
+     C           ENDDPT    ENDSR
+     C*****************************************************************
+     C           LDSDPT    BEGSR
+     C*
+     C                     Z-ADDSAVRRX    RRX     30
+     C                     Z-ADD0         CNTRRN
+     C                     Z-ADDRRX       SAVRRX
+     C                     Z-ADDRRX       SFSTRK
+     C*
+     C           LOPDPT    TAG
+     C           INFVE     READEFREEVP                   75
+     C*
+     C*   ALLOW DISPLAY OF SUBFILE IF AT LEAST 1 RECORD READ.
+     C*
+     C  N75                DO
+     C  N71                SETON                     71
+     C                     ADD  1         RRX
+     C                     ADD  1         CNTRRN
+     C                     MOVEL*BLANKS   DPTDES
+     C           FVEDPT    CHAININVDPT               99
+     C  N99                MOVELDPTNAM    DPTDES
+     C*
+     C                     WRITESCRN8
+     C*
+     C           CNTRRN    CABLTSCR8SZ    LOPDPT
+     C                     END
+     C*
+     C                     Z-ADDRRX       SAVRRX
+     C                     Z-ADDRRX       SFSTRK
+     C*
+     C                     ENDSR
+     C*****************************************************************
+**
+Sorted By Sku# Order 01
+Sorted By Dept Order 02
+Invalid FVE Number   03
+   A = Chain Level   04
+   Z = Zone Level    05
+   S = Store Level   06

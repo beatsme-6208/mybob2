@@ -1,0 +1,294 @@
+     F**************************************************************
+     F*  JDA SOFTWARE SERVICES                                     *
+     F*                                                            *
+     F*  PROGRAM NAME : CHQ008                                     *
+     F*  PROGRAM USE  : CHECK RECONCILIATION INQUIRY               *
+     F*  WRITTEN BY   : ROBERT J. MURRAY                           *
+     F*  DATE WRITTEN : NOVEMBER 15, 1989.                         *
+     F*                                                            *
+     F**************************************************************
+     F* Modified On  : 24/03/1999                                  *
+     F* Modified By  : Chua Ee Shan                                *
+     F* Modification : to display dates in dd/mm/yyyy format       *
+     F**************************************************************
+     FCHQ008FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN2
+     FMENUCTL IF  E                    DISK                           UC
+     FAPBANK  IF  E           K        DISK
+     FAPCRECL2IF  E           K        DISK
+     FGLCNTL  IF  E           K        DISK
+     E                    MSG     1   3 60
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+     I            DS
+     I                                        1   40ACCT1
+     I                                        5   70ACCT2
+     I                                        8  100ACCT3
+     I                                        1  100ACCT#
+     C*****************************************************************
+     C                     Z-ADD0         ACCT#
+     C*----- KLISTS used in this program.
+     C           KEY01     KLIST
+     C                     KFLD           DEFCMP
+     C                     KFLD           ACCT1
+     C                     KFLD           ACCT2
+     C                     KFLD           ACCT3
+     C                     KFLD           TYPE
+     C                     KFLD           NUMBER
+     C*
+     C           KEY02     KLIST
+     C                     KFLD           DEFCMP
+     C                     KFLD           ACCT1
+     C                     KFLD           ACCT2
+     C                     KFLD           ACCT3
+     C                     KFLD           TYPE
+     C*
+     C           KEY03     KLIST
+     C                     KFLD           DEFCMP
+     C                     KFLD           ACCT1
+     C                     KFLD           ACCT2
+     C                     KFLD           ACCT3
+     C*
+     C           KEY04     KLIST
+     C                     KFLD           DEFCMP
+     C*
+     C           KEY05     KLIST
+     C                     KFLD           DEFCMP
+     C                     KFLD           ACCT#
+     C*
+     C                     Z-ADD7         SCRNSZ  30
+     C*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+     C*
+     C*
+     C*  GET DEFAULT COMPANY NUMBER - IF 999, ALLOW CHANGE TO FIELD
+     C*                               IF NOT 999, PROTECT FIELD
+     C*
+     C                     CALL 'GETCMP'
+     C                     PARM           MENCMP  30
+     C*
+     C           MENCMP    IFEQ 999
+     C                     Z-ADD0         DEFCMP
+     C                     SETOF                     41
+     C                     ELSE
+     C                     Z-ADDMENCMP    DEFCMP
+     C                     SETON                     41
+     C                     END
+     C*
+     C           DEFCMP    IFEQ 0
+     C                     Z-ADD001       DEFCMP
+     C                     END
+     C*
+     C           DEFCMP    CHAINGLCNTL               99
+     C*
+ces--C                     Z-ADD0         SYSDAT
+ |   C                     CALL 'DATE10'
+ces--C                     PARM 0         SYSDAT
+     C*
+     C                     EXSR NEWOPT
+     C*
+     C           START     TAG
+     C                     WRITESCRN3
+     C                     EXFMTSCRN1                      SCRN1
+     C                     MOVEA'000'     *IN,21
+     C                     MOVE *BLANKS   ERROR
+     C*
+     C   KA                GOTO END
+     C*
+     C*----- Account Number Search
+     C*
+     C   KC                DO
+     C                     MOVE DEFCMP    APCMPX  30
+     C                     MOVE ACCT#     APBK#X 100
+     C                     CALL 'AP0114'
+     C                     PARM           DEFCMP
+     C                     PARM           APBK#X
+     C           APBK#X    CABEQ0         START
+     C                     MOVE APBK#X    ACCT#
+     C                     END                             END KC DO
+     C*----- Field validations.
+     C*
+     C           DEFCMP    CHAINGLCNTL               99
+     C   99                DO
+     C                     SETON                     21
+     C                     MOVELMSG,1     ERROR
+     C                     GOTO START
+     C                     END
+     C*
+     C           ACCT#     IFNE 0
+     C           KEY05     CHAINAPBANK               99
+     C   99                DO
+     C                     SETON                     22
+     C                     MOVELMSG,2     ERROR
+     C                     GOTO START
+     C                     END
+     C                     END
+     C*
+     C           TYPE      IFNE ' '
+     C           TYPE      ANDNE'C'
+     C           TYPE      ANDNE'R'
+     C           TYPE      ANDNE'V'
+     C                     SETON                     23
+     C                     MOVE MSG,3     ERROR
+     C                     GOTO START
+     C                     END
+     C                     Z-ADDSFLLOC    SFSTRT
+     C*
+     C*-------------------------------------------------------
+     C* NEW SEARCH FIELD ENTERED?
+     C*
+     C   02                DO                              02 = CHG ON SCR
+     C                     EXSR NEWOPT
+     C                     GOTO START
+     C                     END
+     C*
+     C*-------------------------------------------------------
+     C* ROLLUP KEY ACTIVATED, LOAD NEXT PAGE
+     C*
+     C   03                DO
+     C                     EXSR LDSFLE
+     C                     GOTO START
+     C                     END
+     C*
+     C*-------------------------------------------------------
+     C* SEE IF THERE WAS A SELECTION (IF SUBFILE NOT EMPTY)
+     C*
+     C  N51                GOTO START                       NO DETAIL
+     C*                                                     RECORDS
+     C*----------------------------------------------------------------
+     C* PROCESS DETAIL RECORDS - FIND OUT IF ANY WERE SELECTED
+     C*
+     C                     SETOF                     99
+     C                     READCSCRN2                    99
+     C           *IN,99    DOWEQ'0'
+     C*
+     C                     READCSCRN2                    99
+     C                     END                             END DO 99
+     C*
+     C*-------------------------------------------------------
+     C*
+     C                     GOTO START
+     C*
+     C           END       TAG
+     C                     SETON                     LR
+     C*****************************************************************
+     C* A NEW SELECTION OPTION WAS SPECIFIED SO GO AND REDISPLAY THE
+     C* SUBFILE
+     C*
+     C           NEWOPT    BEGSR
+     C*
+     C                     MOVEA'0000'    *IN,30
+     C*
+     C           DEFCMP    IFNE 0
+     C           ACCT#     ANDEQ0
+     C           TYPE      ANDEQ*BLANKS
+     C           NUMBER    ANDEQ0
+     C                     SETON                     30
+     C                     MOVEA'000'     *IN,31
+     C                     GOTO LOWER
+     C                     END
+     C*
+     C           DEFCMP    IFNE 0
+     C           ACCT#     ANDNE0
+     C           TYPE      ANDEQ*BLANKS
+     C           NUMBER    ANDEQ0
+     C                     SETON                     31
+     C                     SETOF                     303233
+     C                     GOTO LOWER
+     C                     END
+     C*
+     C           DEFCMP    IFNE 0
+     C           ACCT#     ANDNE0
+     C           TYPE      ANDNE*BLANKS
+     C           NUMBER    ANDEQ0
+     C                     SETON                     32
+     C                     SETOF                     303133
+     C                     GOTO LOWER
+     C                     END
+     C*
+     C                     SETON                     33
+     C                     MOVEA'000'     *IN,30
+     C           LOWER     TAG
+     C*----- SETLL on APCRECL2 using the appropriate KLIST.
+     C   33      KEY01     SETLLAPCRECL2
+     C   32      KEY02     SETLLAPCRECL2
+     C   31      KEY03     SETLLAPCRECL2
+     C   30      KEY04     SETLLAPCRECL2
+     C*
+     C                     MOVE *ZEROS    RRN     50
+     C                     MOVE *ZEROS    SAVRRN  50
+     C                     SETON                     50
+     C                     WRITESCRN1
+     C                     SETOF                     505155
+     C                     EXSR LDSFLE
+     C*
+     C                     ENDSR
+     C********************************************************************
+     C* LDSFLE - LOAD ONE PAGE OF SUBFILE.                               *
+     C********************************************************************
+     C           LDSFLE    BEGSR
+     C*
+     C                     Z-ADDSAVRRN    RRN
+     C           1         DO   SCRNSZ
+     C*
+     C           READER     TAG
+     C                     SETOF                     55
+     C   33      KEY01     READEAPCRECL2                 55
+     C   32      KEY02     READEAPCRECL2                 55
+     C   31      KEY03     READEAPCRECL2                 55
+     C   30      KEY04     READEAPCRECL2                 55
+     C*
+     C           *LIKE     DEFN CHQDAT    INDATE
+     C           *LIKE     DEFN CHQDAT    OTDATE
+     C*
+     C                     CALL 'DATCHG'
+     C                     PARM CHQCDT    INDATE
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'SYS'     OTFORM  3
+     C           CHQCDT    PARM           OTDATE
+     C                     PARM           OTCENT  10
+     C*
+ces--C                     Z-ADD0         XHQCDT
+ |   C                     CALL 'DAT505'
+ |   C                     PARM           CHQCCN
+ |   C                     PARM           CHQCDT
+ces--C                     PARM 0         XHQCDT
+     C*
+     C                     CALL 'DATCHG'
+     C                     PARM CHQDAT    INDATE
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'SYS'     OTFORM  3
+     C           CHQDAT    PARM           OTDATE
+     C                     PARM           OTCENT  10
+     C*
+ces--C                     Z-ADD0         XHQDAT
+ |   C                     CALL 'DAT505'
+ |   C                     PARM           CHQCEN
+ |   C                     PARM           CHQDAT
+ces--C                     PARM 0         XHQDAT
+     C*
+     C****  COMPUTE THE AMOUNT DIFFERENCE  AS CLEARED AMOUNT MINUS
+     C**    THE CHECK AMOUNT .
+     C***
+     C           CLRAMT    SUB  CHQAMT    CHQDIF
+     C*
+     C  N55                DO
+     C*
+     C  N51                SETON                     51
+     C                     ADD  1         RRN
+     C*
+     C                     WRITESCRN2
+     C                     END
+     C  N55                END
+     C*
+     C                     Z-ADDRRN       SFSTRT
+     C                     Z-ADDRRN       SAVRRN
+     C*
+     C                     ENDSR
+     C*****************************************************************
+**
+      The company number you have entered is not valid.     01
+ The bank account number you have entered is not valid.     02
+      The type code must either be blank, C, R, or a V.     03

@@ -1,0 +1,844 @@
+    šH*****************************************************************
+     H** Program Name : SOE518                                       **
+    šH** Created On   : 22/09/2009                                   **
+    šH** Created By   : Chua Ee Shan                                 **
+    šH** Description  : Print SA & DI Details Listing PROMPT         **
+    šH*****************************************************************
+    šH** Modified On  : 13/12/2010                                   **
+    šH** Modified By  : Chua Ee Shan                                 **
+    šH** Modification : to add retrieve & save report format         **
+    šH*****************************************************************
+    šH** Modified On  : 18/04/2013                                   **
+    šH** Modified By  : Chua Ee Shan                                 **
+    šH** Modification : to remove validation that 'To Date' cannot > **
+    šH**              : current date                                 **
+    šH*****************************************************************
+    šH** Modified On  : 26/09/2013                                   **
+    šH** Modified By  : Chua Ee Shan                                 **
+    šH** Modification : to add option to print Outstanding SA only   **
+    šH*****************************************************************
+    šH** Modified On  : 24/07/2014                                   **
+    šH** Modified By  : Chua Ee Shan                                 **
+    šH** Modification : to add download in csv format                **
+    šH*****************************************************************
+    šH** Modified On  : 25/08/2014                                   **
+    šH** Modified By  : Chua Ee Shan                                 **
+    šH** Modification : to remove validation that 'From Date' cannot **
+    šH**              : > current date                               **
+    šH*****************************************************************
+    šH** Modified On  : 23/10/2014                                   **
+    šH** Modified By  : Chua Ee Shan                                 **
+    šH** Modification : to check user cannot choose to receive report**
+    šH**              : by email if no email address                 **
+    šH*****************************************************************
+     FSOE518FMCF  E                    WORKSTN
+     FGLCNTL  IF  E           K        DISK
+     FMENUCTL IF  E                    DISK                           UC
+     FMENUPRF IF  E           K        DISK
+     FSFMCAT  UF  E           K        DISK                      A
+     FSFMHDR  UF  E           K        DISK                      A
+     FSFMLOC  UF  E           K        DISK                      A
+     FSYSEMP  IF  E           K        DISK
+     FWRKDLC  UF  E           K        DISK                      A
+     FWRKDP   UF  E           K        DISK                      A
+    šE*****************************************************************
+     E                    AR         40  1               title array
+     E                    DSC     1   2 22               multi str/dept
+     E                    ERR     1  15 60               error messages
+     E                    OUT        40  1               title array
+     E                    TTL     1   1 40               report title
+    šI*****************************************************************
+    šI** user id
+     I           SDS
+     I                                      254 263 USERID
+    šC*****************************************************************
+     C           *ENTRY    PLIST
+     C                     PARM           SELSTR  1        all/mult str
+     C                     PARM           SELDPT  1        all/mult dpt
+     C                     PARM           DTSAFM  70       sa date from
+     C                     PARM           DTSATO  70       sa date to
+     C                     PARM           OSONLY           o/s sa only?
+     C                     PARM           RUNDTE           run at date
+     C                     PARM           RUNTIM           run at time
+     C                     PARM           CSVYN   1        download csv
+     C                     PARM           COMCOD  2        command code
+     C                     PARM           TITLE            report title
+    šC*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+    šC*
+    šC** to retrieve current date
+    šC*
+     C                     Z-ADD0         SYSDAT           current date
+     C                     CALL 'DATE10'
+     C                     PARM 0         SYSDAT           current date
+    šC*
+     C                     Z-ADD0         QDATE   60       current date
+     C                     CALL 'DATGET'
+     C                     PARM 0         QDATE            current date
+    šC*
+     C                     Z-ADD0         CURCEN  10       current cent
+     C                     Z-ADD0         CURYMD  60       current date
+     C                     CALL 'DATCHG'
+     C                     PARM QDATE     INDATE  60       in date
+     C                     PARM 'DMY'     INFORM  3        in format
+     C                     PARM 'YMD'     OTFORM  3        out format
+     C           CURYMD    PARM 0         OTDATE  60       out date
+     C           CURCEN    PARM 0         OTCENT  10       out century
+    šC*
+     C           CURCEN    MULT 1000000   CUYYMD  70       current date
+     C                     ADD  CURYMD    CUYYMD           current date
+    šC*
+    šC** to initialise program variables
+    šC*
+     C                     MOVEL'A'       SELSTR           all/mult str
+     C                     MOVELDSC,1     STRDSC           sel str desc
+     C                     MOVEL'A'       SELDPT           all/mult dpt
+     C                     MOVELDSC,1     DPTDSC           sel dpt desc
+     C                     Z-ADD0         SADTFM           sa date from
+     C                     Z-ADD0         SADTTO           sa date to
+     C                     MOVEL'N'       OSONLY           o/s sa only?
+     C                     MOVEL*BLANK    TITLE            report title
+     C                     Z-ADDSYSDAT    RUNDTE           run at date
+     C                     MOVEL'SOE518'  PROGNM  6        program name
+     C                     MOVEL'N'       CSVYN            download csv
+    šC*
+     C           KEYEMP    KLIST
+     C                     KFLD           GLCMP#           company #
+     C                     KFLD           MENUSR           user #
+    šC*
+     C           KEYSFM    KLIST
+     C                     KFLD           PROGNM           program name
+     C                     KFLD           REPTNM           report name
+    šC*
+    šC** to get company no.
+    šC*
+     C                     Z-ADD0         GLCMP#           company #
+     C                     READ GLCNTL                   99
+    šC*
+    šC** to get user no.
+    šC*
+     C                     Z-ADD0         MENUSR           user #
+     C           USERID    CHAINMENUPRF              99
+    šC*
+    ˜C           START     TAG
+     C                     EXFMTSCRN1
+     C                     MOVEL*BLANK    ERROR
+     C                     MOVEA'000000'  *IN,20
+    šC*
+    šC** cmd 01 = return
+    šC*
+     C   KA                DO
+     C                     MOVEL'KA'      COMCOD           command code
+     C                     GOTO END
+     C                     ENDDO                           ka
+    šC*
+    šC** cmd 03 = multiple store selection
+    šC*
+     C   KC                DO
+     C                     CALL 'INV870'
+     C                     PARM *BLANK    ANYSEL  1        any selectn?
+     C           ANYSEL    IFEQ 'Y'
+     C                     MOVEL'M'       SELSTR           all/mult str
+     C                     MOVEL*BLANK    STRDSC           sel str desc
+     C                     MOVELDSC,2     STRDSC           sel str desc
+     C                     ELSE                            anysel<>'y'
+     C                     MOVEL'A'       SELSTR           all/mult str
+     C                     MOVEL*BLANK    STRDSC           sel str desc
+     C                     MOVELDSC,1     STRDSC           sel str desc
+     C                     ENDIF                           anysel='y'
+     C                     ENDDO                           kc
+    šC*
+    šC** cmd 05 = multiple department selection
+    šC*
+     C   KE                DO
+     C                     CALL 'INV868'
+     C                     PARM           W0STR   30       store #
+     C                     PARM 'N'       UPDSTR  1        update str?
+     C                     PARM 4         TOGLVL  10       toggle level
+     C                     PARM 'Y'       CHKYN   1        check access
+     C                     PARM *BLANK    SELCOD  2        select code
+     C           SELCOD    IFNE 'KA'
+     C           SELCOD    IFNE 'KY'
+     C                     MOVEL'M'       SELDPT           all/mult dpt
+     C                     MOVEL*BLANK    DPTDSC           sel dpt desc
+     C                     MOVELDSC,2     DPTDSC           sel dpt desc
+     C                     ELSE                            selcod='ky'
+     C                     MOVEL'A'       SELDPT           all/mult dpt
+     C                     MOVEL*BLANK    DPTDSC           sel dpt desc
+     C                     MOVELDSC,1     DPTDSC           sel dpt desc
+     C                     ENDIF                           selcod<>'ky'
+     C                     ENDIF                           selcod<>'ka'
+     C                     ENDDO                           ke
+    šC*
+    šC** cmd 10 = retrieve report format
+    šC*
+     C   KJ                DO
+     C                     CALL 'SLS546'
+     C                     PARM           PROGNM           program name
+     C                     PARM           RPTNAM  8        report name
+     C           RPTNAM    IFNE *BLANK
+     C                     MOVEL*BLANK    REPTNM           report name
+     C                     MOVELRPTNAM    REPTNM           report name
+    šC*
+     C                     MOVEL*BLANK    REPTDS           report desc
+     C                     MOVEL*BLANK    TITLE            report title
+     C           KEYSFM    CHAINSFMHDR               98
+     C  N98                DO
+     C                     MOVELREPDSC    REPTDS           report desc
+     C                     MOVELREPTTL    TITLE            report title
+    šC*
+    šC** multiple stores
+    šC*
+     C           MLOC      IFEQ 'M'
+     C                     MOVEL'M'       SELSTR           all/mult str
+     C                     MOVEL*BLANK    STRDSC           sel str desc
+     C                     MOVELDSC,2     STRDSC           sel str desc
+     C                     EXSR GETSTR
+     C                     ELSE                            mloc<>'m'
+    šC*
+    šC** all stores
+    šC*
+     C           MLOC      IFEQ 'A'
+     C                     MOVEL'A'       SELSTR           all/mult str
+     C                     MOVEL*BLANK    STRDSC           sel str desc
+     C                     MOVELDSC,1     STRDSC           sel str desc
+     C                     ENDIF                           mloc='a'
+     C                     ENDIF                           mloc='m'
+    šC*
+    šC** multiple departments
+    šC*
+     C           MDPT      IFEQ 'M'
+     C                     MOVEL'M'       SELDPT           all/mult dpt
+     C                     MOVEL*BLANK    DPTDSC           sel dpt desc
+     C                     MOVELDSC,2     DPTDSC           sel dpt desc
+     C                     EXSR GETDPT
+     C                     ELSE                            mdpt<>'m'
+    šC*
+    šC** all departments
+    šC*
+     C           MDPT      IFEQ 'A'
+     C                     MOVEL'A'       SELDPT           all/mult dpt
+     C                     MOVEL*BLANK    DPTDSC           sel dpt desc
+     C                     MOVELDSC,1     DPTDSC           sel dpt desc
+     C                     ENDIF                           mdpt='a'
+     C                     ENDIF                           mdpt='m'
+    šC*
+    šC** to display 'sa from date'
+    šC*
+     C           REPFRD    DIV  100       SAFDM   40       sa from ddmm
+     C                     MVR            SAFYR   20       sa from yy
+     C                     Z-ADD0         SAFYY   40       sa from yyyy
+     C           SAFYR     IFLE 40
+     C                     Z-ADD2000      SAFYY            sa from yyyy
+     C                     ELSE                            safyr>40
+     C                     Z-ADD1900      SAFYY            sa from yyyy
+     C                     ENDIF                           safyr<=40
+    šC*
+     C                     ADD  SAFYR     SAFYY            sa from yyyy
+     C           SAFDM     MULT 10000     SADTFM           sa from dmyy
+     C                     ADD  SAFYY     SADTFM           sa from dmyy
+    šC*
+    šC** to display 'sa to date'
+    šC*
+     C           REPTOD    DIV  100       SATDM   40       sa to ddmm
+     C                     MVR            SATYR   20       sa to yy
+     C                     Z-ADD0         SATYY   40       sa to yyyy
+     C           SATYR     IFLE 40
+     C                     Z-ADD2000      SATYY            sa to yyyy
+     C                     ELSE                            satyr>40
+     C                     Z-ADD1900      SATYY            sa to yyyy
+     C                     ENDIF                           satyr<=40
+    šC*
+     C                     ADD  SATYR     SATYY            sa to yyyy
+     C           SATDM     MULT 10000     SADTTO           sa to dmyy
+     C                     ADD  SATYY     SADTTO           sa to dmyy
+    šC*
+     C                     GOTO START
+     C                     ENDDO                           n98
+     C                     ENDIF                           rptnam<>' '
+     C                     ENDDO                           kj
+    šC*
+    šC** to validate 'sa date from'
+    šC*
+     C           SADTFM    IFEQ 0
+     C                     SETON                     20
+     C                     MOVELERR,1     ERROR
+     C                     GOTO START
+    šC*
+     C                     ELSE                            sadtfm<>0
+    šC*
+     C                     Z-ADD0         SAFCEN  10       sa from cent
+     C                     Z-ADD0         SAFDMY  60       sa from dmy
+     C                     CALL 'DAT505'
+     C                     PARM 0         SAFCEN           sa from cent
+     C                     PARM 0         SAFDMY           sa from dmy
+     C                     PARM           SADTFM           sa from dmyy
+    šC*
+     C                     CALL 'IDATE'
+     C                     PARM           SAFDMY           sa from dmy
+     C                     PARM *BLANK    ERRYN   1        error y/n?
+     C                     PARM 'DMY'     INFORM           in format
+     C           ERRYN     IFEQ 'Y'
+     C                     SETON                     20
+     C                     MOVELERR,2     ERROR
+     C                     GOTO START
+     C                     ENDIF                           erryn='y'
+    šC*
+     C                     CALL 'DAT506'
+     C                     PARM           SADTFM           sa from dmyy
+     C                     PARM *BLANK    ERRFLG  1        error y/n?
+     C                     PARM *BLANK    ERRMSG 34        error msg
+     C           ERRFLG    IFEQ 'Y'
+     C                     SETON                     20
+     C                     MOVELERRMSG    ERROR
+     C                     GOTO START
+     C                     ENDIF                           errflg='y'
+    šC*
+     C                     Z-ADD0         SAFYMD  60       sa from ymd
+     C                     CALL 'DATCHG'
+     C                     PARM SAFDMY    INDATE           in date
+     C                     PARM 'DMY'     INFORM           in format
+     C                     PARM 'YMD'     OTFORM           out format
+     C           SAFYMD    PARM 0         OTDATE           out date
+     C                     PARM 0         OTCENT           out century
+    šC*
+     C           SAFCEN    MULT 1000000   DTSAFM           sa from cymd
+     C                     ADD  SAFYMD    DTSAFM           sa from cymd
+    šC*
+    šC** to validate 'sa date from' cannot > current date
+    šC*
+     C***        DTSAFM    IFGT CUYYMD
+     C***                  SETON                     20
+     C***                  MOVELERR,3     ERROR
+     C***                  GOTO START
+     C***                  ENDIF                           dtsafm>cuyymd
+     C                     ENDIF                           sadtfm=0
+    šC*
+    šC** to validate 'sa date to'
+    šC*
+     C           SADTTO    IFEQ 0
+     C                     SETON                     21
+     C                     MOVELERR,4     ERROR
+     C                     GOTO START
+    šC*
+     C                     ELSE                            sadtto<>0
+    šC*
+     C                     Z-ADD0         SATCEN  10       sa to cent
+     C                     Z-ADD0         SATDMY  60       sa to dmy
+     C                     CALL 'DAT505'
+     C                     PARM 0         SATCEN           sa to cent
+     C                     PARM 0         SATDMY           sa to dmy
+     C                     PARM           SADTTO           sa to dmyy
+    šC*
+     C                     CALL 'IDATE'
+     C                     PARM           SATDMY           sa to dmy
+     C                     PARM *BLANK    ERRYN            error y/n?
+     C                     PARM 'DMY'     INFORM           in format
+     C           ERRYN     IFEQ 'Y'
+     C                     SETON                     21
+     C                     MOVELERR,5     ERROR
+     C                     GOTO START
+     C                     ENDIF                           erryn='y'
+    šC*
+     C                     CALL 'DAT506'
+     C                     PARM           SADTTO           sa to dmyy
+     C                     PARM *BLANK    ERRFLG           error y/n?
+     C                     PARM *BLANK    ERRMSG           error msg
+     C           ERRFLG    IFEQ 'Y'
+     C                     SETON                     21
+     C                     MOVELERRMSG    ERROR
+     C                     GOTO START
+     C                     ENDIF                           errflg='y'
+    šC*
+     C                     Z-ADD0         SATYMD  60       sa to ymd
+     C                     CALL 'DATCHG'
+     C                     PARM SATDMY    INDATE           in date
+     C                     PARM 'DMY'     INFORM           in format
+     C                     PARM 'YMD'     OTFORM           out format
+     C           SATYMD    PARM 0         OTDATE           out date
+     C                     PARM 0         OTCENT           out century
+    šC*
+     C           SATCEN    MULT 1000000   DTSATO           sa to cymd
+     C                     ADD  SATYMD    DTSATO           sa to cymd
+    šC*
+    šC** to validate 'sa date to' cannot > current date
+    šC*
+     C***        DTSATO    IFGT CUYYMD
+     C***                  SETON                     21
+     C***                  MOVELERR,6     ERROR
+     C***                  GOTO START
+     C***                  ENDIF                           dtsato>cuyymd
+     C                     ENDIF                           sadtto=0
+    šC*
+    šC** to validate date range
+    šC*
+     C           DTSAFM    IFGT DTSATO
+     C                     SETON                     2021
+     C                     MOVELERR,7     ERROR
+     C                     GOTO START
+     C                     ENDIF                           dtsafm>dtsato
+    šC*
+    šC** to validate outstanding sa only
+    šC*
+     C           OSONLY    IFNE 'Y'
+     C           OSONLY    ANDNE'N'
+     C                     SETON                     24
+     C                     MOVELERR,14    ERROR
+     C                     GOTO START
+     C                     ENDIF                           osonly<>y&n
+    šC*
+    šC** to validate download in csv format
+    šC*
+     C           CSVYN     IFNE 'Y'
+     C           CSVYN     ANDNE'N'
+     C                     SETON                     25
+     C                     MOVELERR,14    ERROR
+     C                     GOTO START
+     C                     ENDIF                           csvyn<>y&n
+    šC*
+     C                     MOVEL*BLANK    EMPMAL           email addr
+     C           CSVYN     IFEQ 'Y'
+     C           KEYEMP    CHAINSYSEMP               89
+     C           EMPMAL    IFEQ *BLANK
+     C                     SETON                     25
+     C                     MOVELERR,15    ERROR
+     C                     GOTO START
+     C                     ENDIF                           empmal=' '
+     C                     ENDIF                           csvyn='y'
+    šC*
+    šC** cmd 11 = save report format
+    šC*
+     C   KK                EXSR SAVRPT                     save rpt fmt
+    šC*
+     C           RUNDTE    IFEQ 0
+     C           RUNTIM    ANDEQ0
+     C                     GOTO SKIP                       skip check
+     C                     ENDIF                           rundte=0
+    šC*
+    šC** to validate 'run at date'
+    šC*
+     C           RUNDTE    IFEQ 0
+     C                     SETON                     22
+     C                     MOVELERR,8     ERROR
+     C                     GOTO START
+    šC*
+     C                     ELSE                            rundte<>0
+    šC*
+     C                     Z-ADD0         RUNCEN  10       run at cent
+     C                     Z-ADD0         RUNDMY  60       run at dmy
+     C                     CALL 'DAT505'
+     C                     PARM 0         RUNCEN           run at cent
+     C                     PARM 0         RUNDMY           run at dmy
+     C                     PARM           RUNDTE           run at dmyy
+    šC*
+     C                     CALL 'IDATE'
+     C                     PARM           RUNDMY           run at dmy
+     C                     PARM *BLANK    ERRYN            error y/n?
+     C                     PARM 'DMY'     INFORM           in format
+     C           ERRYN     IFEQ 'Y'
+     C                     SETON                     22
+     C                     MOVELERR,8     ERROR
+     C                     GOTO START
+     C                     ENDIF                           erryn='y'
+    šC*
+     C                     Z-ADD0         RUNYMD  60       run at ymd
+     C                     CALL 'DATCHG'
+     C                     PARM RUNDMY    INDATE           in date
+     C                     PARM 'DMY'     INFORM           in format
+     C                     PARM 'YMD'     OTFORM           out format
+     C           RUNYMD    PARM           OTDATE           out date
+     C                     PARM           OTCENT           out century
+    šC*
+     C           RUNCEN    MULT 1000000   RUYYMD  70       run at cymd
+     C                     ADD  RUNYMD    RUYYMD           run at cymd
+    šC*
+    šC** to validate 'run at date' cannot < current date
+    šC*
+     C           RUYYMD    IFLT CUYYMD
+     C                     SETON                     22
+     C                     MOVELERR,9     ERROR
+     C                     GOTO START
+     C                     ENDIF                           ruyymd<cuyymd
+     C                     ENDIF                           rundte=0
+    šC*
+    šC** to validate 'run at time'
+    šC*
+     C           RUNTIM    IFEQ 0
+     C                     SETON                     23
+     C                     MOVELERR,10    ERROR
+     C                     GOTO START
+     C                     ENDIF                           runtim=0
+    šC*
+     C           RUNTIM    IFLT 0
+     C           RUNTIM    ORGT 235959
+     C                     SETON                     23
+     C                     MOVELERR,11    ERROR
+     C                     GOTO START
+     C                     ENDIF                           runtim<0
+    šC*
+     C           RUNTIM    DIV  100       RUNMIN  20       run at mins
+     C                     Z-ADDRUNTIM    RUNSEC  20       run at secs
+    šC*
+     C           RUNMIN    IFGT 59
+     C                     SETON                     23
+     C                     MOVELERR,11    ERROR
+     C                     GOTO START
+     C                     ENDIF                           runmin>59
+    šC*
+     C           RUNSEC    IFGT 59
+     C                     SETON                     23
+     C                     MOVELERR,11    ERROR
+     C                     GOTO START
+     C                     ENDIF                           runsec>59
+    šC*
+    šC** to validate 'run at time' cannot > current time
+    šC*
+     C                     TIME           CURTIM  60       current time
+     C           RUYYMD    IFEQ CUYYMD
+     C           RUNTIM    ANDLTCURTIM
+     C                     SETON                     23
+     C                     MOVELERR,11    ERROR
+     C                     GOTO START
+     C                     ENDIF                           ruyymd=cuyymd
+    šC*
+    ˜C           SKIP      TAG
+    šC*
+     C  NKG                GOTO START                      nkg
+    šC*
+    šC** cmd 07 = accept
+    šC*
+     C   KG                DO
+     C           TITLE     IFEQ *BLANK
+     C                     MOVELTTL,1     TITLE            report title
+     C                     ELSE                            title<>' '
+     C                     EXSR CNTTTL                     centre title
+     C                     ENDIF                           title=' '
+    šC*
+     C                     MOVEL'KG'      COMCOD           command code
+     C                     GOTO END
+     C                     ENDDO                           kg
+    šC*
+    ˜C           END       TAG
+     C                     SETON                     LR
+    šC*
+    šC*****************************************************************
+    šC** cntttl - to centralise report title                         **
+    šC*****************************************************************
+     C           CNTTTL    BEGSR
+    šC*
+     C                     MOVEATITLE     AR               title array
+     C                     Z-ADD41        X       20       counter
+     C                     MOVEL*BLANK    OUT              title array
+    šC*
+    ˜C           BLOOP     TAG
+     C                     SUB  1         X                counter
+     C           AR,X      CABEQ' '       BLOOP
+    šC*
+     C           40        SUB  X         X                counter
+     C                     DIV  2         X                counter
+    šC*
+     C                     Z-ADD0         Y       20       counter
+    šC*
+     C           X         DOUEQ40
+     C                     ADD  1         Y                counter
+     C                     ADD  1         X                counter
+     C                     MOVE AR,Y      OUT,X            title array
+     C                     ENDDO                           x doueq 40
+    šC*
+     C                     MOVEAOUT       TITLE            report title
+    šC*
+     C                     ENDSR                           cntttl
+    šC*****************************************************************
+    šC** deldpt - to delete sfmcat                                   **
+    šC*****************************************************************
+     C           DELDPT    BEGSR
+    šC*
+     C           KEYSFM    SETLLSFMCAT
+     C           KEYSFM    READESFMCAT                   94
+     C           *IN94     DOWEQ'0'
+     C                     DELETRSFMCAT                    del sfmcat
+     C           KEYSFM    READESFMCAT                   94
+     C                     ENDDO                           *in94='0'
+    šC*
+     C                     ENDSR                           deldpt
+    šC*****************************************************************
+    šC** delstr - to delete sfmloc                                   **
+    šC*****************************************************************
+     C           DELSTR    BEGSR
+    šC*
+     C           KEYSFM    SETLLSFMLOC
+     C           KEYSFM    READESFMLOC                   93
+     C           *IN93     DOWEQ'0'
+     C                     DELETRSFMLOC                    del sfmloc
+     C           KEYSFM    READESFMLOC                   93
+     C                     ENDDO                           *in93='0'
+    šC*
+     C                     ENDSR                           delstr
+    šC*****************************************************************
+    šC** getdpt - to write wrkdp                                     **
+    šC*****************************************************************
+     C           GETDPT    BEGSR
+    šC*
+     C           *LOVAL    SETLLWRKDP
+     C                     READ WRKDP                    96
+     C           *IN96     DOWEQ'0'
+     C                     DELETRWRKDP                     del wrkdp
+     C                     READ WRKDP                    96
+     C                     ENDDO                           *in96='0'
+    šC*
+     C           KEYSFM    SETLLSFMCAT
+     C           KEYSFM    READESFMCAT                   96
+     C           *IN96     DOWEQ'0'
+     C                     Z-ADDREPDPT    IDEPT            dept #
+     C                     Z-ADDREPSDP    ISDEPT           sub-dept #
+     C                     Z-ADDREPCLS    ICLAS            class #
+     C                     Z-ADDREPSCL    ISCLAS           sub-class #
+     C                     WRITERWRKDP                     write wrkdp
+     C           KEYSFM    READESFMCAT                   96
+     C                     ENDDO                           *in96='0'
+    šC*
+     C                     ENDSR                           getdpt
+    šC*****************************************************************
+    šC** getstr - to write wrkdlc                                    **
+    šC*****************************************************************
+     C           GETSTR    BEGSR
+    šC*
+     C           *LOVAL    SETLLWRKDLC
+     C                     READ WRKDLC                   97
+     C           *IN97     DOWEQ'0'
+     C                     DELETRWRKDLC                    del wrkdlc
+     C                     READ WRKDLC                   97
+     C                     ENDDO                           *in97='0'
+    šC*
+     C           KEYSFM    SETLLSFMLOC
+     C           KEYSFM    READESFMLOC                   97
+     C           *IN97     DOWEQ'0'
+     C                     Z-ADDREPSTR    WSTORE           store #
+     C                     WRITERWRKDLC                    write wrkdlc
+     C           KEYSFM    READESFMLOC                   97
+     C                     ENDDO
+    šC*
+     C                     ENDSR                           getstr
+    šC*****************************************************************
+    šC** savrpt - to save report selections                          **
+    šC*****************************************************************
+     C           SAVRPT    BEGSR
+    šC*
+    ˜C           SCR2      TAG
+     C                     SETOF                     10
+    šC*
+    ˜C           SCR2A     TAG
+     C                     EXFMTSCRN2
+     C                     MOVEL*BLANK    ERROR
+    šC*
+    šC** cmd 01 = return
+    šC*
+     C   KA                GOTO START
+    šC*
+    šC** cmd 03 = report format search
+    šC*
+     C   KCN10             DO
+     C                     CALL 'SLS546'
+     C                     PARM           PROGNM           program name
+     C                     PARM           RPTNAM           report name
+     C           RPTNAM    IFNE *BLANK
+     C                     MOVEL*BLANK    REPTNM           report name
+     C                     MOVELRPTNAM    REPTNM           report name
+    šC*
+     C                     MOVEL*BLANK    REPTDS           report desc
+     C           KEYSFM    CHAINSFMHDR               98
+     C  N98                MOVELREPDSC    REPTDS           report desc
+     C                     ENDIF                           rptnam<>' '
+     C                     ENDDO                           kc n10
+    šC*
+    šC** cmd 20 = replace report format
+    šC*
+     C   KU 10             DO
+     C                     SETOF                     10
+     C                     EXSR WRTHDR                     write sfmhdr
+     C                     EXSR WRTDPT                     write sfmcat
+     C                     EXSR WRTSTR                     write sfmloc
+     C                     GOTO START
+     C                     ENDDO                           ku 10
+    šC*
+    šC** cmd 24 = delete report format
+    šC*
+     C   KY                DO
+    šC*
+    šC** to validate report name
+    šC*
+     C           REPTNM    IFEQ *BLANK
+     C                     SETOF                     10
+     C                     MOVELERR,13    ERROR
+     C                     GOTO SCR2
+    šC*
+     C                     ELSE                            reptnm<>' '
+    šC*
+     C           KEYSFM    CHAINSFMHDR               91
+     C   91                SETOF                     10
+     C                     ENDIF                           reptnm=' '
+    šC*
+    šC** to delete sfmhdr / sfmcat / sfmloc
+    šC*
+     C           KEYSFM    CHAINSFMHDR               90
+     C  N90                DELETRSFMHDR                    del sfmhdr
+    šC*
+     C                     EXSR DELDPT                     del sfmcat
+     C                     EXSR DELSTR                     del sfmloc
+    šC*
+     C                     MOVEL*BLANK    REPTNM           report name
+     C                     MOVEL*BLANK    REPTDS           report desc
+     C                     GOTO START
+     C                     ENDDO                           ky
+    šC*
+     C  N10                DO
+    šC*
+    šC** to validate report name
+    šC*
+     C           REPTNM    IFEQ *BLANK
+     C                     MOVELERR,13    ERROR
+     C                     GOTO SCR2
+     C                     ENDIF                           reptnm=' '
+    šC*
+     C           KEYSFM    CHAINSFMHDR               95
+     C  N95                DO
+     C           REPTDS    IFEQ *BLANK
+     C                     MOVELREPDSC    REPTDS           report desc
+     C                     ENDIF                           reptds=' '
+    šC*
+     C                     SETON                     10
+     C                     MOVELERR,12    ERROR
+     C                     GOTO SCR2A
+     C                     ENDDO                           n95
+     C                     ENDDO                           n10
+    šC*
+     C  NKG                GOTO SCR2                       nkg
+    šC*
+    šC** cmd 07 = accept
+    šC*
+     C                     EXSR WRTHDR                     write sfmhdr
+     C                     EXSR WRTDPT                     write sfmcat
+     C                     EXSR WRTSTR                     write sfmloc
+     C                     GOTO START
+    šC*
+     C                     ENDSR                           savrpt
+    šC*****************************************************************
+    šC** wrtdpt - to write sfmcat                                    **
+    šC*****************************************************************
+     C           WRTDPT    BEGSR
+    šC*
+     C                     EXSR DELDPT                     del sfmcat
+    šC*
+     C           *LOVAL    SETLLWRKDP
+     C                     READ WRKDP                    94
+     C           *IN94     DOWEQ'0'
+     C                     MOVEL*BLANK    REPNUM           program #
+     C                     MOVELPROGNM    REPNUM           program #
+     C                     MOVEL*BLANK    REPNAM           report name
+     C                     MOVELREPTNM    REPNAM           report name
+     C                     Z-ADDIDEPT     REPDPT           dept #
+     C                     Z-ADDISDEPT    REPSDP           sub-dept #
+     C                     Z-ADDICLAS     REPCLS           class #
+     C                     Z-ADDISCLAS    REPSCL           sub-class #
+     C                     WRITERSFMCAT                    write sfmcat
+     C                     READ WRKDP                    94
+     C                     ENDDO                           *in94='0'
+    šC*
+     C                     ENDSR                           wrtdpt
+    šC*****************************************************************
+    šC** wrthdr - to write sfmhdr                                    **
+    šC*****************************************************************
+     C           WRTHDR    BEGSR
+    šC*
+     C           KEYSFM    CHAINSFMHDR               92
+     C  N92                DELETRSFMHDR                    del sfmhdr
+    šC*
+     C                     MOVEL*BLANK    REPNUM           program #
+     C                     MOVELPROGNM    REPNUM           program #
+     C                     MOVEL*BLANK    REPNAM           report name
+     C                     MOVELREPTNM    REPNAM           report name
+     C                     MOVEL*BLANK    REPDSC           report desc
+     C                     MOVELREPTDS    REPDSC           report desc
+     C                     MOVEL*BLANK    REPTTL           report title
+     C                     MOVELTITLE     REPTTL           report title
+     C                     MOVEL'S'       LOCLVL           store level
+     C                     MOVELSELSTR    MLOC             all/mult str
+     C                     MOVEL*BLANK    CUSLVL           cust type
+     C                     MOVEL*BLANK    MCUST            multi cust
+     C                     MOVEL*BLANK    MSKU             multi sku
+     C                     MOVELSELDPT    MDPT             all/mult dpt
+     C                     MOVEL*BLANK    REPS01           summary sku
+     C                     MOVEL*BLANK    REPS02           summary scls
+     C                     MOVEL*BLANK    REPS03           summary cls
+     C                     MOVEL*BLANK    REPS04           summary sdpt
+     C                     MOVEL*BLANK    REPS05           summary dept
+     C                     MOVEL*BLANK    REPT01           sub at scls
+     C                     MOVEL*BLANK    REPT02           sub at class
+     C                     MOVEL*BLANK    REPT03           sub at sdept
+     C                     MOVEL*BLANK    REPT04           sub at dept
+     C                     MOVEL*BLANK    REPT05           sub at class
+     C                     MOVEL*BLANK    REPT06           sub at sdept
+     C                     MOVEL*BLANK    REPT07           sub at dept
+     C                     MOVEL*BLANK    REPT08           sub at sdept
+     C                     MOVEL*BLANK    REPT09           sub at dept
+     C                     MOVEL*BLANK    REPT10           sub at dept
+     C                     MOVEL*BLANK    REPCON           consolidate?
+     C                     MOVEL*BLANK    REPCMQ           time frame
+     C                     Z-ADDSATDMY    REPTOD           to ymd
+     C                     Z-ADDSAFDMY    REPFRD           from ymd
+     C                     MOVEL*BLANK    REPTYP           sku type
+     C                     MOVEL*BLANK    REPHED           prt header?
+     C                     Z-ADD0         REPCPY           # of copies
+     C                     MOVEL*BLANK    REPZRO           exc 0 recs?
+     C                     MOVEL*BLANK    REPCOM           exc intco $?
+     C                     MOVEL*BLANK    RESER1           reserve 1
+     C                     Z-ADD0         RESER2           reserve 2
+     C                     Z-ADD0         REPSRT           sorting fmt
+     C                     MOVEL*BLANK    REPUSR           user id
+     C                     WRITERSFMHDR                    write sfmhdr
+    šC*
+     C                     ENDSR                           wrthdr
+    šC*****************************************************************
+    šC** wrtstr - to write sfmloc                                    **
+    šC*****************************************************************
+     C           WRTSTR    BEGSR
+    šC*
+     C                     EXSR DELSTR                     del sfmloc
+    šC*
+     C           *LOVAL    SETLLWRKDLC
+     C                     READ WRKDLC                   93
+     C           *IN93     DOWEQ'0'
+     C                     MOVEL*BLANK    REPNUM           program #
+     C                     MOVELPROGNM    REPNUM           program #
+     C                     MOVEL*BLANK    REPNAM           report name
+     C                     MOVELREPTNM    REPNAM           report name
+     C                     Z-ADDWSTORE    REPSTR           store #
+     C                     WRITERSFMLOC                    write sfmloc
+     C                     READ WRKDLC                   93
+     C                     ENDDO                           *in93='0'
+    šC*
+     C                     ENDSR                           wrtstr
+    šC*****************************************************************
+** DSC 890123456789012
+*** All Selected ***                                       01
+*** Multi Selected ***                                     02
+** ERR 89012345678901234567890123456789012345678901234567890
+              'SA Date From' must be entered.                       01
+              Invalid 'SA Date From' entered.                       02
+     'SA Date From' cannot be greater than Current Date.            03
+               'SA Date To' must be entered.                        04
+               Invalid 'SA Date To' entered.                        05
+      'SA Date To' cannot be greater than Current Date.             06
+                 Invalid Date Range entered.                        07
+               Invalid 'Run at Date' entered.                       08
+         'Run at Date' cannot be before Current Date.               09
+ 'Run at Time' can only be 0 if the 'Run at Date' is blank.         10
+               Invalid 'Run at Time' entered.                       11
+Rpt Format Name already exists, pls press Cmd 20 to replace.        12
+             Report Format Name cannot be blank.                    13
+                Please enter 'Y' or 'N' only.                       14
+     Invalid option as you do not have an email address.            15
+** TTL 890123456789012345678901234567890
+         SA & DI Details Listing                           01

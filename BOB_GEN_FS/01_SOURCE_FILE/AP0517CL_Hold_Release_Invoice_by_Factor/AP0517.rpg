@@ -1,0 +1,183 @@
+     F**************************************************************
+     F*  JDA SOFTWARE SERVICES                                     *
+     F*                                                            *
+     F*  PROGRAM NAME : AP0517                                     *
+     F*  PROGRAM USE  : Hold or Release Invoices for Payment by    *
+     F*                  Factor or Factor/Vendor                   *
+     F*  WRITTEN BY   : STACEY ROBINSON                            *
+     F*  DATE WRITTEN : OCTOBER 12, 1990                           *
+     F*                                                            *
+     F**************************************************************
+     F* Modified On  : 18/02/1999                                  *
+     F* Modified By  : Chua Ee Shan                                *
+     F* Modification : to display dates in dd/mm/yyyy format       *
+     F**************************************************************
+     FAP0517FMCF  E                    WORKSTN
+     FAPSUPP  IF  E           K        DISK
+     FAPFACT  IF  E           K        DISK
+     FGLCNTL  IF  E           K        DISK
+     FAPOPENL7IF  E           K        DISK
+     FMENUCTL IF  E                    DISK
+ces  E                    ERR     1   5 60                ERROR MESSAGES
+     IRAPOPEN
+     I              AICMP                           OAICMP
+     C           *ENTRY    PLIST
+     C                     PARM           XCMP
+     C                     PARM           XFACT
+     C                     PARM           XVDR
+     C                     PARM           XTYP
+     C                     PARM           HLDRLS  4
+     C                     PARM           CANCOD  8
+     C*
+     C           1         CHAINMENUCTL              99
+     C*
+ces--C                     Z-ADD0         SYSDAT
+ |   C                     CALL 'DATE10'
+ces--C                     PARM 0         SYSDAT
+     C*
+     C           *LIKE     DEFN ASVOTH    INFACT
+     C           *LIKE     DEFN ASNUM     INVDR
+     C           *LIKE     DEFN ASVOTH    XFACT
+     C           *LIKE     DEFN ASNUM     XVDR
+     C           *LIKE     DEFN AICMP     SAVCMP
+     C           *LIKE     DEFN AICMP     XCMP
+     C           *LIKE     DEFN ASTYPE    XTYP
+     C*
+     C           OPNKEY    KLIST
+     C                     KFLD           AICMP
+     C                     KFLD           TYPE
+     C                     KFLD           FACTOR
+     C                     KFLD           VENDOR
+     C*
+     C                     MOVE '    '    HLDRLS
+     C                     MOVE *BLANKS   CANCOD
+     C                     Z-ADD0         XFACT
+     C                     Z-ADD0         XVDR
+     C                     Z-ADD0         XCMP
+     C                     MOVE ' '       XTYP
+     C*
+     C*  GET DEFAULT COMPANY NUMBER
+     C*
+     C                     CALL 'GETCMP'
+     C                     PARM           MENCMP  30
+     C*
+     C           MENCMP    IFEQ 999
+     C                     SETOF                     41
+     C                     Z-ADD0         AICMP
+     C                     ELSE
+     C                     SETON                     41
+     C                     Z-ADDMENCMP    AICMP
+     C                     END
+     C                     Z-ADDAICMP     SAVCMP
+     C*
+     C           START     TAG
+     C                     EXFMTSCRN1
+     C                     MOVEA'00000'   *IN,21
+     C                     MOVE *BLANKS   ERROR
+     C*
+     C   KA                DO
+     C                     MOVEL'CANCEL'  CANCOD
+     C                     GOTO END
+     C                     END
+     C*
+     C   KC                DO
+     C                     Z-ADDVENDOR    INVDR
+     C                     CALL 'AP0002CL'
+     C                     PARM           TYPE
+     C                     PARM           INVDR
+     C           INVDR     IFNE 0
+     C                     Z-ADDINVDR     VENDOR
+     C                     GOTO START
+     C                     END
+     C                     END
+     C*
+     C   KE                DO
+     C                     Z-ADDFACTOR    INFACT
+     C                     CALL 'AP0095'
+     C                     PARM           INFACT
+     C           INFACT    IFNE 0
+     C                     Z-ADDINFACT    FACTOR
+     C                     GOTO START
+     C                     END
+     C                     END
+     C*
+     C   KF                DO
+     C                     CALL 'AP0519'
+     C                     END
+     C*
+     C           AICMP     CHAINGLCNTL               21
+     C   21                DO
+     C                     MOVE ERR,1     ERROR
+     C                     GOTO START
+     C                     END
+     C*
+     C           TYPE      IFNE '1'
+     C           TYPE      ANDNE'2'
+     C           TYPE      ANDNE'3'
+     C                     SETON                     22
+     C                     MOVE ERR,4     ERROR
+     C                     GOTO START
+     C                     END
+     C*
+     C           FACTOR    IFEQ 0
+     C                     SETON                     23
+     C                     MOVE ERR,2     ERROR
+     C                     GOTO START
+     C                     END
+     C*
+     C           FACTOR    CHAINAPFACT               23
+     C   23                DO
+     C                     MOVE ERR,2     ERROR
+     C                     GOTO START
+     C                     END
+     C*
+     C           VENDOR    IFNE 0
+     C*
+     C           VENDOR    CHAINAPSUPP               24
+     C   24                DO
+     C                     MOVE ERR,5     ERROR
+     C                     GOTO START
+     C                     END
+     C*
+     C*----- If the factor is not the assigned factor to this
+     C*----- vendor then check if there are any invoices with
+     C*----- vendor/factor on them.
+     C           FACTOR    IFNE ASVOTH
+     C           OPNKEY    CHAINAPOPENL7             99
+     C   99                DO
+     C                     MOVE ERR,3     ERROR
+     C                     GOTO START
+     C                     END
+     C                     END
+     C*
+     C                     MOVE ASTYPE    TYPE
+     C*
+     C                     END
+     C*
+     C  NKG
+     CANNKH                GOTO START
+     C*
+     C   KG                DO
+     C                     MOVE 'HOLD'    HLDRLS
+     C                     GOTO HERE
+     C                     END
+     C*
+     C   KH                DO
+     C                     MOVE 'RELS'    HLDRLS
+     C                     END
+     C*
+     C           HERE      TAG
+     C*
+     C                     Z-ADDFACTOR    XFACT
+     C                     Z-ADDVENDOR    XVDR
+     C                     Z-ADDAICMP     XCMP
+     C                     MOVE TYPE      XTYP
+     C*
+     C           END       TAG
+     C                     SETON                     LR
+**
+                     Company is not valid.                   01
+                      Factor is not valid.                   02
+Factor is not assigned to this vendor & no open invoices.    03
+                       Type is not valid.                    04
+                      Vendor is not valid.                   05

@@ -1,0 +1,1256 @@
+    šH*****************************************************************
+     H** Program Name : ARR512                                       **
+    šH** Created On   : 25/07/2007                                   **
+    šH** Created By   : Chua Ee Shan                                 **
+    šH** Description  : CONREF Details Maintenance                   **
+    šH*****************************************************************
+    šH** Modified On  : 05/10/2007                                   **
+    šH** Modified By  : Chua Ee Shan                                 **
+    šH** Modification : to enhance screen layout                     **
+    šH*****************************************************************
+    šH** Modified On  : 17/02/2009                                   **
+    šH** Modified By  : Chua Ee Shan                                 **
+    šH** Modification : to add mailing list field                    **
+    šH*****************************************************************
+    šH** Modified On  : 20/02/2009                                   **
+    šH** Modified By  : Chua Ee Shan                                 **
+    šH** Modification : to validate mailing option against tblfld    **
+    šH*****************************************************************
+    šH** Modified On  : 26/02/2010                                   **
+    šH** Modified By  : Chua Ee Shan                                 **
+    šH** Modification : to validate mobile no.;                      **
+    šH**              : to validate hp no. must exist for mailing    **
+    šH**              : option with sms;                             **
+    šH**              : to write ecmmbr details to wrkwcm file       **
+    šH*****************************************************************
+    šH** Modified On  : 19/03/2010                                   **
+    šH** Modified By  : LIM SWEE ANN                                 **
+    šH** Modification : VALIDATE POSTAL CODE FOR SG                  **
+    šH**                MKTPOC WHICH IS UPDATE QUARTERLY             **
+    šH*****************************************************************
+    šH** Modified On  : 14/07/2010                                   **
+    šH** Modified By  : Chua Ee Shan                                 **
+    šH** Modification : to retrieve & validate address entries       **
+    šH*****************************************************************
+    šH** Modified On  : 20/06/2011                                   **
+    šH** Modified By  : Chua Ee Shan                                 **
+    šH** Modification : to check email cannot be blank if ecmwcs     **
+    šH**              : exists                                       **
+    šH*****************************************************************
+    šH** Modified On  : 02/09/2014                                   **
+    šH** Modified By  : LIM SWEE ANN                                 **
+    šH** Modification : to add highest disc code to WRKWCM           **
+    šH*****************************************************************
+    šH** Modified On  : 24/08/2017                                   **
+    šH** Modified By  : Chua Ee Shan                                 **
+    šH** Modification : to cater postal code changes                 **
+    šH*****************************************************************
+    šH** Modified On  : 20/12/2021                                   **
+    šH** Modified By  : Chua Ee Shan                                 **
+    šH** Modification : to change ECMWCS to ECMMGT;                  **
+    šH**              : to write ecmmbr to wrkmcm as long as embctz  **
+    šH**              : <> '5'                                       **
+    šH*****************************************************************
+     FARR512FMCF  E                    WORKSTN
+     FARCTYP  IF  E           K        DISK
+     FARCUST  UF  E           K        DISK
+     FARCUSTLBIF  E           K        DISK
+     F            RARCUST                           KRENAMECUSTLB
+     FARCUSX  UF  E           K        DISK
+     FCUSINF  UF  E           K        DISK
+     FECMMBR  UF  E           K        DISK
+     FECMMLG  O   E           K        DISK                      A
+     F**ECMWCS  IF  E           K        DISK
+     FECMMGT  IF  E           K        DISK
+LSA  FECMMBX  IF  E           K        DISK
+     FGLCNTL  IF  E           K        DISK
+     FMENUCTL IF  E                    DISK                           UC
+     FMENUPRF IF  E           K        DISK                           UC
+     FMKTCID  UF  E           K        DISK
+     FMKTCIDL1IF  E           K        DISK
+     F            RMKTCID                           KRENAMECIDL1
+     FTBLCDC  IF  E           K        DISK
+     FTBLCUS  IF  E           K        DISK
+     FTBLCUX  IF  E           K        DISK
+     FTBLVAT  IF  E           K        DISK
+ LSA F****MKTPOC  IF  E           K        DISK
+ces  FMKT6DF  IF  E           K        DISK
+     F**WRKWCM  O   E           K        DISK                      A
+     FWRKMCM  O   E           K        DISK                      A
+    šE*****************************************************************
+     E                    ERR     1  24 65               error messages
+     E                    FLD     1   2  6               field names
+     E                    FLD1    1   3  6               field names
+     E                    LAF         2 40               log aft arcust
+     E                    LAF1        3 40               log aft arcusx
+     E                    LBF         2 40               log bef arcust
+     E                    LBF1        3 40               log bef arcusx
+    šI*****************************************************************
+    šI** alphabets in lower & upper cases
+     I              'abcdefghijklmnopqrst-C         LO                    Number
+     I              'uvwxyz  '
+     I              'ABCDEFGHIJKLMNOPQRST-C         UP                    Number
+     I              'UVWXYZ  '
+    šI** user id
+     I           SDS
+     I                                      254 263 USERID
+    šC*****************************************************************
+     C           *ENTRY    PLIST
+     C                     PARM           ECMYN   1        e-com y/n?
+     C                     PARM           WCMYN   1        wrkwcm y/n?
+    šC*
+     C                     MOVEL*BLANK    CMPLIB  3        company name
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C  N99                MOVELCTLSHT    CMPLIB           company name
+     C                     CLOSEMENUCTL
+    šC*
+    šC** to retrieve current date
+    šC*
+     C                     CALL 'DATGET'
+     C                     PARM 0         SYSDMY  60       current date
+    šC*
+     C                     Z-ADD0         CURCEN  10       current cent
+     C                     Z-ADD0         CURYMD  60       current date
+     C                     CALL 'DATCHG'
+     C                     PARM SYSDMY    INDATE  60       in date
+     C                     PARM 'SYS'     INFORM  3        in format
+     C                     PARM 'YMD'     OTFORM  3        out format
+     C           CURYMD    PARM 0         OTDATE  60       out date
+     C           CURCEN    PARM 0         OTCENT  10       out century
+    šC*
+     C                     Z-ADD0         SYSDAT           current date
+     C                     CALL 'DATE10'
+     C                     PARM 0         SYSDAT           current date
+    šC*
+     C                     Z-ADD0         DATYMD  80       current date
+     C                     CALL 'DAT507'
+     C                     PARM SYSDAT    INDAT   80       in date
+     C                     PARM 'DMY'     INFORM           in format
+     C                     PARM 'YMD'     OTFORM           out format
+     C           DATYMD    PARM 0         OUTDAT  80       out date
+    šC*
+    šC** to retrieve user no.
+    šC*
+     C                     Z-ADD0         USERNO  50       user #
+     C                     OPEN MENUPRF
+     C           USERID    CHAINMENUPRF              99
+     C  N99                Z-ADDMENUSR    USERNO           user #
+     C                     CLOSEMENUPRF
+    šC*
+    šC** to retrieve company no.
+    šC*
+     C                     Z-ADD0         COMPNO  30       company #
+     C                     READ GLCNTL                   99
+     C  N99                Z-ADDGLCMP#    COMPNO           company #
+    šC*
+    šC** key lists
+    šC*
+     C           KEYCID    KLIST
+     C                     KFLD           SRCETP           source type
+     C                     KFLD           MBRREF           member ref #
+    šC*
+    šC** to validate whether user has the authority to access
+    šC*
+     C                     CALL 'ARR015'
+     C                     PARM 'S'       LEVEL   1        access level
+     C                     PARM           NAME   30        name
+     C                     PARM           USERNO           user #
+     C                     PARM           CMDKEY  1        command key
+     C                     PARM           VALUSR  1        valid y/n?
+    šC*
+     C           CMDKEY    IFNE '7'
+     C           VALUSR    ORNE 'Y'
+     C                     GOTO END
+     C                     ENDIF                           cmdkey<>'7'
+    šC*
+    ˜C           START     TAG
+     C                     Z-ADD0         INCONF           conref #
+     C                     MOVEL*BLANK    CONFNM           conref name
+    šC*
+    šC** screen one
+    šC*
+    ˜C           SCR1      TAG
+     C                     EXFMTSCRN1
+     C                     MOVEL*BLANK    ERROR
+     C                     MOVEA'0'       *IN,21
+    šC*
+    šC** cmd 01 = return
+    šC*
+     C   KA                GOTO END                        ka
+    šC*
+    šC** cmd 03 = conref search
+    šC*
+     C   KC                DO
+     C                     CALL 'ARR513'
+     C                     PARM 0         CNFNUM  90       conref #
+     C           CNFNUM    IFNE 0
+     C                     Z-ADDCNFNUM    INCONF           conref #
+     C                     ENDIF                           cnfnum<>0
+    šC*
+     C                     MOVEL*BLANK    CONFNM           conref name
+     C           INCONF    CHAINCUSINF              N99
+     C  N99                MOVELCUNAME    CONFNM           conref name
+     C                     ENDDO                           kc
+    šC*
+    šC** to validate conref no.
+    šC*
+     C                     MOVEL*BLANK    SRCETP  1        source type
+     C                     Z-ADD0         MBRREF  90       member ref #
+     C                     MOVEL*BLANK    EMLIST           mail option
+    šC*
+     C           INCONF    IFEQ 0
+     C                     SETON                     21
+     C                     MOVELERR,1     ERROR
+     C                     MOVEL*BLANK    CONFNM           conref name
+     C                     GOTO SCR1
+    šC*
+     C                     ELSE                            inconf<>0
+    šC*
+     C                     MOVEL*BLANK    CONFNM           conref name
+     C           INCONF    CHAINCUSINF              N98
+     C   98                DO
+     C                     SETON                     21
+     C                     MOVELERR,2     ERROR
+     C                     MOVEL*BLANK    CONFNM           conref name
+     C                     GOTO SCR1
+     C                     ENDDO                           98
+    šC*
+     C  N98                DO
+     C                     Z-ADDINCONF    NUMRIC           numeric
+     C                     CALL 'GETALP'
+     C                     PARM           NUMRIC 284       numeric
+     C                     PARM *BLANK    ALPHA  30        alpha value
+     C                     PARM 'L'       JUSTLR  1        l/r justify
+     C                     MOVEL*BLANK    CONFNO 12        table value
+     C                     MOVELALPHA     CONFNO           table value
+    šC*
+     C           CONFNO    CHAINARCUSTLB             97
+     C   97                DO
+     C                     SETON                     21
+     C                     MOVELERR,3     ERROR
+     C                     MOVEL*BLANK    CONFNM           conref name
+     C                     GOTO SCR1
+     C                     ENDDO                           97
+    šC*
+     C                     MOVELCUNAME    CONFNM           conref name
+     C                     MOVEL'B'       SRCETP           source type
+     C                     Z-ADDINCONF    MBRREF           member ref #
+     C                     MOVEL*BLANK    EMLIST           mail option
+     C                     MOVELCUMFLG    EMLIST           mail option
+     C                     ENDDO                           n98
+     C                     ENDIF                           inconf=0
+    šC*
+     C  NKG                GOTO SCR1                       nkg
+    šC*
+    šC** to check if member exists in mktcid
+    šC*
+     C                     Z-ADD0         MBRSHP  90       membership #
+     C           KEYCID    CHAINMKTCIDL1             96
+     C   96                DO
+    šC*
+    šC** no mktcid -> retrieve customer details for display
+    šC*
+     C           INCONF    CHAINARCUST              N95
+     C                     MOVEL*BLANK    ADDR01           address 1
+     C                     MOVELCUADD1    ADDR01           address 1
+     C                     MOVEL*BLANK    ADDR02           address 2
+     C                     MOVELCUADD2    ADDR02           address 2
+     C                     MOVEL*BLANK    ADDR03           address 3
+     C                     MOVELCUADD3    ADDR03           address 3
+     C                     MOVEL*BLANK    CUNTRY           country code
+     C                     MOVELCUSTAT    CUNTRY           country code
+     C                     MOVEL*BLANK    POSTCD           postal code
+     C                     MOVELCUPOST    POSTCD           postal code
+     C                     MOVEL*BLANK    TELNO            telephone #
+     C                     MOVELCUTELN    TELNO            telephone #
+     C                     MOVEL*BLANK    FAXNO            fax #
+     C                     MOVELCUFAXN    FAXNO            fax #
+     C                     MOVEL*BLANK    MOBILE           mobile #
+     C                     MOVELCUPAGN    MOBILE           mobile #
+     C                     MOVEL*BLANK    CONTNM           contact prsn
+     C                     MOVELCSCONT    CONTNM           contact prsn
+     C                     MOVEL*BLANK    EMAIL            email addr
+     C                     MOVELCUMAIL    EMAIL            email addr
+     C                     ENDDO                           96
+    šC*
+     C  N96                DO
+     C                     Z-ADDCIDNUM    MBRSHP           membership #
+    šC*
+    šC** mktcid exists -> retrieve member details for display
+    šC*
+     C           MBRSHP    CHAINECMMBR              N94
+     C  N94                DO
+     C                     MOVEL*BLANK    ADDR01           address 1
+     C                     MOVELEMBAD1    ADDR01           address 1
+     C                     MOVEL*BLANK    ADDR02           address 2
+     C                     MOVELEMBAD2    ADDR02           address 2
+     C                     MOVEL*BLANK    ADDR03           address 3
+     C                     MOVELEMBAD3    ADDR03           address 3
+     C                     MOVEL*BLANK    CUNTRY           country
+     C                     MOVELEMBCTY    CUNTRY           country
+     C                     MOVEL*BLANK    POSTCD           postal code
+     C                     MOVELEMBPST    POSTCD           postal code
+     C                     MOVEL*BLANK    TELNO            telephone #
+     C                     MOVELEMBTLH    TELNO            telephone #
+     C                     MOVEL*BLANK    FAXNO            fax #
+     C                     MOVELEMBFAX    FAXNO            fax #
+     C                     MOVEL*BLANK    MOBILE           mobile #
+     C                     MOVELEMBPGR    MOBILE           mobile #
+     C                     MOVEL*BLANK    CONTNM           contact prsn
+     C                     MOVEL*BLANK    EMAIL            email addr
+     C                     MOVELEMBMAL    EMAIL            email addr
+     C                     ENDDO                           n94
+     C                     ENDDO                           n96
+    šC*
+     C           CUNTRY    COMP 'SG'                     10
+    šC*
+    šC** to retrieve discount group, customer type, cash discount code
+    šC**   & gst code & their description
+    šC*
+     C                     Z-ADDCUDTYP    DSCGRP           disc group
+     C                     MOVEL*BLANK    CUSDES           disc gp desc
+     C           DSCGRP    CHAINTBLCUS               99
+     C  N99                MOVELCUSDES    DGPDSC           disc gp desc
+    šC*
+     C                     MOVEL*BLANK    CUSTPE           cust type
+     C                     MOVELCUTYPE    CUSTPE           cust type
+     C                     MOVEL*BLANK    CTPDSC           cust type ds
+     C           CUSTPE    CHAINARCTYP               99
+     C  N99                MOVELCTDESC    CTPDSC           cust type ds
+    šC*
+     C                     MOVEL*BLANK    CASHDS           cash dsc cde
+     C                     MOVELCUCDC     CASHDS           cash dsc cde
+     C                     MOVEL*BLANK    CDCDSC           cash dsc dsc
+     C           CASHDS    CHAINTBLCDC               99
+    šC*
+     C                     MOVEL*BLANK    GSTCDE           gst code
+     C                     MOVELCUGSTC    GSTCDE           gst code
+     C                     MOVEL*BLANK    VATDSC           gst code dsc
+     C           GSTCDE    CHAINTBLVAT               99
+    šC*
+    šC** cmd 07 = accept (at screen one)
+    šC*
+    šC** screen two
+    šC*
+    ˜C           SCR2      TAG
+     C                     EXFMTSCRN2
+     C                     MOVEL*BLANK    ERROR
+     C                     MOVEA'00000000'*IN,22
+     C                     MOVEA'00000'   *IN,30
+    šC*
+    šC** cmd 01 = return
+    šC*
+     C   KA                DO
+     C                     UNLCKECMMBR                     unlck ecmmbr
+     C                     UNLCKMKTCID                     unlck mktcid
+     C                     UNLCKCUSINF                     unlck cusinf
+     C                     UNLCKARCUST                     unlck arcust
+     C                     GOTO START
+     C                     ENDDO                           ka
+    šC*
+    šC** cmd 03 = discount group search
+    šC*
+     C   KC                DO
+     C                     CALL 'TBL539'
+     C                     PARM 0         DGRP    20       disc group
+     C                     PARM 'N'       PMINQ   1        inquiry?
+     C           DGRP      IFNE 0
+     C                     Z-ADDDGRP      DSCGRP           disc group
+     C                     ENDIF                           dgrp<>0
+    šC*
+     C                     MOVEL*BLANK    CUSDES           disc gp desc
+     C           DSCGRP    CHAINTBLCUS               99
+     C  N99                MOVELCUSDES    DGPDSC           disc gp desc
+     C                     ENDDO                           kc
+    šC*
+    šC** cmd 05 = address search
+    šC*
+     C   KE                DO
+     C                     CALL 'MKT686'
+     C                     PARM POSTCD    IOPSCD  6        postal code
+     C                     PARM *BLANK    OTADD1 40        address 1
+     C                     PARM *BLANK    OTADD2 40        address 2
+     C                     PARM *BLANK    OTADD3 40        address 3
+     C                     PARM *BLANK    COMCOD  2        command code
+     C                     PARM           ADDR01           address 1
+     C                     PARM           ADDR02           address 2
+     C                     PARM           ADDR03           address 3
+     C                     PARM 'Y'       SHOWYN           show y/n?
+     C           COMCOD    IFEQ 'KG'
+     C                     MOVEL*BLANK    POSTCD           postal code
+     C                     MOVELIOPSCD    POSTCD           postal code
+     C                     MOVEL*BLANK    ADDR01           address 1
+     C                     MOVELOTADD1    ADDR01           address 1
+     C                     MOVEL*BLANK    ADDR02           address 2
+     C                     MOVELOTADD2    ADDR02           address 2
+     C                     MOVEL*BLANK    ADDR03           address 3
+     C                     MOVELOTADD3    ADDR03           address 3
+     C                     ENDIF                           comcod='kg'
+     C                     ENDDO                           ke
+    šC*
+    šC** to validate name
+    šC*
+     C           CONFNM    IFEQ *BLANK
+     C                     SETON                     22
+     C                     MOVELERR,4     ERROR
+     C                     GOTO SCR2
+     C                     ENDIF                           confnm=' '
+    šC*
+    šC** to validate country code
+    šC*
+     C           CUNTRY    IFEQ *BLANK
+     C                     SETON                     24
+     C                     MOVELERR,14    ERROR
+     C                     GOTO SCR2
+    šC*
+     C                     ELSE                            cuntry<>' '
+    šC*
+     C           CUNTRY    IFEQ '?  '
+     C           CUNTRY    OREQ ' ? '
+     C           CUNTRY    OREQ '  ?'
+     C                     CALL 'TBLF03'
+     C                     PARM 'ASHOME'  TBLNAM  6        table name
+     C                     PARM *BLANK    TBLVAL  6        table value
+     C           TBLVAL    IFNE *BLANK
+     C                     MOVEL*BLANK    CUNTRY           country code
+     C                     MOVELTBLVAL    CUNTRY           country code
+     C                     ENDIF                           tblval<>' '
+     C                     ENDIF                           cuntry='?'
+    šC*
+     C                     MOVEL*BLANK    TBLVAL           table value
+     C                     MOVELCUNTRY    TBLVAL           table value
+     C                     CALL 'TBLF04'
+     C                     PARM 'ASHOME'  TBLNAM           table name
+     C                     PARM           TBLVAL           table value
+     C                     PARM *BLANK    TBLDSC 35        table desc
+     C                     PARM *BLANK    TBGOOD  1        error y/n?
+     C           TBGOOD    IFNE 'Y'
+     C                     SETON                     24
+     C                     MOVELERR,6     ERROR
+     C                     GOTO SCR2
+     C                     ENDIF                           tbgood<>'y'
+     C                     ENDIF                           cuntry=' '
+    šC*
+     C           CUNTRY    COMP 'SG'                     10
+    šC*
+    šC** to validate postal code
+    šC*
+     C           POSTCD    IFEQ *BLANK
+     C                     SETON                     25
+     C                     MOVELERR,7     ERROR
+    šC*
+     C   10                DO
+     C                     MOVEL*BLANK    ADDR01           address 1
+     C                     MOVEL*BLANK    ADDR02           address 2
+     C                     MOVEL*BLANK    ADDR03           address 3
+     C                     ENDDO                           10
+    šC*
+     C                     GOTO SCR2
+     C                     ENDIF                           postcd=' '
+    šC*
+    šC** to validate postal code existence in MKTPOC
+    šC*
+     C           CUNTRY    IFEQ 'SG'
+     C                     MOVEL'N'       ERRPOC
+     C                     CALL 'CHKPOC'
+     C                     PARM           POSTCD
+     C                     PARM           ERRPOC  1
+     C           ERRPOC    IFEQ 'Y'
+     C                     SETON                     25
+     C                     MOVELERR,22    ERROR
+     C                     MOVEL*BLANK    ADDR01           address 1
+     C                     MOVEL*BLANK    ADDR02           address 2
+     C                     MOVEL*BLANK    ADDR03           address 3
+     C                     GOTO SCR2
+     C                     ENDIF                           errpoc='y'
+    šC*
+     C                     MOVEL*BLANK    CHKPOC  6
+     C                     MOVELPOSTCD    CHKPOC
+     C***        CHKPOC    CHAINMKTPOC               82
+     C           CHKPOC    CHAINMKT6DF               82
+     C   82                DO
+     C                     SETON                     25
+     C                     MOVELERR,21    ERROR
+     C                     MOVEL*BLANK    ADDR01           address 1
+     C                     MOVEL*BLANK    ADDR02           address 2
+     C                     MOVEL*BLANK    ADDR03           address 3
+     C                     GOTO SCR2
+     C                     ENDDO                           82
+    šC*
+    šC** no validation for postal type b/g/p/w
+    šC*
+     C**         MKPADT    IFEQ 'B'
+     C**         MKPADT    OREQ 'G'
+     C**         MKPADT    OREQ 'P'
+     C**         MKPADT    OREQ 'W'
+     C**                   SETOF                     10
+     C**                   GOTO SKPCHK                     skip check
+     C**                   ENDIF                           mkpadt=bgpw
+    šC*
+    šC** to call common address search program if addresses = ' '
+    šC*
+     C           ADDR01    IFEQ *BLANK
+     C                     CALL 'MKT686'
+     C                     PARM POSTCD    IOPSCD           postal code
+     C                     PARM *BLANK    OTADD1           address 1
+     C                     PARM *BLANK    OTADD2           address 2
+     C                     PARM *BLANK    OTADD3           address 3
+     C                     PARM *BLANK    COMCOD  2        command code
+     C                     PARM *BLANK    TEMAD1 40        address 1
+     C                     PARM *BLANK    TEMAD2 40        address 2
+     C                     PARM *BLANK    TEMAD3 40        address 3
+     C                     PARM 'Y'       SHOWYN  1        show y/n?
+     C           COMCOD    IFEQ 'KG'
+     C                     MOVEL*BLANK    POSTCD           postal code
+     C                     MOVELIOPSCD    POSTCD           postal code
+     C                     MOVEL*BLANK    ADDR01           address 1
+     C                     MOVELOTADD1    ADDR01           address 1
+     C                     MOVEL*BLANK    ADDR02           address 2
+     C                     MOVELOTADD2    ADDR02           address 2
+     C                     MOVEL*BLANK    ADDR03           address 3
+     C                     MOVELOTADD3    ADDR03           address 3
+     C                     GOTO SCR2
+     C                     ELSE                            comcod<>'kg'
+     C                     SETON                     25
+     C                     MOVELERR,23    ERROR
+     C                     GOTO SCR2
+     C                     ENDIF                           comcod='kg'
+    šC*
+     C                     ELSE                            addr01<>' '
+    šC*
+     C                     CALL 'MKT664'
+     C                     PARM           POSTCD           postal code
+     C                     PARM           ADDR02           address 2
+     C                     PARM           ADDR01           address 1
+     C                     PARM           ADDR02           address 2
+     C                     PARM           ADDR03           address 3
+     C                     PARM *BLANK    ADDERR  1        error y/n?
+     C                     PARM *BLANK    ERRTXT 60        error text
+     C                     PARM *BLANK    STDAD1 40        std addr 1
+     C                     PARM *BLANK    STDAD2 40        std addr 2
+     C                     PARM *BLANK    STDAD3 40        std addr 3
+    šC*
+     C           ADDERR    IFEQ 'Y'
+     C                     SETON                     37
+     C                     MOVELERRTXT    ERROR
+     C                     GOTO SCR2
+     C                     ENDIF                           adderr='y'
+    šC*
+     C           ADDR01    IFNE STDAD1
+     C           ADDR03    ORNE STDAD3
+     C                     CALL 'MKT692'
+     C                     PARM           POSTCD           postal code
+     C                     PARM           ADDR01           address 1
+     C                     PARM           ADDR02           address 2
+     C                     PARM           ADDR03           address 3
+     C                     PARM POSTCD    CHGPCD  6        chg postal
+     C                     PARM STDAD1    CHGAD1 40        chg addr 1
+     C                     PARM ADDR02    CHGAD2 40        chg addr 2
+     C                     PARM STDAD3    CHGAD3 40        chg addr 3
+     C                     PARM *BLANK    CMDCOD  2        command code
+     C           CMDCOD    IFEQ 'KG'
+     C                     MOVEL*BLANK    POSTCD           postal code
+     C                     MOVELCHGPCD    POSTCD           postal code
+     C                     MOVEL*BLANK    ADDR01           address 1
+     C                     MOVELCHGAD1    ADDR01           address 1
+     C                     MOVEL*BLANK    ADDR02           address 2
+     C                     MOVELCHGAD2    ADDR02           address 2
+     C                     MOVEL*BLANK    ADDR03           address 3
+     C                     MOVELCHGAD3    ADDR03           address 3
+     C                     ELSE                            cmdcod<>'kg'
+     C                     GOTO SCR2
+     C                     ENDIF                           cmdcod='kg'
+     C                     ENDIF                           addr01<>stdad1
+     C                     ENDIF                           addr01=' '
+     C                     ENDIF                           cuntry='sg'
+    šC*
+    ˜C**         SKPCHK    TAG
+    šC*
+     C  N10                DO
+    šC*
+    šC** to validate address 1
+    šC*
+     C           ADDR01    IFEQ *BLANK
+     C                     SETON                     23
+     C                     MOVELERR,5     ERROR
+     C                     GOTO SCR2
+     C                     ENDIF                           addr01=' '
+     C                     ENDDO                           n10
+    šC*
+    šC** to validate either one of the phone no. must exist
+    šC*
+     C           TELNO     IFEQ *BLANK
+     C           MOBILE    ANDEQ*BLANK
+     C                     SETON                     3233
+     C                     MOVELERR,17    ERROR
+     C                     GOTO SCR2
+     C                     ENDIF                           telno=' '
+    šC*
+    šC** to validate mobile no.
+    šC*
+     C           MOBILE    IFNE *BLANK
+     C                     CALL 'CHKMBL'
+     C                     PARM           MOBILE           mobile #
+     C                     PARM *BLANK    ERRFLG  1        error flag
+     C           ERRFLG    IFEQ 'Y'
+     C                     SETON                     33
+     C                     MOVELERR,18    ERROR
+     C                     GOTO SCR2
+     C                     ENDIF                           errflg='y'
+     C                     ENDIF                           mobile<>' '
+    šC*
+    šC** to validate mailing list
+    šC*
+     C***        EMLIST    IFNE 'Y'
+     C***        EMLIST    ANDNE'N'
+    šC*
+     C           EMLIST    IFEQ '?'
+     C                     MOVEL*BLANK    TBLVAL           table value
+     C                     MOVEL'CUMFLG'  TBLNAM           table name
+     C                     CALL 'TBLF03'
+     C                     PARM           TBLNAM           table name
+     C                     PARM           TBLVAL           table value
+    šC*
+     C                     MOVEL*BLANK    EMLIST           mail option
+     C           TBLVAL    IFNE *BLANK
+     C                     MOVELTBLVAL    EMLIST           mail option
+     C                     ENDIF                           tblval<>' '
+     C                     ENDIF                           emlist='?'
+    šC*
+     C                     MOVEL*BLANK    MALDSC           mail opt dsc
+     C                     MOVEL*BLANK    TBLVAL           table value
+     C                     MOVEL*BLANK    TBLDSC           table desc
+     C                     MOVEL*BLANK    TBGOOD           error y/n?
+     C                     MOVEL'CUMFLG'  TBLNAM           table name
+     C                     MOVELEMLIST    TBLVAL           table value
+     C                     CALL 'TBLF04'
+     C                     PARM           TBLNAM           table name
+     C                     PARM           TBLVAL           table value
+     C                     PARM           TBLDSC           table desc
+     C                     PARM           TBGOOD           error y/n?
+     C           TBGOOD    IFNE 'Y'
+     C                     SETON                     31
+     C                     MOVELERR,16    ERROR
+     C                     GOTO SCR2
+     C                     ELSE                            tbgood='y'
+     C                     MOVELTBLDSC    MALDSC           mail opt dsc
+     C                     ENDIF                           tbgood<>'y'
+    šC*
+    šC** to validate email address
+    šC*
+     C           EMLIST    IFEQ '1'
+     C           EMLIST    OREQ '2'
+     C           EMLIST    OREQ '5'
+     C           EMLIST    OREQ '6'
+     C           EMAIL     IFEQ *BLANK
+     C                     SETON                     30
+     C                     MOVELERR,20    ERROR
+     C                     GOTO SCR2
+     C                     ENDIF                           email=' '
+     C                     ENDIF                           emlist=1256
+    šC*
+     C           EMAIL     IFEQ *BLANK
+     C**         MBRSHP    CHAINECMWCS               80
+     C           MBRSHP    CHAINECMMGT               80
+     C  N80                DO
+     C                     SETON                     30
+     C                     MOVELERR,24    ERROR
+     C                     GOTO SCR2
+     C                     ENDDO                           n80
+     C                     ENDIF                           email=' '
+    šC*
+     C           EMAIL     IFNE *BLANK
+     C                     CALL 'CHKEML'
+     C                     PARM           EMAIL            email addr
+     C                     PARM *BLANK    ERRCDE  1        error y/n?
+     C           ERRCDE    IFEQ 'Y'
+     C                     SETON                     30
+     C                     MOVELERR,15    ERROR
+     C                     GOTO SCR2
+     C                     ENDIF                           errcde='y'
+     C                     ENDIF                           email<>' '
+    šC*
+    šC** to validate mobile no. must exist for mailing option 1/2/3/4
+    šC*
+     C           EMLIST    IFEQ '1'
+     C           EMLIST    OREQ '2'
+     C           EMLIST    OREQ '3'
+     C           EMLIST    OREQ '4'
+     C           MOBILE    IFEQ *BLANK
+     C                     SETON                     33
+     C                     MOVELERR,19    ERROR
+     C                     GOTO SCR2
+     C                     ENDIF                           mobile=' '
+     C                     ENDIF                           emlist=1234
+    šC*
+    šC** to validate customer discount group
+    šC*
+     C                     MOVEL*BLANK    DGPDSC           dsc grp desc
+     C           DSCGRP    CHAINTBLCUS               93
+     C   93                DO
+     C                     SETON                     26
+     C                     MOVELERR,8     ERROR
+     C                     GOTO SCR2
+     C                     ENDDO                           93
+    šC*
+     C  N93                DO
+     C           DSCGRP    IFNE 99
+     C           CUSWRI    ANDNE'W'
+     C                     SETON                     26
+     C                     MOVELERR,13    ERROR
+     C                     GOTO SCR2
+     C                     ENDIF                           dscgrp<>99
+    šC*
+     C                     MOVELCUSDES    DGPDSC           dsc grp desc
+     C                     ENDDO                           n93
+    šC*
+    šC** to validate customer type
+    šC*
+     C           CUSTPE    IFEQ '?  '
+     C           CUSTPE    OREQ ' ? '
+     C           CUSTPE    OREQ '  ?'
+     C                     CALL 'ARR700'
+     C                     PARM *BLANK    CUSTTP  3        cust type
+     C           CUSTTP    IFNE *BLANK
+     C                     MOVEL*BLANK    CUSTPE           cust type
+     C                     MOVELCUSTTP    CUSTPE           cust type
+     C                     ENDIF                           custtp<>' '
+     C                     ENDIF                           custpe='?'
+    šC*
+     C                     MOVEL*BLANK    CTPDSC           cust type ds
+     C           CUSTPE    CHAINARCTYP               92
+     C   92                DO
+     C                     SETON                     27
+     C                     MOVELERR,9     ERROR
+     C                     GOTO SCR2
+     C                     ENDDO                           92
+    šC*
+     C  N92                DO
+     C                     MOVEL*BLANK    CUSWRI           sales type
+     C                     Z-ADD0         CUXDGP           def cust grp
+     C           CUSTPE    IFNE 'WIC'
+     C           CUSTPE    CHAINTBLCUX               85
+     C  N85      CUXDGP    CHAINTBLCUS               84
+     C  N84                DO
+     C           CUSWRI    IFNE 'W'
+     C           CUXDGP    ANDNE99
+     C                     SETON                     27
+     C                     MOVELERR,12    ERROR
+     C                     GOTO SCR2
+     C                     ENDIF                           cuswri<>'w'
+     C                     ENDDO                           n84
+     C                     ENDIF                           custpe<>wic
+    šC*
+     C                     MOVELCTDESC    CTPDSC           cust type ds
+     C                     ENDDO                           n92
+    šC*
+    šC** to validate cash discount code
+    šC*
+     C           CASHDS    IFEQ '? '
+     C           CASHDS    OREQ ' ?'
+     C                     CALL 'TBL522'
+     C                     PARM *BLANK    CSHDIS  2        cash dsc cde
+     C                     PARM 0         TMPDAT  60       date
+     C           CSHDIS    IFNE *BLANK
+     C                     MOVEL*BLANK    CASHDS           cash dsc cde
+     C                     MOVELCSHDIS    CASHDS           cash dsc cde
+     C                     ENDIF                           cshdis<>' '
+     C                     ENDIF                           cashds='?'
+    šC*
+     C                     MOVEL*BLANK    CDCDSC           cash dsc dsc
+     C           CASHDS    CHAINTBLCDC               91
+     C   91                DO
+     C                     SETON                     28
+     C                     MOVELERR,10    ERROR
+     C                     GOTO SCR2
+     C                     ENDDO                           91
+    šC*
+    šC** to validate gst code
+    šC*
+     C           GSTCDE    IFEQ '? '
+     C           GSTCDE    OREQ ' ?'
+     C                     CALL 'VAT002'
+     C                     PARM *BLANK    GSTCOD256        gst code
+     C           GSTCOD    IFNE *BLANK
+     C                     MOVEL*BLANK    GSTCDE           gst code
+     C                     MOVELGSTCOD    GSTCDE           gst code
+     C                     ENDIF                           gstcod<>' '
+     C                     ENDIF                           gstcde='?'
+    šC*
+     C                     MOVEL*BLANK    VATDSC           gst code dsc
+     C           GSTCDE    CHAINTBLVAT               90
+     C   90                DO
+     C                     SETON                     29
+     C                     MOVELERR,11    ERROR
+     C                     GOTO SCR2
+     C                     ENDDO                           90
+    šC*
+     C  NKG                GOTO SCR2                       nkg
+    šC*
+    šC** cmd 07 = accept (at screen two)
+    šC*
+     C   KG                DO
+     C                     TIME           TTIME   60       current time
+    šC*
+    šC** to update arcust
+    šC*
+     C           INCONF    CHAINARCUST               89
+     C  N89                DO
+     C                     MOVEL*BLANK    BEFBUS 30        biz name
+     C                     MOVELCSBUSN    BEFBUS           biz name
+     C                     MOVEL*BLANK    BEFCTP  3        cust type
+     C                     MOVELCSTYPE    BEFCTP           cust type
+    šC*
+     C                     MOVEL*BLANK    CSBUSN           conref name
+     C                     MOVELCONFNM    CSBUSN           conref name
+     C                     MOVEL*BLANK    CSADD1           address 1
+     C                     MOVELADDR01    CSADD1           address 1
+     C                     MOVEL*BLANK    CSADD2           address 2
+     C                     MOVELADDR02    CSADD2           address 2
+     C                     MOVEL*BLANK    CSADD3           address 3
+     C                     MOVELADDR03    CSADD3           address 3
+     C                     MOVEL*BLANK    CSTATE           country code
+     C                     MOVELCUNTRY    CSTATE           country code
+     C                     Z-ADDCURCEN    CSCDCN           last chg cnt
+     C                     Z-ADDCURYMD    CSCDAT           last chg dte
+     C                     MOVEL*BLANK    CUPOST           postal code
+     C                     MOVELPOSTCD    CUPOST           postal code
+     C                     MOVEL*BLANK    CSTELF           telephone #
+     C                     MOVELTELNO     CSTELF           telephone #
+     C                     MOVEL*BLANK    CSFAX            fax #
+     C                     MOVELFAXNO     CSFAX            fax #
+     C                     MOVEL*BLANK    CSCONT           contact prsn
+     C                     MOVELCONTNM    CSCONT           contact prsn
+     C                     MOVEL*BLANK    CSTYPE           cust type
+     C                     MOVELCUSTPE    CSTYPE           cust type
+     C                     UPDATRARCUST                    upd arcust
+     C                     ENDDO                           n89
+    šC*
+    šC** to update arcusx
+    šC*
+     C           INCONF    CHAINARCUSX               83
+     C  N83                DO
+     C                     MOVEL*BLANK    BEFCDC  2        cash dsc cde
+     C                     MOVELARCDC     BEFCDC           cash dsc cde
+     C                     MOVEL*BLANK    BEFGST  2        gst code
+     C                     MOVELARGST     BEFGST           gst code
+     C                     Z-ADDARDTYP    BEFDGP  20       disc group
+    šC*
+     C                     MOVEL*BLANK    ARCDC            cash dsc cde
+     C                     MOVELCASHDS    ARCDC            cash dsc cde
+     C                     MOVEL*BLANK    ARGST            gst code
+     C                     MOVELGSTCDE    ARGST            gst code
+     C                     Z-ADDDSCGRP    ARDTYP           disc group
+     C                     UPDATRARCUSX                    upd arcusx
+     C                     ENDDO                           n83
+    šC*
+    šC** to update cusinf
+    šC*
+     C           INCONF    CHAINCUSINF               88
+     C  N88                DO
+     C                     MOVEL*BLANK    CUBUSN           conref name
+     C                     MOVELCONFNM    CUBUSN           conref name
+     C                     MOVEL*BLANK    CUNAME           conref name
+     C                     MOVELCONFNM    CUNAME           conref name
+     C                     MOVEL*BLANK    CUADD1           address 1
+     C                     MOVELADDR01    CUADD1           address 1
+     C                     MOVEL*BLANK    CUADD2           address 2
+     C                     MOVELADDR02    CUADD2           address 2
+     C                     MOVEL*BLANK    CUADD3           address 3
+     C                     MOVELADDR03    CUADD3           address 3
+     C                     MOVEL*BLANK    CUSTAT           country code
+     C                     MOVELCUNTRY    CUSTAT           country code
+     C                     MOVEL*BLANK    CUPOST           postal code
+     C                     MOVELPOSTCD    CUPOST           postal code
+     C                     MOVEL*BLANK    CUTELN           telephone #
+     C                     MOVELTELNO     CUTELN           telephone #
+     C                     MOVEL*BLANK    CUFAXN           fax #
+     C                     MOVELFAXNO     CUFAXN           fax #
+     C                     MOVEL*BLANK    CUPAGN           mobile #
+     C                     MOVELMOBILE    CUPAGN           mobile #
+     C                     MOVEL*BLANK    CUMFLG           mailing list
+     C                     MOVELEMLIST    CUMFLG           mailing list
+     C                     MOVEL*BLANK    CUMAIL           email addr
+     C***                  MOVELEMAIL     CUMAIL           email addr
+     C           LO:UP     XLATEEMAIL     CUMAIL           email addr
+     C                     Z-ADDDSCGRP    CUDTYP           disc group
+     C                     MOVEL*BLANK    CUTYPE           cust type
+     C                     MOVELCUSTPE    CUTYPE           cust type
+     C                     MOVEL*BLANK    CUCDC            cash dsc cde
+     C                     MOVELCASHDS    CUCDC            cash dsc cde
+     C                     MOVEL*BLANK    CUGSTC           gst code
+     C                     MOVELGSTCDE    CUGSTC           gst code
+     C                     MOVEL*BLANK    CUUNAM           updated by
+     C                     MOVELUSERID    CUUNAM           updated by
+     C                     Z-ADDCURCEN    CUUPCN           updated cent
+     C                     Z-ADDCURYMD    CUUPDT           updated date
+     C                     UPDATRCUSINF                    upd cusinf
+     C                     ENDDO                           n88
+    šC*
+     C                     MOVEL*BLANK    CUSNUM  9        customer #
+     C                     MOVE INCONF    CUSNUM           customer #
+     C                     MOVEL*BLANK    USRNUM  5        user #
+     C                     MOVE USERNO    USRNUM           user #
+     C                     CALL 'ARR921CL'
+     C                     PARM           CUSNUM           customer #
+     C                     PARM           USRNUM           user #
+     C                     PARM 'ARR'     MODULE  3        module name
+     C                     PARM           CMPLIB           company name
+    šC*
+    šC** to write chglog records
+    šC*
+     C                     MOVEL*BLANK    LBF              log bef cust
+     C                     MOVEL*BLANK    LBF,1            biz name
+     C                     MOVELBEFBUS    LBF,1            biz name
+     C                     MOVEL*BLANK    LBF,2            cust type
+     C                     MOVELBEFCTP    LBF,2            cust type
+    šC*
+     C                     MOVEL*BLANK    LAF              log aft cust
+     C                     MOVEL*BLANK    LAF,1            biz name
+     C                     MOVELCUNAME    LAF,1            biz name
+     C                     MOVEL*BLANK    LAF,2            cust type
+     C                     MOVELCUTYPE    LAF,2            cust type
+    šC*
+     C           1         DO   2         A       10       counter
+     C           LBF,A     IFNE LAF,A
+     C                     MOVEL*BLANK    LOGKEY           file key
+     C                     MOVELINCONF    LOGKEY           file key
+    šC*
+     C                     CALL 'CHG001'
+     C                     PARM 'ARCUST'  LOGFIL 10        file name
+     C                     PARM           LOGKEY 15        file key
+     C                     PARM           FLD,A   6        field name
+     C                     PARM 'ARR512'  LOGPGM 10        program name
+     C                     PARM           LBF,A  40        before
+     C                     PARM           LAF,A  40        after
+     C                     ENDIF                           lbf,a<>laf,a
+     C                     ENDDO                           1 do 2 a
+    šC*
+     C                     MOVEL*BLANK    LBF1             log bef cusx
+     C                     MOVEL*BLANK    LBF1,1           cash dsc cde
+     C                     MOVELBEFCDC    LBF1,1           cash dsc cde
+     C                     MOVEL*BLANK    LBF1,2           gst code
+     C                     MOVELBEFGST    LBF1,2           gst code
+     C                     MOVEL*BLANK    LBF1,3           disc group
+     C                     MOVELBEFDGP    LBF1,3           disc group
+    šC*
+     C                     MOVEL*BLANK    LAF1             log bef cusx
+     C                     MOVEL*BLANK    LAF1,1           cash dsc cde
+     C                     MOVELCUCDC     LAF1,1           cash dsc cde
+     C                     MOVEL*BLANK    LAF1,2           gst code
+     C                     MOVELCUGSTC    LAF1,2           gst code
+     C                     MOVEL*BLANK    LAF1,3           disc group
+     C                     MOVELCUDTYP    LAF1,3           disc group
+    šC*
+     C           1         DO   3         B       10       counter
+     C           LBF1,B    IFNE LAF1,B
+     C                     MOVEL*BLANK    LOGKEY           file key
+     C                     MOVELINCONF    LOGKEY           file key
+    šC*
+     C                     CALL 'CHG001'
+     C                     PARM 'ARCUSX'  LOGFIL           file name
+     C                     PARM           LOGKEY           file key
+     C                     PARM           FLD1,B           field name
+     C                     PARM 'ARR512'  LOGPGM           program name
+     C                     PARM           LBF1,B           before
+     C                     PARM           LAF1,B           after
+     C                     ENDIF                           lbf1,b<>laf1,b
+     C                     ENDDO                           1 do 3 b
+    šC*
+    šC** to update ecmmbr (if applicable)
+    šC*
+     C           MBRSHP    CHAINECMMBR               87
+     C  N87                DO
+     C                     EXSR WRTMLG                     write ecmmlg
+    šC*
+     C                     MOVEL*BLANK    EMBTYP           cust type
+     C                     MOVELCUSTPE    EMBTYP           cust type
+     C                     Z-ADDDSCGRP    EMBDGP           disc group
+     C                     MOVEL*BLANK    EMBNAM           conref name
+     C                     MOVELCONFNM    EMBNAM           conref name
+     C                     MOVEL*BLANK    EMBAD1           address 1
+     C                     MOVELADDR01    EMBAD1           address 1
+     C                     MOVEL*BLANK    EMBAD2           address 2
+     C                     MOVELADDR02    EMBAD2           address 2
+     C                     MOVEL*BLANK    EMBAD3           address 3
+     C                     MOVELADDR03    EMBAD3           address 3
+     C                     MOVEL*BLANK    EMBCTY           country
+     C                     MOVELCUNTRY    EMBCTY           country
+     C                     MOVEL*BLANK    EMBPST           postal code
+     C                     MOVELPOSTCD    EMBPST           postal code
+     C                     MOVEL*BLANK    EMBTLH           home phone
+     C                     MOVELTELNO     EMBTLH           home phone
+     C                     MOVEL*BLANK    EMBPGR           mobile phone
+     C                     MOVELMOBILE    EMBPGR           mobile phone
+     C                     MOVEL*BLANK    EMBFAX           fax #
+     C                     MOVELFAXNO     EMBFAX           fax #
+     C                     MOVEL*BLANK    EMBMAL           email addr
+     C                     MOVELEMAIL     EMBMAL           email addr
+     C                     Z-ADDDATYMD    EMBUDT           updated date
+     C                     Z-ADDTTIME     EMBUTI           updated time
+     C                     Z-ADDUSERNO    EMBUID           updated by
+    šC*
+     C           EMLIST    IFEQ '1'
+     C                     MOVEL'A'       EMBEMS           email status
+     C                     MOVEL'A'       EMBSMS           snail status
+     C                     ELSE                            emlist<>'1'
+     C           EMLIST    IFEQ '2'
+     C                     MOVEL'A'       EMBEMS           email status
+     C                     MOVEL'D'       EMBSMS           snail status
+     C                     ELSE                            emlist<>'2'
+     C           EMLIST    IFEQ '3'
+     C                     MOVEL'D'       EMBEMS           email status
+     C                     MOVEL'A'       EMBSMS           snail status
+     C                     ELSE                            emlist<>'3'
+     C           EMLIST    IFEQ '4'
+     C                     MOVEL'D'       EMBEMS           email status
+     C                     MOVEL'D'       EMBSMS           snail status
+     C                     ENDIF                           emlist='4'
+     C                     ENDIF                           emlist='3'
+     C                     ENDIF                           emlist='2'
+     C                     ENDIF                           emlist='1'
+    šC*
+     C                     UPDATRECMMBR                    upd ecmmbr
+     C                     ENDDO                           n87
+    šC*
+    šC** to update mktcid (if applicable)
+    šC*
+     C           MBRSHP    CHAINMKTCID               86
+     C  N86                DO
+     C                     Z-ADDDATYMD    CIDUDT           updated date
+     C                     Z-ADDTTIME     CIDUTI           updated time
+     C                     Z-ADDUSERNO    CIDUIP           updated by
+     C                     UPDATRMKTCID                    upd mktcid
+     C                     ENDDO                           n86
+    šC*
+    šC** to write ecmmbr details to wrkmcm for citizenship<>5
+    šC*
+     C                     MOVEL'N'       WCMYN            wrkwcm y/n?
+     C           ECMYN     IFEQ 'Y'
+     C**         EMBCTZ    IFEQ '1'
+     C**         EMBCTZ    OREQ '2'
+     C**         EMBCTZ    OREQ '3'
+     C           EMBCTZ    IFNE '5'
+     C                     Z-ADD0         NXTNUM  90       next auto #
+     C                     CALL 'ECM665'
+     C                     PARM           NXTNUM           next auto #
+     C                     MOVEL*BLANK    NXTNBR  9        next auto #
+     C                     MOVELNXTNUM    NXTNBR           next auto #
+     C                     MOVEL*BLANK    WCMQID           jdawcs+auto#
+     C           'JDA'     CAT  NXTNBR:0  WCMQID           jdawcs+auto#
+    šC*
+     C                     MOVEL*BLANK    WCMIC#           nric/fin #
+     C                     MOVELEMBNIC    WCMIC#           nric/fin #
+     C                     MOVEL*BLANK    WCMSNM           surname
+     C                     MOVELEMBFNM    WCMSNM           surname
+     C                     MOVEL*BLANK    WCMGNM           given name
+     C                     MOVELEMBMNM    WCMGNM           given name
+     C                     MOVEL*BLANK    WCMONM           other name
+     C                     MOVELEMBLNM    WCMONM           other name
+     C**                   MOVEL*BLANK    WCMTTL           title
+     C**                   MOVELEMBTTL    WCMTTL           title
+     C                     MOVEL*BLANK    WCMPCD           postal code
+     C                     MOVELEMBPST    WCMPCD           postal code
+     C                     MOVEL*BLANK    WCMAD1           street name
+     C                     MOVELEMBAD1    WCMAD1           street name
+     C                     MOVEL*BLANK    WCMAD2           unit #
+     C                     MOVELEMBAD2    WCMAD2           unit #
+     C                     MOVEL*BLANK    WCMAD3           building nme
+     C                     MOVELEMBAD3    WCMAD3           building nme
+     C                     MOVEL*BLANK    WCMCTY           country code
+     C                     MOVELEMBCTY    WCMCTY           country code
+     C                     MOVEL*BLANK    WCMMID           email id
+     C                     MOVELEMBMAL    WCMMID           email id
+     C                     MOVEL*BLANK    WCMHPH           home phone #
+     C                     MOVELEMBTLH    WCMHPH           home phone #
+     C**                   MOVEL*BLANK    WCMOPH           office phone
+     C**                   MOVELEMBTLF    WCMOPH           office phone
+     C                     MOVEL*BLANK    WCMMPH           mobile phone
+     C                     MOVELEMBPGR    WCMMPH           mobile phone
+     C                     MOVEL*BLANK    WCMDOB           dob
+     C                     MOVELEMBDOB    WCMDOB           dob
+     C**                   MOVEL*BLANK    WCMOCC           occupation
+     C**                   MOVELEMBOCC    WCMOCC           occupation
+     C**                   MOVEL*BLANK    WCMRAC           race code
+     C**                   MOVELEMBRAC    WCMRAC           race code
+     C**                   MOVEL*BLANK    WCMMAS           marital sts
+     C**                   MOVELEMBMAG    WCMMAS           marital sts
+     C                     MOVEL*BLANK    WCMGEN           gender code
+     C                     MOVELEMBGEN    WCMGEN           gender code
+     C**                   MOVEL*BLANK    WCMNAT           nationality
+     C**                   MOVELEMBNTL    WCMNAT           nationality
+    šC*
+     C                     MOVEL*BLANK    WCMSEM           send email
+     C                     MOVEL*BLANK    WCMSMS           send sms
+     C           EMBEMS    IFEQ 'A'
+     C                     MOVEL'1'       WCMSEM           send email
+     C                     MOVEL'1'       WCMSMS           send sms
+     C                     ELSE                            embems<>'a'
+     C           EMBEMS    IFEQ 'B'
+     C                     MOVEL'0'       WCMSEM           send email
+     C                     MOVEL'1'       WCMSMS           send sms
+     C                     ELSE                            embems<>'b'
+     C           EMBEMS    IFEQ 'C'
+     C                     MOVEL'1'       WCMSEM           send email
+     C                     MOVEL'0'       WCMSMS           send sms
+     C                     ELSE                            embems<>'c'
+     C           EMBEMS    IFEQ 'D'
+     C                     MOVEL'0'       WCMSEM           send email
+     C                     MOVEL'0'       WCMSMS           send sms
+     C                     ENDIF                           embems='d'
+     C                     ENDIF                           embems='c'
+     C                     ENDIF                           embems='b'
+     C                     ENDIF                           embems='a'
+    šC*
+     C**                   MOVEL*BLANK    WCMWC#           wc# from wcs
+     C                     MOVEL*BLANK    WCMMM#           mgt# frm mgt
+     C                     MOVEL*BLANK    WCMCFN           1st/surname
+     C                     MOVEL*BLANK    WCMCLM           last/given
+    šC*
+     C                     MOVEL*BLANK    WCMYMG
+     C                     MOVEL*BLANK    WCMGIG
+    šC*
+LSA  C           EMBNUM    CHAINECMMBX               81
+     C  N81                MOVELEBXYMG    WCMYMG
+    šC*
+     C**         EMBNUM    CHAINECMWCS               80
+     C           EMBNUM    CHAINECMMGT               80
+     C**N80                MOVELWCSREF    WCMWC#           wc# from wcs
+     C  N80                DO
+     C                     MOVELMGTREF    WCMMM#           mgt# frm mgt
+     C                     MOVELMGTCFM    WCMCFN           1st/surname
+     C                     MOVELMGTCLM    WCMCLM           last/given
+LSA  C*
+LSA  C                     MOVELMGTGIG    WCMGIG
+LSA  C*
+     C                     ENDDO                           n80
+    šC*
+     C                     MOVEL*BLANK    WCMYMC           ymc# frm wcs
+     C                     MOVEL*BLANK    WCMYXD           ymc expiry
+ LSA C                     MOVE EMBNUM    WCMJM#           ecmmbr#
+    šC*
+     C                     MOVEL*BLANK    WCMDGP           Highest Disc cd
+     C                     MOVELEMBDGP    WCMDGP           Highest Disc cd
+    šC*
+     C**                   WRITERWRKWCM                    write wrkwcm
+     C                     WRITERWRKMCM                    write wrkmcm
+    šC*
+     C                     MOVEL'Y'       WCMYN            wrkwcm y/n?
+     C                     ENDIF                           embctz=1/2/3
+     C                     ENDIF                           ecmyn='y'
+    šC*
+     C                     UNLCKECMMBR                     unlck ecmmbr
+     C                     UNLCKMKTCID                     unlck mktcid
+     C                     UNLCKCUSINF                     unlck cusinf
+     C                     UNLCKARCUST                     unlck arcust
+    šC*
+     C                     GOTO START
+     C                     ENDDO                           kg
+    šC*
+    ˜C           END       TAG
+     C                     SETON                     LR
+    šC*
+    šC*****************************************************************
+    šC** wrtmlg - to write ecmmlg                                    **
+    šC*****************************************************************
+     C           WRTMLG    BEGSR
+    šC*
+     C                     Z-ADDEMBNUM    EMLNUM           membership #
+     C                     MOVEL*BLANK    EMLTYP           cust type
+     C                     MOVELEMBTYP    EMLTYP           cust type
+     C                     Z-ADDEMBDGP    EMLDGP           disc group
+     C                     MOVEL*BLANK    EMLTTL           title
+     C                     MOVELEMBTTL    EMLTTL           title
+     C                     MOVEL*BLANK    EMLFNM           first name
+     C                     MOVELEMBFNM    EMLFNM           first name
+     C                     MOVEL*BLANK    EMLMNM           middle name
+     C                     MOVELEMBMNM    EMLMNM           middle name
+     C                     MOVEL*BLANK    EMLLNM           last name
+     C                     MOVELEMBLNM    EMLLNM           last name
+     C                     MOVEL*BLANK    EMLOTR           other name
+     C                     MOVELEMBOTR    EMLOTR           other name
+     C                     MOVEL*BLANK    EMLNAM           name
+     C                     MOVELEMBNAM    EMLNAM           name
+     C                     MOVEL*BLANK    EMLAD1           address 1
+     C                     MOVELEMBAD1    EMLAD1           address 1
+     C                     MOVEL*BLANK    EMLAD2           address 2
+     C                     MOVELEMBAD2    EMLAD2           address 2
+     C                     MOVEL*BLANK    EMLAD3           address 3
+     C                     MOVELEMBAD3    EMLAD3           address 3
+     C                     MOVEL*BLANK    EMLCTY           country
+     C                     MOVELEMBCTY    EMLCTY           country
+     C                     MOVEL*BLANK    EMLPST           postal code
+     C                     MOVELEMBPST    EMLPST           postal code
+     C                     MOVEL*BLANK    EMLTLH           home tel #
+     C                     MOVELEMBTLH    EMLTLH           home tel #
+     C                     MOVEL*BLANK    EMLTLF           office tel #
+     C                     MOVELEMBTLF    EMLTLF           office tel #
+     C                     MOVEL*BLANK    EMLTLO           other tel #
+     C                     MOVELEMBTLO    EMLTLO           other tel #
+     C                     MOVEL*BLANK    EMLPGR           pager/hp #
+     C                     MOVELEMBPGR    EMLPGR           pager/hp #
+     C                     MOVEL*BLANK    EMLMAL           email addr
+     C                     MOVELEMBMAL    EMLMAL           email addr
+     C                     MOVEL*BLANK    EMLGEN           gender code
+     C                     MOVELEMBGEN    EMLGEN           gender code
+     C                     MOVEL*BLANK    EMLMAG           marital sts
+     C                     MOVELEMBMAG    EMLMAG           marital sts
+     C                     MOVEL*BLANK    EMLRAC           race code
+     C                     MOVELEMBRAC    EMLRAC           race code
+     C                     MOVEL*BLANK    EMLOCC           occupation
+     C                     MOVELEMBOCC    EMLOCC           occupation
+     C                     MOVEL*BLANK    EMLNIC           nric/fin #
+     C                     MOVELEMBNIC    EMLNIC           nric/fin #
+     C                     Z-ADDEMBDOB    EMLDOB           birth date
+     C                     MOVEL*BLANK    EMLNTL           nationality
+     C                     MOVELEMBNTL    EMLNTL           nationality
+     C                     MOVEL*BLANK    EMLCTZ           citizenship
+     C                     MOVELEMBCTZ    EMLCTZ           citizenship
+     C                     MOVELEMBSTS    EMLSTS           mbrship sts
+     C                     MOVEL*BLANK    EMLCIP           updated ip
+     C                     MOVELEMBUIP    EMLCIP           updated ip
+     C                     Z-ADDEMBUDT    EMLCDT           prv upd date
+     C                     Z-ADDEMBUTI    EMLCTI           prv upd time
+     C                     Z-ADDEMBUID    EMLCID           prv upd by
+     C                     MOVEL'C'       EMLMOD           record type
+     C                     MOVEL*BLANK    EMLEMS           email status
+     C                     MOVELEMBEMS    EMLEMS           email status
+     C                     MOVEL*BLANK    EMLSMS           snail mail
+     C                     MOVELEMBSMS    EMLSMS           snail mail
+     C                     WRITERECMMLG                    write ecmmlg
+    šC*
+     C                     ENDSR                           wrtmlg
+    šC*****************************************************************
+** ERR 8901234567890123456789012345678901234567890123456789012345
+                    Please enter Conref no.                      01
+                  Invalid Conref no. entered.                    02
+                    This is not a Conref no.                     03
+                      Name must be entered.                      04
+                   Address 1 must be entered.                    05
+                  Invalid Country Code entered.                  06
+                   Postal Code must be entered.                  07
+             Invalid Customer Discount Group entered.            08
+                  Invalid Customer Type entered.                 09
+               Invalid Cash Discount Code entered.               10
+                     Invalid GST Code entered.                   11
+      Only 'WIC' or Wholesale Customer Types are allowed.        12
+      Only '99' or Wholesale Discount Groups are allowed.        13
+                  Country Code must be entered.                  14
+                 Invalid Email Address entered.                  15
+                 Invalid Mailing Option entered.                 16
+       Either one of the telephone no. must be entered.          17
+                  Invalid Mobile no. entered.                    18
+  Mobile no. must be entered for the selected Mailing Option.    19
+Email Address must be entered for the selected Mailing Option.   20
+                  Invalid Postal Code entered.                   21
+    Postal Code must be numeric and length of 6 only.            22
+  Postal Address details must be selected from Address Search.   23
+Email Address cannot be blank as Customer is a Web Customer.     24
+** FLD
+CSBUSN
+CSTYPE
+** FLD1
+ARCDC
+ARGST
+ARDTYP

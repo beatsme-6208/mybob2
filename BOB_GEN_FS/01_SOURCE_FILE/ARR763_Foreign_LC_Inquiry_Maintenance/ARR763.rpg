@@ -1,0 +1,466 @@
+    šH*****************************************************************
+     H** Program Name : ARR763                                       **
+    šH** Created On   : 18/05/2005                                   **
+    šH** Created By   : Chua Ee Shan                                 **
+    šH** Description  : Foreign Currency LC Inquiry/Maintenance      **
+    šH*****************************************************************
+    šH** Modified On  : 02/08/2005                                   **
+    šH** Modified By  : Chua Ee Shan                                 **
+    šH** Modification : to change 'Interest' to 'Discounting'        **
+    šH*****************************************************************
+    šH** Modified On  : 05/08/2005                                   **
+    šH** Modified By  : Chua Ee Shan                                 **
+    šH** Modification : to update ARLCRD with sequence no. 0 & call  **
+    šH**              : ARR764 for credit advices details            **
+    šH*****************************************************************
+    šH** Modified On  : 16/08/2005                                   **
+    šH** Modified By  : Chua Ee Shan                                 **
+    šH** Modification : to remove Bank Discounting Rate & Amount     **
+    šH**              : from screen                                  **
+    šH*****************************************************************
+    šH** Modified On  : 17/08/2005                                   **
+    šH** Modified By  : Chua Ee Shan                                 **
+    šH** Modification : to remove mandatory entry for Bank           **
+    šH**              : Confirmation Fee field                       **
+    šH*****************************************************************
+    šH** Modified On  : 24/07/2006                                   **
+    šH** Modified By  : Chua Ee Shan                                 **
+    šH** Modification : to add cmd 04 = detach details (call ARR507);**
+    šH**              : to compute lc applied amount & pass to       **
+    šH**              : programs ARR507 & ARR764                     **
+    šH*****************************************************************
+     FARR763FMCF  E                    WORKSTN
+     FARCUST  IF  E           K        DISK
+     FARLCRD  UF  E           K        DISK
+     FINVDAT  IF  E                    DISK                           UC
+     FMENUCTL IF  E                    DISK                           UC
+     FOPTIONS IF  E           K        DISK                           UC
+     FSOEPIHL3IF  E           K        DISK
+    šE*****************************************************************
+     E                    ERR     1  11 65               error messages
+    šI*****************************************************************
+    šI** user id
+     I           SDS
+     I                                      254 263 USERID
+    šC*****************************************************************
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+    šC*
+    šC** to retrieve current date
+    šC*
+     C                     Z-ADD0         SYSDAT           current date
+     C                     CALL 'DATE10'
+     C                     PARM 0         SYSDAT           current date
+    šC*
+     C                     OPEN INVDAT
+     C           1         CHAININVDAT               99
+     C                     CLOSEINVDAT
+    šC*
+    šC** key list
+    šC*
+     C           KEYLC     KLIST
+     C                     KFLD           INCUST           customer #
+     C                     KFLD           INLCNO           lc ref #
+     C                     KFLD           LCSQNO           lc seq #
+    šC*
+     C           KEYLC1    KLIST
+     C                     KFLD           INCUST           customer #
+     C                     KFLD           INLCNO           lc ref #
+    šC*
+     C                     SETON                     10
+     C                     Z-ADD0         LCSQNO  30       lc seq #
+    šC*
+    šC** to retrieve users accessible to this program
+    šC*
+     C                     MOVEL*BLANK    USER01 10        user 1
+     C                     MOVEL*BLANK    USER02 10        user 2
+     C                     MOVEL*BLANK    USER03 10        user 3
+     C                     MOVEL*BLANK    USER04 10        user 4
+     C                     OPEN OPTIONS
+     C           9517      CHAINOPTIONS              99
+     C  N99                MOVELCTLQAL    USER01           user 1
+     C           9518      CHAINOPTIONS              99
+     C  N99                MOVELCTLQAL    USER02           user 2
+     C           9519      CHAINOPTIONS              99
+     C  N99                MOVELCTLQAL    USER03           user 3
+     C           9520      CHAINOPTIONS              99
+     C  N99                MOVELCTLQAL    USER04           user 4
+     C                     CLOSEOPTIONS
+    šC*
+    ˜C           SCR0      TAG
+    šC*
+    šC** cmd 01 = return
+    šC*
+     C   KA                GOTO END                        ka
+    šC*
+    šC** to validate whether user can access to this program
+    šC*
+     C           USERID    IFNE USER01
+     C           USERID    ANDNEUSER02
+     C           USERID    ANDNEUSER03
+     C           USERID    ANDNEUSER04
+     C                     EXFMTSCRN3
+     C                     GOTO SCR0
+     C                     ENDIF                           userid<>user01
+    šC*
+    ˜C           START     TAG
+     C                     Z-ADD0         INCUST           customer #
+     C                     MOVEL*BLANK    NAME             cust name
+     C                     MOVEL*BLANK    INLCNO           lc ref #
+    šC*
+    ˜C           SCR1      TAG
+     C                     EXFMTSCRN1
+     C                     MOVEA'00'      *IN,20
+     C                     MOVEL*BLANK    ERROR
+    šC*
+    šC** cmd 01 = return
+    šC*
+     C   KA                GOTO END                        ka
+    šC*
+    šC** cmd 03 = customer search
+    šC*
+     C   KC                DO
+     C                     CALL 'ARR830'
+     C                     PARM 0         XCUST#  90       customer #
+     C                     PARM 'Y'       ALLOW   1        flag
+     C                     PARM 0         XINV#   80       invoice #
+     C           XCUST#    IFNE 0
+     C                     Z-ADDXCUST#    INCUST           customer #
+     C                     ENDIF                           xcust#<>0
+     C                     ENDDO                           kc
+    šC*
+    šC** cmd 05 = lc reference search
+    šC*
+     C   KE                DO
+     C                     CALL 'ARR762'
+     C                     PARM INCUST    XXCUST  90       customer #
+     C                     PARM *BLANK    XXLCNO 16        lc ref #
+     C           XXCUST    IFNE 0
+     C           XXLCNO    ANDNE*BLANK
+     C                     Z-ADDXXCUST    INCUST           customer #
+     C                     MOVEL*BLANK    INLCNO           lc ref #
+     C                     MOVELXXLCNO    INLCNO           lc ref #
+     C                     ENDIF                           xxcust<>0
+     C                     ENDDO                           kc
+    šC*
+    šC** to validate customer no.
+    šC*
+     C           INCUST    IFEQ 0
+     C                     SETON                     20
+     C                     MOVELERR,1     ERROR
+     C                     MOVEL*BLANK    NAME             cust name
+     C                     GOTO SCR1
+    šC*
+     C                     ELSE                            incust<>0
+    šC*
+     C                     MOVEL*BLANK    NAME             cust name
+     C           INCUST    CHAINARCUST               98
+     C   98                DO
+     C                     SETON                     20
+     C                     MOVELERR,2     ERROR
+     C                     GOTO SCR1
+     C                     ENDDO                           98
+    šC*
+     C  N98                DO
+    šC*
+    šC** to retrieve customer name
+    šC*
+     C           CSBUSN    IFNE *BLANK
+     C                     MOVELCSBUSN    NAME             cust name
+     C                     ELSE                            csbusn=' '
+     C                     CALL 'ARR004'
+     C                     PARM           CSFRST           first name
+     C                     PARM           CSLAST           last name
+     C                     PARM           CSMAID           maiden name
+     C                     PARM *BLANK    NAME             cust name
+     C                     ENDIF                           csbusn<>' '
+     C                     ENDDO                           n98
+     C                     ENDIF                           incust=0
+    šC*
+    šC** to validate lc reference no.
+    šC*
+     C           INLCNO    IFEQ *BLANK
+     C                     SETON                     21
+     C                     MOVELERR,3     ERROR
+     C                     GOTO SCR1
+    šC*
+     C                     ELSE                            inlcno<>' '
+    šC*
+     C                     Z-ADD0         INLCDT           lc appl date
+     C                     Z-ADD0         INLCED           lc expiry dt
+     C                     Z-ADD0         INBCFD           bnk conf dte
+     C                     Z-ADD0         INBCFF           bnk conf fee
+     C                     Z-ADD0         INBSWC           bnk swift $
+     C           KEYLC     CHAINARLCRD              N91
+     C   91                DO
+     C                     SETON                     21
+     C                     MOVELERR,11    ERROR
+     C                     GOTO SCR1
+     C                     ENDDO                           91
+    šC*
+     C  N91                DO
+    šC*
+    šC** to validate lc status must be 'c'ompleted
+    šC*
+     C           ALCSTS    IFNE 'C'
+     C                     SETON                     21
+     C                     MOVELERR,10    ERROR
+     C                     GOTO SCR1
+     C                     ENDIF                           alcsts<>'c'
+    šC*
+    šC** to retrieve lc application date
+    šC*
+     C                     Z-ADD0         INLCCD  60       lc appl date
+     C                     CALL 'DATCHG'
+     C                     PARM ALCLCD    INDATE  60       in date
+     C                     PARM 'YMD'     INFORM  3        in format
+     C                     PARM 'SYS'     OTFORM  3        out format
+     C           INLCCD    PARM 0         OTDATE  60       out date
+     C                     PARM 0         OTCENT  10       out century
+    šC*
+     C                     CALL 'DAT505'
+     C                     PARM           ALCLCC           lc appl cent
+     C                     PARM           INLCCD           lc appl date
+     C                     PARM 0         INLCDT           lc appl date
+    šC*
+     C           ALCLCC    MULT 1000000   APPDTE  70       lc appl date
+     C                     ADD  ALCLCD    APPDTE           lc appl date
+    šC*
+    šC** to retrieve lc expiry date
+    šC*
+     C                     Z-ADD0         INLCCE  60       lc expiry dt
+     C                     CALL 'DATCHG'
+     C                     PARM ALCLED    INDATE           in date
+     C                     PARM 'YMD'     INFORM           in format
+     C                     PARM 'SYS'     OTFORM           out format
+     C           INLCCE    PARM 0         OTDATE           out date
+     C                     PARM 0         OTCENT           out century
+    šC*
+     C                     CALL 'DAT505'
+     C                     PARM           ALCLEC           lc expiry cn
+     C                     PARM           INLCCE           lc expiry dt
+     C                     PARM 0         INLCED           lc expiry dt
+    šC*
+     C           ALCLEC    MULT 1000000   EXPDTE  70       lc expiry dt
+     C                     ADD  ALCLED    EXPDTE           lc expiry dt
+    šC*
+    šC** to retrieve bank confirmed date
+    šC*
+     C                     Z-ADD0         INBKCD  60       bnk conf dte
+     C                     CALL 'DATCHG'
+     C                     PARM ALCBCD    INDATE           in date
+     C                     PARM 'YMD'     INFORM           in format
+     C                     PARM 'SYS'     OTFORM           out format
+     C           INBKCD    PARM 0         OTDATE           out date
+     C                     PARM 0         OTCENT           out century
+    šC*
+     C                     CALL 'DAT505'
+     C                     PARM           ALCBCC           bnk conf cnt
+     C                     PARM           INBKCD           bnk conf dte
+     C                     PARM 0         INBCFD           bnk conf dte
+    šC*
+     C                     Z-ADDALCBCF    INBCFF           bnk conf fee
+     C                     Z-ADDALCBSC    INBSWC           bnk swift $
+     C***                  Z-ADDALCBIR    INBKIR           bnk int rate
+     C***                  Z-ADDALCBIA    INBKIA           bnk int amt
+     C                     ENDDO                           n91
+     C                     ENDIF                           inlcno=' '
+    šC*
+     C  NKG                GOTO SCR1                       nkg
+    šC*
+    šC** to compute lc applied amount
+    šC*
+     C                     Z-ADD0         LCAPPL  92       lc applied $
+     C           KEYLC1    SETLLSOEPIHL3
+     C           KEYLC1    READESOEPIHL3                 92
+     C           *IN92     DOWEQ'0'
+     C                     ADD  PIHFTA    LCAPPL           lc applied $
+     C           KEYLC1    READESOEPIHL3                 92
+     C                     ENDDO                           *in92='0'
+    šC*
+    ˜C           SCR2      TAG
+     C                     EXFMTSCRN2
+     C                     MOVEA'0000'    *IN,22
+     C                     MOVEL*BLANK    ERROR
+    šC*
+    šC** cmd 01 = return
+    šC*
+     C   KA                GOTO START                      ka
+    šC*
+    šC** cmd 04 = detach details
+    šC*
+     C   KD                DO
+     C                     CALL 'ARR507'
+     C                     PARM           INCUST           customer #
+     C                     PARM           INLCNO           lc ref #
+     C                     PARM           INLCED           lc expiry dt
+     C                     PARM           ALCLCA           lc amount
+     C                     PARM           ALCPDA           lc paid amt
+     C                     PARM           LCAPPL           lc applied $
+    šC*
+     C                     GOTO SCR2
+     C                     ENDDO                           kd
+    šC*
+    šC** cmd 05 = toggle protect
+    šC*
+     C   KE                DO
+     C           *IN10     IFEQ '1'
+     C                     MOVEA'0'       *IN,10
+     C                     ELSE                            *in10<>'1'
+     C                     MOVEA'1'       *IN,10
+     C                     ENDIF                           *in10='1'
+    šC*
+     C                     GOTO SCR2
+     C                     ENDDO                           ke
+    šC*
+    šC** cmd 06 = advice details
+    šC*
+     C   KF                DO
+     C                     CALL 'ARR764'
+     C                     PARM           INCUST           customer #
+     C                     PARM           INLCNO           lc ref #
+     C                     PARM           INLCED           lc expiry dt
+     C                     PARM           ALCLCA           lc amount
+     C                     PARM           ALCPDA           lc paid amt
+     C                     PARM           LCAPPL           lc applied $
+    šC*
+     C                     GOTO SCR2
+     C                     ENDDO                           kf
+    šC*
+    šC** to validate bank confirmation date
+    šC*
+     C           INBCFD    IFNE 0
+     C                     Z-ADD0         BNKCFC  10       bnk conf cnt
+     C                     Z-ADD0         BNKCFD  60       bnk conf dte
+     C                     CALL 'DAT505'
+     C                     PARM 0         BNKCFC           bnk conf cnt
+     C                     PARM 0         BNKCFD           bnk conf dte
+     C                     PARM           INBCFD           bnk conf dte
+    šC*
+     C                     CALL 'IDATE'
+     C                     PARM BNKCFD    INDATE           in date
+     C                     PARM *BLANK    ERRYN   1        error y/n?
+     C                     PARM 'SYS'     INFORM           in format
+     C           ERRYN     IFEQ 'Y'
+     C                     SETON                     22
+     C                     MOVELERR,4     ERROR
+     C                     GOTO SCR2
+     C                     ENDIF                           erryn='y'
+    šC*
+    šC** to validate bank confirmation date year range
+    šC*
+     C                     CALL 'DAT506'
+     C                     PARM           INBCFD           bnk conf dte
+     C                     PARM *BLANK    XERROR  1        error y/n?
+     C                     PARM *BLANK    ERRMSG 34        error msg
+     C           XERROR    IFEQ 'Y'
+     C                     SETON                     22
+     C                     MOVELERRMSG    ERROR
+     C                     GOTO SCR2
+     C                     ENDIF                           xerror='y'
+    šC*
+    šC** to validate bank confirmation date cannot < application date
+    šC**   & > expiry date
+    šC*
+     C                     Z-ADD0         BKCFDT  60       bnk conf dte
+     C                     CALL 'DATCHG'
+     C                     PARM BNKCFD    INDATE           in date
+     C                     PARM 'SYS'     INFORM           in format
+     C                     PARM 'YMD'     OTFORM           out format
+     C           BKCFDT    PARM 0         OTDATE           out date
+     C                     PARM 0         OTCENT           out century
+    šC*
+     C           BNKCFC    MULT 1000000   BCFDTE  70       bnk conf dte
+     C                     ADD  BKCFDT    BCFDTE           bnk conf dte
+    šC*
+     C           BCFDTE    IFLT APPDTE
+     C           BCFDTE    ORGT EXPDTE
+     C                     SETON                     22
+     C                     MOVELERR,5     ERROR
+     C                     GOTO SCR2
+     C                     ENDIF                           bcfdte<appdte
+     C                     ENDIF                           inbcfd<>0
+    šC*
+    šC** to validate bank confirmation fees
+    šC*
+     C**         INBCFF    IFEQ 0
+     C**         INBCFD    ANDNE0
+     C**                   SETON                     23
+     C**                   MOVELERR,6     ERROR
+     C**                   GOTO SCR2
+     C**                   ENDIF                           inbcff=0
+    šC*
+     C           INBCFD    IFEQ 0
+     C           INBCFF    ANDNE0
+     C                     SETON                     22
+     C                     MOVELERR,7     ERROR
+     C                     GOTO SCR2
+     C                     ENDIF                           inbcfd=0
+    šC*
+    šC** to validate bank discounting rate & amount
+    šC*
+     C**         INBKIR    IFEQ 0
+     C**         INBKIA    ANDNE0
+     C**                   SETON                     24
+     C**                   MOVELERR,8     ERROR
+     C**                   GOTO SCR2
+     C**                   ENDIF                           inbkir=0
+    šC*
+     C**         INBKIA    IFEQ 0
+     C**         INBKIR    ANDNE0
+     C**                   SETON                     25
+     C**                   MOVELERR,9     ERROR
+     C**                   GOTO SCR2
+     C**                   ENDIF                           inbkia=0
+    šC*
+     C  NKG                GOTO SCR2                       nkg
+    šC*
+    šC** cmd 07 = accept
+    šC*
+     C   KG                DO
+    šC*
+    šC** to update arlcrd record
+    šC*
+     C                     TIME           TTIME   60       current time
+    šC*
+     C           KEYLC     CHAINARLCRD               97
+     C  N97                DO
+     C                     Z-ADDBNKCFC    ALCBCC           bnk conf cnt
+     C                     Z-ADDBKCFDT    ALCBCD           bnk conf dte
+     C                     Z-ADDINBCFF    ALCBCF           bnk conf fee
+     C***                  Z-ADDINBKIR    ALCBIR           bnk int rate
+     C***                  Z-ADDINBKIA    ALCBIA           bnk int amt
+     C                     Z-ADD0         ALCBIR           bnk int rate
+     C                     Z-ADD0         ALCBIA           bnk int amt
+     C                     Z-ADDINBSWC    ALCBSC           bnk swift $
+    šC*
+     C                     MOVEL*BLANK    ALCUID           updated by
+     C                     MOVELUSERID    ALCUID           updated by
+     C                     Z-ADDDATCEN    ALCUCN           updated cent
+     C                     Z-ADDDATCUR    ALCUDT           updated date
+     C                     Z-ADDTTIME     ALCUTM           updated time
+    šC*
+     C                     UPDATRARLCRD                    upd arlcrd
+     C                     ENDDO                           n97
+    šC*
+     C                     GOTO START
+     C                     ENDDO                           kg
+    šC*
+    ˜C           END       TAG
+     C                     SETON                     LR
+     C                     RETRN
+    šC*
+    šC*****************************************************************
+** ERR 8901234567890123456789012345678901234567890123456789012345
+              Customer no. must be entered.                      01
+              Invalid Customer no. entered.                      02
+            LC Reference no. must be entered.                    03
+          Invalid Bank Confirmed Date entered.                   04
+  Bank Confirmed Date cannot < Appl Date or > Expiry Date.       05
+Bank Confirmed Fees cannot be 0 if Confirmed Date entered.       06
+Bank Confirmed Date cannot be 0 if Confirmed Fees entered.       07
+Bank Discounting Rate cannot 0 if Bank Discounting Amt entered.  08
+Bank Discounting Amt cannot 0 if Bank Discounting Rate entered.  09
+            LC must be in 'C'ompleted Status.                    10
+            LC Reference no. does not exist.                     11

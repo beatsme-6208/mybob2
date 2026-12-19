@@ -1,0 +1,492 @@
+     F**************************************************************
+     F*  JDA SOFTWARE SERVICES                                     *
+     F*                                                            *
+     F*  PROGRAM NAME : ARR228                                     *
+     F*  PROGRAM USE  : MAINTAIN CREDIT LIMIT TABLE FILE           *
+     F*  WRITTEN BY   : ALAN SCHENEMAN                             *
+     F*  DATE WRITTEN : MARCH 15, 1989                             *
+     F*                                                            *
+     F**************************************************************
+    šF**************************************************************
+    šF* MODIFIED ON : 10TH DECEMBER, 1991                          *
+    šF* MODIFIED BY : SARA NEWENHAM                                *
+    šF* BTI MOD     : DATE FORM HANDLING                           *
+    šF**************************************************************
+    šF* MODIFIED ON : 12/07/93                                        *
+    šF* PROGRAMMER  : KONG CHEE KWAN (CATHERINE)                      *
+    šF* YAMAHA REQ  : E09000                                          *
+    šF* NOTES       : REPLACED 'ARR003' BY 'ARR830' AS ALPHA SEARCH   *
+    šF*               PROGRAM                                         *
+    šF**************************************************************
+    šF* MODIFIED ON : 04 OCT 98                                    *
+    šF* PROGRAMMER  : LIM SWEE ANN                                 *
+    šF* REQ         : Y2K Modification ON DATE DISPLAY             *
+    šF*             : ADD CONSIGNMENT LIMIT ONTO THE DISPLAY       *
+    šF*****************************************************************
+    šH* Modified On : 14/05/2004                                      *
+    šH* Modified By : Chua Ee Shan                                    *
+    šH* Modification: to add credit term days entry                   *
+    šH*****************************************************************
+    šH* Modified On : 03/05/2005                                      *
+    šH* Modified By : Chua Ee Shan                                    *
+    šH* Modification: to add additional term days entry               *
+    šH*****************************************************************
+    šH* Modified On : 11/10/2010                                      *
+    šH* Modified By : Chua Ee Shan                                    *
+    šH* Modification: to call arr232 for print selection screen       *
+    šH*****************************************************************
+    šH* Modified On : 16/07/2012                                      *
+    šH* Modified By : Chua Ee Shan                                    *
+    šH* Modification: to block inactive customers                     *
+    šH*****************************************************************
+    šH* Modified On : 19/10/2012                                      *
+    šH* Modified By : Chua Ee Shan                                    *
+    šH* Modification: to remove validation of additional term days    *
+    šH*             : must be 0 if credit term days is 0              *
+    šH*****************************************************************
+    šH* Modified On : 29/09/2016                                      *
+    šH* Modified By : Chua Ee Shan                                    *
+    šH* Modification: to add new fields to ARCRDH to be similar to    *
+    šH*             : ARCRDT                                          *
+    šH*****************************************************************
+    šH* Modified On : 04/10/2019                                      *
+    šH* Modified By : Chua Ee Shan                                    *
+    šH* Modification: to add reason entry                             *
+    šH*****************************************************************
+     FARR228FMCF  E                    WORKSTN
+     FMENUCTL IF  E                    DISK                           UC
+     FINVDAT  IF  E                    DISK                           UC
+     FARCRDT  UF  E           K        DISK                      A
+     FARCRDH  O   E           K        DISK                      A
+     FARCUST  IF  E           K        DISK
+     FARRUSR  IF  E           K        DISK
+ces  FOPTIONS IF  E           K        DISK                           UC
+     E*****************************************************************
+ces  E                    MSG     1   7 60
+     C*****************************************************************
+     C           *ENTRY    PLIST
+     C                     PARM           INUSER
+     C                     PARM           INCST#
+     C*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+     C*
+    šC* Get the screen system date with the century inclusive
+     C                     CALL 'DATE10'
+     C                     PARM           SCDATE           With Century
+     C*
+     C                     OPEN INVDAT
+     C           1         CHAININVDAT               99
+     C                     CLOSEINVDAT
+     C*
+ces--C** to retrieve maximum credit term days allowed
+ |   C*
+ |   C                     OPEN OPTIONS
+ |   C           9382      CHAINOPTIONS              99
+ |   C  N99                MOVE CTLQNV    MAXTRM  30       term days
+ces--C                     CLOSEOPTIONS
+     C*
+     C                     Z-ADDINCST#    CRCUST
+     C                     Z-ADD0         INCST#
+     C                     Z-ADD0         CLIMT
+     C                     Z-ADD0         HLIMT
+ces  C                     Z-ADD0         TRMDAY
+ces  C                     Z-ADD0         ADDTRM
+ces  C                     MOVEL*BLANK    REASON
+     C                     Z-ADD0         HCLIMT  92
+     C                     Z-ADD0         HHLIMT  92
+ces  C                     Z-ADD0         HTRMDY  30
+ces  C                     Z-ADD0         HADTRM  30
+ces  C                     MOVEL*BLANK    HREASN  1
+     C*
+     C                     MOVE *BLANKS   ARNAME
+     C           INUSER    CHAINARRUSR               99
+     C           ARCLMT    IFNE 'Y'
+     C                     EXFMTSCRN3
+     C                     GOTO END
+     C                     END
+     C*
+     C           *LIKE     DEFN CRCUST    INCST#
+     C           *LIKE     DEFN CRCUST    HCUST
+     C           *LIKE     DEFN CRDATE    HDATE
+     C           *LIKE     DEFN CRCENT    HCENT
+     C           *LIKE     DEFN CRUSER    HUSER
+     C           *LIKE     DEFN CRUSER    INUSER
+     C           *LIKE     DEFN CSNUMB    INCUST
+     C*
+     C           CRCUST    IFNE 0
+     C                     SETON                     20
+     C                     GOTO CHKCUS
+     C                     END
+     C*
+     C           START     TAG
+     C                     EXFMTSCRN1
+     C                     MOVEL*BLANKS   ERROR
+     C                     SETOF                     2122
+     C*
+     C*----- Cmd 01 = End
+     C   KA                DO
+     C           CRCUST    CHAINARCRDT               9997
+     C  N99N97             EXCPTDUMMY
+     C                     GOTO END
+     C                     END
+     C*
+     C*----- Rollup
+     C   88                DO
+     C                     SETOF                     55
+     C                     READ ARCRDT                   55
+     C   55                DO
+     C           *LOVAL    SETLLARCRDT
+     C                     READ ARCRDT                   55
+     C                     END
+     C                     GOTO START
+     C                     END
+     C*
+     C*----- Rolldown
+     C   89                DO
+     C                     SETOF                     55
+     C                     READPARCRDT                   55
+     C   55                DO
+     C           *HIVAL    SETGTARCRDT
+     C                     READPARCRDT                   55
+     C                     END
+     C                     GOTO START
+     C                     END
+     C*
+     C*----- Help
+     C   95                DO
+     C                     MOVEL'ARR228S1'HLPSRC
+     C                     CALL 'HELPCL'
+     C                     PARM           HLPSRC 10
+     C                     END
+     C*
+     C*----- Cmd 02 = Alpha Search.
+     C   KB                DO
+     C                     Z-ADDCRCUST    INCUST
+ ck  C                     CALL 'ARR830'
+     C                     PARM           INCUST
+     C                     PARM 'Y'       ALLOW   1
+     C                     PARM           OUTINV  80
+     C           INCUST    CABEQ0         START
+     C                     MOVELINCUST    CRCUST
+     C                     END
+     C*
+     C*----- Cmd 03 = Credit Limit Search
+     C   KC                DO
+     C                     Z-ADDCRCUST    INCUST
+     C                     CALL 'ARR229'
+     C                     PARM           INCUST
+     C                     PARM 'Y'       SELYN   1
+     C           INCUST    CABEQ0         START
+     C                     MOVELINCUST    CRCUST
+     C                     END
+     C*
+     C*----- Cmd 05 = Print File
+     C   KE                DO
+     C***                  CALL 'SBMPGM'
+     C***                  PARM 'ARR230'  PGMNAM 10
+     C***                  GOTO START
+     C*
+     C                     CALL 'ARR232'
+     C                     END
+     C*
+     C           CRCUST    CABEQ0         START
+     C*
+     C*----- Validate the Customer Numebr
+     C           CHKCUS    TAG
+     C           CRCUST    CHAINARCUST               91
+     C   91                DO
+     C                     SETON                     21
+     C                     MOVELMSG,1     ERROR
+     C                     GOTO START
+     C                     END
+     C*
+ces--C  N91                DO
+ |   C           CACTIV    IFNE 'A'
+ |   C                     SETON                     21
+ |   C                     MOVELMSG,6     ERROR
+ |   C                     GOTO START
+ |   C                     ENDIF                           cactiv<>'a'
+ces--C                     ENDDO                           n91
+     C*
+     C*----- Get the Customers Name
+     C                     EXSR GETNAM
+     C*
+     C*----- Is the record already there?
+     C                     SETOF                     51
+     C           RETRY     TAG
+     C           CRCUST    CHAINARCRDT               9897
+     C   97                DO
+     C                     MOVE *BLANKS   PGMNAM
+     C                     MOVE *BLANKS   FILNAM
+     C                     MOVEL'ARR228'  PGMNAM
+     C                     MOVEL'ARCRDT'  FILNAM
+     C                     MOVE 'N'       CMD01
+     C                     MOVELMSG,2     WRNMSG
+     C                     CALL 'DEV500'
+     C                     PARM           CMDKEY  1
+     C                     PARM           PGMNAM 10
+     C                     PARM           FILNAM 10
+     C                     PARM           CMD01   1
+     C                     PARM           WRNMSG 60
+     C           CMDKEY    IFEQ '1'
+     C                     GOTO RETRY
+     C                     ELSE
+     C                     GOTO RETRY
+     C                     END                             END IF CMDKY
+     C                     END                             END DO 97
+     C*
+     C   98                DO
+     C                     SETON                     51
+     C                     Z-ADDDATCUR    CRDATE
+     C                     Z-ADDDATCEN    CRCENT
+     C                     Z-ADDINUSER    CRUSER
+     C                     Z-ADD0         CRLIMT
+     C                     Z-ADD0         CRCLIM
+ces  C                     Z-ADD0         CRTERM
+ces  C                     MOVEL*BLANK    CRNSFR
+     C                     EXCPTADDREC
+     C           RETRY1    TAG
+     C           CRCUST    CHAINARCRDT               9997
+     C   97                DO
+     C                     MOVE *BLANKS   PGMNAM
+     C                     MOVE *BLANKS   FILNAM
+     C                     MOVEL'ARR228'  PGMNAM
+     C                     MOVEL'ARCRDT'  FILNAM
+     C                     MOVE 'N'       CMD01
+     C                     MOVELMSG,2     WRNMSG
+     C                     CALL 'DEV500'
+     C                     PARM           CMDKEY  1
+     C                     PARM           PGMNAM 10
+     C                     PARM           FILNAM 10
+     C                     PARM           CMD01   1
+     C                     PARM           WRNMSG 60
+     C           CMDKEY    IFEQ '1'
+     C                     GOTO RETRY1
+     C                     ELSE
+     C                     GOTO RETRY1
+     C                     END                             END IF CMDKY
+     C                     END                             END DO 97
+     C                     END
+     C*
+     C                     Z-ADDCRCUST    HCUST
+     C                     Z-ADDCRLIMT    HLIMT
+     C                     Z-ADDCRDATE    HDATE
+     C                     Z-ADDCRCENT    HCENT
+     C                     Z-ADDCRUSER    HUSER
+ LSA C                     Z-ADDCRCLIM    CLIMT
+ces  C                     Z-ADDCRTERM    TRMDAY
+ces  C                     Z-ADDCRATRM    ADDTRM
+ces  C*****                MOVEL*BLANK    REASON
+ces  C*****                MOVELCRNSFR    REASON
+     C                     Z-ADDCRCLIM    HCLIMT
+     C                     Z-ADDCRLIMT    HHLIMT
+ces  C                     Z-ADDCRTERM    HTRMDY
+ces  C                     Z-ADDCRATRM    HADTRM
+ces  C                     MOVEL*BLANK    HREASN
+ces  C                     MOVELCRNSFR    HREASN
+     C*
+     C*****************************************************************
+     C*
+     C           TAG02     TAG
+     C                     CALL 'DATCHG'
+     C                     PARM CRDATE    INDATE  60
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'SYS'     OTFORM  3
+     C           DATE6     PARM           OTDATE  60
+     C                     PARM           OTCENT  10
+     C*
+    šC* Reformat the ship by date first to exclude the century
+     C                     CALL 'DAT505'
+     C                     PARM           OTCENT  10       Century
+     C                     PARM           DATE6   60
+     C                     PARM 0         CRDSYS
+     C*
+     C                     EXFMTSCRN2
+     C                     SETOF                     22
+ces  C                     SETOF                     242526
+     C                     MOVE *BLANKS   ERROR
+     C*
+     C   KA                DO
+     C   51                DELETARCRDT
+     C           CRCUST    CHAINARCRDT               9997
+     C  N99N97N51          EXCPTDUMMY
+     C*----- if the customer number was passed in, then get out.
+     C   20                GOTO END
+     C                     GOTO START
+     C                     END
+    šC*
+    šC** cmd 03 = reason search
+    šC*
+     C   KC                DO
+     C                     MOVEL*BLANK    TBLVAL
+     C                     MOVEL'CRNSFR'  TBLNAM
+     C                     CALL 'TBLF03'
+     C                     PARM           TBLNAM
+     C                     PARM           TBLVAL
+     C                     MOVELTBLVAL    REASON
+     C*
+     C                     MOVE *BLANKS   RSNDSC
+     C                     EXSR READSC
+     C                     GOTO TAG02
+     C                     ENDDO                           kc
+     C*
+     C   KY                DO
+     C                     DELETARCRDT
+     C*----- if the customer number was passed in, then get out.
+     C   20                GOTO END
+     C                     GOTO START
+     C                     END
+     C*
+     C*----- Help
+     C   95                DO
+     C                     MOVEL'ARR228S2'HLPSRC
+     C                     CALL 'HELPCL'
+     C                     PARM           HLPSRC 10
+     C                     END
+     C*
+ces--C** to validate credit term days
+ |   C*
+ |   C           TRMDAY    IFNE 0
+ |   C           TRMDAY    ANDGTMAXTRM
+ |   C                     SETON                     24
+ |   C                     MOVELMSG,3     ERROR
+ |   C                     GOTO TAG02
+ces--C                     ENDIF                           trmday<>0
+     C*
+ces--C** to validate additional term days
+ |   C*
+ |   C**         ADDTRM    IFNE 0
+ |   C**         TRMDAY    IFEQ 0
+ |   C**                   SETON                     25
+ |   C**                   MOVELMSG,4     ERROR
+ |   C**                   GOTO TAG02
+ |   C**                   ENDIF                           trmday=0
+ |   C*
+ |   C**         ADDTRM    IFGT TRMDAY
+ |   C**                   SETON                     25
+ |   C**                   MOVELMSG,5     ERROR
+ |   C**                   GOTO TAG02
+ |   C**                   ENDIF
+ces--C**                   ENDIF                           addtrm<>0
+     C*
+ces--C** to validate reason
+ |   C*
+ |   C           REASON    IFEQ *BLANK
+ |   C                     SETON                     26
+ |   C                     MOVELMSG,7     ERROR
+ |   C                     GOTO TAG02
+ |   C*
+ |   C                     ELSE                            reason<>' '
+ |   C*
+ |   C                     MOVE *BLANKS   RSNDSC
+ |   C                     EXSR READSC
+ |   C*
+ |   C           TBGOOD    IFNE 'Y'
+ |   C                     SETON                     26
+ |   C                     MOVELMSG,7     ERROR
+ |   C                     GOTO TAG02
+ |   C                     ENDIF
+ces--C                     ENDIF                           reason=' '
+     C*
+     C  NKG                GOTO TAG02
+     C*
+     C*----- Cmd 07 = Accept the update
+     C*
+     C                     Z-ADDDATCUR    CRDATE
+     C                     Z-ADDDATCEN    CRCENT
+     C                     Z-ADDARNUMB    CRUSER
+     C                     Z-ADDCLIMT     CRCLIM
+     C                     Z-ADDHLIMT     CRLIMT
+ces  C                     Z-ADDTRMDAY    CRTERM
+ces  C                     Z-ADDADDTRM    CRATRM
+ces  C                     MOVEL*BLANK    CRNSFR
+ces  C                     MOVELREASON    CRNSFR
+     C                     UPDATRARCRDT
+     C*
+     C  N51                DO
+     C                     Z-ADDHCUST     CRCUST
+     C***                  Z-ADDHLIMT     CRLIMT
+     C                     Z-ADDHHLIMT    CRLIMT
+     C                     Z-ADDHCENT     CRCENT
+     C                     Z-ADDHDATE     CRDATE
+     C                     Z-ADDHUSER     CRUSER
+     C***                  Z-ADDCLIMT     CRCLIM
+ces  C***                  Z-ADDTRMDAY    CRTERM
+ces  C***                  Z-ADDADDTRM    CRATRM
+     C                     Z-ADDHCLIMT    CRCLIM
+ces  C                     Z-ADDHTRMDY    CRTERM
+ces  C                     Z-ADDHADTRM    CRATRM
+ces  C                     MOVEL*BLANK    CRNSFR
+ces  C                     MOVELHREASN    CRNSFR
+     C                     WRITERARCRDH
+     C                     END
+     C*
+     C*----- if the customer number was passed in, then get out.
+     C   20                GOTO END
+     C*
+     C                     GOTO START
+     C*
+     C           END       TAG
+     C                     RETRN
+     C*****************************************************************
+     C           GETNAM    BEGSR
+     C                     MOVE *BLANKS   NAME1
+     C                     MOVE *BLANKS   NAME2
+     C           CSBUSN    IFNE *BLANKS
+     C                     MOVELCSBUSN    NAME1
+     C                     ELSE
+     C                     CALL 'ARR004'
+     C                     PARM           CSFRST
+     C                     PARM           CSLAST
+     C                     PARM           CSMAID
+     C                     PARM           NAME1
+     C*
+     C                     CALL 'ARR004'
+     C                     PARM           CSFRS2
+     C                     PARM           CSLST2
+     C                     PARM           CSMAD2
+     C                     PARM           NAME2
+     C                     END
+     C*
+     C                     ENDSR
+    šC*---------------------------------------------------------------*
+    šC* Subroutine  : READSC                                          *
+    šC* Description : To get the reason description of TBLFLD         *
+    šC*---------------------------------------------------------------*
+     C           READSC    BEGSR
+     C*
+     C                     MOVE *BLANK    TBLVAL            Reset
+     C                     MOVEL'CRNSFR'  TBLNAM            Insert
+     C                     MOVELREASON    TBLVAL            Values
+     C                     CALL 'TBLF04'                    See if val
+     C                     PARM           TBLNAM  6          is OK
+     C                     PARM           TBLVAL  6
+     C                     PARM           TBLDSC 35
+     C                     PARM           TBGOOD  1
+     C                     MOVELTBLVAL    REASON
+     C                     MOVELTBLDSC    RSNDSC
+     C*
+     C                     ENDSR
+     C*****************************************************************
+     ORARCRDT E                DUMMY
+     ORARCRDT EADD             ADDREC
+     O                         CRCUST
+     O                         CRCENT
+     O                         CRDATE
+     O                         CRUSER
+     O                         CRLIMT
+     O                         CRCLIM
+ces  O                         CRTERM
+ces  O                         CRATRM
+ces  O                         CRNSFR
+     O*****************************************************************
+** MSG 89012345678901234567890123456789012345678901234567890
+The customer number you entered is invalid - try again!         01
+Determine who is using this file before you press Cmd 07        02
+Credit Term Days exceeded the Maximum Term Days allowed.        03
+Additional Term Days must be 0 if Credit Term Days is 0.        04
+Additional Term Days cannot > than Credit Term Days.            05
+               Inactive Customers not allowed.                  06
+                   Invalid Reason entered.                      07

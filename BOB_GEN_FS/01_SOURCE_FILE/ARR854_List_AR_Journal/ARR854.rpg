@@ -1,0 +1,183 @@
+    šF**************************************************************
+    šF* CREATED  ON : 23/06/93                                     *
+    šF* PROGRAMMER  : NG YEN HING                                  *
+    šF* YAMAHA REQ  : Y09002                                       *
+    šF* NOTES       : LIST AR JOURNAL                              *
+    šF**************************************************************
+    šH** Modified On  : 13/10/1998                                   **
+    šH** Modified By  : Chua Ee Shan                                 **
+    šH** Modification : display dates in dd/mm/yyyy format           **
+    šF**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+    šH** Modified On  : 06/07/2005                                   **
+    šH** Modified By  : Chua Ee Shan                                 **
+    šH** Modification : to separate foreign & local journals         **
+    šH*****************************************************************
+     FARR854FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN2
+     FMENUCTL IF  E                    DISK                           UC
+     FARJRNH  IF  E           K        DISK
+ces  FARJRNX  IF  E           K        DISK
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+     C*****************************************************************
+     C*
+     C                     Z-ADD14        SCRNSZ  30
+     C*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+     C*
+ces--C                     Z-ADD0         SYSDAT
+ |   C                     CALL 'DATE10'
+ces--C                     PARM 0         SYSDAT
+     C*
+     C           *LIKE     DEFN JRNUMB    INJRN#
+     C*
+ces--C                     CALL 'AP0502'
+ |   C                     PARM *BLANK    VENTYP  1
+ |   C                     PARM *BLANK    FWSID  10
+ |   C                     PARM *BLANK    COMCOD  2
+ |   C*
+ |   C           COMCOD    IFEQ 'KA'
+ |   C                     GOTO END
+ces--C                     ENDIF
+     C*
+     C                     EXSR NEWOPT
+     C*
+     C           START     TAG
+     C                     WRITESCRN3
+     C                     EXFMTSCRN1                      SCRN1
+     C*
+     C* Cmd 01 = End
+     C   KA                GOTO END
+     C*
+     C                     Z-ADDSFLLOC    SFSTRT
+     C*
+     C*-------------------------------------------------------
+     C* NEW SEARCH FIELD ENTERED?
+     C*
+     C   02                DO                              02 = CHG ON SCR
+     C                     EXSR NEWOPT
+     C                     GOTO START
+     C                     END
+     C*
+     C*-------------------------------------------------------
+     C* ROLLUP KEY ACTIVATED, LOAD NEXT PAGE
+     C*
+     C   03                DO
+     C                     EXSR LDSFLE
+     C                     GOTO START
+     C                     END
+     C*
+     C*-------------------------------------------------------
+     C* SEE IF THERE WAS A SELECTION (IF SUBFILE NOT EMPTY)
+     C*
+     C  N51                GOTO START                       NO DETAIL
+     C*                                                     RECORDS
+     C*----------------------------------------------------------------
+     C*
+     C  NKG                GOTO START
+     C*
+     C* Cmd 07 = Accept
+     C*
+     C   KG                DO
+     C                     SETOF                     99
+     C                     READCSCRN2                    99
+     C           *IN,99    DOWEQ'0'
+     C*
+     C           SEL       IFEQ 'X'
+     C                     Z-ADDJRNUMB    INJRN#
+     C                     MOVE *BLANKS   SEL
+     C                     CALL 'ARR856'
+     C                     PARM           INJRN#
+     C                     PARM 'LISTING 'MEMBER  8
+     C                     ENDIF
+     C*
+     C                     READCSCRN2                    99
+     C                     ENDDO                           END DO 99
+     C   99                GOTO END
+     C                     ENDDO                           END DO N18
+     C*
+     C*-------------------------------------------------------
+     C*
+     C           END       TAG
+     C                     SETON                     LR
+     C*****************************************************************
+     C* A NEW SELECTION OPTION WAS SPECIFIED SO GO AND REDISPLAY THE
+     C* SUBFILE
+     C*
+     C           NEWOPT    BEGSR
+     C*
+     C           INNUMB    SETLLARJRNH
+     C                     MOVE *ZEROS    RRN     50
+     C                     MOVE *ZEROS    SAVRRN  50
+     C                     SETON                     50
+     C                     WRITESCRN1
+     C                     SETOF                     505155
+     C                     EXSR LDSFLE
+     C*
+     C                     ENDSR
+     C********************************************************************
+     C* LDSFLE - LOAD ONE PAGE OF SUBFILE.                               *
+     C********************************************************************
+     C           LDSFLE    BEGSR
+     C*
+     C                     Z-ADDSAVRRN    RRN
+     C           1         DO   SCRNSZ
+     C*
+     C           READER    TAG
+     C                     SETOF                     55
+     C                     READ ARJRNH                   55
+     C  N55                DO
+     C*
+ces--C                     SETON                     94
+ |   C           JRNUMB    CHAINARJRNX               94
+ |   C  N94      VENTYP    IFEQ 'L'
+ |   C                     GOTO READER
+ |   C                     ENDIF
+ |   C   94      VENTYP    IFEQ 'F'
+ |   C                     GOTO READER
+ces--C                     ENDIF
+     C*
+     C  N51                SETON                     51
+     C                     ADD  1         RRN
+     C*
+     C* Change date format to DMY
+     C                     CALL 'DATCHG'
+     C                     PARM JRDATE    DATEIN  60                   rt date
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C           JRDATE    PARM           OTDATE  60
+     C                     PARM           OTCENT  10
+     C*
+ces--C                     Z-ADD0         XJRDAT
+ |   C                     CALL 'DAT505'
+ |   C                     PARM           JRCENT
+ |   C                     PARM           JRDATE
+ces--C                     PARM 0         XJRDAT
+     C*
+     C* Retrieve journal status
+     C                     MOVEL*BLANKS   STATUS
+     C*
+     C           JREODF    IFEQ 'W'
+     C                     MOVEL'Work    'STATUS
+     C                     ENDIF
+     C*
+     C           JREODF    IFEQ 'I'
+     C                     MOVEL'Confirm 'STATUS
+     C                     ENDIF
+     C*
+     C           JREODF    IFEQ 'P'
+     C                     MOVEL'Posted  'STATUS
+     C                     ENDIF
+     C*
+     C                     MOVE *BLANK    SEL
+     C                     WRITESCRN2
+     C  N55                END
+     C                     END
+     C*
+     C                     Z-ADDRRN       SFSTRT
+     C                     Z-ADDRRN       SAVRRN
+     C*
+     C                     ENDSR
+     C*****************************************************************

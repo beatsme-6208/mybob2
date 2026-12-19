@@ -1,0 +1,300 @@
+    šH*****************************************************************
+     H** Program Name :  ARR967                                      **
+    šH** Created On   :  18/10/2002                                  **
+    šH** Created By   :  Chua Ee Shan                                **
+    šH** Description  :  Customer Stmt/Ageing Rpt/Cr Bal Rpt PROMPT  **
+    šH*****************************************************************
+    šH** Modified On  : 06/04/2005                                   **
+    šH** Modified By  : Chua Ee Shan                                 **
+    šH** Modification : to input local or foreign or both customers  **
+    šH*****************************************************************
+     FARR967FMCF  E                    WORKSTN
+     FARRCYC  IF  E           K        DISK
+     FGLCNTL  IF  E           K        DISK
+     FMENUCTL IF  E                    DISK                           UC
+    šE*****************************************************************
+ces  E                    ERR     1  11 60               error messages
+    šI*****************************************************************
+     I            DS
+     I                                        1   20YEAR1
+     I                                        3   40MNTH1
+     I                                        5   60DAY1
+     I                                        1   60DADDS1
+     I            DS
+     I                                        1   20YEAR2
+     I                                        3   40MNTH2
+     I                                        5   60DAY2
+     I                                        1   60DADDS2
+    šC*****************************************************************
+     C           *ENTRY    PLIST
+     C                     PARM           CANCOD  8        cancel code
+     C                     PARM           AGEDTE  6        ageing date
+     C                     PARM           XAGDAY  2        stmt age day
+     C                     PARM           XCSNUM  9        customer #
+     C                     PARM           XRPTYP  1        report type
+ces  C                     PARM           CUSFLG           cust flag
+     C                     PARM           XRUNDT           sched date
+     C                     PARM           XRUNTM           sched time
+    šC*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+    šC*
+     C                     READ GLCNTL                   99
+     C  N99                Z-ADDGLCMP#    MENCMP  30       company #
+    šC*
+     C                     Z-ADD0         XDTCEN  10
+     C                     Z-ADD0         XDTYMD  60
+     C                     CALL 'DATGET'
+     C                     PARM           XDATE   60
+    šC*
+     C                     CALL 'DATCHG'
+     C                     PARM XDATE     INDATE  60
+     C                     PARM 'SYS'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C           XDTYMD    PARM           OTDATE  60
+     C           XDTCEN    PARM           OTCENT  10
+    šC*
+     C                     Z-ADD0         SYSDAT
+     C                     CALL 'DATE10'
+     C                     PARM 0         SYSDAT
+    šC*
+     C                     Z-ADDSYSDAT    XXRUND
+     C                     Z-ADD0         XRUNTM
+ces  C                     MOVEL'1'       CUSFLG
+    šC*
+˜    C           START     TAG
+     C                     Z-ADD0         DADDS1
+     C                     EXFMTSCRN1
+     C                     MOVEA'00000000'*IN,20
+     C                     SETOF                     71
+     C                     MOVE *BLANKS   ERROR
+    šC*
+    šC** cmd 01 = return
+    šC*
+     C   KA                DO
+     C                     MOVE 'CANCEL  'CANCOD
+     C                     GOTO END
+     C                     ENDDO                           KA
+    šC*
+    šC** to validate payment cycle
+    šC*
+     C           ACYCLE    CHAINARRCYC               99
+     C           *IN99     IFEQ '1'
+     C                     MOVE *BLANKS   ADESCR
+     C                     SETON                     20
+     C                     MOVELERR,1     ERROR
+     C                     GOTO START
+     C                     ENDIF                           *IN99
+    šC*
+    šC** to validate calendar month
+    šC*
+     C           XMONTH    IFLT 1
+     C           XMONTH    ORGT 12
+     C                     SETON                     21
+     C                     MOVELERR,2     ERROR
+     C                     MOVE *BLANKS   PERLIT
+     C                     GOTO START
+     C                     ENDIF                           XMONTH
+    šC*
+    šC** to validate calendar year
+    šC*
+     C           XYEAR     IFLT 1992
+     C                     SETON                     23
+     C                     MOVELERR,3     ERROR
+     C                     GOTO START
+     C                     ENDIF                           XYEAR < 1992
+    šC*
+     C           XYEAR     MULT 10000     XWRKDT  60
+     C           XMONTH    MULT 100       XWRKMM  40
+     C                     ADD  XWRKMM    XWRKDT
+     C                     ADD  1         XWRKDT
+     C                     CALL 'GLPER'
+     C                     PARM           MENCMP
+     C                     PARM           XWRKDT           YYMMDD
+     C                     PARM 0         CENT
+     C                     PARM 0         FYEAR
+     C                     PARM 0         PERIOD
+     C                     PARM           PERLIT
+    šC*
+     C                     CALL 'GLPER'
+     C                     PARM           MENCMP
+     C           DADDS1    PARM 0         DATDS1  60       YYMMDD
+     C                     PARM           CENT    10
+     C                     PARM           FYEAR   20
+     C                     PARM           PERIOD  20
+     C                     PARM           PERLIT
+    šC*
+    šC** to get customer statement as at date
+    šC*
+     C           AAGDAY    IFNE 99
+     C                     Z-ADDAAGDAY    DAY2
+     C                     Z-ADDMNTH1     MNTH2
+     C                     Z-ADDYEAR1     YEAR2
+     C                     SETON                     10
+     C                     ELSE
+     C                     Z-ADDDAY1      DAY2
+     C                     Z-ADDMNTH1     MNTH2
+     C                     Z-ADDYEAR1     YEAR2
+     C                     ENDIF                           AAGDAY <> 99
+    šC*
+     C                     Z-ADD0         DATCS2  10
+     C                     Z-ADD0         DATDS2  60
+    šC*
+     C                     CALL 'DATCHG'
+     C                     PARM DADDS2    INDATE  60
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'SYS'     OTFORM  3
+     C           DATDS2    PARM           OTDATE  60
+     C           DATCS2    PARM           OTCENT  10
+    šC*
+    šC** to validate date entered must not be > current date
+    šC*
+     C           XDTCEN    IFLT DATCS2
+     C                     SETON                     22
+     C                     MOVELERR,4     ERROR
+     C                     GOTO START
+     C                     ENDIF                           XDTCEN<DATCS2
+    šC*
+     C           XDTCEN    IFEQ DATCS2
+     C           DADDS2    ANDGTXDTYMD
+     C                     SETON                     22
+     C                     MOVELERR,4     ERROR
+     C                     GOTO START
+     C                     ENDIF                           XDTCEN/DADDS2
+    šC*
+ces--C           CUSFLG    IFNE '1'
+ |   C           CUSFLG    ANDNE'2'
+ |   C           CUSFLG    ANDNE'3'
+ |   C                     SETON                     27
+ |   C                     MOVELERR,11    ERROR
+ |   C                     GOTO START
+ces--C                     ENDIF                           cusflg<>'1'
+    šC*
+     C           XXRUND    IFEQ 0
+     C           XRUNTM    ANDEQ0
+     C                     GOTO SKIP
+     C                     ENDIF                           XRUNDT/XRUNTM
+    šC*
+    šC** to validate schedule date
+    šC*
+     C           XXRUND    IFEQ 0
+     C                     SETON                     25
+     C                     MOVELERR,7     ERROR
+     C                     GOTO START
+     C                     ELSE                            xxrund<>0
+    šC*
+     C                     Z-ADD0         XRUNCN  10
+     C                     Z-ADD0         XRUNDT  60
+     C                     CALL 'DAT505'
+     C                     PARM 0         XRUNCN
+     C                     PARM 0         XRUNDT
+     C                     PARM           XXRUND
+    šC*
+     C                     CALL 'IDATE'
+     C                     PARM           XRUNDT
+     C                     PARM           ERRYN   1
+     C                     PARM 'SYS'     INFORM  3
+    šC*
+     C           ERRYN     IFEQ 'Y'
+     C                     SETON                     25
+     C                     MOVELERR,7     ERROR
+     C                     GOTO START
+     C                     ENDIF                           ERRYN = 'Y'
+     C                     ENDIF                           xxrund=0
+    šC*
+     C                     Z-ADD0         SCHCEN  10
+     C                     Z-ADD0         SCHDAT  60
+     C                     CALL 'DATCHG'
+     C                     PARM XRUNDT    INDATE  60
+     C                     PARM 'SYS'     INFORM
+     C                     PARM 'YMD'     OTFORM
+     C           SCHDAT    PARM           OTDATE
+     C           SCHCEN    PARM           OTCENT
+    šC*
+     C           SCHCEN    IFLT DATCS2
+     C                     SETON                     25
+     C                     MOVELERR,8     ERROR
+     C                     GOTO START
+     C                     ENDIF                           SCHCEN<DATCS2
+    šC*
+    šC** to validate schedule date cannot < current date
+    šC*
+     C           SCHCEN    IFEQ DATCS2
+     C           SCHDAT    ANDLTXDTYMD
+     C                     SETON                     25
+     C                     MOVELERR,8     ERROR
+     C                     GOTO START
+     C                     ENDIF                           SCHCEN/SCHDAT
+    šC*
+    šC** to validate schedule time
+    šC*
+     C           XRUNTM    IFEQ 0
+     C                     SETON                     26
+     C                     MOVELERR,9     ERROR
+     C                     GOTO START
+     C                     ENDIF                           XRUNTM = 0
+    šC*
+     C           XRUNTM    IFLT 0
+     C           XRUNTM    ORGT 235959
+     C                     SETON                     26
+     C                     MOVELERR,10    ERROR
+     C                     GOTO START
+     C                     ENDIF                           XRUNTM
+    šC*
+     C           XRUNTM    DIV  100       XMINUT  20       Minute
+     C                     Z-ADDXRUNTM    XSECND  20       Second
+    šC*
+     C           XMINUT    IFGT 59
+     C                     SETON                     26
+     C                     MOVELERR,10    ERROR
+     C                     GOTO START
+     C                     ENDIF                           XMINUT > 59
+    šC*
+     C           XSECND    IFGT 59
+     C                     SETON                     26
+     C                     MOVELERR,10    ERROR
+     C                     GOTO START
+     C                     ENDIF                           XSECND > 59
+    šC*
+     C                     Z-ADD0         QTIME
+     C                     TIME           QTIME   60
+     C           SCHCEN    IFEQ DATCS2
+     C           SCHDAT    ANDEQXDTYMD
+     C           XRUNTM    ANDLTQTIME
+     C                     SETON                     26
+     C                     MOVELERR,10    ERROR
+     C                     GOTO START
+     C                     ENDIF                           XRUNTM<QTIME
+    šC*
+    ˜C           SKIP      TAG
+    šC*
+     C  NKG                GOTO START
+    šC*
+    šC** cmd 07 = accept
+    šC*
+     C                     MOVE *BLANKS   AGEDTE
+     C                     MOVE *BLANKS   XAGDAY
+    šC*
+     C                     MOVE DADDS2    AGEDTE
+     C                     MOVE AAGDAY    XAGDAY
+     C                     MOVE *BLANKS   XCSNUM
+     C                     MOVEL'4'       XRPTYP           All 4 Rpts
+    šC*
+˜    C           END       TAG
+     C                     SETON                     LR
+     C                     RETRN
+    šC*
+    šC*****************************************************************
+** ERR
+                   Invalid Payment Cycle.                           01
+                   Invalid Month entered.                           02
+                   Invalid Year entered.                            03
+The Month and Year entered is Greater than the Current Date.        04
+               Invalid Customer Type entered.                       05
+***  All Customer Types  ***                                        06
+               Invalid Schedule Date entered.                       07
+       Schedule Date cannot be before Current Date.                 08
+ Schedule Time can only be 0 if the Schedule Date is blank.         09
+               Invalid Schedule Time entered.                       10
+                  Enter 1 or 2 or 3 Only.                           11

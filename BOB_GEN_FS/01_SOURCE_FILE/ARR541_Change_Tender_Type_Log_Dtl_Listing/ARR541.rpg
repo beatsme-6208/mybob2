@@ -1,0 +1,187 @@
+    šH*****************************************************************
+     H** Program Name : ARR541                                       **
+    šH** Created On   : 14/09/2009                                   **
+    šH** Created By   : Chua Ee Shan                                 **
+    šH** Description  : Print Change Tender Type Log Details Listing **
+    šH**              : PROMPT                                       **
+    šH*****************************************************************
+     FARR541FMCF  E                    WORKSTN
+     FMENUCTL IF  E                    DISK                           UC
+    šE*****************************************************************
+     E                    DSC     1   2 22               multi str sel
+     E                    ERR     1   7 60               error messages
+    šC*****************************************************************
+     C           *ENTRY    PLIST
+     C                     PARM           SELSTR  1        all/mult str
+     C                     PARM           DCHGFM  80       date chg frm
+     C                     PARM           DCHGTO  80       date chg to
+     C                     PARM           COMCOD  2        command code
+    šC*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+    šC*
+    šC** to retrieve current date
+    šC*
+     C                     Z-ADD0         SYSDAT           current date
+     C                     CALL 'DATE10'
+     C                     PARM 0         SYSDAT           current date
+    šC*
+     C                     Z-ADD0         CUYYMD  80       current date
+     C                     CALL 'DAT507'
+     C                     PARM SYSDAT    INDATE  80       in date
+     C                     PARM 'DMY'     INFORM  3        in format
+     C                     PARM 'YMD'     OTFORM  3        out format
+     C           CUYYMD    PARM 0         OTDATE  80       out date
+    šC*
+    šC** to initialise program variables
+    šC*
+     C                     MOVEL'A'       SELSTR           all/mult str
+     C                     MOVELDSC,1     SELDSC           sel str desc
+     C                     Z-ADD0         DTCHGF           date chg frm
+     C                     Z-ADD0         DTCHGT           date chg to
+    šC*
+    ˜C           START     TAG
+     C                     EXFMTSCRN1
+     C                     MOVEL*BLANK    ERROR
+     C                     MOVEA'00'      *IN,20
+    šC*
+    šC** cmd 01 = return
+    šC*
+     C   KA                DO
+     C                     MOVEL'KA'      COMCOD           command code
+     C                     GOTO END
+     C                     ENDDO                           ka
+    šC*
+    šC** cmd 03 = multiple store selection
+    šC*
+     C   KC                DO
+     C                     CALL 'INV870'
+     C                     PARM *BLANK    ANYSEL  1        any selectn?
+     C           ANYSEL    IFEQ 'Y'
+     C                     MOVEL'M'       SELSTR           all/mult str
+     C                     MOVEL*BLANK    SELDSC           sel str desc
+     C                     MOVELDSC,2     SELDSC           sel str desc
+     C                     ELSE                            anysel<>'y'
+     C                     MOVEL'A'       SELSTR           all/mult str
+     C                     MOVEL*BLANK    SELDSC           sel str desc
+     C                     MOVELDSC,1     SELDSC           sel str desc
+     C                     ENDIF                           anysel='y'
+     C                     ENDDO                           kc
+    šC*
+    šC** to validate 'date changed from'
+    šC*
+     C           DTCHGF    IFEQ 0
+     C                     SETON                     20
+     C                     MOVELERR,1     ERROR
+     C                     GOTO START
+    šC*
+     C                     ELSE                            dtchgf<>0
+    šC*
+     C                     Z-ADD0         CGFCEN  10       dt chgfm cnt
+     C                     Z-ADD0         CGFDMY  60       date chg frm
+     C                     CALL 'DAT505'
+     C                     PARM 0         CGFCEN           dt chgfm cnt
+     C                     PARM 0         CGFDMY           date chg frm
+     C                     PARM           DTCHGF           date chg frm
+    šC*
+     C                     CALL 'IDATE'
+     C                     PARM           CGFDMY           date chg frm
+     C                     PARM *BLANK    ERRYN   1        error y/n?
+     C                     PARM 'DMY'     INFORM           in format
+     C           ERRYN     IFEQ 'Y'
+     C                     SETON                     20
+     C                     MOVELERR,2     ERROR
+     C                     GOTO START
+     C                     ENDIF                           erryn='y'
+    šC*
+     C                     Z-ADD0         DCHGFM           date chg frm
+     C                     CALL 'DAT507'
+     C                     PARM DTCHGF    INDATE           in date
+     C                     PARM 'DMY'     INFORM           in format
+     C                     PARM 'YMD'     OTFORM           out format
+     C           DCHGFM    PARM 0         OTDATE           out date
+    šC*
+    šC** to validate 'date changed from' cannot > current date
+    šC*
+     C           DCHGFM    IFGT CUYYMD
+     C                     SETON                     20
+     C                     MOVELERR,3     ERROR
+     C                     GOTO START
+     C                     ENDIF                           dchgfm>cuyymd
+     C                     ENDIF                           dtchgf=0
+    šC*
+    šC** to validate 'date changed to'
+    šC*
+     C           DTCHGT    IFEQ 0
+     C                     SETON                     21
+     C                     MOVELERR,4     ERROR
+     C                     GOTO START
+    šC*
+     C                     ELSE                            dtchgt<>0
+    šC*
+     C                     Z-ADD0         CGTCEN  10       dt chgto cnt
+     C                     Z-ADD0         CGTDMY  60       date chg to
+     C                     CALL 'DAT505'
+     C                     PARM 0         CGTCEN           dt chgto cnt
+     C                     PARM 0         CGTDMY           date chg to
+     C                     PARM           DTCHGT           date chg to
+    šC*
+     C                     CALL 'IDATE'
+     C                     PARM           CGTDMY           date chg to
+     C                     PARM *BLANK    ERRYN            error y/n?
+     C                     PARM 'DMY'     INFORM           in format
+     C           ERRYN     IFEQ 'Y'
+     C                     SETON                     21
+     C                     MOVELERR,5     ERROR
+     C                     GOTO START
+     C                     ENDIF                           erryn='y'
+    šC*
+     C                     Z-ADD0         DCHGTO           date chg to
+     C                     CALL 'DAT507'
+     C                     PARM DTCHGT    INDATE           in date
+     C                     PARM 'DMY'     INFORM           in format
+     C                     PARM 'YMD'     OTFORM           out format
+     C           DCHGTO    PARM 0         OTDATE           out date
+    šC*
+    šC** to validate 'date changed to' cannot > current date
+    šC*
+     C           DCHGTO    IFGT CUYYMD
+     C                     SETON                     21
+     C                     MOVELERR,6     ERROR
+     C                     GOTO START
+     C                     ENDIF                           dchgto>cuyymd
+     C                     ENDIF                           dtchgt=0
+    šC*
+    šC** to validate date range
+    šC*
+     C           DCHGFM    IFGT DCHGTO
+     C                     SETON                     2021
+     C                     MOVELERR,7     ERROR
+     C                     GOTO START
+     C                     ENDIF                           dchgfm>dchgto
+    šC*
+     C  NKG                GOTO START                      nkg
+    šC*
+    šC** cmd 07 = accept
+    šC*
+     C   KG                DO
+     C                     MOVEL'KG'      COMCOD           command code
+     C                     GOTO END
+     C                     ENDDO                           kg
+    šC*
+    ˜C           END       TAG
+     C                     SETON                     LR
+    šC*
+    šC*****************************************************************
+** DSC 890123456789012
+*** All Selected ***                                       01
+*** Multi Selected ***                                     02
+** ERR 89012345678901234567890123456789012345678901234567890
+            'Date Changed From' must be entered.                    01
+            Invalid 'Date Changed From' entered.                    02
+  'Date Changed From' cannot be greater than Current Date.          03
+             'Date Changed To' must be entered.                     04
+             Invalid 'Date Changed To' entered.                     05
+   'Date Changed To' cannot be greater than Current Date.           06
+                 Invalid Date Range entered.                        07

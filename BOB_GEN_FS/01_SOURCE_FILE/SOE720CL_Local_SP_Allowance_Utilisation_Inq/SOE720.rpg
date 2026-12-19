@@ -1,0 +1,428 @@
+    H**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     H** Program Name : SOE720                                       **
+    H** Created On   : 22/02/2008                                   **
+    H** Created By   : Lim Swee Ann                                 **
+    H** Yamaha Req   :                                              **
+    H** Notes        : LOCAL CUST ALLOWANCE UTILISE INQUIEY         **
+    H**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     FSOE720FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN2
+     FMENUCTL IF  E                    DISK                           UC
+     FARCUST  IF  E           K        DISK
+     FINVDAT  IF  E                    DISK                           UC
+     FDELRECL1IF  E           K        DISK
+     FARCNTX  IF  E           K        DISK
+     FARCNTRLDIF  E           K        DISK
+     FSOELLW  IF  E           K        DISK
+     FDELRED  IF  E           K        DISK
+    E**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     E                    MSG     1   1 60
+    I**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+     I           SDS
+     I*           PROGRAM DATA STRUCTURE
+     I                                      244 253 QJOBN                 System
+     I                                      254 263 QUSER                 System
+     I*
+     I            DS
+     I                                        1   10STRCNT
+     I                                        2   70STRDAT
+     I                                        1   70STRALW
+     I            DS
+     I                                        1   10ENDCNT
+     I                                        2   70ENDDAT
+     I                                        1   70ENDALW
+     I            DS
+     I                                        1   10DOCCNT
+     I                                        2   70DOCDAT
+     I                                        1   70DOCALW
+    C**+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++**
+     C*
+     C* PASS IN A PARAMATER THAT WILL BE FILLED WITH THE 'SELECTED'
+     C*
+     C           *ENTRY    PLIST
+     C                     PARM           INCUS#  90
+ces  C                     PARM           INQURY  1        inquiry y/n?
+     C*
+     C                     OPEN INVDAT
+     C           1         CHAININVDAT               99
+     C                     CLOSEINVDAT
+     C***
+    C* Get the screen system date with the century inclusive
+     C                     CALL 'DATE10'
+     C                     PARM           SCDATE           With Century
+    C*
+     C                     Z-ADD0         CUST#
+     C           INCUS#    IFNE 0
+     C                     Z-ADDINCUS#    CUST#
+     C                     ENDIF
+     C*
+ces--C           INQURY    IFEQ 'Y'
+ |   C                     SETON                     10
+ |   C                     ELSE                            inqury<>'y'
+ |   C                     SETOF                     10
+ces--C                     ENDIF                           inqury='y'
+     C*
+     C                     MOVEA'000'     *IN,20
+     C                     Z-ADD0         SA#
+     C                     MOVEL*BLANKS   SEL
+     C                     MOVEL*BLANKS   SASTS
+     C                     Z-ADD*ZEROS    DI#
+     C                     Z-ADD*ZEROS    SADATE
+     C                     Z-ADD*ZEROS    DIDATE
+     C                     Z-ADD0         TOTFOC
+     C                     Z-ADD*ZEROS    TOTUSE
+     C*
+     C                     Z-ADD12        SCRNSZ  30       SCREEN SIZE
+     C                     MOVE *ZEROS    RRN     50
+     C                     MOVE *ZEROS    SAVRRN  50
+     C                     SETON                     50
+     C                     WRITESCRN1
+     C                     WRITESCRN3
+     C                     SETOF                     505155
+     C*
+     C                     OPEN MENUCTL                    OPEN AND
+     C           1         CHAINMENUCTL              99    READ ONCE
+     C                     CLOSEMENUCTL                    ONLY-TITLES
+     C*                                                    BEG/FILE
+     C           CUST#     IFNE 0
+     C                     EXSR NEWOPT                     POSITION AT
+     C                     Z-ADD1         SFSTRT
+     C                     END
+     C*                                                    BEG/FILE
+     C           START     TAG
+     C                     WRITESCRN3
+     C                     EXFMTSCRN1
+     C*
+     C                     MOVEA'000'     *IN,20
+     C                     MOVEL*BLANK    ERROR
+     C   KA                GOTO END                        CMD 01-END
+     C*
+     C*  CMD 03 CUSTOMER ALPHA SEARCH
+     C*
+     C   KC                DO
+     C                     MOVE 'Y'       ALLOW   1
+     C                     CALL 'ARR830'
+     C                     PARM           CUST#
+     C                     PARM           ALLOW
+     C                     PARM           OUTINV  80
+     C           CUST#     IFNE 0
+     C           CUST#     CHAINARCUST               99
+     C  N99                DO
+     C                     EXSR GETNAM
+     C                     MOVELNAME1     CUSNAM
+     C                     ENDDO
+     C                     EXSR NEWOPT                     POSITION AT
+     C                     Z-ADD1         SFSTRT
+     C                     GOTO START
+     C                     END
+     C                     END
+     C*
+     C           CUST#     IFEQ 0
+     C                     EXSR CLRSUB
+     C                     GOTO START
+     C                     ELSE
+     C           CUST#     CHAINARCUST               99
+     C  N99                DO
+     C                     EXSR GETNAM
+     C                     MOVELNAME1     CUSNAM
+     C                     ENDDO
+     C   99                DO
+     C                     MOVEL*BLANK    CUSNAM
+     C                     SETON                     21
+     C                     MOVELMSG,1     ERROR
+     C                     GOTO START
+     C                     ENDDO
+     C*
+     C                     ENDIF
+     C*
+     C           LOAD      TAG
+     C                     Z-ADDSFLLOC    SFSTRT           START DISPLY
+     C*
+     C*-------------------------------------------------------
+     C* NEW SEARCH FIELD ENTERED?
+     C*
+     C* INDICATOR 02 - ONE OR MORE FIELDS ON SCRN1/4 CHANGED.
+     C*
+     C   02                DO                              02 = CHG ON SCR
+     C                     EXSR NEWOPT                     RESET FILE
+     C                     Z-ADD1         SFSTRT
+     C                     GOTO START
+     C                     END
+     C*
+     C*-------------------------------------------------------
+     C* ROLLUP KEY ACTIVATED, LOAD NEXT PAGE
+     C*
+     C* INDICATOR 03 MEANS THE ROLLUP KEY WAS PRESSED AND SUB-FILE
+     C* WAS FULL, THEREFORE, FILL UP ANOTHER SUBFILE PAGE.
+     C*
+     C   03                DO
+     C                     EXSR LDSFLE
+     C                     GOTO START
+     C                     END
+     C*
+     C*-------------------------------------------------------
+     C* SEE IF THERE WAS A SELECTION (IF SUBFILE NOT EMPTY)
+     C*
+     C  N51                GOTO START                       NO DETAIL
+     C*                                                     RECORDS
+     C*----------------------------------------------------------------
+     C* PROCESS DETAIL RECORDS - FIND OUT IF ANY WERE SELECTED
+     C*
+     C                     SETOF                     99
+     C                     READCSCRN2                    99
+     C           *IN,99    DOWEQ'0'
+     C*
+     C           SEL       IFEQ 'I'
+     C           SA#       IFNE 0
+     C                     CALL 'SOE007'
+     C                     PARM SA#       INNUM   80
+     C                     MOVE *BLANK    SEL
+     C                     UPDATSCRN2
+     C                     GOTO START
+     C                     ENDIF
+     C                     ENDIF
+     C*
+     C                     READCSCRN2                    99
+     C                     END                             END DO 99
+     C*
+     C                     GOTO START
+     C*
+     C           END       TAG
+     C                     SETON                     LR
+      *================================================================
+     C* A NEW SELECTION OPTION WAS SPECIFIED SO GO AND REDISPLAY THE
+     C* SUBFILE
+     C*
+     C           NEWOPT    BEGSR
+     C*
+     C           KEYALW    KLIST
+     C                     KFLD           CUST#
+     C                     KFLD           DATCEN
+     C                     KFLD           DATCUR
+     C*
+     C                     Z-ADD0         TOTALW
+     C                     Z-ADD0         TOTUTL
+     C                     Z-ADD0         TOTRES
+     C                     Z-ADD0         TOTBAL
+     C                     Z-ADD0         SDATE
+     C                     Z-ADD0         EDATE
+     C*
+     C           KEYALW    SETGTSOELLW
+     C           CUST#     REDPESOELLW                   98
+     C  N98                DO
+     C*
+     C                     Z-ADDLLWSCN    STRCNT
+     C                     Z-ADDLLWSDT    STRDAT
+     C                     Z-ADDLLWECN    ENDCNT
+     C                     Z-ADDLLWEDT    ENDDAT
+     C*
+     C                     Z-ADDSTRALW    STARTA  70
+     C                     Z-ADDENDALW    ENDA    70
+     C*
+     C           LLWF$$    ADD  LLWI$$    TOTALW
+     C                     Z-ADDLLWU$$    TOTUTL
+     C                     Z-ADDLLWR$$    TOTRES
+     C                     Z-ADDLLWB$$    TOTBAL
+     C*
+     C                     Z-ADD0         SDATE
+     C           LLWSDT    IFNE 0
+     C                     CALL 'DATCHG'
+     C                     PARM           LLWSDT            IN DATE
+     C                     PARM 'YMD'     INFORM  3         IN FORM
+     C                     PARM 'DMY'     OTFORM  3         OUT FORM
+     C                     PARM           OTDATE  60        OUT DATE
+     C                     PARM           OTCENT  10        OUT CENT
+     C*
+     C                     CALL 'DAT505'
+     C                     PARM           OTCENT
+     C                     PARM           OTDATE
+     C                     PARM 0         SDATE
+     C*
+     C                     ENDIF
+     C*
+     C                     Z-ADD0         EDATE
+     C           LLWEDT    IFNE 0
+     C                     CALL 'DATCHG'
+     C                     PARM           LLWEDT            IN DATE
+     C                     PARM 'YMD'     INFORM  3         IN FORM
+     C                     PARM 'DMY'     OTFORM  3         OUT FORM
+     C                     PARM           OTDATE  60        OUT DATE
+     C                     PARM           OTCENT  10        OUT CENT
+     C*
+     C                     CALL 'DAT505'
+     C                     PARM           OTCENT
+     C                     PARM           OTDATE
+     C                     PARM 0         EDATE
+     C*
+     C                     ENDIF
+     C*
+     C                     ENDDO
+     C*
+     C*
+     C           KEYFSA    KLIST
+     C                     KFLD           CUST#
+     C*
+     C           KEYFSA    SETLLARCNTRLD
+     C*
+     C                     Z-ADD0         TOTUSE
+     C                     MOVEA'000'     *IN,25
+     C                     MOVE *ZEROS    RRN     50
+     C                     MOVE *ZEROS    SAVRRN  50
+     C                     SETON                     50
+     C                     WRITESCRN1
+     C*                    WRITESCRN3
+     C                     SETOF                     505155
+     C*
+     C*    LOAD ONE PAGE OF SUBFILE
+     C*
+     C                     EXSR LDSFLE
+     C*
+     C                     ENDSR
+      *================================================================
+     C* LDSFLE - LOAD ONE PAGE OF SUBFILE.                               *
+     C           LDSFLE    BEGSR
+     C*
+     C                     Z-ADDSAVRRN    RRN
+     C*
+     C           READER    TAG
+     C                     SETOF                     55
+     C           KEYFSA    READEARCNTRLD                 55
+     C  N55                DO
+     C*
+     C           CTSTAT    IFEQ 'W'
+     C           CTSTAT    OREQ '1'
+     C           CTSTAT    OREQ 'V'
+     C                     GOTO READER
+     C                     ENDIF
+     C*
+     C           CTAM01    IFNE 0
+     C           CTAM02    ANDNE0
+     C           CTAM03    ANDNE0
+     C                     GOTO READER
+     C                     ENDIF
+     C*
+     C           CTNUMB    CHAINARCNTX               97
+     C  N97                DO
+     C           ARXAMT    IFEQ 0
+     C                     GOTO READER
+     C                     ENDIF
+     C                     Z-ADDARXAMT    SAFOC   92
+     C                     ENDDO
+     C*
+     C                     MOVELCTSTAT    SASTS
+     C                     Z-ADDCTNUMB    SA#
+     C*
+     C           CTEDAT    IFNE 0
+     C                     CALL 'DATCHG'
+     C                     PARM CTEDAT    INDATE  60                   rt date
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C                     PARM           OTDATE  60
+     C                     PARM           OTCENT  10
+     C*
+    C* Reformat the DI date to include the century
+     C                     CALL 'DAT505'
+     C                     PARM           OTCENT
+     C                     PARM           OTDATE
+     C                     PARM 0         SADATE
+     C                     ENDIF
+     C*
+     C                     Z-ADD0         DI#
+     C                     Z-ADD0         TOTFOC
+     C           CTNUMB    SETLLDELRECL1
+     C           NXTDI     TAG
+     C           CTNUMB    READEDELRECL1                 94
+     C  N94                DO
+     C                     Z-ADDDRNUMB    DI#
+     C*
+     C           DRTCDT    IFNE 0
+     C                     CALL 'DATCHG'
+     C                     PARM DRTCDT    INDATE  60                   rt date
+     C                     PARM 'YMD'     INFORM  3
+     C                     PARM 'DMY'     OTFORM  3
+     C                     PARM           OTDATE  60
+     C                     PARM           OTCENT  10
+     C*
+    C* Reformat the DI date to include the century
+     C                     CALL 'DAT505'
+     C                     PARM           OTCENT
+     C                     PARM           OTDATE
+     C                     PARM 0         DIDATE
+     C                     ENDIF
+     C*
+     C                     EXSR PIFOC
+     C*
+     C                     ADD  TOTFOC    TOTUSE
+     C*
+     C                     GOTO NXTDI
+     C                     ENDDO
+     C*
+     C           DI#       IFEQ 0
+     C                     Z-ADDSAFOC     TOTFOC
+     C                     ADD  TOTFOC    TOTUSE
+     C                     ENDIF
+     C*
+     C  N51                SETON                     51
+     C                     ADD  1         RRN
+     C                     ADD  1         CNTR    20
+     C*
+     C                     MOVE *BLANK    SEL
+     C                     WRITESCRN2
+     C*
+     C                     GOTO READER
+     C  N55                END
+     C*
+     C           ENDLDS    TAG
+     C*                    Z-ADD*ZEROS    CNTR
+     C*                    Z-ADDRRN       SFSTRT
+     C                     Z-ADD1         SFSTRT
+     C                     Z-ADDRRN       SAVRRN
+     C*
+     C                     ENDSR
+      *================================================================
+     C           CLRSUB    BEGSR
+     C                     MOVE *ZEROS    RRN     50
+     C                     MOVE *ZEROS    SAVRRN  50
+     C                     SETON                     50
+     C                     WRITESCRN1
+     C                     WRITESCRN3
+     C                     SETOF                     505155
+     C                     ENDSR
+     C*================================================================
+     C           GETNAM    BEGSR
+     C                     MOVE *BLANKS   NAME1  40
+     C           CSBUSN    IFNE *BLANKS
+     C                     MOVELCSBUSN    NAME1
+     C                     ELSE
+     C                     CALL 'ARR004'
+     C                     PARM           CSFRST
+     C                     PARM           CSLAST
+     C                     PARM           CSMAID
+     C                     PARM           NAME1
+     C                     ENDIF
+     C*
+     C                     ENDSR
+     C*================================================================
+     C           PIFOC     BEGSR
+      *
+     C                     Z-ADD0         TOTFOC
+     C           DRNUMB    SETLLDELRED
+     C           DRNUMB    READEDELRED                   55
+     C           *IN55     DOWEQ*OFF
+      *
+     C           DRDPRI    IFEQ 0
+     C                     Z-ADD0         FAMT
+     C           DRDCQT    MULT DRDDIS    FAMT    92
+     C                     ADD  FAMT      TOTFOC
+     C                     ENDIF
+      *
+     C           NXTREC    TAG
+     C           DRNUMB    READEDELRED                   55
+     C                     ENDDO
+     C*
+     C           ENDFOC    ENDSR
+     C*================================================================
+**
+                    Invalid customer number !

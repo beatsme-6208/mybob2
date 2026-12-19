@@ -1,0 +1,292 @@
+    šH*****************************************************************
+     H** Program Name  :  ARR984                                     **
+    šH** Created On    :  22/09/2006                                 **
+    šH** Created By    :  Chua Ee Shan                               **
+    šH** Description   :  Changed Customer Records Log Enquiry       **
+    šH*****************************************************************
+    šH** Modified On   :  29/09/2016                                 **
+    šH** Modified By   :  Chua Ee Shan                               **
+    šH** Modification  :  to display logs from ARCUSX                **
+    šH*****************************************************************
+     FARR984FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN2
+     FCHGLOG  IF  E           K        DISK
+     FCUSINF  IF  E           K        DISK
+     FMENUCTL IF  E                    DISK                           UC
+    šE*****************************************************************
+     E                    ERR     1   2 60               error messages
+     E                    FLD     1   8 17               field name
+    šI*****************************************************************
+    šI** subfile location
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+    šC*****************************************************************
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+    šC*
+    šC** to retrieve current system date
+    šC*
+     C                     Z-ADD0         SYSDAT           current date
+     C                     CALL 'DATE10'
+     C                     PARM 0         SYSDAT           current date
+    šC*
+    šC** to initialise program variables
+    šC*
+     C                     Z-ADD15        SCRNSZ  30       screen size
+     C                     MOVEL'ARCUST'  FILNAM 10        file name
+     C                     MOVEL'ARCUSX'  FILNME 10        file name
+     C                     Z-ADD0         INCUST           customer #
+     C                     MOVEL*BLANK    CUSNAM           cust name
+     C                     MOVEL*BLANK    CUSTNO 15        customer #
+     C                     SETOF                     11
+    šC*
+    šC** key lists
+    šC*
+     C           KEYLG     KLIST
+     C                     KFLD           FILNME           file name
+     C                     KFLD           CUSTNO           customer #
+    šC*
+     C           KEYLOG    KLIST
+     C                     KFLD           FILNAM           file name
+     C                     KFLD           CUSTNO           customer #
+    šC*
+     C                     EXSR NEWOPT                     sel new optn
+    šC*
+    ˜C           START     TAG
+     C                     WRITESCRN3
+     C                     EXFMTSCRN1
+     C                     MOVEA'0'       *IN,20
+     C                     MOVEL*BLANK    ERROR
+    šC*
+     C                     Z-ADDSFLLOC    SFSTRT           sfl start
+    šC*
+    šC** cmd 01 = return
+    šC*
+     C   KA                GOTO END                        ka
+    šC*
+    šC** cmd 03 = customer search
+    šC*
+     C   KC                DO
+     C                     CALL 'ARR830'
+     C                     PARM 0         XCUST#  90       customer #
+     C                     PARM 'Y'       ALLOW   1        allow inq?
+     C                     PARM 0         XINV#   80       invoice #
+     C           XCUST#    IFNE 0
+     C                     Z-ADDXCUST#    INCUST           customer#
+     C                     ENDIF                           xcust#<>0
+     C                     SETON                     02
+     C                     ENDDO                           kc
+    šC*
+    šC** cmd 05 = more fields
+    šC*
+     C   KE                DO
+     C           *IN11     IFEQ '1'
+     C                     SETOF                     11
+     C                     ELSE                            *in11<>'1'
+     C                     SETON                     11
+     C                     ENDIF                           *in11='1'
+     C                     SETON                     02
+     C                     ENDDO                           ke
+    šC*
+    šC** new selection option activated
+    šC*
+     C   02                DO
+     C                     EXSR NEWOPT                     new sel optn
+     C                     GOTO START
+     C                     ENDDO                           02
+    šC*
+    šC** rollup key activated, load next subfile page
+    šC*
+     C   03                DO
+     C                     EXSR LDSFLE                     load subfile
+     C                     GOTO START
+     C                     ENDDO                           03
+    šC*
+     C                     GOTO START
+    šC*
+    ˜C           END       TAG
+     C                     SETON                     LR
+     C                     RETRN
+    šC*
+    šC*****************************************************************
+    šC** ldsfle -- to load one page of subfile                       **
+    šC*****************************************************************
+     C           LDSFLE    BEGSR
+    šC*
+     C                     Z-ADDSAVRRN    RRN
+     C           1         DO   SCRNSZ
+    šC*
+     C                     SETOF                     55
+     C  N11      KEYLOG    READECHGLOG                   55
+     C   11      KEYLG     READECHGLOG                   55
+     C  N55                DO
+    šC*
+     C                     MOVEL*BLANK    CHGFLD           chg fld name
+    šC*
+    šC** title
+    šC*
+     C           LOGFLD    IFEQ 'CSTIT1'
+     C                     MOVEL'TITLE'   CHGFLD           chg fld name
+     C                     ENDIF                           logfld='cstit1'
+    šC*
+    šC** surname
+    šC*
+     C           LOGFLD    IFEQ 'CSFRST'
+     C                     MOVEL'SURNAME' CHGFLD           chg fld name
+     C                     ENDIF                           logfld='csfrst'
+    šC*
+    šC** given name
+    šC*
+     C           LOGFLD    IFEQ 'CSLAST'
+     C                     MOVELFLD,1     CHGFLD           chg fld name
+     C                     ENDIF                           logfld='cslast'
+    šC*
+    šC** other name
+    šC*
+     C           LOGFLD    IFEQ 'CSMAID'
+     C                     MOVELFLD,2     CHGFLD           chg fld name
+     C                     ENDIF                           logfld='csmaid'
+    šC*
+    šC** business name
+    šC*
+     C           LOGFLD    IFEQ 'CSBUSN'
+     C                     MOVELFLD,3     CHGFLD           chg fld name
+     C                     ENDIF                           logfld='csbusn'
+    šC*
+    šC** nric/fin
+    šC*
+     C           LOGFLD    IFEQ 'CSSN1'
+     C                     MOVEL'NRIC/FIN'CHGFLD           chg fld name
+     C                     ENDIF                           logfld='cssn1'
+    šC*
+    šC** status
+    šC*
+     C           LOGFLD    IFEQ 'CACTIV'
+     C                     MOVEL'STATUS'  CHGFLD           chg fld name
+     C                     ENDIF                           logfld='cactiv'
+    šC*
+    šC** conref
+    šC*
+     C           LOGFLD    IFEQ 'CONREF'
+     C                     MOVEL'CONREF'  CHGFLD           chg fld name
+     C                     ENDIF                           logfld='conref'
+    šC*
+    šC** cash discount type
+    šC*
+     C           LOGFLD    IFEQ 'ARCDC'
+     C                     MOVELFLD,4     CHGFLD           chg fld name
+     C                     ENDIF                           logfld='arcdc'
+    šC*
+    šC** discount group
+    šC*
+     C           LOGFLD    IFEQ 'ARDTYP'
+     C                     MOVELFLD,5     CHGFLD           chg fld name
+     C                     ENDIF                           logfld='ardtyp'
+    šC*
+    šC** gst code
+    šC*
+     C           LOGFLD    IFEQ 'ARGST'
+     C                     MOVELFLD,6     CHGFLD           chg fld name
+     C                     ENDIF                           logfld='argst'
+    šC*
+    šC** citizenship
+    šC*
+     C           LOGFLD    IFEQ 'ARTOUR'
+     C                     MOVELFLD,7     CHGFLD           chg fld name
+     C                     ENDIF                           logfld='artour'
+    šC*
+    šC** currency code
+    šC*
+     C           LOGFLD    IFEQ 'ARCURC'
+     C                     MOVELFLD,8     CHGFLD           chg fld name
+     C                     ENDIF                           logfld='arcurc'
+    šC*
+    šC** changed date
+    šC*
+     C                     Z-ADD0         CHGDAT  60       chg date
+     C                     CALL 'DATCHG'
+     C                     PARM LOGDAT    INDATE  60       in date
+     C                     PARM 'YMD'     INFORM  3        in format
+     C                     PARM 'DMY'     OTFORM  3        out format
+     C           CHGDAT    PARM 0         OTDATE  60       out date
+     C                     PARM 0         OTCENT  10       out century
+    šC*
+     C                     Z-ADD0         CHGDTE           chg date
+     C                     CALL 'DAT505'
+     C                     PARM           LOGCEN           chg century
+     C                     PARM           CHGDAT           chg date
+     C                     PARM 0         CHGDTE           chg date
+    šC*
+     C                     MOVEL*BLANK    CHGPGM           chg pgm name
+     C                     MOVELLOGPGM    CHGPGM           chg pgm name
+    šC*
+     C                     SETON                     51
+     C                     ADD  1         RRN
+    šC*
+     C                     WRITESCRN2
+     C                     ENDDO                           n55
+     C                     ENDDO                           1 do scrnsz
+    šC*
+     C                     Z-ADDRRN       SFSTRT           sfl start
+     C                     Z-ADDRRN       SAVRRN
+    šC*
+     C                     ENDSR                           ldsfle
+    šC*****************************************************************
+    šC** newopt -- new selection option                              **
+    šC*****************************************************************
+     C           NEWOPT    BEGSR
+    šC*
+    šC** to validate customer no.
+    šC*
+     C           INCUST    IFEQ 0
+     C                     SETON                     20
+     C                     MOVELERR,1     ERROR
+     C                     GOTO START
+    šC*
+     C                     ELSE                            incust<>0
+    šC*
+     C                     MOVEL*BLANK    CUSNAM           cust name
+     C           INCUST    CHAINCUSINF               98
+     C   98                DO
+     C                     SETON                     20
+     C                     MOVELERR,2     ERROR
+     C                     GOTO START
+     C                     ENDDO                           98
+    šC*
+     C  N98                MOVELCUNAME    CUSNAM           cust name
+    šC*
+     C                     MOVEL*BLANK    CUSTNO           customer #
+     C                     MOVELINCUST    CUSTNO           customer #
+     C                     ENDIF                           incust=0
+    šC*
+    šC** start at chglog file
+    šC*
+     C  N11      KEYLOG    SETLLCHGLOG
+     C   11      KEYLG     SETLLCHGLOG
+    šC*
+     C                     Z-ADD0         RRN     50
+     C                     Z-ADD0         SAVRRN  50
+     C                     SETON                     50
+     C                     WRITESCRN1
+     C                     SETOF                     505155
+    šC*
+    šC** to load subfile
+    šC*
+     C                     EXSR LDSFLE                     load subfile
+     C                     Z-ADD1         SFSTRT           sfl start
+    šC*
+     C                     ENDSR                           newopt
+    šC*****************************************************************
+** ERR
+               Customer no. must be entered.                       01
+                 Invalid Customer entered.                         02
+** FLD 8901234567
+GIVEN NAME
+OTHER NAME
+BUSINESS NAME
+CASH DISC TYPE
+DISCOUNT GROUP
+GST CODE
+CITIZENSHIP
+CURRENCY CODE

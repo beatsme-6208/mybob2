@@ -1,0 +1,693 @@
+    H*****************************************************************
+    H* YAMAHA MUSIC (ASIA) PTE LTD, INFORMATION TECHNOLOGY DIVISION  *
+    H*---------------------------------------------------------------*
+    H*                    ACCOUNTS PAYABLE SYSTEM                    *
+    H*****************************************************************
+    H*  Program Name :  AP0835                                       *
+    H*  Description  :  AP History Manual Cheque Maintenance.        *
+    H*  Written On   :  21 Dec 95                                    *
+    H*  Written By   :  Lee Lay Eng                                  *
+    H*****************************************************************
+    H* Modified On   : 31 Oct 96                                     *
+    H* Modified By   : Lee Lay Eng                                   *
+    H* Modification  : Payment Method is valid only if Prepaid       *
+    H*                 indicator is 'N'.                             *
+    H*****************************************************************
+    H* Modified On   : 13/03/1998                                    *
+    H* Modified By   : Chua Ee Shan                                  *
+    H* Modification  : if amvalc = 'n', do not validate 'p'-paid,    *
+    H*               : cheque no. & bank g/l account no.;            *
+    H*               : do not accept payment method = 'i'            *
+    H*****************************************************************
+    H* Modified On   : 24/02/1999                                    *
+    H* Modified By   : Chua Ee Shan                                  *
+    H* Modification  : to display dates in dd/mm/yyyy format         *
+    H*****************************************************************
+    H* Modified On   : 22/08/2006                                    *
+    H* Modified By   : Chua Ee Shan                                  *
+    H* Modification  : do not accept records of payment method 'i',  *
+    H*               : 'x', 'y' & 'z' to be maintained               *
+    H*****************************************************************
+    H* Modified On   : 30/10/2007                                    *
+    H* Modified By   : Chua Ee Shan                                  *
+    H* Modification  : to validate new cheque no. entered cannot be  *
+    H*               : the same as current cheque no.                *
+    H*****************************************************************
+    H* Modified On   : 15/05/2008                                    *
+    H* Modified By   : Chua Ee Shan                                  *
+    H* Modification  : to make sure vendor no. entered must match    *
+    H*               : with APHIST before displaying & updating      *
+    H*****************************************************************
+    H* Modified On   : 05/03/2009                                    *
+    H* Modified By   : Chua Ee Shan                                  *
+    H* Modification  : to update apcrex for foreign currency if      *
+    H*               : applicable                                    *
+    H*****************************************************************
+    F*===  File Specifications  =====================================*
+     FAP0835FMCF  E                    WORKSTN      KINFDS INFDS
+     F                                        RRN   KSFILE SCRN3
+     FAPBANK  IF  E           K        DISK
+     FAPCRECL1UF  E           K        DISK
+ces  FAPCREX  UF  E           K        DISK
+     FAPHISTL1UF  E           K        DISK
+     FAPMTHD  IF  E           K        DISK
+     FAPSUPP  IF  E           K        DISK
+     FBNKSTDL1UF  E           K        DISK
+     FBNKTXN  UF  E           K        DISK
+     FGLYEARL1UF  E           K        DISK
+     FMENUCTL IF  E                    DISK                           UC
+     FOPTIONS IF  E           K        DISK
+    E*===  Array Specifications  ====================================*
+ces  E                    ERR     1  17 60               Error Messages
+     E                    BEF         6 40               Log Before
+     E                    AFT         6 40               Log After
+    I*===  Input Specifications  ====================================*
+     I            DS
+     I                                        1   40W0MAJ
+     I                                        5   70W0MIN
+     I                                        8  100W0STR
+     I                                        1  100INBANK
+     I            DS
+     I                                        1   4 OLDMAJ
+     I                                        5   7 OLDMIN
+     I                                        8  10 OLDSTR
+     I                                       11  16 OLDCHQ
+     I                                       17  17 OLDMTD
+     I                                       18  25 OLDBCH
+     I                                        1  25 OLDREC
+     I            DS
+     I                                        1   4 NEWMAJ
+     I                                        5   7 NEWMIN
+     I                                        8  10 NEWSTR
+     I                                       11  16 NEWCHQ
+     I                                       17  17 NEWMTD
+     I                                       18  25 NEWBCH
+     I                                        1  25 NEWREC
+     I           SDS
+     I                                      254 263 USERID
+     IINFDS       DS
+     I                                    B 378 3790SFLLOC
+    C*===  Calculation Specifications  ==============================*
+    C* Indicators used
+    C* SETON 35 - To indicate the record in GLYEAR is alread updated
+    C* SETON 65 - Authorised GL users.
+    C* Initialization
+     C           *LIKE     DEFN AIDTIV    INDATE
+     C           *LIKE     DEFN AICNIV    INCENT
+     C           *LIKE     DEFN AIDTIV    W0DATE
+     C           *LIKE     DEFN AICNIV    W0CENT
+     C*
+     C                     Z-ADD8         SCRNSZ  30
+     C                     Z-ADD0         INBANK
+     C                     MOVE 'Q'       XPYMTD
+     C*
+     C                     OPEN MENUCTL
+     C           1         CHAINMENUCTL              99
+     C                     CLOSEMENUCTL
+     C*
+ces--C                     Z-ADD0         SYSDAT
+ |   C                     CALL 'DATE10'
+ces--C                     PARM 0         SYSDAT
+     C*
+    C* Key Lists
+     C           KEYBNK    KLIST
+     C                     KFLD           CMP#
+     C                     KFLD           INBANK
+     C*
+     C           KEYCHK    KLIST
+     C                     KFLD           CMP#
+     C                     KFLD           W0MAJ
+     C                     KFLD           W0MIN
+     C                     KFLD           W0STR
+     C                     KFLD           XCHQ
+     C                     KFLD           XPYMTD
+     C                     KFLD           XAINUM
+     C*
+     C           KEYCHX    KLIST
+     C                     KFLD           CMP#
+     C                     KFLD           W0MAJ
+     C                     KFLD           W0MIN
+     C                     KFLD           W0STR
+     C                     KFLD           XXCHQ#
+     C                     KFLD           XPYMTD
+ces  C                     KFLD           XAINUM
+     C*
+     C           KEYTXN    KLIST
+     C                     KFLD           CMP#
+     C                     KFLD           W0MAJ
+     C                     KFLD           W0MIN
+     C                     KFLD           W0STR
+     C                     KFLD           CHQTXN
+     C*
+     C           KEYSTD    KLIST
+     C                     KFLD           W0MAJ
+     C                     KFLD           W0MIN
+     C                     KFLD           W0STR
+     C                     KFLD           BKRSTS
+     C                     KFLD           W0REID
+     C*
+     C           KEYGL     KLIST
+     C                     KFLD           CMP#
+     C                     KFLD           W0BACH
+     C                     KFLD           W0MAJ
+     C                     KFLD           W0MIN
+     C                     KFLD           W0STR
+     C                     KFLD           W0CHQ
+     C                     KFLD           W0SUB
+     C*
+     C           KEYHST    KLIST
+     C                     KFLD           CMP#
+     C                     KFLD           INBANK
+     C                     KFLD           XCHQ
+     C                     KFLD           AITYPE
+     C                     KFLD           XAINUM
+     C*
+    C* Get Default Company
+     C                     CALL 'GETCMP'
+     C                     PARM           CMP#    30
+     C*
+    C* Get Default Date
+     C                     CALL 'DATGET'
+     C                     PARM           QDATE   60
+     C*
+    C* Change the current date from DMY format to YMD format
+     C                     CALL 'DATCHG'
+     C                     PARM QDATE     INDATE
+     C                     PARM 'SYS'     INFORM  3
+     C                     PARM 'YMD'     OTFORM  3
+     C           W0DATE    PARM           OTDATE  60
+     C           W0CENT    PARM           OTCENT  10
+     C*
+    C* Get GL User IDs
+     C           1011      CHAINOPTIONS              99
+     C  N99                MOVE CTLQAL    USER01 10
+     C           1012      CHAINOPTIONS              99
+     C  N99                MOVE CTLQAL    USER02 10
+     C           1013      CHAINOPTIONS              99
+     C  N99                MOVE CTLQAL    USER03 10
+     C           1014      CHAINOPTIONS              99
+     C  N99                MOVE CTLQAL    USER04 10
+     C*
+ces C** get payment method for giro ideal
+ces  C           8165      CHAINOPTIONS             N99
+ces  C  N99                MOVELCTLQAL    XXMTHD  1
+     C*
+     C                     SETOF                     65
+     C           USERID    COMP USER01                   65
+     C  N65      USERID    COMP USER02                   65
+     C  N65      USERID    COMP USER03                   65
+     C  N65      USERID    COMP USER04                   65
+     C*
+    C           LOOP      TAG
+     C           *IN65     IFNE '1'
+     C                     MOVE *BLANKS   ERROR
+     C                     MOVE ERR,14    ERROR
+     C                     EXFMTSCRN5
+    C*--------------  Cmd 01 = Return
+     C   KA                GOTO END
+     C*
+     C                     GOTO LOOP
+     C                     ENDIF
+    C*---------------------------------------------------------------*
+    C* Mainline Processing
+    C*---------------------------------------------------------------*
+    C           START     TAG
+     C                     MOVE *BLANKS   AMDESC
+     C           XPYMTD    CHAINAPMTHD               99
+     C                     EXFMTSCRN1
+     C                     MOVE *BLANKS   ERROR
+     C                     MOVEA'00000'   *IN,21
+     C*
+    C*--------------  Cmd 01 = Return  ------------------------------*
+     C   KA                GOTO END
+     C*
+    C*--------------  Cmd 03 = Bank GL A/C Search  ------------------*
+    -C   KC                DO
+   | C                     CALL 'AP0114  '
+   | C                     PARM           CMP#
+   | C                     PARM *ZEROS    XXBKAC 100
+   | C*
+   | C           XXBKAC    IFNE *ZEROS
+   | C                     Z-ADDXXBKAC    INBANK
+   | C                     ENDIF
+   | C*
+   | C           XXBKAC    CABEQ0         START
+    -C                     ENDDO
+     C*
+    C*--------------  Cmd 05 = Vendor Search  -----------------------*
+   --C   KE                DO
+  |  C                     Z-ADD0         XXNUM   60
+  |  C                     MOVE '0'       TFRED   1
+  |  C                     CALL 'AP0002CL'
+  |  C                     PARM           TFRED
+  |  C                     PARM           XXNUM
+  |  C*
+  | -C           XXNUM     IFNE 0
+  || C                     Z-ADDXXNUM     XAINUM
+  | -C                     ENDIF
+  |  C*
+  |  C                     GOTO START
+   --C                     ENDDO
+     C*
+    C* Validations
+     C                     MOVE *BLANKS   AITYPE
+     C                     MOVE *BLANKS   ASNAME
+     C           XAINUM    CHAINAPSUPP               99
+    -C           *IN99     IFEQ '1'
+   | C                     SETON                     21
+   | C                     MOVE ERR,1     ERROR
+   | C                     GOTO START
+    -C                     ENDIF
+     C*
+    C* Get the Vendor Type's Description
+     C                     MOVE *BLANK    TBLVAL            RESET
+     C                     MOVEL'ASTYPE'  TBLNAM            INSERT
+     C                     MOVELAITYPE    TBLVAL            VALUES
+     C*
+     C                     CALL 'TBLF04'                    SEE IF
+     C                     PARM           TBLNAM  6          VALUE IS
+     C                     PARM           TBLVAL  6          GOOD
+     C                     PARM           TBLDSC 35
+     C                     PARM           TBGOOD  1
+     C*
+     C                     MOVE *BLANKS   TYPDSC
+     C                     MOVELTBLDSC    TYPDSC
+     C*
+     C                     MOVE *BLANKS   APCFTP
+     C           KEYBNK    CHAINAPBANK               99
+    -C           *IN99     IFEQ '1'
+   | C                     SETON                     22
+   | C                     MOVE ERR,2     ERROR
+   | C                     GOTO START
+    -C                     ENDIF
+     C*
+   --C           XPYMTD    IFEQ '?'
+  |  C                     CALL 'AP0650'
+  |  C                     PARM ' '       METHOD  1
+  |  C                     PARM           CANCOD  8
+  |  C*
+  | -C           METHOD    IFNE *BLANK
+  || C                     MOVELMETHOD    XPYMTD
+  | -C                     ENDIF
+  |  C*
+  |--C                     ELSE
+     C*
+ces--C** do not accept payment method = 'i' - giro ideal
+ |   C*
+ |   C           ASMTHD    IFNE XXMTHD
+ |   C           XPYMTD    ANDEQXXMTHD
+ |   C                     SETON                     23
+ |   C                     MOVELERR,15    ERROR
+ |   C                     GOTO START
+ces--C                     ENDIF                           asmthd<>xxmthd
+     C*
+ces  C                     MOVEL*BLANK    AMVALC
+  |  C           XPYMTD    CHAINAPMTHD               99
+  | -C           *IN99     IFEQ '1'
+  || C                     MOVE *BLANKS   AMDESC
+  || C                     SETON                     23
+  || C                     MOVE ERR,3     ERROR
+  || C                     GOTO START
+  || C                     ELSE
+  || C           AMPREP    IFEQ 'Y'
+  || C                     SETON                     23
+  || C                     MOVE ERR,3     ERROR
+  || C                     GOTO START
+  || C                     ENDIF
+  | -C                     ENDIF
+  |  C*
+   --C                     ENDIF
+     C*
+ces--C           XPYMTD    IFEQ 'I'
+ |   C           XPYMTD    OREQ 'X'
+ |   C           XPYMTD    OREQ 'Y'
+ |   C           XPYMTD    OREQ 'Z'
+ |   C                     SETON                     23
+ |   C                     MOVELERR,17    ERROR
+ |   C                     GOTO START
+ces--C                     ENDIF                           xpymtd
+     C*
+    -C           XCHQ      IFEQ 0
+    -C           AMVALC    ANDEQ'Y'
+   | C                     SETON                     24
+   | C                     MOVE ERR,4     ERROR
+   | C                     GOTO START
+    -C                     ENDIF
+     C*
+     C           KEYCHK    CHAINAPCRECL1            N98
+     C           AMVALC    IFEQ 'Y'
+    -C           *IN98     IFEQ '1'
+   | C                     SETON                     24
+   | C                     MOVE ERR,5     ERROR
+   | C                     GOTO START
+   | C                     ELSE
+   | C           CHQCLR    IFEQ 'V'
+   | C                     SETON                     24
+   | C                     MOVE ERR,6     ERROR
+   | C                     GOTO START
+   | C                     ENDIF
+    -C                     ENDIF
+     C                     ENDIF
+     C*
+     C                     MOVEL*BLANKS   CHQBCH  8
+     C           KEYTXN    CHAINBNKTXN              N95
+     C  N95                MOVELBKTREF    CHQBCH
+     C           KEYHST    SETLLAPHISTL1
+     C                     READEAPHISTL1            N    97
+     C           *IN97     DOWEQ'0'
+    -C           AIMTHD    IFNE XPYMTD
+ces  C           AINUM     ORNE XAINUM
+   | C                     READ APHISTL1            N    97
+   |-C                     ELSE
+   | C                     MOVEA'00000'   *IN,21
+   | C                     GOTO SKIPTO
+    -C                     ENDIF
+     C                     ENDDO
+     C*
+     C                     SETON                     25
+     C                     MOVE ERR,7     ERROR
+     C                     GOTO START
+     C*
+    C           SKIPTO    TAG
+    -C           AIPFLG    IFNE 'P'
+   | C                     SETON                     24
+   | C                     MOVE ERR,8     ERROR
+   | C                     GOTO START
+    -C                     ENDIF
+     C*
+     C                     Z-ADD0         RRN     50
+     C                     Z-ADD0         SAVRRN  50
+     C                     Z-ADD0         SFSTRT  40
+     C                     SETON                     50
+     C                     WRITESCRN2
+     C                     SETOF                     505155
+     C*
+     C           KEYHST    SETLLAPHISTL1
+     C                     EXSR LDSFLE
+     C                     Z-ADD1         SFSTRT
+     C*
+     C                     Z-ADDXCHQ      SAVCHQ  60
+     C                     Z-ADD0         XXCHQ#
+     C*
+    C           TAG02     TAG
+     C                     WRITESCRN4
+     C                     EXFMTSCRN2
+     C                     MOVE *BLANKS   ERROR
+     C                     MOVEL'0'       *IN,21
+     C                     Z-ADDSFLLOC    SFSTRT
+     C*
+    C*--------------  Cmd 01 = Return  ------------------------------*
+     C   KA                GOTO START
+     C*
+    C*--------------  Rollup Key Activated  -------------------------*
+    -C           *IN03     IFEQ '1'
+   | C                     EXSR LDSFLE
+   | C                     GOTO TAG02
+    -C                     ENDIF
+     C*
+     C           XXCHQ#    IFEQ 0
+     C                     SETON                     21
+     C                     MOVE ERR,9     ERROR
+     C                     GOTO TAG02
+     C                     ENDIF
+     C*
+   --C           XXCHQ#    IFNE SAVCHQ
+  |  C           KEYCHX    CHAINAPCRECL1            N98
+  | -C           *IN98     IFEQ '0'
+  || C                     SETON                     21
+  || C                     MOVE ERR,10    ERROR
+  || C                     GOTO TAG02
+  | -C                     ENDIF
+     C*
+ces--C                     ELSE                            xxchq#=savchq
+ |   C                     SETON                     21
+ |   C                     MOVELERR,16    ERROR
+ces--C                     GOTO TAG02
+     C*
+   --C                     ENDIF
+     C*
+     C  NKG                GOTO TAG02
+     C*
+    C*--------------  Cmd 07 = Accept  ------------------------------*
+     C   KG                DO
+  ---C           XCHQ      IFNE XXCHQ#
+ |   C                     SETOF                     3035
+ |   C                     MOVEL*BLANKS   W0CHQ  12
+ |   C                     MOVELXCHQ      W0CHQ
+ |   C                     MOVEL*BLANKS   W0BACH  8
+ |   C                     Z-ADD0         GLCNT   30
+ |   C                     Z-ADDCMP#      CMPNO   30
+ |   C                     Z-ADDW0MAJ     W1MAJ   40
+ |   C                     Z-ADDW0MIN     W1MIN   30
+ |   C                     Z-ADDW0STR     W1STR   30
+ |   C*
+ |  C* Read APCREC file to get the Bank Txn No and use it to get the
+ |  C* Batch# in BNKTXN in order to make use of the Batch# (Cheque Run
+ |  C* Batch) to retreive record in GLYEAR or GLJENT.
+ |   C                     Z-ADD0         W0SUB   60
+ |   C           KEYCHK    CHAINAPCRECL1            N98
+ |   C  N98                Z-ADDCHQSUP    W0SUB
+ |   C           KEYTXN    CHAINBNKTXN              N95
+ |   C  N95                MOVELBKTREF    W0BACH
+ |   C*
+ |  C* Disallow to proceed if there is more than 1 records in GLYEAR
+ |  C* or GLJENT under the same Batch#, Bank Account & Cheque No.
+ |   C           KEYGL     SETLLGLYEARL1
+ |   C           KEYGL     READEGLYEARL1            N    96
+ |  -C           *IN96     DOWEQ'0'
+ | | C                     SETON                     30
+ | | C                     ADD  1         GLCNT
+ | | C           KEYGL     READEGLYEARL1            N    96
+ |  -C                     ENDDO
+ |   C*
+ |  -C   30      GLCNT     IFGT 1
+ | | C                     MOVELERR,11    ERROR
+ | | C                     GOTO TAG02
+ |  -C                     ENDIF
+ |   C*
+ | --C  N30                DO
+ ||  C                     CALL 'AP0836CL'
+ ||  C                     PARM           CMPNO
+ ||  C                     PARM           W0BACH
+ ||  C                     PARM           W1MAJ
+ ||  C                     PARM           W1MIN
+ ||  C                     PARM           W1STR
+ ||  C                     PARM           W0CHQ
+ ||  C                     PARM           W0SUB
+ ||  C                     PARM 0         GLCNT
+ ||  C*
+ || -C           GLCNT     IFGT 1
+ ||| C                     MOVELERR,12    ERROR
+ ||| C                     GOTO TAG02
+ || -C                     ENDIF
+ ||  C*
+ | --C                     ENDDO
+ |   C*
+ |  -C           GLCNT     IFEQ 0
+ | | C                     MOVELERR,13    ERROR
+ | | C                     GOTO TAG02
+ |  -C                     ENDIF
+ |   C*
+ |   C           KEYCHK    CHAINAPCRECL1             98
+ |  -C           *IN98     IFEQ '0'
+ | | C                     Z-ADDXXCHQ#    CHQNUM
+ | | C                     UPDATRAPCREC
+     C*
+ces--C           KEYCHK    CHAINAPCREX               93
+ |   C  N93                DO
+ |   C                     Z-ADDXXCHQ#    ACXCQN
+ |   C                     UPDATRAPCREX
+ces--C                     ENDDO                           n93
+ |  -C                     ENDIF
+ |   C*
+ |   C                     MOVEL*BLANKS   W0REID 12
+ |   C           KEYTXN    CHAINBNKTXN               95
+ |  -C           *IN95     IFEQ '0'
+ | | C                     MOVELBKREID    W0REID
+ | | C                     MOVELXXCHQ#    BKREID
+ | | C                     MOVELUSERID    BKTUNM
+ | | C                     Z-ADDW0CENT    BKTUCN
+ | | C                     Z-ADDW0DATE    BKTUDT
+ | | C                     UPDATRBNKTXN
+ |  -C                     ENDIF
+ |   C*
+ |   C           KEYSTD    CHAINBNKSTDL1             94
+ |  -C           *IN94     IFEQ '0'
+ | | C                     MOVELXXCHQ#    BKSREC
+ | | C                     MOVELUSERID    BKUDNM
+ | | C                     Z-ADDW0CENT    BKCDCN
+ | | C                     Z-ADDW0DATE    BKCDDT
+ | | C                     UPDATRBNKSTD
+ |  -C                     ENDIF
+ |   C*
+ |   C           KEYHST    SETLLAPHISTL1
+ |   C                     READEAPHISTL1                 97
+ | --C           *IN97     DOWEQ'0'
+ || -C           AIMTHD    IFEQ XPYMTD
+ces  C           AINUM     ANDEQXAINUM
+ ||| C                     Z-ADDXXCHQ#    AICHQ
+ ||| C                     UPDATRAPHIST
+ |||-C                     ELSE
+ ||| C                     UNLCKAPHISTL1
+ || -C                     ENDIF
+ ||  C                     READEAPHISTL1                 97
+ | --C                     ENDDO
+ |   C*
+ | --C   30                DO
+ ||  C           KEYGL     CHAINGLYEARL1             96
+ || -C           *IN96     IFEQ '0'
+ ||| C                     MOVELXXCHQ#    GLTFRF
+ ||| C                     UPDATRGLYEAR
+ || -C                     ENDIF
+ | --C                     ENDDO
+ |   C*
+ |   C                     MOVEL*BLANKS   W1CHQ  12
+ |   C                     MOVELXXCHQ#    W1CHQ
+ |  -C  N30                DO
+ | | C                     CALL 'AP0837CL'
+ | | C                     PARM           CMPNO
+ | | C                     PARM           W1MAJ
+ | | C                     PARM           W1MIN
+ | | C                     PARM           W1STR
+ | | C                     PARM           W0CHQ
+ | | C                     PARM           W1CHQ
+ | | C                     PARM           W0SUB
+ | | C                     PARM           W0BACH
+ |  -C                     ENDDO
+ |   C*
+ |  C* To write a record log
+ |   C                     MOVE *BLANKS   OLDREC
+ |   C                     MOVE *BLANKS   NEWREC
+ |   C                     MOVELW0MAJ     OLDMAJ
+ |   C                     MOVELW0MIN     OLDMIN
+ |   C                     MOVELW0STR     OLDSTR
+ |   C                     MOVELXCHQ      OLDCHQ
+ |   C                     MOVELXPYMTD    OLDMTD
+ |   C                     MOVELCHQBCH    OLDBCH
+ |   C                     MOVELW0MAJ     NEWMAJ
+ |   C                     MOVELW0MIN     NEWMIN
+ |   C                     MOVELW0STR     NEWSTR
+ |   C                     MOVELXXCHQ#    NEWCHQ
+ |   C                     MOVELXPYMTD    NEWMTD
+ |   C                     MOVELCHQBCH    NEWBCH
+ |   C                     MOVE *BLANKS   LOGKEY 15
+ |   C                     MOVELXCHQ      LOGKEY
+ |   C*
+ |   C                     MOVEL*BLANKS   OLDLOG 40
+ |   C                     MOVELOLDREC    OLDLOG
+ |   C                     MOVEL*BLANKS   NEWLOG 40
+ |   C                     MOVELNEWREC    NEWLOG
+ |   C*
+ |   C                     CALL 'CHG001'
+ |   C                     PARM 'APCREC'  LOGFIL 10        File Name
+ |   C                     PARM           LOGKEY           File Key
+ |   C                     PARM 'CHQNUM'  FLDS    6        Field Name
+ |   C                     PARM 'AP0835'  LOGPGM 10        Pgm Name
+ |   C                     PARM           OLDLOG           Data Before
+ |   C                     PARM           NEWLOG           Data After
+ |   C*
+ |   C                     SETON                     84
+  ---C                     ENDIF                           XCHQ<>XXCHQ#
+     C*
+     C                     Z-ADDXXCHQ#    XCHQ
+     C                     MOVEA'00000'   *IN,21
+     C                     GOTO START
+     C                     ENDDO
+     C*
+    C*---------------------------------------------------------------*
+    C* End Of Program
+    C*---------------------------------------------------------------*
+    C           END       TAG
+    C* Seton LR in CHG001, if it has been called at least once
+    -C           *IN84     IFEQ '1'
+   | C                     CALL 'CHG001'
+   | C                     PARM '*END  '  LOGFIL 10
+   | C                     PARM           LOGKEY 15
+   | C                     PARM *BLANKS   XFIELD  6
+   | C                     PARM 'AP0835'  LOGPGM 10
+   | C                     PARM *BLANKS   XBEFOR 30
+   | C                     PARM *BLANKS   XAFTER 30
+    -C                     ENDIF                           *IN84
+     C*
+     C                     SETON                     LR
+     C*
+    C*---------------------------------------------------------------*
+    C* Subroutine  : LDSFLE                                          *
+    C* Description : Subroutine (Load 1 page of subfile)             *
+    C*---------------------------------------------------------------*
+     C           LDSFLE    BEGSR
+     C*
+     C                     Z-ADDSAVRRN    RRN
+     C                     SETOF                     55
+     C*
+  ---C           1         DO   SCRNSZ
+ |  C           READ      TAG
+ |   C                     READEAPHISTL1            N    55
+ | --C           *IN55     IFEQ '0'
+ || -C           XPYMTD    IFEQ AIMTHD
+ces  C           XAINUM    ANDEQAINUM
+ ||| C*
+ces  C                     Z-ADD0         XINVDT  60
+ ||| C                     CALL 'DATCHG'
+ ||| C                     PARM AIDTIV    INDATE
+ ||| C                     PARM 'YMD'     INFORM
+ ||| C                     PARM 'SYS'     OTFORM
+ ||| C           XINVDT    PARM           OTDATE
+ ||| C                     PARM           OTCENT
+     C*
+ces--C                     Z-ADD0         XXNVDT
+ |   C                     CALL 'DAT505'
+ |   C                     PARM           AICNIV
+ |   C                     PARM           XINVDT
+ces--C                     PARM 0         XXNVDT
+     C*
+ces  C                     Z-ADD0         XPAYDT  60
+ ||| C                     CALL 'DATCHG'
+ ||| C                     PARM AIDTPY    INDATE
+ ||| C                     PARM 'YMD'     INFORM
+ ||| C                     PARM 'SYS'     OTFORM
+ ||| C           XPAYDT    PARM           OTDATE
+ ||| C                     PARM           OTCENT
+     C*
+ces--C                     Z-ADD0         XXAYDT
+ |   C                     CALL 'DAT505'
+ |   C                     PARM           AICNPY
+ |   C                     PARM           XPAYDT
+ces--C                     PARM 0         XXAYDT
+     C*
+ ||| C                     ADD  1         RRN
+ ||| C  N51                SETON                     51
+ ||| C                     WRITESCRN3
+ ||| C                     GOTO READ
+ ||| C                     ENDIF                           XPYMTD=AIMTHD
+ ||| C*
+ |||-C                     ELSE
+ ||| C                     GOTO ENDRED
+ |  -C                     ENDIF
+  ---C  N55                ENDDO
+     C*
+    C           ENDRED    TAG
+     C                     Z-ADDRRN       SFSTRT
+     C                     Z-ADDRRN       SAVRRN
+     C*
+     C                     ENDSR
+     C*
+     *****************************************************************
+**  ERR - Error Message
+              Invalid Vendor Number entered.                         1
+              Invalid Bank Account entered.                          2
+             Invalid Payment Method entered.                         3
+              Cheque Number cannot be blank                          4
+     Cannot find the record in Cheque Reconciliation file.           5
+          This cheque has already been voided.                       6
+        Cannot find the record in AP History file.                   7
+    This is an auto cheque!  Cannot amend the cheque number.         8
+           New Cheque Number must be entered.                        9
+          This cheque number has previously been used.              10
+ Cannot amend this Chq due to more than 1 records in GLYEAR file.   11
+ Cannot amend this Chq due to more than 1 records in GLJENT file.   12
+     Cannot find the record in GLYEAR or GLJENT file.               13
+   You are not an authorised GL User. Please check Options.         14
+               Payment Method 'I' is NOT allowed.                   15
+ New Cheque no. cannot be the same as Current Cheque no.            16
+Records with payment methods that cannot be maintained.             17
