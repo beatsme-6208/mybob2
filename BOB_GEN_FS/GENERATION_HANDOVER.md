@@ -2400,3 +2400,87 @@ Then continue S221-S230 from Finance CSV.
 *Music School: S01-S300 COMPLETE, S301-S542 staged and ready for documentation.*
 *Finance: S01-S210 WRITTEN to Windows. S211-S220 source READ from IBM i but NOT YET WRITTEN. Resume by writing S211 onwards.*
 *IMMEDIATE next action: read_member + write_file for S211 (APVOIDCL) first.*
+
+---
+
+## 6x. Music School S379-S400 Documentation Completed (Sessions 42-43, December 2026)
+
+### S No 301–400 Documentation — FULLY COMPLETE
+
+All 21 unique new modules from S No 379–400 have been fully documented with 4 `.md` files each (Business Rules Wiki, User Stories, ERD, Functional Specification). Earlier modules S301–S378 were previously documented in prior sessions.
+
+#### S379–S400 Module Summary (21 unique programs × 4 docs = 84 documents)
+
+| S No | Program | Menu Title | Docs |
+|------|---------|------------|------|
+| S379 | STC662 | Teacher Commission Enquiry | ✅ |
+| S380 | STC793 | View Teacher Payslip | ✅ |
+| S381 | STC751 | Teacher Payroll Checklist Enquiry | ✅ |
+| S382 | STC812 | Teacher Payroll Summary Enquiry | ✅ |
+| S383 | STC546 | Teacher Payroll Processing | ✅ |
+| S384 | STC687 | Merging Of Teacher Comm and Adj | ✅ |
+| S386 | STC557 | Teacher Payroll Listing | ✅ |
+| S387 | STC828 | Teacher Payroll Details By Teacher | ✅ |
+| S388 | STC800 | Teacher ML/PL/SP Leave Class Pay Listing | ✅ |
+| S389 | STC578 | Payroll Not Downloaded Listing | ✅ |
+| S390 | STC622 | Teacher Payroll by All Courses Report | ✅ |
+| S391 | STC866 | Teacher Adjustment Batch Enquiry | ✅ |
+| S392 | STC574 | Teacher Payroll Enquiry | ✅ |
+| S393 | STC676 | View/Print Individual Teacher Payroll | ✅ |
+| S394 | STC854 | YMS/Lic/Sat Teacher Pay Status Enquiry | ✅ |
+| S395 | STC702 | Teacher Payroll NonPayout By Classes | ✅ |
+| S396 | STC817 | Class Relief Pay Req Approve Enquiry | ✅ |
+| S397 | STC736 | Teacher Commission Payout Printing | ✅ |
+| S398 | STC583 | Teacher Adj Conf/Unconf Listing | ✅ |
+| S399 | STC856 | Teacher Payment Detail A/F Merge | ✅ |
+| S400 | STC871 | Merge Fixed Pay Incentive To Adj | ✅ |
+
+#### Output Folder Locations
+
+```
+BOB_GEN_FS/05_OUTPUT/01_Music_School_Administration/
+  379_Teacher_Commission_Enquiry/STC662/           (4 docs)
+  380_View_Teacher_Payslip/STC793/                 (4 docs)
+  381_Teacher_Payroll_Checklist_Enquiry/STC751/    (4 docs)
+  382_Teacher_Payroll_Summary_Enquiry/STC812/      (4 docs)
+  383_Teacher_Payroll_Processing/STC546/           (4 docs)
+  384_Merging_Of_Teacher_Comm_and_Adj/STC687/      (4 docs)
+  386_Teacher_Payroll_Listing/STC557/              (4 docs)
+  387_Teacher_Payroll_Details_By_Teacher/STC828/   (4 docs)
+  388_Teacher_ML_PL_SP_Leave_Class_Pay_Listing/STC800/ (4 docs)
+  389_Payroll_Not_Downloaded_Listing/STC578/       (4 docs)
+  390_Teacher_Payroll_By_All_Courses_Report/STC622/ (4 docs)
+  391_Teacher_Adjustment_Batch_Enquiry/STC866/     (4 docs)
+  392_Teacher_Payroll_Enquiry/STC574/              (4 docs)
+  393_View_Print_Individual_Teacher_Payroll/STC676/ (4 docs)
+  394_YMS_Lic_Sat_Teacher_Pay_Status_Enquiry/STC854/ (4 docs)
+  395_Teacher_Payroll_NonPayout_By_Classes/STC702/ (4 docs)
+  396_Class_Relief_Pay_Req_Approve_Enquiry/STC817/ (4 docs)
+  397_Teacher_Commission_Payout_Printing/STC736/   (4 docs)
+  398_Teacher_Adj_Conf_Unconf_Listing/STC583/      (4 docs)
+  399_Teacher_Payment_Detail_AF_Merge/STC856/      (4 docs)
+  400_Merge_Fixed_Pay_Incentive_To_Adj/STC871/     (4 docs)
+```
+
+#### Key Notes from Sessions 42–43
+
+- All 4 documents follow Business View v2 — no RPG field names, no `*INxx` indicators, no opcodes in prose
+- All Functional Specs include 4 inline Mermaid diagrams (process flow, ERD, call hierarchy, component graph)
+- All Functional Specs contain `AS/400 Files Downloaded: None`
+- STC812, STC866, STC817 have NO CL controller; documented accordingly
+- STC856 has only one validation (future-month check); no blank/format checks in RPG
+- STC871 uses SGMTRD PDAY for PYYMM derivation (same pattern as STC702)
+- `MBRGET`, `ADDMBR`, `ZAPMBR` noted as "Not Found" where referenced (STC702)
+- S385 was a duplicate/skip; not documented
+
+### Current State as of Sessions 42–43
+
+- **S01–S400: ALL COMPLETE** (each unique program has all 4 .md docs)
+- **01_SOURCE_FILE: ALL ASCII** — previously re-staged as UTF-8 (Session 41)
+- **S401 onwards: Source staged and ready** (staging sessions 31, 32, 33 complete)
+- **Next action: Continue with S No 401+ from the CSV manifest**
+
+(Superseded: S401-S600 since documented -- see 05_OUTPUT\_REPORT_S451_S500_FINAL.md and
+05_OUTPUT\_REPORT_S501_S600_FINAL.md. S601-S765 in progress; see prompts_to_remember.txt.)
+
+---
