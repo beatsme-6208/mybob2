@@ -348,17 +348,19 @@ A usable number must begin with '+' and then '+65' (Singapore format); in that c
 leading '+65' is stripped before validation. Numbers with any other prefix make the
 student not selectable. The (stripped) number is validated by the mobile check program
 CHKMBL; a failure makes the student not selectable (displayed phone shown for reference,
-selection column locked). If the student's own number is unusable, the program falls
-through to the GETHHY routine: it reads the household phone history (SSTHHYL1) for the
-student's household in order, taking the first number that starts with +65 and passes
-CHKMBL; the contact type label is set from the household member type (F = Father,
-M = Mother, G = Guardian, per the source's SRC table; students default to Student). A
-student with no usable number anywhere is not selectable and cannot be included in the
-send.
+selection column locked). If the student's own number is unusable, or the student's
+computed age is below the household age limit (BR-018), the program falls through to
+the GETHHY routine: it reads the household phone history (SSTHHYL1) for the student's
+household in order, taking the first number that starts with +65 and passes CHKMBL;
+the contact type label is set from the household member type (F = Father, M = Mother,
+G = Guardian, per the source's SRC table; students default to Student). A student with
+no usable number anywhere is not selectable and cannot be included in the send: when
+the household lookup resolves no number, the row is de-selected and flagged not
+selectable.
 
-Source: SST991.RPG lines 1011-1047, 1277-1321 (GETHHY), 1322-1337 (GETTYP); SRC table
-lines 1339-1343. CHKMBL is not staged -- its exact validation rules are Unable to
-determine from source code.
+Source: SST991.RPG lines 999-1010, 1011-1063, 1277-1321 (GETHHY), 1322-1337 (GETTYP);
+SRC table lines 1339-1343. CHKMBL is not staged -- its exact validation rules are
+Unable to determine from source code.
 
 ### BR-016: Selection Model on the Subfile
 
@@ -397,22 +399,27 @@ scheduled start/end times.
 Source: SST991.RPG lines 738-793 (assembly), 900-942 (per-recipient writes); subfield
 definitions lines 83-127.
 
-### BR-018: Age Is Computed but the Age-Limit Branch Is Inactive
+### BR-018: Age-Below-Limit Students Route to the Parent/Guardian Number
 
-**Rule:** Each student's age is computed from the date of birth, but the staged source
-contains no active comparison against the household age limit.
+**Rule:** When a student's computed age is below the configured household age limit, the
+message is sent to a household (parent/guardian) number instead of the student's own
+number.
 
-**Detail:** On start-up the program reads an "age limit" value from the OPTIONS file
-record keyed '8220' (CTLQNV field; code comment "AgeLimit"), and the 18/12/2024 header
-change note says "If age < household limit will send to Parent or guardian". Inside the
-student loop, if the student's date of birth is non-zero, the age is calculated by program
-SST509 (birth date, system date). However, the comparison "age < age limit" that would
-force the household/parent number is commented out in the staged source (change codes
-18124/25112), and the household fallback in BR-015 is reached only when the student's
-own number is unusable. The practical effect of the age limit in the staged source is
-therefore Unable to determine from source code.
+**Detail:** On start-up the program reads the "age limit" value from the OPTIONS file
+record keyed '8220' (CTLQNV field; code comment "AgeLimit"); when the record is absent
+the limit holds zero. The 18/12/2024 header change note says "If age < household limit
+will send to Parent or guardian". Inside the student loop, if the student's date of
+birth is non-zero, the age is calculated by program SST509 (birth date, system date);
+otherwise the age holds zero. The comparison "age < age limit" is active in the staged
+source: when true, the program forces the household path (skipping the student's
+own-number processing) and the recipient number is then taken from the household phone
+history (GETHHY, BR-015), labeled by household member type (F/M/G). Because the age
+test sits outside the birth-date check, a student with no birth date (age zero) also
+enters the household path whenever the configured limit is greater than zero; when the
+limit is zero (option absent) no student is age-routed.
 
-Source: SST991.RPG lines 159-161, 999-1010 (commented block), 18-12 (header note).
+Source: SST991.RPG lines 159-161 (limit load), 997-1010 (age branch), 1045-1058
+(household entry); 18-12 (header note).
 
 ### BR-019: All SMS Are Logged; User Is Accountable
 
@@ -547,7 +554,7 @@ Business names; physical file names in parentheses. Full definitions in SST991-E
 | Inventory Calendar | INVCAL | Day-of-week lookup for entered dates |
 | Menu Control | MENUCTL | Control centre / screen identifiers displayed |
 | School Option | OPTIONE (key 0183) | SMS balance quantity |
-| System Option | OPTIONS (key 8220) | Household age limit (currently inactive, see BR-018) |
+| System Option | OPTIONS (key 8220) | Household age limit (BR-018 age routing) |
 | SMS Recipient Detail (work file) | WRKLBL / WRKLBLL1 | Per-recipient run data, written on accept |
 | SMS Text Work File | WRKFIL | Per-recipient personalized text, written on accept |
 
@@ -679,7 +686,7 @@ Message table as defined in the program source (SRC/ERR table):
 | 1 | SST895 not staged | The program that actually processes/dispatches (and logs) the SMS batch is not in staging. Send mechanics, logging, and failure handling are Unable to determine from source code. | BR-003, BR-019, US-011 |
 | 2 | SST862 / STC841 / CHKMBL / DAT513 not staged | The school contact search, leave type search, mobile number validator, and next-day calendar helper are not in staging; their internal rules are Unable to determine from source code. | BR-009, BR-011, BR-013, BR-015, BR-008 |
 | 3 | System-time comparison is effectively against zero | The "time must be after system time when the date is today" checks (errors 16 and 28) compare against a field that is only computed later in the accept processing (after the validation point). As the staged source stands, the comparison uses the field's initial zero value, so past times today are not reliably rejected at entry. | BR-011, BR-012 |
-| 4 | Age limit rule is not active in source | The header change note (18/12/2024) describes an age-based parent/guardian routing, but the comparison is commented out; the age limit option (8220) is loaded yet unused by active code. Business expectation and code may have diverged. | BR-018 |
+| 4 | Age-limit threshold is live option data | The 18/12/2024 age-based parent/guardian routing (BR-018) is active in code, but the effective threshold is the live value of option 8220, which is not fixed in source; with a zero or absent option the rule never fires, and a student with no birth date is age-routed whenever the limit is positive. | BR-018 |
 | 5 | Default-school parameter is always zero | The controller's school variable is never set by SGM580, so the cross-school branch (BR-007) always executes; the SGM602 class search also receives a zero school. Not necessarily a defect, but the documented intent ("if different school") never behaves as written. | BR-007 |
 | 6 | Work file physical definitions not staged | WRKLBL/WRKFIL field layouts are inferred from program usage; the physical file sources are not in staging. | BR-002, BR-017 |
 | 7 | Hard-coded template 38 | Template content changes require EDU/MD maintenance of template 38 itself; there is no in-module template selection and no per-school template override. | BR-004 |
@@ -693,9 +700,10 @@ Message table as defined in the program source (SRC/ERR table):
    sending, logging, and failure retry are visible and auditable in one place.
 2. **Fix the same-day time check:** compute the current time once at entry (or compare
    against the true system time) so past times on the day are actually rejected.
-3. **Re-activate or remove the age-limit rule:** the 18/12/2024 change note implies
-   age-based routing to parent/guardian; decide whether it must be implemented (and then
-   tested) or the option and note retired.
+3. **Make the age-limit rule testable:** the 18/12/2024 age-based routing to
+   parent/guardian is active (BR-018); the threshold is live option 8220 data, and a
+   student with no birth date is age-routed whenever the limit is positive -- cover
+   both cases in rebuild tests.
 4. **Make the template selectable/configurable:** externalize template 38 (per school or
    per leave type) and version it, instead of hard-coding the number in RPG.
 5. **Normalize phone handling:** centralize the +65 stripping and mobile validation

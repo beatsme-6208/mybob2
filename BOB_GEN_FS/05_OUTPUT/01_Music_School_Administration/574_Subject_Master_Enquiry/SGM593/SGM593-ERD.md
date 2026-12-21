@@ -135,7 +135,7 @@ provable from the staged sources.
 | Note | Detail |
 |---|---|
 | View-per-search-key pattern | Two access paths (master keyed on subject number, logical view keyed on short name) with a KRENAME alias so one record variable serves both -- the same pattern as the sibling search modules in this batch. |
-| Key indicators gate all file access | Both SETLL statements and the entire page-load loop are guarded by the search-key indicators (*IN41 short name, *IN42 number). Those indicators are initialised off and their only setter (the key-switch loop) is disabled in the staged source, so under a strict reading no list line is ever loaded. The live compiled behaviour is Unable to determine from source code. |
+| Key indicators gate all file access | Both SETLL statements and the entire page-load loop are guarded by the search-key indicators (*IN41 short name, *IN42 number). The indicators are initialised off and then set by the active TOGGLE indicator loop (lines 213-220), which turns exactly one of them on (41 for short name, 42 for number) at start-up and on every key switch. Because one indicator is always on, the file is positioned and the page-load loop runs and loads list lines. |
 | Update authority without updates | Both subject files are declared UC although the program never updates; read-only behaviour is confirmed by the absence of any update/write/delete operation in the staged source. |
 | Read-only module | No write, update, or delete operations exist in SGM593. |
 
@@ -146,7 +146,6 @@ provable from the staged sources.
 | Issue | Detail | Impact |
 |---|---|---|
 | File definitions not staged | SGMSUB, SGMSUBL1, MENUCTL have no staged DDS. | Field details beyond program usage must be recovered from the live system before migration. |
-| Disabled key-indicator loop | The only code that switches the search-key indicators on is marked disabled in the staged source. | Migration must verify the live behaviour and either restore or deliberately remove the block. |
 | No database integrity | The two subject access paths are procedural; nothing in the module enforces data quality. | Standard master-data hygiene applies. |
 | No authorisation | No SGM580 or user check anywhere in the module. | Migration should add the standard School User gate if the module stays user-facing. |
 

@@ -189,7 +189,7 @@ screen 2.
 
 The class information block is shown read-only. The subfile lists the class's current
 enrolments (BR-014) with each student's resolved mobile number and contact type
-(BR-015). The user keys 'X' to select rows. Cmd07 Accept validates the selections
+(BR-015, BR-018). The user keys 'X' to select rows. Cmd07 Accept validates the selections
 ('X' or blank only), writes one recipient detail row and one personalized text row per
 selected student into the run's work files, returns 'OK' with the school number and the
 two message parts to the controller, and terminates. Cmd01 returns to screen 1 (the
@@ -320,6 +320,7 @@ flowchart TD
 | 26 | Household number usable | First +65 number passing mobile check | Selectable, labeled F/M/G | Not selectable |
 | 27 | Enrolment current | Has period, not finished, starts on/before cancel date | Include in subfile | Skip row |
 | 28 | Dispatch (CLP) | SST991 returned 'OK' | Call SST895 then cleanup | Cleanup only |
+| 29 | Age below household limit (BR-018) | Computed age < option 8220 age limit | Household (parent/guardian) path; own number skipped | Student own-number path |
 
 ## 7. State Transitions
 
@@ -566,17 +567,19 @@ A usable number must begin with '+' and then '+65' (Singapore format); in that c
 leading '+65' is stripped before validation. Numbers with any other prefix make the
 student not selectable. The (stripped) number is validated by the mobile check program
 CHKMBL; a failure makes the student not selectable (displayed phone shown for reference,
-selection column locked). If the student's own number is unusable, the program falls
-through to the GETHHY routine: it reads the household phone history (SSTHHYL1) for the
-student's household in order, taking the first number that starts with +65 and passes
-CHKMBL; the contact type label is set from the household member type (F = Father,
-M = Mother, G = Guardian, per the source's SRC table; students default to Student). A
-student with no usable number anywhere is not selectable and cannot be included in the
-send.
+selection column locked). If the student's own number is unusable, or the student's
+computed age is below the household age limit (BR-018), the program falls through to
+the GETHHY routine: it reads the household phone history (SSTHHYL1) for the student's
+household in order, taking the first number that starts with +65 and passes CHKMBL;
+the contact type label is set from the household member type (F = Father, M = Mother,
+G = Guardian, per the source's SRC table; students default to Student). A student with
+no usable number anywhere is not selectable and cannot be included in the send: when
+the household lookup resolves no number, the row is de-selected and flagged not
+selectable.
 
-Source: SST991.RPG lines 1011-1047, 1277-1321 (GETHHY), 1322-1337 (GETTYP); SRC table
-lines 1339-1343. CHKMBL is not staged -- its exact validation rules are Unable to
-determine from source code.
+Source: SST991.RPG lines 999-1010, 1011-1063, 1277-1321 (GETHHY), 1322-1337 (GETTYP);
+SRC table lines 1339-1343. CHKMBL is not staged -- its exact validation rules are
+Unable to determine from source code.
 
 ### BR-016: Selection Model on the Subfile
 
@@ -615,22 +618,27 @@ scheduled start/end times.
 Source: SST991.RPG lines 738-793 (assembly), 900-942 (per-recipient writes); subfield
 definitions lines 83-127.
 
-### BR-018: Age Is Computed but the Age-Limit Branch Is Inactive
+### BR-018: Age-Below-Limit Students Route to the Parent/Guardian Number
 
-**Rule:** Each student's age is computed from the date of birth, but the staged source
-contains no active comparison against the household age limit.
+**Rule:** When a student's computed age is below the configured household age limit, the
+message is sent to a household (parent/guardian) number instead of the student's own
+number.
 
-**Detail:** On start-up the program reads an "age limit" value from the OPTIONS file
-record keyed '8220' (CTLQNV field; code comment "AgeLimit"), and the 18/12/2024 header
-change note says "If age < household limit will send to Parent or guardian". Inside the
-student loop, if the student's date of birth is non-zero, the age is calculated by program
-SST509 (birth date, system date). However, the comparison "age < age limit" that would
-force the household/parent number is commented out in the staged source (change codes
-18124/25112), and the household fallback in BR-015 is reached only when the student's
-own number is unusable. The practical effect of the age limit in the staged source is
-therefore Unable to determine from source code.
+**Detail:** On start-up the program reads the "age limit" value from the OPTIONS file
+record keyed '8220' (CTLQNV field; code comment "AgeLimit"); when the record is absent
+the limit holds zero. The 18/12/2024 header change note says "If age < household limit
+will send to Parent or guardian". Inside the student loop, if the student's date of
+birth is non-zero, the age is calculated by program SST509 (birth date, system date);
+otherwise the age holds zero. The comparison "age < age limit" is active in the staged
+source: when true, the program forces the household path (skipping the student's
+own-number processing) and the recipient number is then taken from the household phone
+history (GETHHY, BR-015), labeled by household member type (F/M/G). Because the age
+test sits outside the birth-date check, a student with no birth date (age zero) also
+enters the household path whenever the configured limit is greater than zero; when the
+limit is zero (option absent) no student is age-routed.
 
-Source: SST991.RPG lines 159-161, 999-1010 (commented block), 18-12 (header note).
+Source: SST991.RPG lines 159-161 (limit load), 997-1010 (age branch), 1045-1058
+(household entry); 18-12 (header note).
 
 ### BR-019: All SMS Are Logged; User Is Accountable
 
@@ -878,6 +886,9 @@ number,
   mobile check) is selectable ('X').
 - A student whose own number is missing or unusable falls back to the first valid
   household history number; the label reflects the household member type (F/M/G).
+- A student whose computed age is below the household age limit (option 8220) is routed
+  to the household number path even if the own number would otherwise be usable
+  (BR-018).
 - A student with no usable number anywhere is not selectable.
 - Only 'X' or blank is accepted in the Sel column; anything else shows "Pls use 'X' to
   select student."
@@ -943,7 +954,7 @@ Full ERD content (identical to SST991-ERD.md).
 | Inventory Calendar | INVCAL | Century + YYMMDD | Day-of-week lookup for entered dates |
 | Menu Control | MENUCTL | Control record | Control centre / screen identifiers displayed |
 | School Option | OPTIONE | Option number (0183) | SMS balance quantity |
-| System Option | OPTIONS | Option number (8220) | Household age limit (currently inactive) |
+| System Option | OPTIONS | Option number (8220) | Household age limit (BR-018 age routing) |
 | SMS Recipient Detail | WRKLBL / WRKLBLL1 | Run member (per-recipient rows) | Per-recipient data written on accept |
 | SMS Text Work | WRKFIL | Student number (run member) | Per-recipient personalized SMS text |
 
@@ -1225,7 +1236,7 @@ they are attributed to it. The file's full layout is Unable to determine from so
 | Field | Type | Business meaning |
 |---|---|---|
 | Option number | Key (chained with key '8220') | Option record identifier in source (comment "AgeLimit") |
-| Option value (CTLQNV) | Numeric | Read into the household age limit; not used by active code (see BR-018) |
+| Option value (CTLQNV) | Numeric | Read into the household age limit; a student computed as younger than this value is routed to the parent/guardian number (BR-018). Zero when the record is absent, in which case no student is age-routed |
 
 ### 9A.3.20 SMS Recipient Detail (WRKLBL / WRKLBLL1)
 
@@ -1413,7 +1424,7 @@ identifier.
 Chained with key '0183'. Field used: CTLQNV (SMS balance quantity).
 
 ### 12.19 OPTIONS -- System Option
-Chained with key '8220'. Field used: CTLQNV (household age limit; inactive, BR-018).
+Chained with key '8220'. Field used: CTLQNV (household age limit; used by BR-018 age routing).
 
 ### 12.20 WRKLBL / WRKLBLL1 -- SMS Recipient Detail Work File
 Output (write). One row per accepted student. Fields used: see 9A.3.20. Physical/logical
@@ -1713,26 +1724,31 @@ flowchart TD
 
 ### 23.4 Commented-out / removed code
 
-All changes are dated in-line with 3-5 digit change codes (DDMMYY style):
+All changes are dated in-line with 3-5 digit change codes (DDMMYY style). A line is
+commented out only when column 7 holds '-' or '*'; characters in columns 1-5 are
+change markers, not comments.
 
-- **F-spec `*STHHD` commented out (25112):** the old household master file spec was
-  retired when the household phone source moved to the SSTHHYL1 history logical.
-- **`Z-ADDSCJSTI RETIME` and `EXSR NXTLES` lines (no code, legacy):** superseded by the
-  27/01/2011 (TEE) logic that applies the next-lesson default only when the resume date
-  is zero.
-- **Age-limit branch (18124, lines ~1007-1010):** `AGE < WAGEL -> force household/parent
-  number` is commented out; replaced in practice by the 25112 GETHHY household history
-  fallback (reached only when the student's own number is unusable). The 18/12/2024
-  header note still describes the age-based routing.
-- **`MOVELSSPAGR PHONE` (legacy):** the full +65-prefixed number is now validated
-  directly (HPHONE/APHONE subfields) before stripping.
-- **Old `*STHHD` chain (25112, lines ~1053-1055):** replaced by `EXSR GETHHY`.
-- **Blank-household-number de-select (25112, lines ~1060-1063):** commented out.
-- **NXTLES early-exit (`GOTO DONE` when DATBAK < ZCANC6, legacy) and the `DATBAK IFGE`
-  check:** commented out; the loop now scans forward for the second matching day.
-- **GETTYP stray `C*` / `C ENDIF` comment fragments (25112):** cosmetic.
+- **F-spec `*STHHD` commented out (25112, line 33):** the old household master file spec
+  was retired when the household phone source moved to the SSTHHYL1 history logical.
+- **`Z-ADDSCJSTI RETIME` and `EXSR NXTLES` lines (lines 359, 367, legacy):** superseded
+  by the 27/01/2011 (TEE) logic that applies the next-lesson default only when the
+  resume date is zero.
+- **`MOVELSSPAGR PHONE` (line 1019, legacy):** the full +65-prefixed number is now
+  validated directly (HPHONE/APHONE subfields) before stripping.
+- **Old `*STHHD` chain (25112, lines 1053-1055):** replaced by `EXSR GETHHY`.
+- **NXTLES early-exit (`GOTO DONE` when DATBAK < ZCANC6, line 1230, legacy) and the
+  `DATBAK IFGE` check (line 1233):** commented out; the loop now scans forward for the
+  second matching day.
+- **GETTYP `C*` line (line 1326):** a genuine empty comment; the `C ENDIF` at line 1336
+  is active code (column 7 blank; change marker in columns 1-5) closing the Guardian
+  branch.
 - **Message 15 ("Replacement time must not be blank."):** present in the table but not
   referenced by active code (resume blank-time uses message 26).
+
+The following lines were previously misread as commented out; byte verification shows
+column 7 is blank and the columns 1-5 text is a change marker, so they are ACTIVE:
+lines 999-1010 (age-limit branch; now BR-018) and lines 1060-1063 (blank household
+number de-select; covered by BR-015).
 
 ## Appendix A: Dependency Inventory
 

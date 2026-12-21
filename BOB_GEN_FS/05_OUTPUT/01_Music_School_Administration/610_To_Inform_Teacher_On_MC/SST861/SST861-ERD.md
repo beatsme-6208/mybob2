@@ -40,7 +40,7 @@
 | SMS School Contact | MKTSTE | School # (+ contact) | School contact phone and the name appeared in the SMS |
 | School Operation Hours | SGMOPN (period) / SGMOPD (daily) | School # (+ day) | Operation period and daily time windows used in validation |
 | Calendar | INVCAL | Century + YYMMDD | Date-to-weekday lookup for cancel and resume dates |
-| SMS Options | OPTIONE (0183) / OPTIONS (8220) | Option code | SMS balance quantity; household age limit (unused) |
+| SMS Options | OPTIONE (0183) / OPTIONS (8220) | Option code | SMS balance quantity; household age limit (used in the age-based household routing, section 3.14) |
 | Selection Work List | WRKLBL (view WRKLBLL1) | per-session member | One row per selected student, handed to the SMS sender |
 | Message Work File | WRKFIL | per-session member | Assembled message text per student, handed to the SMS sender |
 
@@ -253,13 +253,14 @@ Source: SST861.RPG lines 954-956 (CHAIN SSTMSX; SSNAME to YSNAME/QSNAME).
 ### 3.8 Student Contact (SSTMST)
 
 Chained by student number; supplies the student's phone (primary recipient number)
-and birthdate (age, currently computed but not used in routing).
+and birthdate (age, computed and used by the age-based household routing, section
+3.14).
 
 | Field | Type | Business meaning |
 |---|---|---|
 | Student # | numeric | The student key |
 | Phone | char | Must start with "+65" for use; local number kept after stripping |
-| Birth Date | date | Age computed by the age utility (currently unused for routing) |
+| Birth Date | date | Age computed by the age utility; if below the household age limit, forces the household phone routing |
 
 Source: SST861.RPG lines 957-971 (CHAIN SSTMST; SST509 age call) and lines 976-1003
 (phone format handling and mobile validation).
@@ -279,8 +280,8 @@ with a valid phone is used, and the relationship is shown as the phone source
 
 Source: SST861.RPG lines 1243-1285 (GETHHY: SETLL/READ SSTHHYL1 on SSHHDN) and
 lines 1289-1301 (GETTYP: relationship to display text). Note: the old household
-file (*STHHD) is still opened by the program (file spec line 40, change 241122) but
-its read is commented out (lines 1015-1017).
+file (*STHHD) is not opened: its file spec (line 40, change 241122) is a comment
+(column 7 '*') as is its old read (lines 1015-1017).
 
 ### 3.10 SMS Template (MKTSMT)
 
@@ -349,8 +350,9 @@ usage), lines 1188-1211 (NXTLES scan of INVCAL).
 
 OPTIONE record 0183 holds the SMS balance quantity compared against the selectable
 student count (zero when the record is absent). OPTIONS record 8220 holds the
-household age limit, which is read at startup but is not used by the current
-routing logic (the age branch was removed in change 131224; default 0 when absent).
+household age limit, which is read at startup and used by the active age-based
+household routing (change 131224: a student younger than the limit goes straight
+to the household phone; default 0 when absent makes the test never fire).
 
 | Field | Type | Business meaning |
 |---|---|---|
@@ -358,7 +360,7 @@ routing logic (the age branch was removed in change 131224; default 0 when absen
 | Value | numeric | Balance quantity / age limit (field read as CTLQNV in both records) |
 
 Source: SST861.RPG lines 159-165 (CHAIN OPTIONE 0183; CHAIN OPTIONS 8220) and lines
-967-971 (commented-out age branch).
+968-971 (active age-based routing branch; the comments at lines 966-967 sit above it).
 
 ### 3.15 Selection Work List (WRKLBL; view WRKLBLL1)
 
@@ -459,14 +461,16 @@ Source: SST861.RPG lines 883-893 (WRITER WRKFIL field mapping).
 - **Recipient phone resolution is two-tier.** Student's own mobile (must be in the
   expected format and pass the mobile validator), then household contact fallback
   (first valid of the household's contact records, with the relationship shown).
-  The previous age-based forced household routing was removed in change 131224.
+  Age-based forced household routing applies from change 131224: a student whose
+  age is below the household age limit is routed straight to the household
+  contact (active code at lines 968-971).
 - **Validation depth.** Both dates are validated five ways each (presence, format,
   year range, not-past, within class period, calendar existence) and both times
   three ways each (range, not-past-today, within operation hours), plus one-time
   confirmation prompts when either pair differs from the class schedule.
-- **The old household file (*STHHD) is still opened** although its read has been
-  commented out (change 241122 moved the read to SSTHHYL1); the open is a leftover
-  of the migration.
+- **The old household file (*STHHD) is no longer opened:** its file spec (line 40)
+  and its read (lines 1015-1017) are both commented out (change 241122 moved the
+  read to SSTHHYL1).
 
 ---
 
@@ -485,9 +489,10 @@ Source: SST861.RPG lines 883-893 (WRITER WRKFIL field mapping).
 - **Migration note:** the work-file hand-off, the template fragment layout, and the
   two-tier phone resolution are the three structures a modernisation must preserve
   or explicitly replace; each is currently implicit in code.
-- **Migration note:** the *STHHD file open should be dropped when the legacy
-  household file is retired; the household age-limit option read (8220) is likewise
-  a candidate for removal or explicit re-activation.
+- **Migration note:** the *STHHD file spec is already commented out (the file is
+  not opened); the legacy comment block (lines 1015-1017) can be physically
+  removed. The household age-limit option read (8220) is used by the age-based
+  routing; retire or configure it explicitly if the rule changes.
 
 ---
 

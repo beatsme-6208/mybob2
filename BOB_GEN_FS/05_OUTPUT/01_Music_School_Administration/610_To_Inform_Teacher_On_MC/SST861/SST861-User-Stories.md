@@ -222,10 +222,14 @@ each with the mobile phone that will receive the SMS and the source of that phon
 - A student's own phone is used only if it is stored with the Singapore country
   code prefix "+65" and the number passes mobile validation; the prefix is stripped
   in the stored value. (Source: lines 976-1003)
-- When the student's own phone is missing or invalid, the first valid household
-  contact phone (father, mother, or guardian) is used, and the row shows the
-  relationship as the phone source. (Source: lines 1011-1031, 1243-1301; change
-  note 24/11/2022)
+- A student whose age is below the household age limit (option record 8220; the
+  age comes from SST509 on the birthdate) is routed directly to the household
+  phone, skipping the own-phone check. (Source: lines 957-971, active code; change
+  note 13/12/2024)
+- When the student's own phone is missing or invalid (or the age test above
+  applies), the first valid household contact phone (father, mother, or guardian)
+  is used, and the row shows the relationship as the phone source. (Source: lines
+  1011-1031, 1243-1301; change note 24/11/2022)
 - Students with no resolvable phone are listed but cannot be selected. (Source:
   lines 972-974, 987-990, 1023-1026)
 
@@ -303,9 +307,11 @@ message to the SMS sending program,
   code.
 - The raw template text is written to the second message text field for each
   student; the effect on the sent message is unable to determine from source code.
-- The household age limit option is read but no longer used in recipient routing
-  (change 131224); the age-based routing that previously applied to younger
-  students is commented out.
+- The household age limit option is read and used in recipient routing: per
+  change 131224, a student whose age is below the limit (option record 8220) is
+  routed directly to the household phone. The commented-out code is the old
+  *STHHD household chain (lines 1015-1017), replaced by the SSTHHYL1 read; the
+  *STHHD file spec (line 40) is also commented out, so the file is not opened.
 - Whether the SMS balance is decremented after a successful send is unable to
   determine from source code (would be in the sending chain).
 

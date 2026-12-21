@@ -63,11 +63,12 @@ The first screen asks for:
   search program SGM602 scoped to the user's default school).
 - **Commencement Date** (day/month/year) and **Commencement Time** (HH:MM) -- defaulted
   from the class's actual commencement date and the start time of the class schedule that
-  covers the current month (or the latest schedule as a fallback), and freely editable by
-  the user.
-- **School Contact #** and **Name Appeared in SMS** -- filled from the school's SMS
-  contact records; Cmd03 opens the school contact selection program (SST862) to change or
-  pick one.
+  covers the current month (or the latest schedule as a fallback), and editable by the
+  user, but validated on every Enter (format, year range, calendar existence, new-class
+  and future-date rules, time range, operation hours; see BR-007).
+- **School Contact #** and **Name Appeared in SMS** -- auto-filled from the school's
+  SMS contact records when the school has exactly one 'S' (SMS) contact; otherwise Cmd03
+  opens the school contact selection program (SST862) to change or pick one.
 - A read-only **message preview** (up to 380 characters) built from the fixed SMS message
   template number 7, showing the course unit description, the commencement
   date/day/time, and the contact number.
@@ -90,7 +91,7 @@ logged. You are responsible for the message contents sent."
 | Controller | SST876CL |
 | Screen File | SST876FM (record formats SCRN1, SCRN2, SCRN3, SCRN4) |
 | Primary Database Files | SGMCLS (class master), SGMCLJ/SGMCLJL1 (class schedule), SSTMTML2 (student class enrolment), MKTSMT (SMS template master) |
-| Related Files | SGMCCU (course unit), TBLSTR (school master), SSTMSX (student), SSTMST (student profile), SSTHHYL1 (household phone list), STCMSX (teacher), OPTIONE/OPTIONS (SMS options), WRKLBL/WRKLBLL1/WRKFIL (session work files), MENUCTL (system control) |
+| Related Files | SGMCCU (course unit), TBLSTR (school master), SSTMSX (student), SSTMST (student profile), SSTHHYL1 (household phone list), STCMSX (teacher), MKTSTE (school SMS contact), SGMOPN/SGMOPD (operation hours), INVCAL (inventory calendar), OPTIONE/OPTIONS (SMS options), WRKLBL/WRKLBLL1/WRKFIL (session work files), MENUCTL (system control) |
 | Business Area | Music School Administration -- Student / SMS |
 
 ---
@@ -215,7 +216,7 @@ is treated as open-ended). If no such current schedule row exists, the start tim
 class's latest schedule row is used instead. If the class has no schedule row at all,
 "Class Commencement Time is not found, please check the class !" is shown. Since the
 01/10/2012 change, the user may freely change both the date and the time after the
-defaults are shown.
+defaults are shown; the changed values are validated on every Enter (BR-007).
 
 **Business Impact:**
 - A class with no schedule cannot be reminded.
@@ -226,42 +227,72 @@ Source: SST876.RPG lines 274-330 (DAT507 SCLASD YMD->DMY -> WCANCD; SETLL/READS 
 
 ---
 
-### BR-007: The Former Commencement Date/Time Validations Are No Longer Enforced
+### BR-007: Commencement Date and Time Must Pass Format, Calendar, Range, and Operation-Hours Checks
 
-**Rule:** A large block of validations that used to guard the commencement date and time
-is commented out of the staged source (dated 02/10/2002, when user adjustment was
-allowed): calendar-format check, allowed-year-range check, day-of-week resolution, the
-"message is only for new classes, old class cannot send" rule (class commencement date
->= system date), "commencement date >= system date", time not blank, time within 0000
-to 2359, "if commencement date is today, time must be >= system time", and the check
-that the commencement lesson time falls within the school's operation hours (CHKOPN).
-As staged, any date and any time the user enters is accepted.
+**Rule:** On every screen 1 pass in which a valid class has been entered, the entered
+Commencement Date and Commencement Time are validated before the message is assembled
+and before Accept can be taken. The checks run in this order (lines 353-470, active
+code; the '02102'/' | ' strings seen in the leftmost columns are change markers, not
+comment characters):
+
+1. The date is converted from day/month/year to year-month-day (DAT507) and must be a
+   valid calendar date (SGM525); otherwise "Commencement Date must be in DDMMYYYY
+   format." (error 6, date field highlighted).
+2. The year must be inside the from/to year range kept in the options master (DAT506);
+   otherwise the year-range message supplied by the options file is shown (date field
+   highlighted).
+3. The date must exist in the inventory calendar (INVCAL, keyed by century plus YYMMDD
+   via DAT512); otherwise "Class commencement date not found in inventory calendar."
+   (error 16). When found, the calendar row's day code is resolved to a day name
+   through the day-code table (TBLF04, table 'SZDAYC'): the full name is shown on
+   screen 1 and the 3-character day code is written into the day-of-week slot of the
+   message (BR-009).
+4. "New classes only": the class's actual commencement date (SGMCLS) must be >= the
+   system date, otherwise "Class commencement Date must be >= System Date." (error 7).
+5. The Commencement Date must be >= the system date (error 7).
+6. The time must not be blank (error 22: "Comme cement lesson time must not be
+   blank."), must be within 0000 to 2359 (error 14: "Valid commencement time
+   entered.") and the minute part must not exceed 59 (error 14).
+7. If the Commencement Date is today, the time must be after the current system time
+   (error 13: "Time must be > system time, if is commencement date is today.").
+8. The commencement time must fall inside one of the school's operation-hours slots
+   for that day (CHKOPN: the SGMOPN operation period whose validity range covers the
+   date, then the SGMOPD slot for the school and day code with start time >= slot
+   start and < slot end); otherwise "Comme cement lesson time not within operation
+   hour." (error 23).
+
+Date failures highlight the date field, time failures the time field; the screen is
+redisplayed so the user can correct and re-enter. The user may still adjust the date
+and time freely (BR-006); the changed values are re-validated on the next Enter.
 
 **Business Impact:**
-- The module can today be used to send reminders for dates in the past, and for lesson
-  times outside the school's operation hours, without any system objection.
-- The day-of-week slot in the message is never filled (see BR-009), because the day
-  resolution code was removed together with the validations.
+- Reminders can only be sent for calendar dates that exist in the inventory calendar,
+  are not in the past, and (together with the time) fall inside the school's operation
+  hours; the module cannot be used for past dates or out-of-hours lesson times.
+- The day-of-week slot in the message is filled from the inventory calendar row
+  (BR-009), so the calendar data must be maintained for the dates in use.
 
-Source: SST876.RPG lines 353-470 (all commented out: SGM525/DAT506 date checks, DAT512/INVCAL/TBLF04 day-of-week lookup, SCLASD IFLT WSYSD -> ERR,7, ZCANCD IFLT WSYSD -> ERR,7, WCANCT range checks -> ERR,22/ERR,14, same-day time check -> ERR,13, EXSR CHKOPN -> ERR,23).
+Source: SST876.RPG lines 353-470 (active: DAT507 lines 355-359, SGM525 lines 362-370 -> ERR,6, DAT506 lines 372-380, DAT512/INVCAL/TBLF04 lines 384-416 -> ERR,16, SCLASD IFLT WSYSD lines 420-424 -> ERR,7, ZCANCD IFLT WSYSD lines 428-432 -> ERR,7, WCANCT checks lines 435-453 -> ERR,22/ERR,14, same-day time lines 456-462 -> ERR,13, EXSR CHKOPN lines 465-470 -> ERR,23) and subroutine CHKOPN lines 914-948 (SETLL/READS SGMOPN by school number, SETLL/READES SGMOPD keyed by school and day code, SETON 86 when time is inside a slot).
 
 ---
 
 ### BR-008: A School SMS Contact With Phone and Name Is Required
 
 **Rule:** The module needs a school SMS contact (phone number plus the name that appears
-in the SMS). If none is pre-loaded when a class is accepted, the school contact
-selection program SST862 is invoked for the class's school so the user can pick one.
-After that, a blank contact phone is rejected with "Contact phone number not found.
-Pls check SMS school contact file." and a blank contact name with "Store Name is blank,
-check School Contac# !". Cmd03 (available once a class is selected) re-opens SST862 at
-any time.
+in the SMS). First the contact is auto-filled from the school's SMS contact records
+(MKTSTE, subroutine GETPHN): the school's rows are read by school number and the 'S'
+(SMS) rows are counted; when exactly one 'S' contact exists, its phone and name are
+used. If the contact is still blank, the school contact selection program SST862 is
+invoked for the class's school so the user can pick one. After that, a blank contact
+phone is rejected with "Contact phone number not found.Pls check SMS school contact
+file." and a blank contact name with "Store Name is blank, check School Contac# !".
+Cmd03 (available once a class is selected) re-opens SST862 at any time.
 
 **Business Impact:**
 - Schools must maintain SMS contact records; without a phone or a name the reminder
   cannot proceed.
 
-Source: SST876.RPG lines 334-344 (KC DO: CALL SST862 PARM YTRNUM, ' ', INPHN, TSNAMX), lines 472-486 (GETPHN no-op, then CALL SST862 if WTEPHN/TSNAM blank), lines 490-500 (WTEPHN blank -> ERR,10 indicator 24; TSNAM blank -> ERR,20 indicators 24/26).
+Source: SST876.RPG lines 334-344 (KC DO: CALL SST862 PARM YTRNUM, ' ', INPHN, TSNAMX), line 473 (EXSR GETPHN) and subroutine GETPHN lines 860-879 (SETLL/READS MKTSTE by school number, count STETYP='S' rows, exactly one -> fill WTEPHN/TSNAM), lines 476-486 (CALL SST862 if WTEPHN/TSNAM still blank), lines 490-500 (WTEPHN blank -> ERR,10 indicator 24; TSNAM blank -> ERR,20 indicators 24/26). An earlier implementation of GETPHN is preserved in the source as a commented-out block (lines 881-899, marker 11080).
 
 ---
 
@@ -276,9 +307,10 @@ DD/MM/YYYY, the day-of-week code, the Commencement Time as HH:MM. Part 2 (up to 
 characters) is the template 7 text (first 202 characters) into which the school
 contact phone number is written at a fixed slot. The student-name slot in the preview
 on screen 1 is blank; each selected student's own name is inserted when the student
-rows are written on Accept (screen 2). The day-of-week slot is never populated in the
-active code (its resolution was removed, see BR-007), so it carries whatever the
-template itself holds at that position.
+rows are written on Accept (screen 2). The day-of-week slot carries the 3-character
+day code resolved during date validation (BR-007: the inventory calendar row's day
+code, resolved through the day-code table to a day name; the full name is shown on
+screen 1).
 
 **Business Impact:**
 - Wording changes are made in template 7, keeping the slot layout intact; a badly laid
@@ -467,7 +499,9 @@ flowchart TD
     K -- yes --> M{Class in default school, or user authorised via SGM527?}
     M -- no --> N[Error 1: not authorised for this class] --> F
     M -- yes --> O[Defaults: commencement date from class, time from current-month schedule, fallback latest schedule]
-    O --> P{Template 7 found and active?}
+    O --> P1{Date and time pass the format, calendar, range, and operation-hours checks?}
+    P1 -- no --> Q1[Error 6, 7, 13, 14, 16, 22, or 23, relevant field highlighted, redisplay] --> F
+    P1 -- yes --> P{Template 7 found and active?}
     P -- no --> Q[Error 1 or 18, redisplay] --> F
     P -- yes --> R{School contact phone and name present?}
     R -- no --> S[SST862 contact select, then error 10 or 20 if still missing] --> F
@@ -495,8 +529,11 @@ Narrative:
 2. SST876 loads template 7, opens the first screen. The user enters (or searches) a
    class; the class must exist and, if it is not the user's default school, the user
    must be authorised for it. The commencement date/time default from the class and its
-   schedules, and may be changed by the user.
-3. The school contact (phone plus name) must exist; otherwise the contact selection
+   schedules, and may be changed by the user; every Enter re-validates the values
+   (format, year range, calendar existence, new-class and future-date rules, time
+   range, same-day time, operation hours; BR-007).
+3. The school contact (phone plus name) must exist: it is auto-filled when the school
+   has exactly one 'S' SMS contact (MKTSTE), and otherwise the contact selection
    program is offered. The message preview is assembled from template 7. The student
    subfile is loaded with per-student phone resolution; the SMS balance is checked.
 4. Cmd07 moves to the student screen. The user marks rows 'X' and presses Cmd07 again:
@@ -525,11 +562,21 @@ Narrative:
 | V-012 | SCRN2 | Sel column | Only 'X' or blank allowed | Row cleared, "Pls use 'X' to select student." |
 | V-013 | SCRN2 | Sel column | At least one 'X' on Accept | "There is no student record selected for SMS to be sent." |
 | V-014 | SCRN2 | Per-student phone | Student mobile, else household mobile, must pass the mobile format check | Row not selectable (no error text on screen) |
+| V-015 | SCRN1 | Commencement Date | Must be a valid calendar date (SGM525, DDMMYYYY) | "Commencement Date must be in DDMMYYYY format." |
+| V-016 | SCRN1 | Commencement Date | Year must be within the allowed year range (DAT506; range from the options file) | Year-range message supplied by DAT506 |
+| V-017 | SCRN1 | Commencement Date | Must exist in the inventory calendar (INVCAL) | "Class commencement date not found in inventory calendar." |
+| V-018 | SCRN1 | Class actual commencement date | Must be >= the system date ("new classes only") | "Class commencement Date must be >= System Date." |
+| V-019 | SCRN1 | Commencement Date | Must be >= the system date | "Class commencement Date must be >= System Date." |
+| V-020 | SCRN1 | Commencement Time | Must not be blank | "Comme cement lesson time must not be blank." |
+| V-021 | SCRN1 | Commencement Time | Must be within 0000-2359 and the minute part <= 59 | "Valid commencement time entered." |
+| V-022 | SCRN1 | Commencement Time | If the date is today, the time must be after the current system time | "Time must be > system time, if is commencement date is today." |
+| V-023 | SCRN1 | Commencement Time | Must fall within a school operation-hours slot for that day (CHKOPN, SGMOPN/SGMOPD) | "Comme cement lesson time not within operation hour." |
+| V-024 | SCRN2 | Student age vs age limit | Age (SST509, 0 without a birth date) below the OPTIONS age limit | No error; the student's own number is bypassed and the household phone list is used (BR-012) |
 
-Note: the commencement date and time fields themselves carry no active validation in
-the staged source (former checks commented out, see BR-007). The DDS edit words (blank
-allowed) are the only constraint: a blank date/time simply produces a blank value in
-the message slots.
+Note: the commencement date and time fields carry full active validation on every
+screen 1 pass (V-015 to V-023, BR-007); date failures highlight the date field and
+time failures highlight the time field. The DDS edit words (blank allowed) only gate
+input, not the values used.
 
 ---
 
@@ -577,7 +624,8 @@ student number (key), student name. Full layout: Unable to determine from source
 
 **Purpose:** Per-student contact and personal data. Read-only. Fields provable: student
 number (key), birth date, student mobile number, phone-source code, household number.
-Full layout: Unable to determine from source code.
+The birth date drives the age used in BR-012 (a student below the OPTIONS age limit is
+routed to the household phone list). Full layout: Unable to determine from source code.
 
 ### Household Phone List (SSTHHYL1)
 
@@ -602,16 +650,32 @@ text (256 chars with fixed slots). Full layout: Unable to determine from source 
 
 ### School SMS Contact (MKTSTE)
 
-**Purpose:** School-level SMS contact records. The staged file specification is active,
-but the only code that reads it (subroutine GETPHN) is fully commented out; the contact
-is instead resolved through the SST862 selection program (not staged). Layout and
+**Purpose:** School-level SMS contact records (phone plus the name appearing in the
+SMS). Read by school number (SETLL/READ) in subroutine GETPHN: the 'S' (SMS) rows are
+counted and, when exactly one exists, it auto-fills the contact phone and name;
+otherwise the SST862 selection program (not staged) resolves the contact. Layout and
 content: Unable to determine from source code.
 
 ### SMS Options (OPTIONE, OPTIONS)
 
-**Purpose:** OPTIONE provides the remaining SMS balance used for the pre-send check.
-OPTIONS (added 24/10/2017) provides an age-limit value that is read but whose only use
-(an age-based household fallback decision) is commented out. Full layouts: Unable to
+**Purpose:** OPTIONE (chain key 0183) provides the remaining SMS balance used for the
+pre-send check. OPTIONS (chain key 8220, added 24/10/2017) provides the age-limit
+value that gates the household phone fallback (BR-012). Full layouts: Unable to
+determine from source code.
+
+### Operation Hours (SGMOPN, SGMOPD)
+
+**Purpose:** SGMOPN holds per-school operation periods (validity from/to date, a zero
+end date treated as open-ended) and SGMOPD holds the time slots per school and day
+code. Read by subroutine CHKOPN during the date/time validation (BR-007, error 23).
+Layouts: Unable to determine from source code.
+
+### Inventory Calendar (INVCAL)
+
+**Purpose:** Calendar of valid dates keyed by century plus YYMMDD; each row carries a
+day code. Read (CHAIN) during the date validation: the date must exist (BR-007, error
+16) and its day code is resolved through the day-code table to the day name shown on
+screen 1 and the 3-character code written into the message (BR-009). Layout: Unable to
 determine from source code.
 
 ### Session Work Files (WRKLBL, WRKLBLL1, WRKFIL)
@@ -648,10 +712,13 @@ screens. Read-only.
 | SGM527 | School access authority check (cross-school class) | Available (staged in _SUBPROGRAMS per README) |
 | DATE10 | Retrieve current date with century | Available (CTLSRC) |
 | DAT507 | Date format conversion (YMD<->DMY) | Available (CTLSRC) |
+| SGM525 | Calendar-date validity check (DDMMYYYY) | Available (staged in _SUBPROGRAMS) |
+| DAT506 | Year-range check (range from the options file) | Available (staged in _SUBPROGRAMS) |
+| DAT512 | Century + YYMMDD split for the calendar key | Available (CTLSRC; staged as placeholder) |
 | SST509 | Age calculation from birth date (student rows with a birth date) | Available (staged in _SUBPROGRAMS) |
 | CHKMBL | Mobile number format validation | Not found |
 | GETALP | Numeric-to-alpha conversion (class # in the not-found message) | Available (staged in _SUBPROGRAMS per README) |
-| TBLF04 | Table code description lookup (used in commented-out day-of-week code) | Available (CTLSRC) |
+| TBLF04 | Table code description lookup (day name of the commencement date, BR-007/BR-009) | Available (CTLSRC) |
 
 ### Database Files Used
 
@@ -668,10 +735,11 @@ screens. Read-only.
 | SSTMST | Read (chain by student number) | Birth date, student mobile, phone source, household number; definition not staged |
 | SSTHHYL1 | Read (set/read by household number + flag) | Household phone fallback; definition not staged |
 | MKTSMT | Read (chain by template number 7) | SMS text template; definition not staged |
-| MKTSTE | Declared, read code commented out | School SMS contact; definition not staged |
-| OPTIONE | Read (chain) | SMS balance; definition not staged |
-| OPTIONS | Read (chain) | Age limit (read, value currently unused); definition not staged |
-| SGMOPN / SGMOPD / INVCAL | Declared; used only by commented-out / never-called code | Operation hours and calendar; definitions not staged |
+| MKTSTE | Read (set/read by school number, subroutine GETPHN) | School SMS contact; single 'S' contact auto-fills the contact; definition not staged |
+| OPTIONE | Read (chain key 0183) | SMS balance; definition not staged |
+| OPTIONS | Read (chain key 8220) | Age limit gating the household phone fallback (BR-012); definition not staged |
+| SGMOPN / SGMOPD | Read (subroutine CHKOPN) | Operation hours for the time validation (BR-007, error 23); definitions not staged |
+| INVCAL | Read (chain by century + YYMMDD) | Calendar existence check and day-code resolution (BR-007/BR-009); definition not staged |
 | MENUCTL | Read | Screen header/footer |
 | WRKLBL / WRKLBLL1 / WRKFIL | Update (multi-member) | Session work files; definitions not staged |
 
@@ -703,19 +771,26 @@ each). Messages used by the active code:
 | ERR,2 | "Please enter a valid class number." | Class # blank when the screen is processed |
 | ERR,3 | "Class #       does not exist !" (class number inserted in the slot) | Entered class not found in the class master |
 | ERR,4 | "There is no record in the browse list. Please check." | Subfile has no rows on the student screen |
+| ERR,6 | "Commencement Date must be in DDMMYYYY format." | Entered date is not a valid calendar date (SGM525) |
+| ERR,7 | "Class commencement Date must be >= System Date." | Class actual commencement date is before today ("new classes only"), or the entered commencement date is before today |
 | ERR,8 | "SMS bal qty is not sufficient for this class to send message." | Selectable student count exceeds the remaining SMS balance |
 | ERR,9 | "There is no student record selected for SMS to be sent." | No selectable students (screen 1), or no 'X' rows on Accept (screen 2) |
-| ERR,10 | "Contact phone number not found.Pls check SMS school contact file." | School contact phone still blank after SST862 |
+| ERR,10 | "Contact phone number not found.Pls check SMS school contact file." | School contact phone still blank after GETPHN auto-fill / SST862 |
 | ERR,12 | " Class Commencement Time is not found, please check the class !" | Class has no schedule row |
+| ERR,13 | "Time must be > system time, if is commencement date is today." | Commencement date is today but the time is not after the current system time |
+| ERR,14 | "Valid commencement time entered." | Time outside 0000-2359 or the minute part exceeds 59 |
 | ERR,15 | "Pls use 'X' to select student." | Sel column holds a value other than 'X' or blank |
+| ERR,16 | "Class commencement date not found in inventory calendar." | Entered date does not exist in INVCAL |
 | ERR,18 | "Template Message is not active, not allow to send." | SMS template 7 status not 'A' |
-| ERR,20 | "Store Name is blank, check School Contac# !" | School contact name still blank after SST862 |
+| ERR,20 | "Store Name is blank, check School Contac# !" | School contact name still blank after GETPHN auto-fill / SST862 |
+| ERR,22 | "Comme cement lesson time must not be blank." | Commencement time blank when the screen is processed |
+| ERR,23 | "Comme cement lesson time not within operation hour." | Time not inside a school operation-hours slot (CHKOPN) |
 
-> **Note:** ERR,5, ERR,6, ERR,7, ERR,11, ERR,13, ERR,14, ERR,16, ERR,17, ERR,19,
-> ERR,21, ERR,22, and ERR,23 are declared but are only referenced by the commented-out
-> commencement date/time validation block (SGM525/DAT506/DAT512 checks, new-class-only
-> rule, time range and operation-hours checks) or not referenced at all. They document
-> rules that were in force before the 02/10/2002 change (see BR-007).
+> **Note:** ERR,5 (date not blank), ERR,11 (date between actual start and end), ERR,17
+> ("This SMS is only for New Classes"), ERR,19 (date >= class actual start date), and
+> ERR,21 (duplicate of ERR,23) are declared but not referenced by the active code;
+> their checks are superseded by the rules in BR-007. The year-range message shown by
+> the DAT506 check (V-016) is supplied by the options file, not the ERR array.
 
 ---
 
@@ -724,10 +799,10 @@ each). Messages used by the active code:
 | Area of Risk | What Business Needs to Know | Affected Rule |
 |---|---|---|
 | SMS sending program not staged | SST895 (the actual SMS sender/logger), SST862 (contact selection), and CHKMBL (phone format check) are called but not in staging. What the SMS physically contains at dispatch, how it is logged, and the exact phone-format rules cannot be documented. | BR-008, BR-012, BR-017 |
-| Removed date/time validations | The commencement date and time are no longer validated (past dates, times outside operation hours, and non-lesson times are accepted). The "new classes only" guard is also gone. | BR-007 |
-| Day-of-week slot never filled | The day-of-week position in the message is not populated by active code, so it shows whatever template 7 holds at that position. | BR-009 |
+| Validation depends on reference data | The date/time validation relies on maintained reference data: the inventory calendar (INVCAL), the operation-hours tables (SGMOPN/SGMOPD), and the options year range (DAT506). A missing calendar row, an unmaintained operation-hours slot, or a narrow year range blocks reminders for that date. | BR-007 |
+| Day-of-week slot depends on calendar data | The day-of-week position in the message is filled from the inventory calendar row's day code via the day-code table; if the row exists but its day code is not in the table, the slot stays blank. | BR-009 |
 | Hard-coded template | Template number 7 is hard-coded; a missing or deactivated template 7 blocks the whole module with a confusing error (error 1 text is reused for a missing template). | BR-004 |
-| Student age data unused | The age is calculated for students with a birth date (SST509) and an age limit is read from the options file, but the decision that used them (household fallback by age) is commented out; the age value is currently dead output. | BR-012 |
+| Age routing depends on the OPTIONS age limit | The age (SST509, 0 without a birth date) is compared with the age limit in OPTIONS; when the file has no row the limit is 0 and every student whose age is 0 or above uses the own-number path first. The intended limit must therefore be maintained in OPTIONS. | BR-012 |
 | Old household master file retired | The *STHHD file specification is commented out and replaced by the household phone list (SSTHHYL1, 25/11/2022). Migration must not resurrect the old file. | BR-012 |
 | Work-file based handover | The per-student messages exist only in session work-file members until SST895 processes them; a crash between write and send loses the selection silently (the members are zeroed on exit). | BR-016, BR-017 |
 | Minimum access level hardcoded | MINLVL=1 is a fixed value in SST876CL. Changing the security threshold requires a programmer to edit and recompile. | BR-002 |
@@ -737,14 +812,15 @@ each). Messages used by the active code:
 
 ## 12. Considerations for Modernisation
 
-1. **Re-introduce sensible date/time validation.** If the business still wants reminders
-   only for upcoming commencements, add back (or replace) the removed checks: future-date
-   rule, time range, and operation-hours check, with clearer error messages than the
-   legacy ERR,5-7/13/14/21-23 texts.
+1. **Modernise the date/time validation.** The checks (BR-007) are active but driven by
+   legacy helpers and hard-coded reference data (INVCAL, SGMOPN/SGMOPD, the options
+   year range); the legacy error texts (ERR,7/13/14/22/23) are awkward (for example
+   "Comme cement lesson time must not be blank."). Rebuild the checks on native date
+   types with clearer messages.
 
-2. **Populate or remove the day-of-week slot.** Either recompute the day of the
-   (user-adjusted) commencement date and write it into the message, or remove the slot
-   from template 7.
+2. **Keep the day-of-week slot consistent with the calendar.** The slot is filled from
+   the inventory calendar row's day code via the day-code table; either keep that data
+   path (and its maintenance) documented or derive the day name directly from the date.
 
 3. **Recover or rebuild the SMS chain.** SST895, SST862, and CHKMBL must be located or
    rewritten before any migration can guarantee identical sending and logging behaviour.
@@ -757,9 +833,10 @@ each). Messages used by the active code:
    students and texts in a database queue (with status) instead of zeroed-on-exit work
    members would make the send auditable and recoverable.
 
-6. **Use the computed age and age limit again, or delete them.** The age (SST509) and
-   the age-limit option (OPTIONS) are read but unused; decide the intended household
-   fallback policy and implement it explicitly.
+6. **Document and configure the age-based phone routing.** The age (SST509) and the
+   age-limit option (OPTIONS, chain key 8220) drive the household fallback in BR-012;
+   the current behaviour (own number bypassed when age < limit, limit 0 when the
+   OPTIONS row is missing) should be documented for operations or made configurable.
 
 7. **Replace shared date utilities with built-in date handling.** DATE10, DAT507, and
    the numeric DDMMYYYY/YMD date formats can be replaced by native IBM i RPG IV date

@@ -4,7 +4,7 @@
 > **Module:** To Remind New Class Commence (SST876CL / SST876)
 > **System:** Yamaha Music (Asia) AS/400
 > **Source Libraries:** BIBASSRC/SCSRC, BIBASSRC/CTLSRC
-> **Physical Files:** SGMCLS, SGMCLJ, SGMCLJL1, SGMCCU, TBLSTR, STCMSX, SSTMTML2, SSTMSX, SSTMST, SSTHHYL1, MKTSMT, MKTSTE, OPTIONE, OPTIONS, MENUCTL, WRKLBL, WRKLBLL1, WRKFIL
+> **Physical Files:** SGMCLS, SGMCLJ, SGMCLJL1, SGMCCU, TBLSTR, STCMSX, SSTMTML2, SSTMSX, SSTMST, SSTHHYL1, MKTSMT, MKTSTE, OPTIONE, OPTIONS, SGMOPN, SGMOPD, INVCAL, MENUCTL, WRKLBL, WRKLBLL1, WRKFIL
 > **Document Standard:** Business View v2 -- entity names show business terms
 > **Version:** 2.0 | December 2026
 
@@ -23,11 +23,13 @@
 
 ## 1. Entity Overview
 
-The SST876 module reads twelve reference/listing files, two options files, and the
-system control file, and writes to three per-session work files. The central entities
-are the **Class Master** (SGMCLS), the **Student Class Enrolment Listing** (SSTMTML2),
-and the **SMS Template Master** (MKTSMT). The work files carry the accepted selection
-and the assembled messages to the sending program.
+The SST876 module reads twelve reference/listing files, three validation-reference
+files (the operation-hours tables SGMOPN/SGMOPD and the inventory calendar INVCAL,
+used by the date/time validation), two options files, and the system control file, and
+writes to three per-session work files. The central entities are the **Class Master**
+(SGMCLS), the **Student Class Enrolment Listing** (SSTMTML2), and the **SMS Template
+Master** (MKTSMT). The work files carry the accepted selection and the assembled
+messages to the sending program.
 
 | Business Entity | Physical File | Library | Key | Role in this module |
 |---|---|---|---|---|
@@ -42,8 +44,10 @@ and the assembled messages to the sending program.
 | Student Profile | SSTMST | SCSRC | Student number | Birth date, student mobile, phone source, household number |
 | Household Phone List | SSTHHYL1 | SCSRC | Household number (plus active flag) | Fallback mobile numbers when the student's own is unusable |
 | SMS Template Master | MKTSMT | SCSRC | Template number | Central -- template 7 supplies the SMS text slots |
-| School SMS Contact | MKTSTE | SCSRC | School number (plus phone) | Declared; the only reading code is commented out (contact resolved via SST862) |
-| SMS Options | OPTIONE / OPTIONS | SCSRC | Control code | Remaining SMS balance (OPTIONE); age limit (OPTIONS, value currently unused) |
+| School SMS Contact | MKTSTE | SCSRC | School number (plus phone) | Read by school number (GETPHN): a single 'S' contact auto-fills the contact; otherwise SST862 |
+| SMS Options | OPTIONE / OPTIONS | SCSRC | Control code (0183 / 8220) | Remaining SMS balance (OPTIONE); age limit gating the household phone fallback (OPTIONS) |
+| Operation Hours | SGMOPN / SGMOPD | SCSRC | School (SGMOPN); school plus day code (SGMOPD) | Time validation for the commencement time |
+| Inventory Calendar | INVCAL | SCSRC | Century plus YYMMDD | Calendar existence check; day code for the day-of-week display and message slot |
 | System Control | MENUCTL | CTLSRC | (accessed by position) | Screen header/footer text |
 | Session Label File | WRKLBL | -- | Multi-member (member per run) | One detail row per selected student |
 | Session Label Logical | WRKLBLL1 | -- | Multi-member logical over WRKLBL | Controller work file |
@@ -319,7 +323,7 @@ fallback phone lookup.
 | Business Field Name | Physical Field | Type | Key | Notes |
 |---|---|---|---|---|
 | Student Number | (key field) | Numeric 8,0 (inferred) | PK | Chained by the enrolment's student number |
-| Birth Date | SSBDAT | Numeric 8,0 (inferred) | -- | When present, age is calculated (SST509); the result is currently unused |
+| Birth Date | SSBDAT | Numeric 8,0 (inferred) | -- | When present, age is calculated (SST509); age below the OPTIONS age limit forces the household phone fallback |
 | Student Mobile | SSPAGR | Character 10 (inferred) | -- | Primary number; blank or invalid -> household fallback |
 | Phone Source Type | SRC | Character 4 (inferred) | -- | 01 Student / 02 Father / 03 Mother / 04 Guardian (first char shown) |
 | Household Number | SSHHDN | Numeric/char (inferred) | FK | Keys the Household Phone List lookup |
@@ -366,36 +370,38 @@ it forms the second message part.
 ### 3.12 School SMS Contact (MKTSTE)
 
 **Purpose:** School-level SMS contact records (phone plus the name appearing in the
-SMS). The file specification is active in the source, but the only reading code
-(subroutine GETPHN, superseded 11/08/2010) is fully commented out; the contact is now
-resolved through the school contact selection program SST862 (not staged).
+SMS). Read by school number (SETLL/READ) in subroutine GETPHN (lines 860-879, active;
+an earlier implementation of the subroutine is preserved in the source as a
+commented-out block, lines 881-899, marker 11080). The 'S' (SMS) rows are counted and,
+when exactly one exists, its phone and name auto-fill the contact fields; otherwise
+the school contact selection program SST862 (not staged) resolves the contact.
 
-> **Gap:** Unable to determine from source code (file source not staged; reading code
-> commented out).
+> **Gap:** the MKTSTE file source is not staged; full record layout: Unable to
+> determine from source code.
 
 | Business Field Name | Physical Field | Type | Key | Notes |
 |---|---|---|---|---|
-| School Number | (key field) | Numeric 3,0 (inferred) | PK | From the commented-out code |
-| Contact Type | STETYP | Character 1 (inferred) | -- | 'S' rows were used by the commented-out code |
-| Contact Phone | STEPHN | Character 20 (inferred) | -- | From the commented-out code |
-| Contact Name | STENAM | Character 8 (inferred) | -- | From the commented-out code |
+| School Number | (key field) | Numeric 3,0 (inferred) | PK | SETLL/READ position from the class's school number |
+| Contact Type | STETYP | Character 1 (inferred) | -- | 'S' (SMS) rows are counted by GETPHN |
+| Contact Phone | STEPHN | Character 20 (inferred) | -- | Auto-filled into the contact phone when exactly one 'S' row exists |
+| Contact Name | STENAM | Character 8 (inferred) | -- | Auto-filled into the contact name when exactly one 'S' row exists |
 
 ---
 
 ### 3.13 SMS Options (OPTIONE / OPTIONS)
 
-**Purpose:** OPTIONE holds the remaining SMS balance used for the pre-send check.
-OPTIONS (added 24/10/2017) holds an age-limit value that is read but whose only use is
-commented out.
+**Purpose:** OPTIONE (chained with key 0183) holds the remaining SMS balance used for
+the pre-send check. OPTIONS (added 24/10/2017, chained with key 8220) holds the
+age-limit value used to route young students to the household phone list.
 
 > **Gap:** file sources are not staged; full record layout: Unable to determine from
 > source code.
 
 | Business Field Name | Physical Field | Type | Key | Notes |
 |---|---|---|---|---|
-| Control Code | (key field) | Character | PK | Chain key (value not provable from staged source) |
-| SMS Balance | CTLQNV | Numeric 10,0 (inferred) | -- | From OPTIONE; selectable students must not exceed it |
-| Age Limit | CTLQNV | Numeric 52 (inferred) | -- | From OPTIONS; read, value currently unused |
+| Control Code | (key field) | Character | PK | Chain keys: OPTIONE 0183, OPTIONS 8220 |
+| SMS Balance | CTLQNV | Numeric (inferred) | -- | From OPTIONE (CTLQNV at position 103); selectable students must not exceed it |
+| Age Limit | CTLQNV | Numeric 52 (inferred) | -- | From OPTIONS; age below this value forces the household phone fallback |
 
 ---
 
@@ -443,6 +449,52 @@ number, with two text parts per row; WRKLBLL1 is the logical over WRKLBL.
 
 ---
 
+### 3.16 Operation Hours (SGMOPN, SGMOPD)
+
+**Purpose:** SGMOPN holds the per-school operation periods (validity from/to date);
+SGMOPD holds the time slots per school and day code. Read by subroutine CHKOPN during
+the commencement time validation (error 23 when no slot covers the time).
+
+> **Gap:** the SGMOPN/SGMOPD file sources are not staged. Fields below are provable
+> from SST876.RPG usage only. Full record layouts: Unable to determine from source code.
+
+**SGMOPN**
+
+| Business Field Name | Physical Field | Type | Key | Notes |
+|---|---|---|---|---|
+| School Number | (key field) | Numeric 3,0 (inferred) | PK | SETLL/READ position from the class's school |
+| Period Start Date | STREDT | Numeric 8,0 (inferred) | -- | 0 treated as open start |
+| Period End Date | STRNDT | Numeric 8,0 (inferred) | -- | 0 treated as open-ended (99999999) |
+
+**SGMOPD**
+
+| Business Field Name | Physical Field | Type | Key | Notes |
+|---|---|---|---|---|
+| School Number | SOPCOD | Numeric 3,0 (inferred) | PK | Key field 1 |
+| Day Code | (key field 2) | Character 1-3 (inferred) | PK | Key field 2, from the inventory calendar row |
+| Slot Start Time | SOPSTI | Numeric 4,0 (HHMM) | -- | Time must be >= slot start |
+| Slot End Time | SOPETI | Numeric 4,0 (HHMM) | -- | Time must be < slot end |
+
+---
+
+### 3.17 Inventory Calendar (INVCAL)
+
+**Purpose:** Calendar of valid dates. Chained during the commencement date validation:
+the date must exist (error 16 when not found) and the row's day code is resolved
+through the day-code table (TBLF04) to the full day name shown on screen 1 and the
+3-character day code written into the message's day-of-week slot.
+
+> **Gap:** the INVCAL file source is not staged. Fields below are provable from
+> SST876.RPG usage only. Full record layout: Unable to determine from source code.
+
+| Business Field Name | Physical Field | Type | Key | Notes |
+|---|---|---|---|---|
+| Century | (key field 1) | Numeric 10 (inferred) | PK | From DAT512 |
+| Date (YYMMDD) | (key field 2) | Numeric 6,0 (inferred) | PK | From DAT512 |
+| Day Code | DATDAY | Character/numeric 1-3 (inferred) | -- | Resolved via the day-code table (TBLF04 'SZDAYC') |
+
+---
+
 ## 4. Relationship Descriptions
 
 1. **SCHOOL_MASTER ||--o{ CLASS_MASTER "offers":** each class belongs to exactly one
@@ -467,9 +519,10 @@ number, with two text parts per row; WRKLBLL1 is the logical over WRKLBL.
 9. **STUDENT_PROFILE ||--o{ HOUSEHOLD_PHONE_LIST "household phones for":** fallback
    numbers are read by household number with the active flag; only +65 (local) numbers
    that pass the format check are usable.
-10. **SCHOOL_MASTER ||--o{ SCHOOL_SMS_CONTACT "contacts for":** application-level
-    relationship consumed by the contact selection program SST862 (not staged); the
-    in-program reader is commented out.
+10. **SCHOOL_MASTER ||--o{ SCHOOL_SMS_CONTACT "contacts for":** read by school number
+    in this program (GETPHN); when the school has exactly one 'S' contact it is
+    auto-filled, otherwise the contact selection program SST862 (not staged) resolves
+    it.
 11. **CLASS_MASTER ||--o{ SESSION_MESSAGE_FILE "message rows for" / STUDENT_MASTER
     ||--|| SESSION_MESSAGE_FILE "personalised for":** on Accept, one WRKFIL row is
     written per selected student (keyed by student number), holding the two message
@@ -494,8 +547,13 @@ number, with two text parts per row; WRKLBLL1 is the logical over WRKLBL.
   student/father/mother/guardian.
 - **Retired household master:** the *STHHD file specification is commented out; the
   household phone list (SSTHHYL1) replaced it on 25/11/2022.
-- **Dead data:** the student age (SST509) and the options age limit are computed/read
-  but no longer drive any decision (the age-based rule is commented out).
+- **Age-based phone routing:** the student age (SST509, 0 when no birth date) is
+  compared with the age limit in OPTIONS; a student below the limit bypasses the
+  student's own number and is always routed to the household phone list.
+- **Validation reference data:** the commencement date must exist in the inventory
+  calendar (INVCAL), the time must fall inside an operation-hours slot
+  (SGMOPN/SGMOPD), and the day-of-week display/message slot are resolved from the
+  calendar row's day code through the day-code table (TBLF04).
 
 ---
 
@@ -503,16 +561,18 @@ number, with two text parts per row; WRKLBLL1 is the logical over WRKLBL.
 
 - All physical file layouts except those of the screen file are Unknown at definition
   level: SGMCLS, SGMCLJ, SGMCLJL1, SGMCCU, TBLSTR, STCMSX, SSTMTML2, SSTMSX, SSTMST,
-  SSTHHYL1, MKTSMT, MKTSTE, OPTIONE, OPTIONS, WRKLBL, WRKLBLL1, WRKFIL file sources are
-  not staged. Fields above are provable from SST876.RPG usage only; anything beyond
-  that is Unable to determine from source code.
+  SSTHHYL1, MKTSMT, MKTSTE, OPTIONE, OPTIONS, SGMOPN, SGMOPD, INVCAL, WRKLBL,
+  WRKLBLL1, WRKFIL file sources are not staged. Fields above are provable from
+  SST876.RPG usage only; anything beyond that is Unable to determine from source code.
 - The sending program SST895, the contact selection program SST862, and the mobile
   format checker CHKMBL are not staged; their behaviour is not documented here.
 - Numeric date fields use packed year-month-day (or year-month-day with a trailing
   zero in the 9-position schedule dates); migration to native date types must preserve
   the /100 month-window arithmetic on the schedule dates.
-- The day-of-week table lookup (day-code table via TBLF04) is only exercised in
-  display code; the message day-of-week slot is not populated.
+- The day-of-week table lookup (day-code table via TBLF04) is exercised in the active
+  date validation: the inventory calendar row's day code is resolved to the full day
+  name shown on screen 1, and the 3-character day code is written into the message's
+  day-of-week slot.
 
 ---
 

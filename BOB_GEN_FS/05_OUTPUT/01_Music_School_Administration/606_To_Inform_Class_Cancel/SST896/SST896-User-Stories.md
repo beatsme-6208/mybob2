@@ -167,6 +167,9 @@ Acceptance criteria:
 - A row is selectable only if a valid mobile number was found: the student's own number
   (with '+65' prefix, prefix stripped before use) or, failing that, the first valid
   household number; the number must pass the mobile validity check.
+- Students below the system age limit (option 8220) skip their own number and use the
+  household number lookup directly; the rule is inactive only when the option record is
+  absent (limit zero).
 - Rows without a valid number are shown but not selectable.
 
 ### US-011 | Select the students to be informed
@@ -215,9 +218,9 @@ Acceptance criteria:
 - Support programs not staged (behaviour documented from call sites only): SST862,
   SGM525, DAT506, DAT513, SST509, CHKMBL, MBRGET, ADDMBR, ADDLFMBR, ZAPMBR.
 - Template 15 is hardcoded; there is no user-selectable alternative message wording.
-- The age-limit rule that previously forced the household number for under-age
-  students is no longer applied (option forced to zero, 13/12/2024); only blank or
-  invalid student numbers fall back to household numbers.
+- The age-limit rule is applied: a student whose age (from the birth date) is below
+  system option 8220 (age limit, zero when the option record is absent) bypasses the
+  student's own number and uses the household number lookup instead of it.
 - The business meaning of system option 0183 (it forces the SMS balance to zero when
   present) is "Unable to determine from source code."
 

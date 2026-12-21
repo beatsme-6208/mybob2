@@ -39,7 +39,7 @@
 | Operating Hour | SGMOPD | School + day of week | Opening start/end time per day |
 | Inventory Calendar | INVCAL | Century + date | Day-of-week existence check for dates |
 | Menu Control | MENUCTL | Control key 1 | Source of the SMS balance value |
-| System Options | OPTIONE / OPTIONS | Option key 0183 / 8220 | Balance switch; (retired) age limit |
+| System Options | OPTIONE / OPTIONS | Option key 0183 / 8220 | Balance switch; student age limit (applied) |
 | SMS Batch List | WRKLBL (logical WRKLBLL1) | Student number | Per-student batch detail written on acceptance |
 | SMS Batch Text | WRKFIL | Student number | Per-student final message text written on acceptance |
 
@@ -295,7 +295,7 @@ erDiagram
 | Field | Type | Business meaning |
 |---|---|---|
 | Option 0183 (OPTIONE) | Char | If the record exists, the SMS balance is treated as zero |
-| Option 8220 (OPTIONS) | Char | Age limit -- read but no longer applied (forced to zero, 13/12/2024) |
+| Option 8220 (OPTIONS) | Char | Student age limit -- read at start-up (zero when the record is absent); a student whose age is below the limit uses the household number |
 
 ### 3.17 SMS Batch List (WRKLBL, logical WRKLBLL1)
 
@@ -356,8 +356,11 @@ erDiagram
   24/11/2022; the old file is retired in this module.
 - The student list is a derived, in-session subfile (display file SCRN3), not a stored
   entity.
-- The age limit option and its dependent rule (under-age student forces the household
-  number) exist in source but are disabled (forced to zero, 13/12/2024).
+- The age limit option (8220) and its dependent rule (under-age student is routed to the
+  household number) are active in the staged source (RPG lines 154-156 and 956-960,
+  which carry 13124/06124 change markers in columns 1-5 but have column 7 blank, so
+  they are not commented out); the rule is inactive only when the option record is
+  absent.
 
 ## 6. Known Gaps and Migration Notes
 

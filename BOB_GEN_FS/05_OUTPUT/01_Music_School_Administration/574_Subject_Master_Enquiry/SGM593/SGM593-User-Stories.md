@@ -13,16 +13,16 @@ Enquiry module (S574, controller SGM593CL, program SGM593) from the perspective 
 the people who use it. Stories are written in plain business language, grouped by
 theme, with testable acceptance criteria traced to the staged source code.
 
-**Scope note:** a large portion of SGM593's interactive logic (search-field entry,
-paging, key switching, the key picker, and the X-select processing) is present in the
-staged source but marked disabled (the disabled-code marker of this source family: a
-`-` or `|` character in the sequence-number area of the line). In particular, the loop
-that switches on the active search key is disabled, so under a strict reading of the
-staged source the subject list is never loaded and the screen shows the header only.
-Stories are written for the behaviour the staged source currently implements where
-that can be proved; the designed (disabled) capabilities are listed under Known Gaps
-so migration can decide whether to restore them, and live-compiled behaviour that
-cannot be confirmed is marked "Unable to determine from source code".
+**Scope note:** the interactive logic of SGM593 (search-field entry, paging, key
+switching, the key picker, and the X-select processing) is present and ACTIVE in the
+staged source. A column-7 audit of the calculation specification confirms this: in
+this OPM fixed-format source a line is commented or disabled only when column 7 holds
+`*` or `-`, and the `-`/`|` characters in the sequence-number area (columns 1-5) are
+decorative nesting marks that do not disable the code. Column 7 is blank on all of
+these interactive lines, so they execute and the module is a fully functional subject
+enquiry screen. The stories below describe the behaviour the staged source
+implements; the genuine remaining gaps (blank key descriptions, no controller
+authorisation, un-staged file definitions) are listed under Known Gaps.
 
 ---
 
@@ -99,8 +99,7 @@ The 3 user stories in this document are grouped into 2 epics.
 and per-session duration --
 **so that** I can review subject master data.
 
-**Priority:** P0 -- Must Have | **Confidence:** Medium (see the staged-source caveat
-below)
+**Priority:** P0 -- Must Have | **Confidence:** High
 
 #### Acceptance Criteria
 
@@ -114,12 +113,16 @@ below)
   description.
 - Given a caller passes a non-zero subject number, then the enquiry opens pre-focused
   on the subject number key with that value in the start-at field.
-- Given the staged source, then the interactive handlers (Change for a new search,
-  Roll for the next page, Cmd 04 key picker, Cmd 05 toggle) and the key-indicator loop
-  are marked disabled; under a strict reading of the staged source the list is never
-  positioned and the subfile area is not displayed, so the screen shows the header
-  only and ends only via Cmd 01. Whether the live compiled program includes or
-  excludes those marked lines is Unable to determine from source code.
+- Given the user enters a search value and presses Change (key 02), then the search is
+  re-run on that value and the list is repositioned and reloaded.
+- Given the user presses the Roll key (03), then the next page of the list is loaded.
+- Given the user presses Cmd 04, then the key-picker screen is shown; marking one of
+  the available searches with X and pressing Enter switches to that search key.
+- Given the user presses Cmd 05, then the active search key toggles (short name /
+  number), the list is repositioned, and the screen is re-displayed.
+- Given the module is running, then the subject list is loaded and displayed (the key
+  switch turns the active key indicator on at start-up, so the file is positioned and
+  a page is loaded).
 
 **Business Rules Covered:** BR-003, BR-004, BR-005, BR-006
 
@@ -136,7 +139,7 @@ pre-focus the list),
 short name back.
 
 **Priority:** P2 -- Could Have | **Confidence:** Medium (no maintenance caller is in
-this module's staged source, and the return path is in the disabled block)
+this module's staged source, but the selection and return path are active)
 
 #### Acceptance Criteria
 
@@ -144,13 +147,11 @@ this module's staged source, and the return path is in the disabled block)
   column is editable, the "X = Select" hint is shown, and the session keeps
   redisplaying after each Enter (maintenance mode).
 - Given the user marks one list line with X and presses Enter in maintenance mode,
-  then the design copies that line's subject number and short name into the program's
-  two return parameters and ends.
-- Given the staged source, then the copies into the return parameters sit in the
-  disabled selection block, so under a strict reading a caller cannot receive a
-  subject back and the return parameters always hold their initial values (zero and
-  blank). Whether the live compiled program honours the selection is Unable to
-  determine from source code.
+  then that line's subject number and short name are copied into the program's two
+  return parameters and the program ends, so the caller receives the selected subject.
+- Given the caller is in enquiry mode (flag 'I'), then the selection test is false
+  (the X mark is not acted on), the return parameters hold their initial values (zero
+  and blank), and the session ends via the enquiry path.
 - Given a subject number was passed, then the start-at field reflects it at start-up;
   no short-name input parameter exists (the short name is an output-only parameter),
   so a caller cannot pre-focus the enquiry on a short name.
@@ -163,9 +164,6 @@ this module's staged source, and the return path is in the disabled block)
 
 | Area of Risk | What Business Needs to Know | Affected Story |
 |---|---|---|
-| Interactive logic disabled | Search entry, paging, key switching, the key picker, and X-select are marked disabled, including the key-indicator loop; under a strict reading the screen shows no subject lines at all, and the command line still advertises the disabled commands. | US-002, US-003 |
-| Selection contract unusable | A maintenance caller expecting a selected subject back cannot get one in the staged source. | US-003 |
-| Orphan active line | One active flag-test line floats inside the disabled selection block (25/10/13 change); harmless today, must be preserved or deliberately removed at migration. | US-003 |
 | Key descriptions blank | The key-description texts ("Now Searching on..", key picker rows) are never loaded anywhere in the staged source, so those areas display blank. | US-002 |
 | No authorisation gate | Neither the controller nor the program checks the user. | US-001 |
 | File definitions not staged | SGMSUB, SGMSUBL1, MENUCTL are not staged; field details beyond program usage are Unable to determine from source code. | US-002 |
@@ -174,15 +172,10 @@ this module's staged source, and the return path is in the disabled block)
 
 ## Considerations for Modernisation
 
-1. Decide the target behaviour: restore the disabled interactive blocks (the logic is
-   fully present in the staged source) or redesign a documented browse-only screen
-   whose help text matches the behaviour.
-2. Verify the live compiled behaviour against the staged source before migration,
-   since the disabled-line markers do not settle the running behaviour on their own.
-3. Add the missing key-description texts and fix the program header, which documents
+1. Add the missing key-description texts and fix the program header, which documents
    the keys with the wrong (course-unit) field names.
-4. Add a standard School User (SGM580-style) authorisation gate in the controller.
-5. Recover the SGMSUB/SGMSUBL1/MENUCTL file definitions into the migration baseline.
+2. Add a standard School User (SGM580-style) authorisation gate in the controller.
+3. Recover the SGMSUB/SGMSUBL1/MENUCTL file definitions into the migration baseline.
 
 ---
 

@@ -20,8 +20,10 @@ The module lets an authorised school user send an SMS reminder to the students o
 about a replacement (make-up) lesson: the user enters the class number and the replacement
 date and time, the system validates the entry against the class master, the school
 operation hours, the SMS template, the SMS balance, and lists the students of the class
-with a deliverable Singapore (+65) mobile number (the student's own number, or a household
-member's number as a fallback). The user marks the students to remind and accepts; the
+with a deliverable Singapore (+65) mobile number (the student's own number, or a
+household member's number for students below the system household age limit, or a
+household member's number as a fallback). The user marks the students to remind and
+accepts; the
 controller then hands the staged messages to the shared SMS sending program.
 
 **DDS screen references:** SCRN1 (class / replacement lesson input with message preview),
@@ -77,7 +79,7 @@ calls the shared SMS sending program.
 | Controller | SST863CL |
 | Screen File | SST863FM (record formats SCRN1, SCRN2, SCRN3, SCRN4) |
 | Primary Database Files | SGMCLS (class master), SSTMTML2 (student class enrolment) |
-| Related Files | SGMCLJ/SGMCLJL1 (class schedule), SGMCCU (course unit), SSTMSX (student master), SSTMST (student exclusion, purpose not provable), SSTHHYL1 (household phone list), STCMSX (teacher master), MKTSMT (SMS template), MKTSTE (school SMS contact, declared but only referenced in commented-out code), INVCAL (inventory calendar), SGMOPN/SGMOPD (school operation hours), TBLSTR (school master), OPTIONE/OPTIONS (SMS balance / age limit), MENUCTL (system control), WRKLBL/WRKLBLL1/WRKFIL (per-run work files) |
+| Related Files | SGMCLJ/SGMCLJL1 (class schedule), SGMCCU (course unit), SSTMSX (student master), SSTMST (student exclusion, purpose not provable), SSTHHYL1 (household phone list), STCMSX (teacher master), MKTSMT (SMS template), MKTSTE (school SMS contact, read by the active GETPHN lookup), INVCAL (inventory calendar), SGMOPN/SGMOPD (school operation hours), TBLSTR (school master), OPTIONE/OPTIONS (SMS balance / age limit), MENUCTL (system control), WRKLBL/WRKLBLL1/WRKFIL (per-run work files) |
 | Business Area | Music School Administration -- Student SMS Reminders |
 
 ---
@@ -192,14 +194,18 @@ Source: SST863.RPG lines 286-295 (Cmd03 when class entered: CALL SST862 PARM YTR
 
 ---
 
-### BR-007: Default Contact Auto-Fill Before Validation
+### BR-007: School Contact Lookup and Default Auto-Fill Before Validation
 
-**Rule:** If, after the user presses Enter, both the School Contact # and the Name
-Appeared in SMS are still blank, the module automatically calls SST862 once to try to
-fill them from the school's contact records. If nothing is returned, the missing values
-are raised as validation errors (see BR-009).
+**Rule:** On every Enter the module first runs the school SMS contact lookup (subroutine
+GETPHN): it reads the school SMS contact file (MKTSTE) by school number and, when the
+school has exactly one contact of type 'S', fills the School Contact # and the Name
+Appeared in SMS from it. If both fields are still blank afterwards, the module
+automatically calls SST862 once to try to fill them from the school's contact records.
+If nothing is returned, the missing values are raised as validation errors (see BR-009).
+An older commented-out variant of the lookup (CHAIN MKTSTE by school and phone, source
+lines 873-891) is no longer used.
 
-Source: SST863.RPG lines 438-448 (WTEPHN IFEQ *BLANK and TSNAM OREQ *BLANK -> CALL SST862; INPHN not blank -> fill WTEPHN/TSNAM).
+Source: SST863.RPG line 435 (EXSR GETPHN); subroutine GETPHN lines 853-871 (SETLL/READE MKTSTE by school; count 'S' contacts; exactly one -> fill WTEPHN/TSNAM); lines 438-448 (WTEPHN IFEQ *BLANK and TSNAM OREQ *BLANK -> CALL SST862; INPHN not blank -> fill WTEPHN/TSNAM).
 
 ---
 
@@ -381,29 +387,33 @@ Source: SST863.RPG lines 765-769 (YSNUMB CHAIN SSTMST 98; 98 DO -> SETON 61 CanN
 
 ### BR-020: A Student's Own Mobile Number Must Be a Valid Singapore Number
 
-**Rule:** The student's mobile number (SSPAGR from the enrolment record) is used when it
-is present and starts with the Singapore country prefix '+65'; the prefix is stripped for
-storage and the remainder must pass the shared mobile number validity check (CHKMBL). A
-blank number, or a number with any other prefix (e.g. other '+xx'), makes the student's
-own number unusable.
+**Rule:** Students below the household age limit (system option 'CTLQAL' field 52,
+compared against the age computed by SST509 from the student's birth date) skip this
+check entirely and go straight to the household number fallback (see BR-021). For the
+remaining students, the student's mobile number (SSPAGR from the enrolment record) is
+used when it is present and starts with the Singapore country prefix '+65'; the prefix is
+stripped for storage and the remainder must pass the shared mobile number validity check
+(CHKMBL). A blank number, or a number with any other prefix (e.g. other '+xx'), makes the
+student's own number unusable.
 
-Source: SST863.RPG lines 785-816 (SSPAGR blank -> unselectable; MOVEL SSPAGR HPHONE; FIRST# IFEQ '+' and INI# IFEQ '+65' -> PHONE = APPHONE; else unselectable; CALL CHKMBL -> invalid -> unselectable, else SEL='X', YHPTYP = 'Student', count increased).
+Source: SST863.RPG lines 771-777 (SSBDAT not zero -> CALL SST509 PARM SSBDAT/WSYSD/AGE); lines 780-783 (AGE IFLT WAGEL -> unselectable, jump to household loop); lines 785-816 (SSPAGR blank -> unselectable; MOVEL SSPAGR HPHONE; FIRST# IFEQ '+' and INI# IFEQ '+65' -> PHONE = APPHONE; else unselectable; CALL CHKMBL -> invalid -> unselectable, else SEL='X', YHPTYP = 'Student', count increased).
 
 ---
 
 ### BR-021: Household Mobile Numbers Are the Fallback (Father / Mother / Guardian)
 
-**Rule:** When the student's own number is not usable, the module searches the household
-phone list (SSTHHYL1, keyed by the student's household number) and tries each household
-phone entry in sequence. The first entry that starts with '+65' and passes the CHKMBL
-validity check becomes the student's number, and the row's "From" column shows the
-relationship: Father, Mother, or Guardian (per the entry type F/M/G). If no household
-entry is valid, the student remains unselectable.
+**Rule:** When the student's own number is not usable, or the student is below the
+household age limit, the module searches the household phone list (SSTHHYL1, keyed by
+the student's household number) and tries each household phone entry in sequence. The
+first entry that starts with '+65' and passes the CHKMBL validity check becomes the
+student's number, and the row's "From" column shows the relationship: Father, Mother, or
+Guardian (per the entry type F/M/G). If no household entry is valid, the student remains
+unselectable.
 
 **Note:** Since 251122 the household read uses SSTHHYL1; the earlier read of the household
 master (*STHHD) is commented out in the source.
 
-Source: SST863.RPG lines 823-835 (unselectable row -> EXSR GETHHY) and subroutine GETHHY lines 958-998 (SETLL SSTHHYL1 by household; '+65' filter; CHKMBL; first valid -> YSPAGR, SEL='X', YHPTYP via GETTYP lines 1002-1014 F->'Father', M->'Mother', G->'Guardian', count increased).
+Source: SST863.RPG lines 780-783 (young student -> household loop) and lines 823-835 (unselectable row -> EXSR GETHHY) and subroutine GETHHY lines 958-998 (SETLL SSTHHYL1 by household; '+65' filter; CHKMBL; first valid -> YSPAGR, SEL='X', YHPTYP via GETTYP lines 1002-1014 F->'Father', M->'Mother', G->'Guardian', count increased).
 
 ---
 
@@ -528,7 +538,7 @@ flowchart TD
     M -- no --> J
     M -- yes --> N{Replacement time present, well formed, future if today, within school operation hours?}
     N -- no --> J
-    N -- yes --> O{School contact phone and name present, else auto-fill via SST862?}
+    N -- yes --> O{School contact filled via GETPHN then SST862 auto-fill, phone and name present}
     O -- no --> J
     O -- yes --> P[Compose full SMS text, display preview, load student subfile]
     P --> Q{Selectable students within SMS balance and at least one?}
@@ -555,8 +565,9 @@ Narrative:
    Enter re-runs the full validation chain (BR-003 to BR-022).
 3. When validation passes, the full SMS text is displayed as a preview and the student
    list is built: currently enrolled students of the class, each resolved to a usable
-   +65 mobile number (own number, or household Father/Mother/Guardian fallback), with
-   SSTMST-listed students marked unselectable.
+   +65 mobile number (own number, or the household list directly for students below the
+   household age limit, or household Father/Mother/Guardian fallback), with SSTMST-listed
+   students marked unselectable.
 4. The user marks students with 'X' and presses Cmd07 (Accept). The program stages one
    work record and one per-student message record for each selected student and returns
    status 'OK'. The controller then calls SST895 (shared SMS sender) and cleans up the
@@ -641,9 +652,12 @@ layout: Unable to determine from source code.
 
 ### School SMS Contact (MKTSTE)
 
-**Purpose:** Declared by the program but referenced only inside commented-out code in the
-staged source; the active contact lookup is the external program SST862. Full layout:
-Unable to determine from source code.
+**Purpose:** School SMS contacts. Read in active code: on every Enter the subroutine
+GETPHN scans the file by school number and, when the school has exactly one contact of
+type 'S', fills the contact fields; when both fields are still blank the external lookup
+SST862 is also called. An older commented-out variant of the lookup (CHAIN by school and
+phone, source lines 873-891) is no longer used. Full layout: Unable to determine from
+source code.
 
 ### Inventory Calendar (INVCAL)
 
@@ -676,8 +690,8 @@ display the school name in the student-screen header.
 ### Options (OPTIONE, OPTIONS)
 
 **Purpose:** OPTIONE record 0183 supplies the SMS balance quantity (field 103). OPTIONS
-(key 'CTLQAL') supplies a household age-limit value (field 52) that is read but not used
-by any active code in this module (the age-based branch is commented out). Full layouts:
+(key 'CTLQAL') supplies the household age-limit value (field 52) used to route students
+below that age straight to the household phone list (BR-020/BR-021). Full layouts:
 Unable to determine from source code.
 
 ### System Control (MENUCTL)
@@ -719,7 +733,7 @@ determine from source code.
 | TBLF04 | Shared table lookup (day-of-week table 'SZDAYC') | Available (staged in _SUBPROGRAMS) |
 | GETALP | Numeric to alphabetic conversion (error message text) | Available (staged in _SUBPROGRAMS) |
 | CHKMBL | Mobile number validity check (student and household numbers) | Not found |
-| SST509 | Age calculation -- called only in commented-out code | Available (staged in _SUBPROGRAMS) |
+| SST509 | Age calculation (active call, per listed student, for the household age-limit routing) | Available (staged in _SUBPROGRAMS) |
 
 ### Database Files Used
 
@@ -735,13 +749,13 @@ determine from source code.
 | SSTHHYL1 | Read (SETLL by household) | Household phone fallback; definition not staged |
 | STCMSX | Read (chain) | Teacher name; definition not staged |
 | MKTSMT | Read (chain by template 3) | SMS template text and status; definition not staged |
-| MKTSTE | Declared, referenced only in commented-out code | School SMS contact; definition not staged |
+| MKTSTE | Read (SETLL/READE by school, subroutine GETPHN, on every Enter) | School SMS contact; definition not staged |
 | INVCAL | Read (chain by date) | Calendar existence check and day code; definition not staged |
 | SGMOPN | Read (SETLL by school) | Operation-day validity period; definition not staged |
 | SGMOPD | Read (SETLL by day + day code) | Operation time slots; definition not staged |
 | TBLSTR | Read (chain by school) | School name in the screen header; definition not staged |
 | OPTIONE | Read (chain key 0183) | SMS balance quantity (field 103); definition not staged |
-| OPTIONS | Read (chain key 'CTLQAL') | Age limit (field 52) -- read, not used by active code; definition not staged |
+| OPTIONS | Read (chain key 'CTLQAL') | Household age limit (field 52) -- used for the young-student routing; definition not staged |
 | MENUCTL | Read (chain key 1) | Screen header/footer; definition not staged |
 | WRKLBL | Write (one record per selected student) | Work staging; member per run; definition not staged |
 | WRKLBLL1 | Read at start (leftover cleanup); logical over WRKLBL | Member per run; definition not staged |
@@ -811,9 +825,9 @@ this table.
 | Hard-coded template number | The SMS wording comes from template 3, hard-coded in the program. Any wording change must be made in the SMS template maintenance area under number 3, or the program must be recompiled if the number changes. | BR-016 |
 | Missing template shows wrong text | The template-not-found paths load error entry 1, whose text is the authorisation message; users will see "You are not authorised..." when the real problem is a missing template. The not-active case (entry 18) has the correct text. | BR-016 |
 | SSTMST purpose unknown | Students found in SSTMST are silently unselectable; the business meaning of this file cannot be determined from source code. | BR-019 |
-| Worked example of stale commented logic | The age-limit read (OPTIONS 'CTLQAL') and the SST509 age calculation remain in the source, but the age-based household branch is commented out; the age-limit value is loaded and unused. | BR-021 |
-| Staged-source label artifact | The staged source still contains a GOTO to the label ENDHHY whose TAG line is commented out (replaced by the subroutine end in the 251122 change). A program with a GOTO to a non-existent label would not compile; the staged copy may contain a transcription artifact and the live behaviour of that jump should be verified. | BR-021 |
-| Commented-out PARM lines | The commented-out SST509 call left two PARM lines active inside the conditional; the runtime effect on the next call (CHKMBL) depends on CHKMBL's parameter list (not staged). | BR-020 |
+| Age-limit value drives selection | The household age limit (OPTIONS 'CTLQAL' field 52) is read at startup and used in active code: students below it skip their own number and are only selectable when a valid +65 household number is found. Business should confirm the configured value and the intended behaviour. | BR-020, BR-021 |
+| Age program not staged | SST509 computes the student age for the age-limit routing but is not staged; the exact age calculation convention (date convention, rounding) is Unable to determine from source code. | BR-020 |
+| Old GETPHN variant left in source | The commented-out older contact lookup (CHAIN MKTSTE by school and phone, lines 873-891) sits below the active GETPHN; safe to delete during modernisation. | BR-007 |
 | Minimum access level hardcoded | MINLVL=1 is a fixed value in SST863CL. Changing the security threshold requires a programmer to edit and recompile. | BR-002 |
 | Database layouts not staged | None of the physical file definitions used by this module are staged; only the fields this module touches are known. | All listing rules |
 
@@ -836,16 +850,19 @@ this table.
    business purpose is not documented anywhere in the staged source; confirm its intended
    use (possible SMS suppression list) and document it.
 
-5. **Remove or finish the dead age-limit logic.** Either restore the household
-   age-limit branch (with the age calculation) or delete the OPTIONS read, the commented
-   SST509 call, and the orphaned PARM lines.
+5. **Make the household age limit explicit.** The age-limit routing (OPTIONS 'CTLQAL'
+   field 52, SST509 age, household-list-only for younger students) is active code;
+   document the configured value and the intended business behaviour, or make the limit
+   configurable per school.
 
 6. **Replace shared date and table utilities with built-in handling.** DATE10, DAT507,
    SGM525, DAT506, DAT512, and TBLF04 can be replaced by native IBM i date types and a
    configuration table for day names and operation hours.
 
-7. **Reconcile the staged source with the live program** (ENDHHY label artifact,
-   commented-out *STHHD read) before using the staged copy as a rebuild baseline.
+7. **Clean up the commented-out code blocks** (between-start/end date check, old GETPHN
+   variant, old *STHHD household read, old WFIRST-gated contact structure, old
+   template-6 / message-assembly lines) before using the staged copy as a rebuild
+   baseline.
 
 ---
 

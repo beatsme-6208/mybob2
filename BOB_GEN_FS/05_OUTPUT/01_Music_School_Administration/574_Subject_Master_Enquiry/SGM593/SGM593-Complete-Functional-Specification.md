@@ -59,16 +59,17 @@ subject number -- a key-picker screen, and a select-and-return contract for
 maintenance-program callers; a 2013 change added the mode flag so the menu path runs as
 a plain enquiry.
 
-**Critical finding:** in the current staged source, the interactive parts of the program
-are disabled (marked with the disabled-code marker of this source family). Most
-significantly, the loop inside the TOGGLE subroutine that switches on the active
-search-key indicator is disabled, and both search-key indicators are otherwise
-initialised to off. As a result, neither subject file is ever positioned and the page
-load never runs, so the subfile is never populated. In the current staged behaviour the
-screen displays the header only (an empty list area) and can be left only via Cmd 01.
-The disabled logic is fully documented in this specification (Sections 3, 8, 23.4) so it
-can be restored or deliberately dropped during migration. Whether the live compiled
-program matches the staged source is Unable to determine from source code.
+**Critical finding:** the interactive parts of the program are ACTIVE in the staged
+source. A column-7 audit of the calculation specification confirms this: in this OPM
+fixed-format source a line is commented or disabled only when column 7 holds `*`
+(comment) or `-` (disabled), and the `-`/`|` characters in the sequence-number area
+(columns 1-5) are decorative nesting marks that do not disable the code. Column 7 is
+blank on every interactive line, including the TOGGLE indicator loop that switches on
+the active search-key indicator. As a result the subject file IS positioned, the page
+load DOES run, and the subfile IS populated. The module is a fully functional subject
+enquiry screen; the behaviour is documented in this specification (Sections 3, 5, 8,
+23.4). The genuine remaining gaps (blank key descriptions, no controller authorisation,
+un-staged file definitions) are noted in Section 23.3.
 
 ### 1.1 Source Files Analyzed
 
@@ -103,8 +104,10 @@ referenced physical/logical file definitions (none staged).
   "To allow user do enquiry only" (the mode flag and the enquiry-only return path).
 - PLIST: input parameter INNUMA (6,0) subject number; output parameter OUTCDB (8)
   subject short name; input parameter INFLAG (1) mode (Mtd / Enquiry).
-- Search-key design: internal toggle counter TOG mapped to indicators:
-  0 -> *IN41 (subject short name), 1 -> *IN42 (subject number).
+- Search-key design: internal toggle counter TOG (value 1 or 2) mapped to indicators:
+  1 -> *IN41 (subject short name), 2 -> *IN42 (subject number). The header comment's
+  0/1 mapping is an earlier draft; the code cycles TOG 1 -> 2 -> 1 (a range guard wraps
+  the counter back).
 - Subroutines: NEWOPT (re-position and reload), LDSFLE (load one page), TOGGLE (next
   search key), SETSRC (set key description, blank inactive field), KEYS (key-picker
   screen).
@@ -141,49 +144,51 @@ referenced physical/logical file definitions (none staged).
 4. The mode is set: indicator 81 is off by default and set ON when the mode flag is
    'I' (enquiry). In enquiry mode the select column is protected and the "'X' = Select"
    hint is hidden.
-5. The search-key indicators (*IN41, *IN42) are cleared and TOGGLE runs once. In the
-   current staged source TOGGLE increments TOG and clears the key indicators, but the
-   loop that would set the active key's indicator is disabled, so both indicators stay
-   off (see 3.3 and Section 8, BR-006).
-6. NEWOPT runs: the subfile is cleared, the (indicator-gated) SETLL statements are
-   skipped, and LDSFLE is called -- which, in the current staged source, loads no lines
-   because the page-load loop is gated on the (off) key indicators.
+5. The search-key indicators (*IN41, *IN42) are cleared and TOGGLE runs once. TOGGLE
+   increments TOG and clears both key indicators, then the (active) indicator loop sets
+   exactly one of the two indicators on -- indicator 41 (short name) when TOG is 1,
+   indicator 42 (number) when TOG is 2 -- for the active key.
+6. NEWOPT runs: the subfile is cleared, the (indicator-gated) SETLL statement
+   positions the active file on the start-at value, and LDSFLE is called, loading a
+   page of up to 10 subject lines into the subfile.
 
 ### 3.2 Screen loop (active code)
 
 - Display SCRN3 command line + SCRN1. Cmd 01 (KA) ends the program.
 - The subfile-record position is synced from SFLLOC.
-- If no subfile record is present (*IN51 off -- always true in the current staged
-  source because no lines are loaded), control returns to the top and the screen
-  re-displays.
-- All other designed commands are disabled in the current source (Section 23.4): 02
-  (new search), 03 (roll-up), Cmd 04 (key picker), Cmd 05 (toggle), and the X-select
-  scan. The screen therefore re-displays unchanged for every other input, and the only
-  exit is Cmd 01.
+- If no subfile record is present (*IN51 off), control returns to the top and the
+  screen re-displays.
+- The other commands are active (Section 23.4): key 02 (new search, re-runs NEWOPT),
+  key 03 (roll-up, loads the next page via LDSFLE), Cmd 04 (key picker, opens SCRN4),
+  Cmd 05 (toggle, switches the active key), and the X-select scan (returns the
+  selected subject in maintenance mode). After each action control returns to the top
+  and the screen re-displays.
 
-### 3.3 Designed search-key behaviour (present in source, commented out)
+### 3.3 Search-key behaviour (active)
 
 - 02 Change: re-run NEWOPT (re-position on the currently active key's field value).
 - 03 Roll-up: LDSFLE loads the next page.
 - Cmd 05 (TOGGLE): cycle the key short name -> number -> short name (with a range guard
-  that wraps the counter back); reopen the relevant file; display the key description;
-  blank the inactive start-at field; reload the list.
+  that wraps the counter back); reopen the relevant file; copy the key description into
+  the "Now Searching on.." field (Section 23.3: the description text is not loaded, so
+  it displays blank); blank the inactive start-at field; reload the list.
 - Cmd 04 (KEYS subroutine): show SCRN4, the user marks one of the two key rows with X,
   that key becomes active (TOGGLE then NEWOPT), and control returns to the list.
 - The TOGGLE indicator loop: for each of the two keys, set the key's indicator on when
-  it matches the toggle counter and off otherwise. (Disabled -- see BR-006.)
+  it matches the toggle counter and off otherwise. This loop is the setter of the
+  search-key indicators and is active.
 
-### 3.4 Designed selection behaviour (present in source, commented out)
+### 3.4 Selection behaviour (active)
 
 - On Enter with a non-empty subfile, the subfile is re-read from the current cursor.
-- A line marked X (and, per the active orphan line, only in maintenance mode 'M')
+- A line marked X (and, per the two-line AND test, only in maintenance mode 'M')
   copies the line's subject number into INNUMA and its short name into OUTCDB, then
-  ends (GOTO END).
+  ends (GOTO END), returning the selected subject to the caller.
 - In enquiry mode the select column is protected, so no X can be entered from the menu
-  path.
-- The 25/10/13 enquiry-only change: in enquiry mode, after the (disabled) selection
-  scan, control returns to the top and the session ends via the normal return path
-  rather than attempting a selection.
+  path; the selection test is also false (BR-007), so no line is returned.
+- The 25/10/13 enquiry-only change: in enquiry mode, after the selection scan, control
+  returns to the top and the session ends via the normal return path rather than
+  attempting a selection.
 
 ---
 
@@ -208,10 +213,11 @@ Menu
 
 1. Menu runs SGM593CL; SGM593 starts in enquiry mode (flag 'I').
 2. Menu title (MENUCTL) and date (DATE10) are fetched.
-3. The initial toggle runs; in the current staged source the key indicators stay off,
-   so the list is not positioned and no lines are loaded.
-4. The screen displays. Cmd 01 ends the session. All other designed commands are
-   disabled in the current source, so the screen re-displays unchanged.
+3. The initial toggle runs; the key switch turns the active key indicator on, so the
+   file is positioned and a page of lines is loaded.
+4. The screen displays with the loaded lines. Cmd 01 ends the session. The other
+   commands (key 02, key 03, Cmd 04, Cmd 05, X-select) are active and act as
+   documented in Section 3.2.
 
 ### 5.2 Process Flow Diagram
 
@@ -223,13 +229,15 @@ flowchart TD
     A[Menu option: Subject Master Enquiry] --> B[SGM593CL calls SGM593 with subject number 0, blank short name, flag I]
     B --> C[Enquiry mode - select column protected, X hint hidden]
     C --> D[Read menu control file, fetch screen date via DATE10]
-    D --> E[Initial toggle runs; key indicators remain off in the current staged source]
-    E --> F[Position subject file on start-at value and load a page of 10 lines - disabled in current source]
-    F --> G[Display the subject screen, list area empty in current source]
+    D --> E[Initial toggle runs; the active key indicator is switched on]
+    E --> F[Position subject file on start-at value and load a page of 10 lines]
+    F --> G[Display the subject screen with the loaded lines]
     G --> H{User action}
-    H -->|Cmd 01| I[End - nothing returned]
-    H -->|Keys 02/03/04/05 and X marks| J[Handlers disabled in the current source - no effect]
+    H -->|Cmd 01| I[End - return parameters as set]
+    H -->|Key 02 / 03 / Cmd 04 / Cmd 05| J[Act as documented in Section 3.2]
+    H -->|X mark, maintenance mode| K[Return the selected subject number and short name]
     J --> G
+    K --> I
 ```
 
 ---
@@ -241,19 +249,19 @@ flowchart TD
 | Mode | Flag parameter 'I' | Enquiry mode (select column protected, X hint hidden) |
 | Mode | Flag parameter any other value (Mtd) | Maintenance mode (selection design active) |
 | Pre-fill | Subject number parameter not zero | Prefill the Subject Number start-at field and preset the number key |
-| Key active (design) | Toggle counter 0 / 1 | SETLL/READ on SGMSUBL1 / SGMSUB respectively |
-| List load | Key indicator 41 or 42 on | Page-load loop runs and writes up to 10 lines; in the current source both are off, so no lines load |
-| Selection (design) | Line marked X and maintenance mode | Return subject number + short name, end |
+| Key active | Toggle counter 1 / 2 | SETLL/READ on SGMSUBL1 / SGMSUB respectively |
+| List load | Key indicator 41 or 42 on (one is always on, set by TOGGLE) | Page-load loop runs and writes up to 10 lines |
+| Selection | Line marked X and maintenance mode | Return subject number + short name, end |
 | No selection | *IN51 off (no lines) | Return to top, re-display |
-| End | Cmd 01 | End, return parameters not set |
+| End | Cmd 01 | End, return parameters as set |
 
 ---
 
 ## 7. State Transitions
 
 No business state transitions occur. Session state only: the active search key
-(currently fixed because the indicator loop is disabled), the list position, and
-transient select flags. The module is read-only.
+(switched by Cmd 05, Cmd 04, or the key picker), the list position, and transient
+select flags. The module is read-only.
 
 ---
 
@@ -289,11 +297,11 @@ positions the list on the short-name view SGMSUBL1; (2) subject number, which po
 the list on the subject master SGMSUB. The active key drives which "Start at" field is
 editable (the other is protected and blanked) and which file the list reads. The user
 actions that change the key (Cmd 04 key picker, Cmd 05 toggle, 02 new search field) are
-disabled in the current source.
+active.
 
 Source: SGM593.RPG header lines 10-14 (key mapping), NEWOPT lines 161-162 (SETLL per
-key), SETSRC lines 236-241 (description and inactive-field blanking), commented blocks
-at lines 94-111 (Cmd 04, Cmd 05, Change key 02 disabled).
+key), SETSRC lines 236-241 (description and inactive-field blanking), lines 94-111
+(Cmd 04, Cmd 05, Change key 02 handlers, all active).
 
 ### BR-004: A Passed-In Subject Number Prefills The Number Key
 
@@ -315,43 +323,50 @@ session.
 Source: SGM593.RPG line 55 (page size = 10), LDSFLE lines 171-196; SGM593FM.DSPF
 lines 27-28 (SFLSIZ 11, SFLPAG 10).
 
-### BR-006: In The Current Staged Source The Subject List Is Never Loaded
+### BR-006: The Subject List Is Loaded (Key Indicators Are Active)
 
 **Rule:** The search-key indicators (*IN41 short name, *IN42 number) are the only
 switches that position a subject file and run the page-load loop. Both are cleared at
-start-up and before each toggle, and their only setter -- the loop inside TOGGLE that
-turns the active key's indicator on -- is disabled in the current source. Consequently
-neither SETLL runs, the page-load loop's condition (key 41 or key 42) is never true,
-and no subfile lines are written. The screen therefore shows the header with an empty
-list area, and the only exit is Cmd 01. The live compiled behaviour is Unable to
-determine from source code.
+start-up and before each toggle, and their setter -- the loop inside TOGGLE that turns
+the active key's indicator on (lines 213-220) -- is active (a column-7 audit confirms
+these lines are live; the `-`/`|` in the sequence-number area are decorative nesting
+marks, not disable markers). Consequently exactly one indicator is on at any time, the
+corresponding SETLL runs, the page-load loop's condition (key 41 or key 42) is true,
+and the subfile is populated with up to 10 lines. The screen displays the list, and
+Cmd 01 is the exit command.
 
 Source: SGM593.RPG line 75 and line 212 (clear the key indicators -- active), lines
-213-220 (the TOGGLE indicator loop -- disabled), NEWOPT lines 161-162 (SETLL gated on
+213-220 (the TOGGLE indicator loop -- active), NEWOPT lines 161-162 (SETLL gated on
 the indicators), LDSFLE lines 176-177 (page-load loop gated on key 41 or key 42).
 
-### BR-007: An Orphan Active Line Remains Inside The Disabled Selection Block
+### BR-007: The Selection Test Is A Two-Line AND (X Mark AND Maintenance Mode)
 
-**Rule:** One active line -- a test that combines the mode flag with the value 'M'
-(maintenance mode), carrying the 25/10/13 change tag -- sits inside the otherwise
-disabled selection block, as the continuation condition of the disabled X-selection
-test. With the surrounding logic disabled it has no observable effect in the current
-behaviour; it is documented so that migration preserves or deliberately deletes it
-together with the block.
+**Rule:** The test that returns the selected subject is a single two-line condition:
+line 129 tests that the line's select field is 'X', and the continuation line (line
+130, carrying the 25/10/13 change tag) ANDs in the mode flag equals 'M' (maintenance
+mode). Both lines are active; together they form "IF the line is marked X AND the mode
+is maintenance". Only then are the selected subject's number and short name copied
+into the return parameters and the program ends. In enquiry mode (flag 'I') the
+condition is false and no line is returned. Line 130 is not an orphan; it is the second
+half of an active, complete selection test.
 
-Source: SGM593.RPG line 130 (active line with the 25103C change tag, positioned between
-disabled lines of the selection block at lines 126-136).
+Source: SGM593.RPG lines 129-130 (line 129: SEL IFEQ 'X'; line 130: INFLAG ANDEQ 'M',
+the AND continuation), lines 131-133 (the copies and the end), line 134 (ENDIF).
 
-### BR-008: The Session Ends With Cmd 01; Return Parameters Are Not Set
+### BR-008: The Session Ends With Cmd 01 Or A Selection; Return Parameters Set In Maintenance Mode
 
 **Rule:** Cmd 01 (the Return command) ends the program at any time. The end sequence
-conditionally closes the subject files (each close guarded by the corresponding,
-never-set search-key indicator) and returns. The return parameters (subject number,
-subject short name) are copied only by the disabled selection lines, so in the current
-behaviour they always hold their initial values (zero and blank).
+conditionally closes the subject files (each close guarded by the corresponding
+search-key indicator, i.e. the one currently on, set by TOGGLE) and returns. The
+return parameters (subject number, subject short name) are set by the active selection
+block (lines 131-132): in maintenance mode, marking a line X copies that subject's
+number and short name into the return parameters before the program ends, so a
+maintenance-program caller receives the selected subject. In enquiry mode the
+selection test is false (BR-007), so the return parameters hold their initial values
+(zero and blank).
 
 Source: SGM593.RPG line 89 (Cmd 01 to end), lines 142-146 (end tag: guarded closes,
-return); lines 131-132 (the parameter copies -- disabled).
+return); lines 131-132 (the parameter copies -- active).
 
 ### BR-009: Screen Date Comes From The Shared DATE10 Utility
 
@@ -404,7 +419,7 @@ from MENUCTL).
 and per-session duration --
 **so that** I can review subject master data.
 
-**Priority:** P0 -- Must Have | **Confidence:** Medium (staged-source caveat)
+**Priority:** P0 -- Must Have | **Confidence:** High
 
 #### Acceptance Criteria
 
@@ -418,11 +433,14 @@ and per-session duration --
   description.
 - Given a caller passes a non-zero subject number, then the enquiry opens pre-focused
   on the subject number key with that value in the start-at field.
-- Given the staged source, then the interactive handlers (Change, Roll, Cmd 04, Cmd 05)
-  and the key-indicator loop are disabled; under a strict reading the list is never
-  positioned and the subfile area is not displayed, so the screen shows the header
-  only and ends only via Cmd 01. Whether the live compiled program includes or
-  excludes those lines is Unable to determine from source code.
+- Given the user enters a search value and presses Change (key 02), then the search is
+  re-run and the list is repositioned and reloaded.
+- Given the user presses the Roll key (03), then the next page of the list is loaded.
+- Given the user presses Cmd 04, then the key-picker screen is shown; marking one of
+  the available searches with X and pressing Enter switches to that search key.
+- Given the user presses Cmd 05, then the active search key toggles and the list is
+  repositioned and re-displayed.
+- Given the module is running, then the subject list is loaded and displayed.
 
 ### US-003 | Be Launched By A Maintenance Program To Select A Subject
 
@@ -440,12 +458,11 @@ short name back.
   column is editable, the "'X' = Select" hint is shown, and the session keeps
   redisplaying after each Enter (maintenance mode).
 - Given the user marks one list line with X and presses Enter in maintenance mode,
-  then the design copies that line's subject number and short name into the program's
-  two return parameters and ends.
-- Given the staged source, then the copies into the return parameters sit in the
-  disabled selection block, so under a strict reading a caller cannot receive a subject
-  back. Whether the live compiled program honours the selection is Unable to determine
-  from source code.
+  then that line's subject number and short name are copied into the program's two
+  return parameters and the program ends, so the caller receives the selected subject.
+- Given the caller is in enquiry mode (flag 'I'), then the selection test is false,
+  the return parameters hold their initial values (zero and blank), and the session
+  ends via the enquiry path.
 - Given a subject number was passed, then the start-at field reflects it at start-up;
   no short-name input parameter exists (the short name is output-only).
 
@@ -514,8 +531,9 @@ line are used.
   logical view keyed on short name) with a KRENAME alias so one record variable serves
   both.
 - Key indicators gate all file access: both SETLL statements and the entire page-load
-  loop are guarded by the search-key indicators, which are initialised off and whose
-  only setter is disabled in the staged source.
+  loop are guarded by the search-key indicators, which are initialised off and then set
+  by the active TOGGLE indicator loop (one is always on), so the file is positioned
+  and the page loads.
 - Update authority without updates: both subject files are declared UC although the
   program never updates.
 - Read-only module; no write/update/delete.
@@ -549,11 +567,13 @@ erDiagram
 
 ## 10. Validation Rules
 
-No validation logic is active in the staged source. The design gives each start-at
-field protection and field-error handling tied to the active key (only the active
-key's field is editable; the other is protected and blanked), and the select column
-accepts X only. Numeric start-at and line fields carry zero-filled or 3-format editing
-in the display definition.
+The field-level validation in the display file is active: only the active search
+key's start-at field is editable (the other is protected and blanked by SETSRC), and
+the select column accepts X only (any other mark raises a field error via the display
+file's CHECK(ER)). The two start-at fields and the subfile number/duration fields
+carry zero-filled or 3-format editing in the display definition. There is no
+additional program-side validation of the search value in the calculation
+specification.
 
 ---
 
@@ -561,9 +581,9 @@ in the display definition.
 
 | Object | Type | Notes |
 |---|---|---|
-| Search key counter (TOG) | Session state | 0-1, maps to the two search keys; fixed in current behaviour because the indicator loop is disabled |
+| Search key counter (TOG) | Session state | 1-2, maps to the two search keys; switched by Cmd 05, Cmd 04, or the key picker |
 | Subject list line | Runtime (subfile record) | KEEP subfile, 10 lines per page |
-| Returned subject | PLIST output | Subject number (6,0) + short name (8); design-only (selection disabled) |
+| Returned subject | PLIST output | Subject number (6,0) + short name (8); set by the active selection block in maintenance mode |
 
 ---
 
@@ -592,11 +612,10 @@ erDiagram
 
 1. Caller parameters (subject number, mode flag) flow in; a non-zero subject number may
    pre-fill the start-at field and preset the number key.
-2. Design-only: the active key's field value would flow into SETLL on the matching
-   file; records would flow into subfile lines (identity + description + duration
-   fields).
-3. Design-only: an X-marked line (maintenance mode) would flow the subject number +
-   short name into the PLIST outputs.
+2. The active key's field value flows into SETLL on the matching file; records flow
+   into subfile lines (identity + description + duration fields).
+3. An X-marked line (maintenance mode) flows the subject number + short name into the
+   PLIST outputs.
 4. MENUCTL title and DATE10 date flow into the header only.
 
 ---
@@ -611,13 +630,14 @@ erDiagram
   Name, Subject Number.
 - Subfile columns: select flag X, subject number, subject short name, description,
   total duration hours, duration per subject session.
-- Designed commands (currently disabled except Cmd 01): Change key (new search), Roll
-  key (page), Cmd 04 (key picker), Cmd 05 (toggle), X (select).
+- Commands (all active): Change key 02 (new search), Roll key 03 (page), Cmd 04 (key
+  picker), Cmd 05 (toggle), X (select, maintenance mode), Cmd 01 (return).
 
-### 14.2 Screen 4 -- Key Picker (SCRN4, design, unreachable)
+### 14.2 Screen 4 -- Key Picker (SCRN4, reachable via Cmd 04)
 
-- Two rows, each with an X mark and a 30-character key description (the KEY01/KEY02
-  array holds the two search key descriptions: "Subject Short Name", "Subject Number").
+- Two rows, each with an X mark and a 30-character key-description field. The
+  KEY01/KEY02 fields are the two search-key description texts; they are not populated
+  in the staged source, so the two rows display blank labels (see Section 23.3).
 
 ---
 
@@ -723,8 +743,9 @@ is visible; the module is a self-contained subfile lookup.
 ### 23.1 Code Complexity
 
 Moderate: 273 lines of OPM RPG with five subroutines (NEWOPT, LDSFLE, TOGGLE, SETSRC,
-KEYS), two search keys, four screen formats, and a large volume of commented-out code.
-A substantial share of the calculation spec is disabled.
+KEYS), two search keys, and four screen formats. A column-7 audit shows the interactive
+logic is active; the `-`/`|` characters in the sequence-number area are decorative
+nesting marks, not disable markers (see 23.4).
 
 ### 23.2 Notable Patterns
 
@@ -740,34 +761,29 @@ A substantial share of the calculation spec is disabled.
 
 - No file definitions staged (SGMSUB, SGMSUBL1, MENUCTL); key composition beyond
   usage is Unable to determine from source code.
-- The screen help text (SCRN3) advertises search-key commands and the X-select that
-  are disabled in the current source (see 23.4).
+- The screen help text (SCRN3) advertises search-key commands and the X-select; the
+  corresponding logic is active, so the help text matches the behaviour.
+- The two 30-character search-key description fields (KEY01/KEY02, used for "Now
+  Searching on.." and the key-picker rows) are never populated anywhere in the staged
+  source, so those screen areas display blank.
+- No controller authorisation (SGM580 or user check) exists in SGM593CL.
 - The program header documents the keys with the course-unit field names
   (SGUSNM/SGUNUM) rather than the subject fields actually used (SGSSNM/SGSNUM) -- a
   copy from an earlier program.
 
 ### 23.4 Commented-out / removed code
 
-Substantial -- documented per project rules (disabled-code marker: a `-` or `|`
-character in the sequence-number area of the line):
-
-- Lines 94-97: Cmd 04 (key picker) handler -- disabled.
-- Lines 100-104: Cmd 05 (toggle) handler -- disabled.
-- Lines 108-111: Change key 02 (new search field) handler -- disabled.
-- Lines 114-117: Roll-up key 03 (next page) handler -- disabled.
-- Lines 126-136: the entire selection scan (DOWEQ loop, X test, the parameter copies,
-  the end branch, the line re-read) -- disabled. The single active line 130 (the 'M'
-  flag test, 25103C change tag) is an orphan inside this disabled block (see BR-007).
-- Lines 208-210: TOGGLE range guard (wrap the counter back) -- disabled.
-- Lines 213-220: the TOGGLE indicator loop (turn the active key's indicator on) --
-  disabled. This is the only setter of the search-key indicators, so in the current
-  staged source the list is never loaded (see BR-006).
-- Lines 256-264: the KEYS subroutine selection loop (pick a key from the picker) --
-  disabled.
-
-None of the disabled blocks are recoverable from anything but this staged source; they
-must be either re-enabled or deleted at migration, together with a decision on the
-SCRN3 help text and the orphan line 130.
+A column-7 audit of the calculation specification found NO disabled code blocks. In
+this OPM fixed-format source a line is commented or disabled only when column 7 holds
+`*` (comment) or `-` (disabled). The `-` and `|` characters that appear in the
+sequence-number area (columns 1-5) on the command-handler, selection, TOGGLE and KEYS
+lines (94-97, 100-104, 108-111, 114-117, 126-136, 208-210, 213-220, 256-264) are
+decorative nesting marks (the developer used them to indent the DO/ENDDO and IF/ENDIF
+blocks); column 7 is blank on all of them, so all of that code is ACTIVE. The file has
+90 column-7 comment lines (the header banner, the spec section banners, and inline
+developer notes) and zero column-7 `-` (disabled) lines. No functional logic is
+commented out; the TOGGLE indicator loop is the active setter of the search-key
+indicators and the list loads normally (see BR-006, BR-007).
 
 ---
 
@@ -777,8 +793,8 @@ SCRN3 help text and the orphan line 130.
 
 | File | Type | Access | Availability |
 |---|---|---|---|
-| SGMSUB | Physical (subject master) | SETLL, READ (design; gated by disabled key indicators) | Not found (definition not staged; usage confirmed) |
-| SGMSUBL1 | Logical (subject short name key) | SETLL, READ (design; gated by disabled key indicators) | Not found (definition not staged; usage confirmed) |
+| SGMSUB | Physical (subject master) | SETLL, READ (active; gated by key indicator 42, set by TOGGLE) | Not found (definition not staged; usage confirmed) |
+| SGMSUBL1 | Logical (subject short name key) | SETLL, READ (active; gated by key indicator 41, set by TOGGLE) | Not found (definition not staged; usage confirmed) |
 | MENUCTL | Physical (menu control) | OPEN, CHAIN, CLOSE | Not found (definition not staged; shared utility file) |
 | SGM593FM | Display file | WORKSTN | Available (staged, this module) |
 

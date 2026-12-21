@@ -45,7 +45,7 @@
 | Inventory Calendar | INVCAL | Century + YYMMDD | Day-of-week lookup for entered dates |
 | Menu Control | MENUCTL | Control record | Control centre / screen identifiers displayed |
 | School Option | OPTIONE | Option number (0183) | SMS balance quantity |
-| System Option | OPTIONS | Option number (8220) | Household age limit (currently inactive) |
+| System Option | OPTIONS | Option number (8220) | Household age limit (BR-018 age routing) |
 | SMS Recipient Detail | WRKLBL / WRKLBLL1 | Run member (per-recipient rows) | Per-recipient data written on accept |
 | SMS Text Work | WRKFIL | Student number (run member) | Per-recipient personalized SMS text |
 
@@ -342,7 +342,7 @@ source code (file definition not staged).
 | Field | Type | Business meaning |
 |---|---|---|
 | Option number | Key (chained with key '8220') | Option record identifier in source (comment "AgeLimit") |
-| Option value (CTLQNV) | Numeric | Read into the household age limit; not used by active code (see Business Rules BR-018) |
+| Option value (CTLQNV) | Numeric | Read into the household age limit; a student computed as younger than this value is routed to the parent/guardian number (Business Rules BR-018). Zero when the record is absent, in which case no student is age-routed |
 
 ### 3.20 SMS Recipient Detail (WRKLBL / WRKLBLL1)
 
@@ -437,7 +437,7 @@ Layout inferred from program usage; physical file definition not staged.
 | 1 | Work file physical/logical definitions (WRKLBL, WRKLBLL1, WRKFIL) not staged | Recipient detail/text layouts inferred from program usage; rebuild must confirm field lengths against the live files |
 | 2 | SST895 (sender), SST862 (contact search), STC841 (leave type search), CHKMBL (mobile check), DAT513 (calendar helper) not staged | Downstream send/logging and validator rules cannot be verified from staging |
 | 3 | Option records 0183 / 8220 have no staged definitions | Meaning inferred from key literals and code comments ("AgeLimit", SMS balance usage) |
-| 4 | Age-limit branch commented out | Decide target behaviour (student-only vs age-based parent/guardian routing) before rebuild |
+| 4 | Age-limit routing (BR-018) is active, but the threshold is the live value of option 8220 | Confirm the live 8220 value before rebuild; a student with no birth date is age-routed whenever the limit is positive |
 | 5 | SGMCLJL1 is a logical view used only for teacher fallback | In a rebuild, a simple class-level "current teacher" attribute may replace it |
 
 ---

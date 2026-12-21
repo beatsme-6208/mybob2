@@ -122,9 +122,11 @@ which school contact will be the sender and what the SMS will say,
   built from SMS message template 7.
 - Given the class has no schedule at all, then "Class Commencement Time is not found,
   please check the class !" is shown.
-- Given the school has no SMS contact phone or name after the contact selection is
-  offered, then "Contact phone number not found.Pls check SMS school contact file." or
-  "Store Name is blank, check School Contac# !" is shown.
+- Given the school has exactly one 'S' (SMS) contact in the school contact file, then
+  the contact number and name are auto-filled without any further action.
+- Given the school has no SMS contact phone or name after the auto-fill and the
+  contact selection is offered, then "Contact phone number not found.Pls check SMS
+  school contact file." or "Store Name is blank, check School Contac# !" is shown.
 - Given I press Cmd03 (School Contact#), then the school contact selection program
   opens so I can choose a different contact.
 - Given I press Cmd05 (View Class Detail), then the class detail program opens for the
@@ -164,18 +166,31 @@ adjusted schedules).
 - Given I change the Commencement Date or Time, then the new values are used in the
   message preview and in the final SMS (the values are written as DD/MM/YYYY and
   HH:MM into the message slots).
-- Given I accept the screen, when the commencement date and time are processed, then
-  the system performs no calendar, range, or operation-hours validation on them in the
-  current staged code (the former validation block is commented out); a blank value
-  produces a blank slot in the message.
+- Given I enter a commencement date that is not a valid calendar date, then
+  "Commencement Date must be in DDMMYYYY format." is shown and the date field is
+  highlighted.
+- Given I enter a date outside the allowed year range, or a date that does not exist
+  in the inventory calendar, then the corresponding error (year-range message from
+  the options, or "Class commencement date not found in inventory calendar.") is
+  shown and the date field is highlighted.
+- Given the class's actual commencement date is before today, then "Class
+  commencement Date must be >= System Date." is shown (new classes only).
+- Given I enter a blank time, a time outside 0000-2359, or a time that is not after
+  the current time when the date is today, then the matching error is shown and the
+  time field is highlighted.
+- Given the commencement time falls outside the school's operation hours for that
+  day, then "Comme cement lesson time not within operation hour." is shown and the
+  time field is highlighted.
 
 **Business Rules Covered:** BR-006, BR-007, BR-009
 
 #### User Interface
 
-Screen 1 fields: Commencement Date (day/month/year, blank allowed), Commencement Time
-(HH:MM, blank allowed). A day-of-week display field is present on the screen but is
-never populated in the current staged code (see Known Gaps).
+Screen 1 fields: Commencement Date (day/month/year, blank allowed at input but
+validated on Enter), Commencement Time (HH:MM, blank allowed at input but validated
+on Enter). A day-of-week display field shows the full day name resolved from the
+inventory calendar row for the validated date (the 3-character day code goes into
+the message; see US-005).
 
 ---
 
@@ -198,8 +213,11 @@ SMS balance.
 - Given the student list, then each row shows the selection flag, student #, student
   name, enrolment start and end dates, the mobile number to be used, and the source of
   that number (student/father/mother/guardian).
-- Given a student's own mobile number is present and valid, then that number is shown
-  and the row is selectable.
+- Given a student has a birth date and the calculated age is below the age limit set
+  in the options file, then the student's own number is not considered at all and the
+  household phone list is used instead.
+- Given a student's own mobile number is present and valid (and the age limit above is
+  not exceeded), then that number is shown and the row is selectable.
 - Given the student has no usable own number, then the first valid household number
   (local +65 format) is used and marked with its contact type; given no usable number
   exists, then the row is shown but not selectable.
@@ -292,11 +310,14 @@ Cmd01 (Return) is available on both screens.
 - **Sending program not staged:** the SMS sending/logging program (SST895), the school
   contact selection program (SST862), and the mobile format checker (CHKMBL) are called
   but not in staging; their exact behaviour is Unable to determine from source code.
-- **No active date/time validation:** the commencement date and time are accepted
-  without calendar, range, or operation-hours checks (former checks commented out); a
-  blank date or time produces a blank slot in the message.
-- **Day-of-week slot never filled:** the day-of-week position in the message is not
-  populated by active code.
+- **Validation depends on maintained reference data:** the commencement date must
+  exist in the inventory calendar, the year must be inside the options year range,
+  and the time must fall inside the school's operation-hours slots; missing or
+  unmaintained reference data blocks reminders for the affected dates.
+- **Day-of-week slot depends on calendar data:** the day-of-week position in the
+  message is filled from the inventory calendar row's day code via the day-code
+  table; if the row exists but its day code is not in the table, the slot stays
+  blank.
 - **Hard-coded template:** the message always uses SMS template 7; missing or
   deactivated template 7 blocks the module.
 - **Work-file handover:** the accepted selection exists only in per-session work
@@ -308,9 +329,11 @@ Cmd01 (Return) is available on both screens.
 
 1. **Recover or rebuild the SMS chain** (SST895, SST862, CHKMBL) before migration so
    that sending, logging, and phone-format rules can be verified.
-2. **Re-introduce date/time validation** (future dates, time range, operation hours) if
-   the business still wants reminders only for upcoming lessons.
-3. **Populate or remove the day-of-week slot** in the message.
+2. **Modernise the date/time validation** (calendar check, year range, time range,
+   same-day time, operation hours) that is active but driven by legacy helpers and
+   hard-coded reference data, with clearer error messages.
+3. **Keep the day-of-week slot consistent with the inventory calendar** (or derive the
+   day name directly from the date).
 4. **Make the template number configurable** instead of hard-coded.
 5. **Replace the work-file handover with a persistent, auditable send queue.**
 

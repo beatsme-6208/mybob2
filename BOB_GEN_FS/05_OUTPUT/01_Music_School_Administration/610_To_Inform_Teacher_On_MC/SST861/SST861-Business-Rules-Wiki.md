@@ -86,7 +86,7 @@ You are responsible for the message contents sent."
 | Controller | SST861CL |
 | Screen File | SST861FM / opened as SST861FMCF (record formats SCRN1, SCRN2, SCRN3, SCRN4) |
 | Primary Database Files | SGMCLS (class master), SGMCLJ / SGMCLJL1 (class schedule), TBLSTR (school master), SGMCCU (course unit), STCMSX (teacher), SSTMTML2 (student-class registration), SSTMSX (student name), SSTMST (student contact/birthdate), SSTHHYL1 (household contacts), MKTSMT (SMS template), MKTSTE (SMS school contact), SGMOPN / SGMOPD (school operation hours), INVCAL (calendar), OPTIONE (SMS balance) |
-| Related Files | MENUCTL, OPTIONS (household age limit), *STHHD (old household file, opened but its read is commented out), WRKLBL / WRKLBLL1, WRKFIL (per-session work files) |
+| Related Files | MENUCTL, OPTIONS (household age limit), *STHHD (old household file, not opened -- file spec and read both commented out), WRKLBL / WRKLBLL1, WRKFIL (per-session work files) |
 | Business Area | Music School Administration -- Student / SMS |
 
 ---
@@ -421,32 +421,36 @@ student is listed without a phone and remains unselectable.
 
 **Note:** As of the 24/11/2022 change the household read moved from the old
 household file (*STHHD) to the new household file (SSTHHYL1); the old read is
-preserved in the source as comments. The old household file is still opened by the
-program but is no longer read.
+preserved in the source as comments (lines 1015-1017). The old household file is
+not opened at all: its file spec (line 40) is also commented out (column 7 '*').
 
 Source: SST861.RPG lines 1011-1031 (HHYHP block: EXSR GETHHY when the student phone
 fails), lines 1243-1285 (GETHHY: SETLL/READ SSTHHYL1, +65 prefix handling, CHKMBL,
 SEL='X', phone source), lines 1289-1301 (GETTYP: F/M/G relationship to display text),
-file spec lines 40-41 (24112 change markers adding *STHHD and SSTHHYL1), commented
-lines 1015-1017 (old *STHHD chain), and header change note line 17.
+file spec lines 40-41 (24112 change markers; line 40 *STHHD is a comment, line 41
+SSTHHYL1 is active), commented lines 1015-1017 (old *STHHD chain), and header
+change note line 17.
 
 ---
 
-### BR-017: Age-Based Routing Is No Longer Applied (Change 131224)
+### BR-017: Age-Based Routing to the Household Phone (Change 131224)
 
-**Rule:** Earlier versions routed students younger than a household age limit
-(option record 8220) directly to the household phone. From the 13/12/2024 change
-(message text change requested by EDU/MD) the age test is commented out; the
-household fallback now applies to every student whose own phone is missing or
-invalid, regardless of age. The age is still computed (student birthdate and age
-utility SST509) but is not used in any routing decision in the current code. The
-household age limit is still read at startup (option record 8220, default 0 when the
-record is absent) but has no effect on the current selection logic.
+**Rule:** When the student's contact record carries a birthdate, the age is
+computed by SST509 from the birthdate and the system date. If the age is below
+the household age limit (option record 8220, default 0 when the record is absent,
+which makes the test never fire), the student's own phone is skipped and the
+household phone lookup (GETHHY on SSTHHYL1) is applied directly, so the message
+goes to the parent or guardian. Otherwise the own phone is attempted first and
+the household fallback applies only when it is missing or invalid. This routing
+is active code introduced in the 13/12/2024 change (message text change requested
+by EDU/MD; header note "If age < household limit will send to Parent or
+guardian"): lines 968-971 have column 7 space with change markers in columns
+1-5, so they are active code, not comments (only lines 966-967 are comments).
 
-Source: SST861.RPG lines 957-971 (SSTMST chain, SST509 age call, commented-out
-"AGE IFLT WAGEL -> GOTO HHYHP" branch with 13124 marker and empty ENDIF), lines
-163-165 (WAGEL loaded from OPTIONS record 8220), and header change notes lines 18-20
-(131224 TAYLH).
+Source: SST861.RPG lines 957-971 (SSTMST chain, SST509 age call, active "AGE IFLT
+WAGEL -> SETON 61 -> GOTO HHYHP" branch with 13124 markers), lines 163-165 (WAGEL
+loaded from OPTIONS record 8220), and header change notes lines 18-20 (131224
+TAYLH).
 
 ---
 
@@ -613,13 +617,13 @@ Business names with the physical file in parentheses:
 | Student Master | SSTMSX | Student name |
 | Student Contact | SSTMST | Student phone and birthdate (age) |
 | Household Contact | SSTHHYL1 | Fallback phone (father/mother/guardian) and relationship |
-| Old Household File | *STHHD | Opened but no longer read (superseded by SSTHHYL1, change 241122) |
+| Old Household File | *STHHD | Not opened (file spec and read both commented out; superseded by SSTHHYL1, change 241122) |
 | SMS Template | MKTSMT | Template number 2 text and active status |
 | SMS School Contact | MKTSTE | School contact phone and the name appeared in the SMS |
 | School Operation Hours | SGMOPN / SGMOPD | Operation period and daily time windows for the validity checks |
 | Calendar | INVCAL | Date-to-weekday lookup for both dates |
 | Option: SMS Balance | OPTIONE (record 0183) | SMS balance quantity limit |
-| Option: Household Age Limit | OPTIONS (record 8220) | Read at startup; not used by current routing logic |
+| Option: Household Age Limit | OPTIONS (record 8220) | Used in the age-based household routing (BR-017); default 0 when absent |
 | Menu Control | MENUCTL | Screen titles / menu labels |
 | Selection Work File | WRKLBL (view WRKLBLL1) | One row per selected student, handed to SST895 |
 | Message Work File | WRKFIL | Assembled message text per student, handed to SST895 |
@@ -661,7 +665,7 @@ Business names with the physical file in parentheses:
 | SST861FMCF (display, member SST861FM) | work station | Screens SCRN1-SCRN4 |
 | MENUCTL | K | Screen titles / control text |
 | OPTIONE | K | Record 0183: SMS balance quantity |
-| OPTIONS | K | Record 8220: household age limit (currently unused) |
+| OPTIONS | K | Record 8220: household age limit (used in age-based household routing, BR-017) |
 | TBLSTR | K | School name |
 | INVCAL | K | Date-to-weekday lookup |
 | SGMOPN | K | Operation period (start/end dates) per school |
@@ -673,7 +677,7 @@ Business names with the physical file in parentheses:
 | SSTMTML2 | K | Student-class registrations for the class |
 | SSTMSX | K | Student name |
 | SSTMST | K | Student phone, birthdate |
-| *STHHD | K | Old household file (opened; read commented out) |
+| *STHHD | -- | Old household file (file spec and read both commented out; not opened) |
 | SSTHHYL1 | K | Household contact phone and relationship |
 | MKTSMT | K | SMS template 2 text and status |
 | MKTSTE | K | School SMS contacts |
@@ -771,12 +775,15 @@ SST861.RPG). Messages shown on the error line during normal operation:
   the second text field of the message work file for every selected student; the
   effect this has on the sent SMS is unable to determine from source code (SST895
   not staged).
-- **Household age limit (option 8220) is read but unused** by the current routing
-  logic (the age branch was removed in change 131224). If the option record is
-  missing, the limit defaults to 0.
-- **Dead code preserved:** an empty IF block remains where the 131224 change removed
-  the age-based household routing (lines 1023-1026), and the old *STHHD household
-  read is preserved as comments (lines 1015-1017). The *STHHD file is still opened.
+- **Household age limit (option 8220) is read and used** by the current routing
+  logic (BR-017: the age-based household routing was added in change 131224). If
+  the option record is missing, the limit defaults to 0, which makes the age test
+  never fire.
+- **Dead code preserved:** the old *STHHD household read is preserved as comments
+  (lines 1015-1017) and the *STHHD file spec (line 40) is commented out as well,
+  so the file is not opened at all. (Audit correction: lines 1023-1026 are active
+  code -- the no-phone -> unselectable check -- and the 131224 age-based routing
+  at lines 968-971 is active too.)
 - **Schedule-mismatch prompt compares the cancel weekday** for both the cancel and
   the resume confirmation checks (the resume check compares the cancel-day weekday
   code rather than the resume-day weekday code); the practical effect is a
@@ -809,12 +816,14 @@ SST861.RPG). Messages shown on the error line during normal operation:
 - **Replace the work-file pattern** (MBRGET/ADDMBR/OVRDBF/ZAPMBR) with a
   transactional or message-queue hand-off; the current pattern depends on
   cleanup running even on abnormal exits.
-- **Retire unused option reads** (household age limit 8220) or re-activate the
-  routing explicitly with tests, and drop the obsolete *STHHD file open once the old
-  household file is retired.
+- **Make the age-based routing explicit configuration.** The household age limit
+  read (8220) is used by BR-017; if this policy should be configurable or retired,
+  do so explicitly with tests. The obsolete *STHHD file spec (line 40) and old
+  chain (lines 1015-1017) are already commented out and can be physically removed.
 - **Unify the error catalogue:** 32 hand-maintained message lines with two
   mis-assigned entries should become a proper message table (or use standard
   message files).
-- **Household phone fallback** now applies regardless of age; if age-based consent
-  rules are required again, they should be explicit configuration with audit, not a
-  commented-out code path.
+- **Household phone fallback** applies both when the own phone is missing or
+  invalid and (per BR-017) when the student's age is below the household age
+  limit; if this consent rule should be configurable, it should be explicit
+  configuration with audit.

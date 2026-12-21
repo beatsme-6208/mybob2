@@ -288,6 +288,9 @@ number,
   mobile check) is selectable ('X').
 - A student whose own number is missing or unusable falls back to the first valid
   household history number; the label reflects the household member type (F/M/G).
+- A student whose computed age is below the household age limit (option 8220) is routed
+  to the household number path even if the own number would otherwise be usable
+  (BR-018).
 - A student with no usable number anywhere is not selectable.
 - Only 'X' or blank is accepted in the Sel column; anything else shows "Pls use 'X' to
   select student."
@@ -339,7 +342,7 @@ non-staged SST895)
 |---|---|---|
 | 1 | SST895 (SMS send/dispatch), SST862 (contact search), STC841 (leave type search), CHKMBL (mobile validation), DAT513 (calendar helper) are not staged. | Their internal behaviour cannot be documented; only the calling interface is proven. |
 | 2 | The "time after system time when date is today" checks compare against a field computed only at the accept step, so at entry the comparison effectively uses zero. | Past times today may not be rejected at entry. |
-| 3 | The 18/12/2024 change note (age < household limit sends to parent/guardian) has its comparison commented out; the age limit option is loaded but unused by active code. | Business expectation may not match code behaviour. |
+| 3 | The age-based parent/guardian routing (18/12/2024 change) is active in code, but its threshold is the live value of option 8220, which is not fixed in source. | With a zero or absent option the rule never fires; rebuild tests must cover the configured and unconfigured cases, and the no-birth-date case (age-routed whenever the limit is positive). |
 | 4 | The default-school parameter arrives as zero (SGM580 does not populate it), so the cross-school authority branch always executes and the class search receives a zero school. | The documented "if different school" intent is never observed as written. |
 | 5 | Work file physical definitions (WRKLBL/WRKFIL) are not staged; layouts are inferred from program usage. | Recipient data layout cannot be fully verified. |
 
@@ -350,7 +353,9 @@ non-staged SST895)
 1. Move SMS dispatch from the CLP work-file hand-off to a managed, logged outbox with
    retry and status visible to the user.
 2. Compute the current time at entry so same-day time checks work as intended.
-3. Implement or retire the age-based parent/guardian routing explicitly.
+3. Keep the age-based parent/guardian routing (BR-018) explicit and tested: the
+   threshold is live option 8220 data, and a student with no birth date is age-routed
+   whenever the limit is positive.
 4. Make the SMS template configurable (per school / per leave type) and versioned.
 5. Centralize phone normalization and validation with explicit, tested rules, and keep
    the contact type (Student/Father/Mother/Guardian) as a first-class attribute in the

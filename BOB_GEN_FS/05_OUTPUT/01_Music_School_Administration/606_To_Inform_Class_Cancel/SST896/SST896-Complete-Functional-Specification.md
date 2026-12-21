@@ -171,6 +171,9 @@ per student:
 - looks up the student name (SSTMSX) and the student detail (SSTMST); the birth date
   feeds an age calculation (SST509);
 - determines the mobile number to be used:
+  - students below the age limit (system option 8220, read at start-up and zero when
+    the option record is absent) skip their own number entirely and go straight to the
+    household phone lookup (active code, change markers 06124/13124, column 7 blank);
   - if the student's own phone is present it must start with '+65' (the prefix is
     stripped) and pass the mobile validity check (CHKMBL); otherwise the row is not
     selectable and the original value is shown;
@@ -461,6 +464,13 @@ Source: SST896.RPG lines 913-924; header 250815.
 
 ### BR-020: A Student Is Selectable Only If A Valid Mobile Number Is Found
 For each student the program looks for a deliverable mobile number:
+- Students below the age limit use the household number. At start-up the program reads
+  the student age limit from system option 8220 (the value is zero when the option
+  record is absent). For each student, the age is computed from the birth date (SST509)
+  and, if it is below the limit, the student's own number is bypassed entirely and the
+  household phone lookup below is used instead. This rule is ACTIVE code (change
+  markers 06124/13124 in columns 1-5; column 7 is blank, so the lines are not
+  commented out).
 - If the student's own phone number exists, it must carry the '+65' country prefix and
   pass the mobile number validity check; the '+65' prefix is stripped before use. A
   student number that does not qualify makes the row non-selectable.
@@ -469,7 +479,7 @@ For each student the program looks for a deliverable mobile number:
   that carries '+65' and passes the validity check; the contact source is labelled by
   relationship (Student / Father / Mother / Guardian).
 - If no valid number is found, the row is shown but not selectable.
-Source: SST896.RPG lines 961-1013; subroutines GETHHY and GETTYP; header 241122.
+Source: SST896.RPG lines 154-156 (age limit from option 8220), 948-960 (age check and jump to the household path), 961-1013; subroutines GETHHY and GETTYP; header 241122.
 
 ### BR-021: SMS Balance Must Cover The Batch
 The number of students in the batch must not exceed the available SMS count. The
@@ -625,6 +635,9 @@ Acceptance criteria:
 - A row is selectable only if a valid mobile number was found: the student's own number
   (with '+65' prefix, prefix stripped before use) or, failing that, the first valid
   household number; the number must pass the mobile validity check.
+- Students below the system age limit (option 8220) skip their own number and use the
+  household number lookup directly; the rule is inactive only when the option record is
+  absent (limit zero).
 - Rows without a valid number are shown but not selectable.
 
 ### US-011 | Select the students to be informed
@@ -686,7 +699,7 @@ Acceptance criteria:
 | Operating Hour | SGMOPD | School + day of week | Opening start/end time per day |
 | Inventory Calendar | INVCAL | Century + date | Day-of-week existence check for dates |
 | Menu Control | MENUCTL | Control key 1 | Source of the SMS balance value |
-| System Options | OPTIONE / OPTIONS | Option key 0183 / 8220 | Balance switch; (retired) age limit |
+| System Options | OPTIONE / OPTIONS | Option key 0183 / 8220 | Balance switch; student age limit (applied) |
 | SMS Batch List | WRKLBL (logical WRKLBLL1) | Student number | Per-student batch detail written on acceptance |
 | SMS Batch Text | WRKFIL | Student number | Per-student final message text written on acceptance |
 
@@ -940,7 +953,7 @@ erDiagram
 | Field | Type | Business meaning |
 |---|---|---|
 | Option 0183 (OPTIONE) | Char | If the record exists, the SMS balance is treated as zero |
-| Option 8220 (OPTIONS) | Char | Age limit -- read but no longer applied (forced to zero, 13/12/2024) |
+| Option 8220 (OPTIONS) | Char | Student age limit -- read at start-up (zero when the record is absent); a student whose age is below the limit uses the household number |
 
 #### 9A.3.17 SMS Batch List (WRKLBL, logical WRKLBLL1)
 
@@ -1001,8 +1014,11 @@ erDiagram
   24/11/2022; the old file is retired in this module.
 - The student list is a derived, in-session subfile (display file SCRN3), not a stored
   entity.
-- The age limit option and its dependent rule (under-age student forces the household
-  number) exist in source but are disabled (forced to zero, 13/12/2024).
+- The age limit option (8220) and its dependent rule (under-age student is routed to the
+  household number) are active in the staged source (RPG lines 154-156 and 956-960,
+  which carry 13124/06124 change markers in columns 1-5 but have column 7 blank, so
+  they are not commented out); the rule is inactive only when the option record is
+  absent.
 
 ## 10. Validation Rules
 
@@ -1047,7 +1063,7 @@ erDiagram
 | SST896FM | Display | read/write | SCRN1 entry, SCRN2/SCRN3 list subfile, SCRN4 exit control |
 | MENUCTL | Disk | read (chain) | Control values; SMS balance source (CTLQNV) |
 | OPTIONE | Disk | read (chain 0183) | Balance switch |
-| OPTIONS | Disk | read (chain 8220) | Age limit (no longer applied) |
+| OPTIONS | Disk | read (chain 8220) | Student age limit (applied to phone selection) |
 | TBLSTR | Disk | read (chain) | School name |
 | INVCAL | Disk | read (chain) | Day-of-week lookup for cancel/resume dates |
 | SGMOPN | Disk | read (setll/read) | Operating-day date range per school |
@@ -1320,17 +1336,18 @@ flowchart TD
 |---|---|---|
 | 556-561 | 271017 | Resume date must be between actual start/end dates (error 24 retired) |
 | 642-651 | 310715 | Resume day/time differs-from-schedule prompt (error 30 retired) |
-| 949-954 | 06124 | Age calculation branch gated on birth date presence (restructured) |
-| 957-959 | 06124 | Under-age student forced to household number (age limit rule retired) |
-| 154-156 | 13124 | OPTIONS 8220 age-limit read (age limit forced to zero) |
-| 52 | 13124 | OPTIONS file open |
+| 323 | (unmarked) | Pre-change resume time default line (superseded 27/01/2011: default only when the user has not entered a resume date) |
 | 40 | 24112 | *STHHD household file open (replaced by SSTHHYL1) |
 | 1003-1005 | 24112 | Direct *STHHD household chain (replaced by GETHHY) |
 | 969 | (unmarked) | Alternate phone copy to PHONE before validation |
-| 223 | (unmarked) | Pre-change resume time default line (superseded by TEECH 27/01/2011 logic) |
 | 1185, 1188 | (unmarked) | Alternate exit path in NXTLES calendar walk |
 | 1206-1217 | (unmarked) | Alternate DAT512/DAT513 calls in NXTLES |
 | DSPF 48-56 | (unmarked) | On-screen message number field (template number hardcoded instead) |
+
+All lines in this table have column 7 = '*' in the staged source (verified). RPG lines
+52, 154-156 and 949-960 carry 13124/06124 change markers in columns 1-5 but are
+ACTIVE code (column 7 blank or a record-name character): the OPTIONS 8220 age-limit
+read and the under-age-to-household routing are in force, not removed.
 
 ## Appendix A: Dependency Inventory
 

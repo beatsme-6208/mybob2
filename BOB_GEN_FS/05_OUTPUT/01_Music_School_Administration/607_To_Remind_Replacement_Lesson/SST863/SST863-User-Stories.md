@@ -194,8 +194,12 @@ lesson.
   lookup program (SST862) opens for the class school; if it returns a contact, the
   contact phone and the name to appear in the SMS are filled into the School Contact #
   and Name Appeared in SMS fields.
-- Given I press Enter with both the School Contact # and the Name blank, then the system
-  automatically retries the lookup once to fill them from the school's contact records.
+- Given I press Enter, when the school has exactly one registered SMS contact, then the
+  School Contact # and Name fields are filled automatically from the school's SMS
+  contact records.
+- Given I press Enter with both the School Contact # and the Name still blank, then the
+  system automatically retries the lookup once to fill them from the school's contact
+  records.
 - Given the School Contact # is still blank after the auto-fill, then "Contact phone
   number not found.Pls check SMS school contact file." is shown and the phone field is
   highlighted.
@@ -270,6 +274,10 @@ final recipient list.
 - Given a listed student, then the row shows the Sel flag, student number, name, student
   start and end dates (day/month/year), the mobile number to be used, and the "From"
   source of that number (Student, Father, Mother, or Guardian).
+- Given a student's age is below the system household age limit, then the system skips
+  the student's own number and uses the household phone list directly, taking the first
+  valid '+65' household number; the "From" column shows Father, Mother, or Guardian as
+  appropriate, and the student is selectable only when such a number is found.
 - Given a student's own mobile number is blank, or does not start with '+65', or fails
   the mobile validity check, then the system falls back to the household phone list and
   uses the first valid '+65' household number; the "From" column shows Father, Mother, or
@@ -354,7 +362,7 @@ screen ends and the user returns to the calling menu.
 | SSTMST purpose unknown | Students found in SSTMST are silently unselectable; the file's business purpose is not provable from source. | US-006 |
 | Hard-coded SMS template | The SMS wording comes from template number 3, hard-coded in the program; wording changes must happen in the SMS template maintenance area under number 3. | US-005 |
 | Missing template shows wrong text | A missing template currently displays the authorisation error text instead of a "template not found" message. | US-005 |
-| Staged-source artifact | The staged source contains a GOTO to a label (ENDHHY) whose tag line is commented out; the staged copy may not reflect the live compiled program exactly. | US-006 |
+| Age program not staged | SST509 computes the student age used for the household age-limit routing but is not staged; the exact age calculation convention is Unable to determine from source code. | US-006 |
 
 ---
 
@@ -377,9 +385,9 @@ screen ends and the user returns to the calling menu.
 5. **Replace +65 hard-coding.** The Singapore prefix filter and country assumptions are
    hard-coded; a locale-aware configuration would support other markets.
 
-6. **Restore or remove the dead age-limit logic.** The household age-limit branch is
-   commented out while its setup code still runs; finish or delete it to avoid
-   mis-configuration.
+6. **Make the household age limit explicit.** The age-limit routing (students below the
+   configured limit use only the household phone list) is active code; document the
+   configured limit and the intended behaviour, or make it configurable per school.
 
 ---
 
